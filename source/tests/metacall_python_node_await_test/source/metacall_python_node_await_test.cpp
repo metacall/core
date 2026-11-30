@@ -54,6 +54,7 @@ TEST_F(metacall_python_node_await_test, DefaultConstructor)
 			"lock = threading.Lock()\n"
 			"metacall_load_from_memory('node', script)\n"
 			"async def test():\n"
+			"	global result\n"
 			"	result = await metacall_await('yeet', 1234)\n"
 			"	if result != 1234:\n"
 			"		sys.exit(1)\n"
