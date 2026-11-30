@@ -119,7 +119,7 @@ function Set-Nodejs {
 
 	# Expand-Archive breaks when Windows PowerShell loads the PowerShell 7 Archive module, use tar instead
 	New-Item -ItemType Directory -Force -Path "$RuntimeDir\lib" | Out-Null
-	tar -xf "node_dll.zip" -C "$RuntimeDir\lib"
+	& "$env:SystemRoot\System32\tar.exe" -xf "node_dll.zip" -C "$RuntimeDir\lib"
 	
 	$NodeDir  = $RuntimeDir.Replace('\', '/')
 
@@ -168,7 +168,7 @@ function Set-Java {
 	}
 
 	New-Item -ItemType Directory -Force -Path "$RuntimeDir" | Out-Null
-	tar -xf "openjdk.zip" -C "$RuntimeDir"
+	& "$env:SystemRoot\System32\tar.exe" -xf "openjdk.zip" -C "$RuntimeDir"
 	robocopy /move /e "$RuntimeDir\jdk-$JAVA_VERSION+8" "$RuntimeDir" /NFL /NDL /NJH /NJS /NC /NS /NP
 
 	Add-to-Path "JAVA_HOME=$RuntimeDir"
