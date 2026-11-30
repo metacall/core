@@ -806,19 +806,11 @@ static PyObject *py_loader_port_await(PyObject *self, PyObject *var_args)
 	/* Execute the await */
 	{
 		loader_impl_py py_impl = loader_impl_get(impl);
-		PyObject *asyncio_module, *loop, *loop_future;
+		PyObject *loop, *loop_future;
 		void *ret;
 
-		asyncio_module = PyImport_ImportModule("asyncio");
-
-		if (asyncio_module == NULL)
-		{
-			goto clear;
-		}
-
 		/* The future is created in the caller loop so it can be awaited from there, it raises if there is no running loop */
-		loop = PyObject_CallMethod(asyncio_module, "get_running_loop", NULL);
-		Py_DecRef(asyncio_module);
+		loop = py_loader_impl_get_running_loop(py_impl);
 
 		if (loop == NULL)
 		{
