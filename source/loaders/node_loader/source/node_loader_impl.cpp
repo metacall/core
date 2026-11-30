@@ -1390,25 +1390,26 @@ value node_loader_impl_napi_to_value(loader_impl_node node_impl, napi_env env, n
 				node_loader_impl_exception(env, status);
 
 				delete node_future;
-			}
-			else
-			{
-				ret = value_create_future(f);
 
-				if (ret == NULL)
-				{
-					/* This deletes the promise reference and the node future */
-					future_destroy(f);
-				}
-			}
-
-			if (ret == NULL)
-			{
-				exception ex = exception_create_const("Failed to convert the promise into a future", "FutureError", 0, "");
+				exception ex = exception_create_const("Failed to create the future of the promise", "FutureError", 0, "");
 
 				throwable th = throwable_create(value_create_exception(ex));
 
-				ret = value_create_throwable(th);
+				return value_create_throwable(th);
+			}
+
+			ret = value_create_future(f);
+
+			if (ret == NULL)
+			{
+				/* This deletes the promise reference and the node future */
+				future_destroy(f);
+
+				exception ex = exception_create_const("Failed to create the future value of the promise", "FutureError", 0, "");
+
+				throwable th = throwable_create(value_create_exception(ex));
+
+				return value_create_throwable(th);
 			}
 		}
 		else
