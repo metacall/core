@@ -117,7 +117,10 @@ function Set-Nodejs {
 		(New-Object Net.WebClient).DownloadFile("https://github.com/metacall/node.dll/releases/download/$DLLReleaseVer/node-shared-v$NodeVersion-x64.zip", "$DepsDir\node_dll.zip")
 	}
 
-	Expand-Archive -Path "node_dll.zip" -DestinationPath "$RuntimeDir\lib"
+	# Expand-Archive breaks when Windows PowerShell loads the PowerShell 7 Archive module, use tar instead
+	New-Item -ItemType Directory -Force -Path "$RuntimeDir\lib" | Out-Null
+	& "$env:SystemRoot\System32\tar.exe" -xf "node_dll.zip" -C "$RuntimeDir\lib"
+	if ($LASTEXITCODE -ne 0) { throw "Failed to extract node_dll.zip" }
 	
 	$NodeDir  = $RuntimeDir.Replace('\', '/')
 
@@ -165,7 +168,9 @@ function Set-Java {
 		(New-Object Net.WebClient).DownloadFile("https://aka.ms/download-jdk/microsoft-jdk-$JAVA_VERSION-windows-x64.zip", "$DepsDir\openjdk.zip")
 	}
 
-	Expand-Archive -Path "openjdk.zip" -DestinationPath "$RuntimeDir"
+	New-Item -ItemType Directory -Force -Path "$RuntimeDir" | Out-Null
+	& "$env:SystemRoot\System32\tar.exe" -xf "openjdk.zip" -C "$RuntimeDir"
+	if ($LASTEXITCODE -ne 0) { throw "Failed to extract openjdk.zip" }
 	robocopy /move /e "$RuntimeDir\jdk-$JAVA_VERSION+8" "$RuntimeDir" /NFL /NDL /NJH /NJS /NC /NS /NP
 
 	Add-to-Path "JAVA_HOME=$RuntimeDir"
