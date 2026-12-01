@@ -1372,34 +1372,45 @@ value node_loader_impl_napi_to_value(loader_impl_node node_impl, napi_env env, n
 
 			future f;
 
-			if (node_future == nullptr)
-			{
-				return static_cast<function_return>(NULL);
-			}
+			/* Initialize the node future before creating the future, so its destroy can release it */
+			node_future->node_impl = node_impl;
+			node_future->impl = node_impl->impl;
+
+			/* Create reference to promise */
+			status = napi_create_reference(env, v, 1, &node_future->promise_ref);
+
+			node_loader_impl_exception(env, status);
 
 			f = future_create(node_future, &future_node_singleton);
 
 			if (f == NULL)
 			{
+				status = napi_delete_reference(env, node_future->promise_ref);
+
+				node_loader_impl_exception(env, status);
+
 				delete node_future;
 
-				return static_cast<function_return>(NULL);
+				exception ex = exception_create_const("Failed to create the future of the promise", "FutureError", 0, "");
+
+				throwable th = throwable_create(value_create_exception(ex));
+
+				return value_create_throwable(th);
 			}
 
 			ret = value_create_future(f);
 
 			if (ret == NULL)
 			{
+				/* This deletes the promise reference and the node future */
 				future_destroy(f);
+
+				exception ex = exception_create_const("Failed to create the future value of the promise", "FutureError", 0, "");
+
+				throwable th = throwable_create(value_create_exception(ex));
+
+				return value_create_throwable(th);
 			}
-
-			/* Create reference to promise */
-			node_future->node_impl = node_impl;
-			node_future->impl = node_impl->impl;
-
-			status = napi_create_reference(env, v, 1, &node_future->promise_ref);
-
-			node_loader_impl_exception(env, status);
 		}
 		else
 		{
