@@ -132,10 +132,10 @@ struct loader_impl_py_type
 	/* Start asyncio required modules */
 	PyObject *asyncio_module;
 	PyObject *asyncio_iscoroutinefunction;
+	PyObject *asyncio_get_running_loop;
 	PyObject *asyncio_loop;
 	threading_thread asyncio_thread;
 	PyObject *thread_background_future_check;
-	PyObject *thread_background_get_running_loop;
 	PyObject *thread_background_future_create;
 	PyObject *thread_background_future_resolve;
 	PyObject *thread_background_future_reject;
@@ -832,7 +832,7 @@ int py_loader_impl_check_future(loader_impl_py py_impl, PyObject *obj)
 
 PyObject *py_loader_impl_get_running_loop(loader_impl_py py_impl)
 {
-	return PyObject_CallFunctionObjArgs(py_impl->thread_background_get_running_loop, NULL);
+	return PyObject_CallFunctionObjArgs(py_impl->asyncio_get_running_loop, NULL);
 }
 
 PyObject *py_loader_impl_future_create(loader_impl_py py_impl, PyObject *loop)
@@ -2152,6 +2152,14 @@ int py_loader_impl_initialize_asyncio_module(loader_impl_py py_impl, const int h
 		goto error_after_asyncio_module;
 	}
 
+	py_impl->asyncio_get_running_loop = PyObject_GetAttrString(py_impl->asyncio_module, "get_running_loop");
+
+	if (py_impl->asyncio_get_running_loop == NULL || !PyCallable_Check(py_impl->asyncio_get_running_loop))
+	{
+		log_write("metacall", LOG_LEVEL_ERROR, "Error getting asyncio.get_running_loop()");
+		goto error_after_asyncio_iscoroutinefunction;
+	}
+
 	/* Wrap the C callback around a PyObject so that the interpreter knows how to call back as if it was python code */
 	static PyMethodDef py_task_callback_handler_def = {
 		"metacall_task_callback_handler",
@@ -2165,7 +2173,7 @@ int py_loader_impl_initialize_asyncio_module(loader_impl_py py_impl, const int h
 	if (py_impl->py_task_callback_handler == NULL)
 	{
 		log_write("metacall", LOG_LEVEL_ERROR, "Error produced while creating the task callback handler for asyncio");
-		goto error_after_asyncio_iscoroutinefunction;
+		goto error_after_asyncio_get_running_loop;
 	}
 
 	/* Start the asyncio thread */
@@ -2204,6 +2212,8 @@ error_after_asyncio_loop:
 	Py_DecRef(py_impl->asyncio_loop);
 error_after_py_task_callback_handler:
 	Py_DecRef(py_impl->py_task_callback_handler);
+error_after_asyncio_get_running_loop:
+	Py_DecRef(py_impl->asyncio_get_running_loop);
 error_after_asyncio_iscoroutinefunction:
 	Py_DecRef(py_impl->asyncio_iscoroutinefunction);
 error_after_asyncio_module:
@@ -2424,8 +2434,6 @@ int py_loader_impl_initialize_thread_background_module(loader_impl_py py_impl)
 #endif
 		"def future_check(f):\n"
 		"	return asyncio.isfuture(f)\n"
-		"def get_running_loop():\n"
-		"	return asyncio.get_running_loop()\n"
 		"def future_create(loop):\n"
 		"	return loop.create_future()\n"
 		"def future_resolve(loop, f, value):\n"
@@ -2540,14 +2548,6 @@ int py_loader_impl_initialize_thread_background_module(loader_impl_py py_impl)
 		goto error_thread_background_future_check;
 	}
 
-	py_impl->thread_background_get_running_loop = PyObject_GetAttrString(py_impl->thread_background_module, "get_running_loop");
-
-	if (py_impl->thread_background_get_running_loop == NULL || !PyCallable_Check(py_impl->thread_background_get_running_loop))
-	{
-		log_write("metacall", LOG_LEVEL_ERROR, "Error getting get_running_loop function");
-		goto error_thread_background_get_running_loop;
-	}
-
 	py_impl->thread_background_future_create = PyObject_GetAttrString(py_impl->thread_background_module, "future_create");
 
 	if (py_impl->thread_background_future_create == NULL || !PyCallable_Check(py_impl->thread_background_future_create))
@@ -2630,8 +2630,6 @@ error_thread_background_future_resolve:
 	Py_DecRef(py_impl->thread_background_future_resolve);
 error_thread_background_future_create:
 	Py_DecRef(py_impl->thread_background_future_create);
-error_thread_background_get_running_loop:
-	Py_DecRef(py_impl->thread_background_get_running_loop);
 error_thread_background_future_check:
 	Py_DecRef(py_impl->thread_background_future_check);
 error_thread_background_compile:
@@ -2903,7 +2901,6 @@ error_after_thread_background_module:
 	Py_DecRef(py_impl->thread_background_stop);
 	Py_DecRef(py_impl->thread_background_register_atexit);
 	Py_DecRef(py_impl->thread_background_future_check);
-	Py_DecRef(py_impl->thread_background_get_running_loop);
 	Py_DecRef(py_impl->thread_background_future_create);
 	Py_DecRef(py_impl->thread_background_future_resolve);
 	Py_DecRef(py_impl->thread_background_future_reject);
@@ -4519,11 +4516,11 @@ int py_loader_impl_destroy(loader_impl impl)
 	Py_DecRef(py_impl->import_module);
 
 	Py_DecRef(py_impl->asyncio_iscoroutinefunction);
+	Py_DecRef(py_impl->asyncio_get_running_loop);
 	Py_DecRef(py_impl->asyncio_loop);
 	Py_DecRef(py_impl->asyncio_module);
 	Py_DecRef(py_impl->py_task_callback_handler);
 	Py_DecRef(py_impl->thread_background_future_check);
-	Py_DecRef(py_impl->thread_background_get_running_loop);
 	Py_DecRef(py_impl->thread_background_future_create);
 	Py_DecRef(py_impl->thread_background_future_resolve);
 	Py_DecRef(py_impl->thread_background_future_reject);
