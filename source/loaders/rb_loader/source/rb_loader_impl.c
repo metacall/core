@@ -137,40 +137,6 @@ int function_rb_interface_create(function func, function_impl impl)
 	return 0;
 }
 
-static value rb_loader_impl_exception_value(VALUE v)
-{
-	VALUE name = rb_class_name(rb_class_of(v));
-	VALUE message = rb_funcall(v, rb_intern("message"), 0);
-	VALUE backtrace = rb_funcall(v, rb_intern("backtrace"), 0);
-
-	const char *name_str = StringValueCStr(name);
-	const char *message_str = StringValueCStr(message);
-	const char *backtrace_str = "";
-
-	ID errno_id_method = rb_intern("errno");
-	int64_t errno_id = 0;
-
-	if (!NIL_P(backtrace))
-	{
-		VALUE backtrace_joined = rb_ary_join(backtrace, rb_str_new_cstr("\n"));
-		backtrace_str = StringValueCStr(backtrace_joined);
-	}
-
-	if (rb_respond_to(v, errno_id_method))
-	{
-		VALUE errno_value = rb_funcall(v, errno_id_method, 0);
-
-		if (!NIL_P(errno_value))
-		{
-			errno_id = NUM2INT(errno_value);
-		}
-	}
-
-	exception ex = exception_create_const(message_str, name_str, errno_id, backtrace_str);
-
-	return value_create_exception(ex);
-}
-
 const char *rb_type_deserialize(loader_impl impl, VALUE v, value *result)
 {
 	int v_type = TYPE(v);
@@ -299,7 +265,36 @@ const char *rb_type_deserialize(loader_impl impl, VALUE v, value *result)
 	{
 		if (rb_obj_is_kind_of(v, rb_eException))
 		{
-			*result = rb_loader_impl_exception_value(v);
+			VALUE name = rb_class_name(rb_class_of(v));
+			VALUE message = rb_funcall(v, rb_intern("message"), 0);
+			VALUE backtrace = rb_funcall(v, rb_intern("backtrace"), 0);
+
+			const char *name_str = StringValueCStr(name);
+			const char *message_str = StringValueCStr(message);
+			const char *backtrace_str = "";
+
+			ID errno_id_method = rb_intern("errno");
+			int64_t errno_id = 0;
+
+			if (!NIL_P(backtrace))
+			{
+				VALUE backtrace_joined = rb_ary_join(backtrace, rb_str_new_cstr("\n"));
+				backtrace_str = StringValueCStr(backtrace_joined);
+			}
+
+			if (rb_respond_to(v, errno_id_method))
+			{
+				VALUE errno_value = rb_funcall(v, errno_id_method, 0);
+
+				if (!NIL_P(errno_value))
+				{
+					errno_id = NUM2INT(errno_value);
+				}
+			}
+
+			exception ex = exception_create_const(message_str, name_str, errno_id, backtrace_str);
+
+			*result = value_create_exception(ex);
 
 			return "Exception";
 		}
@@ -495,28 +490,22 @@ static VALUE rb_loader_impl_funcallv_kw_protect(VALUE args)
 	return rb_funcallv_kw(protect->module_instance, protect->id, protect->argc, protect->argv, RB_PASS_KEYWORDS);
 }
 
-static value rb_loader_impl_throwable_value(void)
-{
-	VALUE e = rb_errinfo();
-
-	if (NIL_P(e))
-	{
-		return NULL;
-	}
-
-	value v = rb_loader_impl_exception_value(e);
-
-	rb_set_errinfo(Qnil);
-
-	if (v == NULL)
-	{
-		return NULL;
-	}
-
-	throwable th = throwable_create(v);
-
-	return value_create_throwable(th);
-}
+/* TODO: Convert this into a return exception */
+#define rb_loader_impl_print_last_exception() \
+	do \
+	{ \
+		VALUE e = rb_errinfo(); \
+		if (e != Qnil) \
+		{ \
+			VALUE error; \
+			VALUE bt = rb_funcall(e, rb_intern("backtrace"), 0); \
+			VALUE msg = rb_funcall(e, rb_intern("message"), 0); \
+			bt = rb_ary_entry(bt, 0); \
+			error = rb_sprintf("%" PRIsVALUE ": %" PRIsVALUE " (%s)\n", bt, msg, rb_obj_classname(e)); \
+			log_write("metacall", LOG_LEVEL_ERROR, "Exception raised in Ruby '%s'", RSTRING_PTR(error)); \
+			rb_backtrace(); \
+		} \
+	} while (0)
 
 function_return function_rb_interface_invoke(function func, function_impl impl, function_args args, size_t size)
 {
@@ -602,7 +591,9 @@ function_return function_rb_interface_invoke(function func, function_impl impl, 
 
 			if (state != 0)
 			{
-				return rb_loader_impl_throwable_value();
+				rb_loader_impl_print_last_exception();
+
+				// TODO: Throw exception?
 			}
 		}
 		else if (invoke_type == FUNCTION_RB_DUCKTYPED)
@@ -619,7 +610,9 @@ function_return function_rb_interface_invoke(function func, function_impl impl, 
 
 			if (state != 0)
 			{
-				return rb_loader_impl_throwable_value();
+				rb_loader_impl_print_last_exception();
+
+				// TODO: Throw exception ?
 			}
 		}
 		else if (invoke_type == FUNCTION_RB_MIXED)
@@ -638,7 +631,9 @@ function_return function_rb_interface_invoke(function func, function_impl impl, 
 
 			if (state != 0)
 			{
-				return rb_loader_impl_throwable_value();
+				rb_loader_impl_print_last_exception();
+
+				// TODO: Throw exception ?
 			}
 		}
 	}
@@ -656,7 +651,9 @@ function_return function_rb_interface_invoke(function func, function_impl impl, 
 
 		if (state != 0)
 		{
-			return rb_loader_impl_throwable_value();
+			rb_loader_impl_print_last_exception();
+
+			// TODO: Throw exception ?
 		}
 	}
 
@@ -2061,26 +2058,4 @@ int rb_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx)
 	{
 		loader_impl_rb_module *rb_module = vector_at(rb_handle->modules, iterator);
 
-		if (rb_loader_impl_discover_module(impl, *rb_module, ctx) != 0)
-		{
-			result = 1;
-		}
-	}
-
-	return result;
-}
-
-int rb_loader_impl_destroy(loader_impl impl)
-{
-	const int host = loader_impl_get_option_host(impl);
-
-	/* Destroy children loaders */
-	loader_unload_children(impl);
-
-	if (host == 1)
-	{
-		return 0;
-	}
-
-	return ruby_cleanup(0);
-}
+		if (rb_loader_imp

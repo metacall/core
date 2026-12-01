@@ -20,22 +20,20 @@
 
 #include <adt/adt_hash.h>
 
-#include <string.h>
+#include <stdint.h>
 
 hash hash_callback_str(const hash_key key)
 {
 	/* djb2 */
 	const unsigned char *str = (const unsigned char *)key;
+	uintptr_t h = 0x1505;
 
-	hash h = 0x1505;
-	unsigned char c;
-
-	while ((c = *str++) != '\0')
+	for (; *str != '\0'; ++str)
 	{
-		h = (hash)(((h << 5) + h) + c);
+		h = ((h << 5) + h) + (uintptr_t)(unsigned char)*str;
 	}
 
-	return h;
+	return (hash)h;
 }
 
 hash hash_callback_ptr(const hash_key key)
