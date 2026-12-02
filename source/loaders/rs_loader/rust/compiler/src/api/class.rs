@@ -166,6 +166,7 @@ pub fn register_class(class_registration: ClassRegistration) {
     } = class_registration.class_create;
     let name = CString::new(name).expect("Failed to convert function name to C string");
     let class = unsafe { class_create(name.as_ptr(), 0, class_impl, singleton) };
+    let loader_impl = class_registration.loader_impl;
 
     // Register ctor
     if let Some(constructor) = class_info.constructor {
@@ -173,17 +174,8 @@ pub fn register_class(class_registration: ClassRegistration) {
         for (idx, arg) in constructor.args.iter().enumerate() {
             let name = CString::new(arg.name.clone())
                 .expect("Failed to convert function parameter name to C string");
-            let t = CString::new(arg.ty.to_string())
-                .expect("Failed to convert function parameter type to C string");
 
-            unsafe {
-                constructor_set(
-                    ctor,
-                    idx,
-                    name.as_ptr(),
-                    loader_impl_type(class_registration.loader_impl, t.as_ptr()),
-                )
-            };
+            unsafe { constructor_set(ctor, idx, name.as_ptr(), resolve_type(loader_impl, arg)) };
         }
         unsafe { class_register_constructor(class, ctor) };
     } else {
@@ -195,13 +187,11 @@ pub fn register_class(class_registration: ClassRegistration) {
     for attr in class_info.attributes.iter() {
         let name =
             CString::new(attr.name.clone()).expect("Failed to convert function name to C string");
-        let ty = CString::new(attr.ty.ty.to_string())
-            .expect("Failed to convert function name to C string");
         let attribute = unsafe {
             attribute_create(
                 class,
                 name.as_ptr(),
-                loader_impl_type(class_registration.loader_impl, ty.as_ptr()),
+                resolve_type(loader_impl, &attr.ty),
                 std::ptr::null_mut(),
                 0,
                 std::ptr::null_mut(),
@@ -232,40 +222,16 @@ pub fn register_class(class_registration: ClassRegistration) {
         };
 
         let s = unsafe { method_signature(m) };
-        if let Some(ret) = &method.ret {
-            let ret = CString::new(ret.ty.to_string())
-                .expect("Failed to convert return type to C string");
 
-            unsafe {
-                signature_set_return(
-                    s,
-                    loader_impl_type(class_registration.loader_impl, ret.as_ptr()),
-                );
-            };
-        } else {
-            let ret = CString::new("Null").expect("Failed to convert return type to C string");
+        unsafe {
+            signature_set_return(s, resolve_return_type(loader_impl, method.ret.as_ref()));
+        };
 
-            unsafe {
-                signature_set_return(
-                    s,
-                    loader_impl_type(class_registration.loader_impl, ret.as_ptr()),
-                );
-            };
-        }
         for (idx, param) in method.args.iter().enumerate() {
             let name = CString::new(param.name.clone())
                 .expect("Failed to convert function parameter name to C string");
-            let t = CString::new(param.ty.to_string())
-                .expect("Failed to convert function parameter type to C string");
 
-            unsafe {
-                signature_set(
-                    s,
-                    idx,
-                    name.as_ptr(),
-                    loader_impl_type(class_registration.loader_impl, t.as_ptr()),
-                )
-            };
+            unsafe { signature_set(s, idx, name.as_ptr(), resolve_type(loader_impl, param)) };
         }
         unsafe { class_register_method(class, m) };
     }
@@ -285,40 +251,16 @@ pub fn register_class(class_registration: ClassRegistration) {
         };
 
         let s = unsafe { method_signature(m) };
-        if let Some(ret) = &method.ret {
-            let ret = CString::new(ret.ty.to_string())
-                .expect("Failed to convert return type to C string");
 
-            unsafe {
-                signature_set_return(
-                    s,
-                    loader_impl_type(class_registration.loader_impl, ret.as_ptr()),
-                );
-            };
-        } else {
-            let ret = CString::new("Null").expect("Failed to convert return type to C string");
+        unsafe {
+            signature_set_return(s, resolve_return_type(loader_impl, method.ret.as_ref()));
+        };
 
-            unsafe {
-                signature_set_return(
-                    s,
-                    loader_impl_type(class_registration.loader_impl, ret.as_ptr()),
-                );
-            };
-        }
         for (idx, param) in method.args.iter().enumerate() {
             let name = CString::new(param.name.clone())
                 .expect("Failed to convert function parameter name to C string");
-            let t = CString::new(param.ty.to_string())
-                .expect("Failed to convert function parameter type to C string");
 
-            unsafe {
-                signature_set(
-                    s,
-                    idx,
-                    name.as_ptr(),
-                    loader_impl_type(class_registration.loader_impl, t.as_ptr()),
-                )
-            };
+            unsafe { signature_set(s, idx, name.as_ptr(), resolve_type(loader_impl, param)) };
         }
         unsafe { class_register_static_method(class, m) };
     }

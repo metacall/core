@@ -1,10 +1,6 @@
 pub mod class;
-use super::{
-    config::Input, rustc_span::FileName::Custom, CompilerCallbacks, Function, FunctionParameter,
-    FunctionType, Source,
-};
+use super::{config::Input, rustc_span::FileName::Custom, CompilerCallbacks, Function, Source};
 use crate::TemplateInstantiation;
-use std::collections::HashMap;
 use std::fs::File;
 use std::io::Write;
 
@@ -29,41 +25,20 @@ fn generate_function_wrapper(functions: &[Function]) -> String {
     ret
 }
 
-pub(crate) fn build_generic_mapping(
-    template: &Function,
-    types: &[String],
-) -> HashMap<String, String> {
-    template
-        .generics
-        .iter()
-        .cloned()
-        .zip(types.iter().cloned())
-        .collect()
-}
-
-pub(crate) fn substitute_type(
-    param: &FunctionParameter,
-    mapping: &HashMap<String, String>,
-) -> String {
-    if let FunctionType::Generic(name) = &param.ty {
-        if let Some(concrete_type) = mapping.get(name) {
-            return concrete_type.clone();
-        }
-    }
-
-    param.ty.to_string()
-}
-
 /// The instantiation (i.e: identity::<f64>) is a function item, rustc obtains its signature
 /// from the template declaration, so only the template arguments are written in the wrapper
-fn generate_instantiated_function_wrapper(template: &Function, types: &[String]) -> String {
+fn generate_instantiated_function_wrapper(
+    template: &Function,
+    types: &[String],
+    index: usize,
+) -> String {
     format!(
         "#[unsafe(no_mangle)]\n\
-        pub unsafe extern \"C\" fn rs_loader_impl_register_fn_{wrapper_name}() -> *mut Function {{\n\
+        pub unsafe extern \"C\" fn {wrapper_name}() -> *mut Function {{\n\
             let f = Function::new({name}::<{types}>);\n\
             Box::into_raw(Box::new(f))\n\
         }}\n",
-        wrapper_name = template.instantiate_name(types.to_vec()),
+        wrapper_name = template.wrapper_name(index),
         name = template.name,
         types = types.join(", "),
     )
@@ -84,11 +59,12 @@ pub(crate) fn generate_instance_wrapper(
 ) -> String {
     format!(
         "#[unsafe(no_mangle)]\n\
-        pub unsafe extern \"C\" fn rs_loader_impl_register_fn_{wrapper_name}() -> *mut {crate_name}::metacall_class::Function {{\n\
+        pub unsafe extern \"C\" fn {wrapper_name}() -> *mut {crate_name}::metacall_class::Function {{\n\
             let f = {crate_name}::metacall_class::Function::new({crate_name}::{name}::<{types}>);\n\
             Box::into_raw(Box::new(f))\n\
         }}\n",
-        wrapper_name = template.instantiate_name(types.to_vec()),
+        // The crate of an instantiation compiled after load has only one wrapper
+        wrapper_name = template.wrapper_name(0),
         crate_name = crate_name,
         name = template.name,
         types = types.join(", "),
@@ -270,14 +246,18 @@ pub fn generate_wrapper(
             let function_wrapper = generate_function_wrapper(&callbacks.functions);
             content.push_str(&function_wrapper);
 
-            for instantiation in instantiations {
+            // The index of the wrapper is the position of the instantiation in the list
+            for (index, instantiation) in instantiations.iter().enumerate() {
                 if let Some(template) = callbacks
                     .templates
                     .iter()
                     .find(|template| template.name == instantiation.template)
                 {
-                    let instantiated_wrapper =
-                        generate_instantiated_function_wrapper(template, &instantiation.types);
+                    let instantiated_wrapper = generate_instantiated_function_wrapper(
+                        template,
+                        &instantiation.types,
+                        index,
+                    );
 
                     content.push_str(&instantiated_wrapper);
                 }

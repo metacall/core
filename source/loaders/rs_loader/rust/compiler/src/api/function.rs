@@ -84,27 +84,25 @@ pub struct FunctionCreate {
 }
 pub struct FunctionInputSignature {
     pub name: String,
-    pub t: String,
+    pub t: OpaqueType,
 }
 pub struct FunctionRegistration {
     pub ctx: OpaqueType,
-    pub loader_impl: OpaqueType,
     pub function_create: FunctionCreate,
-    pub ret: Option<String>,
+    pub ret: OpaqueType,
     pub input: Vec<FunctionInputSignature>,
     pub template: Option<OpaqueType>,
 }
 
-/// Creates a MetaCall function and sets its signature from the Rust types
+/// Creates a MetaCall function and sets its signature from the types
 /// of its arguments and return value.
 ///
 /// # Safety
-/// `loader_impl` must be a valid MetaCall loader implementation and the
-/// implementation and singleton of `create` must be valid MetaCall pointers.
+/// The implementation and singleton of `create` and the types of the
+/// signature must be valid MetaCall pointers.
 pub unsafe fn create_function_with_signature(
-    loader_impl: OpaqueType,
     create: FunctionCreate,
-    ret: Option<String>,
+    ret: OpaqueType,
     input: &[FunctionInputSignature],
 ) -> OpaqueType {
     let FunctionCreate {
@@ -122,27 +120,15 @@ pub unsafe fn create_function_with_signature(
 
     let s = unsafe { function_signature(f) };
 
-    let ret = CString::new(ret.unwrap_or_else(|| "Null".to_string()))
-        .expect("Failed to convert return type to C string");
-
     unsafe {
-        signature_set_return(s, loader_impl_type(loader_impl, ret.as_ptr()));
+        signature_set_return(s, ret);
     };
 
     for (index, param) in input.iter().enumerate() {
         let name = CString::new(param.name.clone())
             .expect("Failed to convert function parameter name to C string");
-        let t = CString::new(param.t.clone())
-            .expect("Failed to convert function parameter type to C string");
 
-        unsafe {
-            signature_set(
-                s,
-                index,
-                name.as_ptr(),
-                loader_impl_type(loader_impl, t.as_ptr()),
-            )
-        };
+        unsafe { signature_set(s, index, name.as_ptr(), param.t) };
     }
 
     f
@@ -151,7 +137,6 @@ pub unsafe fn create_function_with_signature(
 pub fn register_function(function_registration: FunctionRegistration) {
     unsafe {
         let f = create_function_with_signature(
-            function_registration.loader_impl,
             function_registration.function_create,
             function_registration.ret,
             &function_registration.input,

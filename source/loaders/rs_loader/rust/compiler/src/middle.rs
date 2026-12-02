@@ -1,5 +1,9 @@
-use super::rustc_middle::ty::{Binder, FloatTy, FnSig, GenericArgKind, IntTy, Ty, TyKind, UintTy};
-use super::rustc_span::symbol::Ident;
+use super::rustc_ast;
+use super::rustc_hir::def_id::DefId;
+use super::rustc_middle::ty::{
+    print::with_no_trimmed_paths, AssocKind, FloatTy, GenericArgKind, IntTy, PolyFnSig, Ty, TyCtxt,
+    TyKind, UintTy,
+};
 use super::{Function, FunctionParameter, FunctionType, Mutability, Reference};
 
 pub fn handle_ty(ty: &Ty) -> FunctionParameter {
@@ -9,6 +13,8 @@ pub fn handle_ty(ty: &Ty) -> FunctionParameter {
         reference: Reference::No,
         ty: FunctionType::Null,
         type_args: vec![],
+        // The paths are not trimmed, trimming them is only allowed when emitting diagnostics
+        rust_type: with_no_trimmed_paths!(ty.to_string()),
     };
     match &ty.kind() {
         TyKind::Int(i) => match i {
@@ -32,10 +38,15 @@ pub fn handle_ty(ty: &Ty) -> FunctionParameter {
         },
         TyKind::Bool => result.ty = FunctionType::bool,
         TyKind::Char => result.ty = FunctionType::char,
-        TyKind::Str => result.ty = FunctionType::str,
-        TyKind::Ref(_, inner_ty, _) => {
+        // The registered type of str is String
+        TyKind::Str => result.ty = FunctionType::String,
+        TyKind::Ref(_, inner_ty, mutability) => {
             let mut inner = handle_ty(inner_ty);
             inner.reference = Reference::Yes;
+            inner.mutability = match mutability {
+                rustc_ast::Mutability::Mut => Mutability::Yes,
+                rustc_ast::Mutability::Not => Mutability::No,
+            };
             result = inner;
         }
         TyKind::RawPtr(_inner_ty, _) => {
@@ -80,51 +91,61 @@ pub fn handle_ty(ty: &Ty) -> FunctionParameter {
     result
 }
 
-pub fn handle_fn<'a>(
-    name: String,
-    sig: &Binder<'a, FnSig<'a>>,
-    names: &[Ident],
-    generics: Vec<String>,
-) -> Function {
+/// Function (or method) from its definition in the type checked crate
+pub fn handle_fn(tcx: TyCtxt<'_>, def_id: DefId) -> Function {
+    let mut function = handle_signature(tcx, def_id, tcx.fn_sig(def_id).instantiate_identity());
+
+    function.generics = tcx
+        .generics_of(def_id)
+        .own_params
+        .iter()
+        .map(|param| param.name.to_string())
+        .collect();
+
+    function
+}
+
+/// Function from a signature of a definition, the signature can be the one of an instantiation
+/// of a template (with the generics substituted), so the function has no generics
+pub fn handle_signature<'tcx>(tcx: TyCtxt<'tcx>, def_id: DefId, sig: PolyFnSig<'tcx>) -> Function {
+    let names = tcx.fn_arg_idents(def_id);
+    let has_self = tcx
+        .opt_associated_item(def_id)
+        .is_some_and(|item| matches!(item.kind, AssocKind::Fn { has_self: true, .. }));
+
     let mut function = Function {
-        name,
+        name: tcx.item_name(def_id).to_string(),
         ret: None,
         args: vec![],
-        generics,
+        generics: vec![],
     };
-    // parse input and output
-    let inputs = sig.inputs().skip_binder();
-    for (idx, ty) in inputs.iter().enumerate() {
-        let mut func_parameter = handle_ty(ty);
 
-        if idx == 0 {
-            let ty_str = format!("{:?}", ty);
-            if ty_str.contains("Self") || ty_str.contains("&Self") || ty_str.contains("Book") {
-                func_parameter.ty = FunctionType::This;
-            }
+    for (idx, ty) in sig.inputs().skip_binder().iter().enumerate() {
+        let mut param = handle_ty(ty);
+
+        // The receiver of a method (self, &self or &mut self)
+        if idx == 0 && has_self {
+            param.ty = FunctionType::This;
         }
 
-        func_parameter.name = names
+        param.name = names
             .get(idx)
-            .map(|n| n.to_string())
+            .copied()
+            .flatten()
+            .map(|name| name.to_string())
             .unwrap_or_else(|| format!("arg{}", idx));
 
-        function.args.push(func_parameter);
+        function.args.push(param);
     }
+
     let output = sig.output().skip_binder();
-    match output.kind() {
-        TyKind::Tuple(arg) => {
-            // default return
-            if arg.is_empty() {
-                function.ret = None;
-            } else {
-                function.ret = Some(handle_ty(&output));
-            }
-        }
-        _ => {
-            function.ret = Some(handle_ty(&output));
-        }
-    }
+
+    // The unit type is the default return
+    function.ret = match output.kind() {
+        TyKind::Tuple(types) if types.is_empty() => None,
+        _ => Some(handle_ty(&output)),
+    };
+
     function
 }
 

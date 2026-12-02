@@ -109,20 +109,6 @@ pub unsafe extern "C" fn rs_loader_impl_initialize(
         );
         api::define_type(
             loader_impl,
-            "Array",
-            PrimitiveMetacallProtocolTypes::Array,
-            std::ptr::null_mut::<c_void>(),
-            std::ptr::null_mut::<c_void>(),
-        );
-        api::define_type(
-            loader_impl,
-            "Map",
-            PrimitiveMetacallProtocolTypes::Map,
-            std::ptr::null_mut::<c_void>(),
-            std::ptr::null_mut::<c_void>(),
-        );
-        api::define_type(
-            loader_impl,
             "String",
             PrimitiveMetacallProtocolTypes::String,
             std::ptr::null_mut::<c_void>(),

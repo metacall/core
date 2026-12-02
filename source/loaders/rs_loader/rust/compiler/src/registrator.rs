@@ -1,13 +1,14 @@
 use crate::api::ClassRegistration;
 use crate::api::{
     add_template_parameter, class_rs_singleton, create_template, function_rs_singleton,
-    get_loader_type, register_class, register_existing_function, register_function,
-    register_template, template_instantiate, template_rs_singleton, value_to_function, ClassCreate,
-    FunctionCreate, FunctionInputSignature, FunctionRegistration, OpaqueType, TemplateArgument,
-    TemplateImpl, TEMPLATE_ARGUMENT_TYPE, TYPE_FUNCTION,
+    instance_types, register_class, register_existing_function, register_function,
+    register_template, resolve_return_type, resolve_type, template_instantiate,
+    template_rs_singleton, value_to_function, ClassCreate, FunctionCreate, FunctionInputSignature,
+    FunctionRegistration, OpaqueType, TemplateArgument, TemplateImpl, TEMPLATE_ARGUMENT_TYPE,
+    TYPE_FUNCTION,
 };
 use crate::wrapper::class;
-use crate::{Class, CompilerState, DynlinkLibrary, Function};
+use crate::{Class, CompilerState, DynlinkLibrary, Function, Instance};
 use std::ffi::CString;
 
 fn function_create(func: &Function, dynlink: &DynlinkLibrary) -> FunctionCreate {
@@ -33,13 +34,16 @@ fn function_create(func: &Function, dynlink: &DynlinkLibrary) -> FunctionCreate 
 
 /// Instantiates a template through the template interface, the instantiation
 /// itself (name, implementation and signature) is done by TemplateImpl, it returns
-/// a value owned by the template (cached), so it must not be destroyed
+/// a value owned by the template (cached), so it must not be destroyed, the types
+/// are the arguments of the instantiation obtained from the compiler
 fn instantiate_template(
     template: &Function,
-    types: &[String],
+    instance: &Instance,
     tpl: OpaqueType,
     loader_impl: OpaqueType,
 ) -> OpaqueType {
+    let types = unsafe { instance_types(loader_impl, instance) };
+
     assert_eq!(
         template.generics.len(),
         types.len(),
@@ -60,18 +64,16 @@ fn instantiate_template(
         .iter()
         .enumerate()
         .map(|(index, _)| {
-            let ty = unsafe { get_loader_type(loader_impl, &types[index]) };
-
             assert!(
-                !ty.is_null(),
+                !types[index].is_null(),
                 "failed to resolve metacall type {}",
-                types[index]
+                instance.args[index].rust_type
             );
 
             TemplateArgument {
                 name: names[index].as_ptr(),
                 kind: TEMPLATE_ARGUMENT_TYPE,
-                value: ty,
+                value: types[index],
             }
         })
         .collect::<Vec<_>>();
@@ -108,15 +110,14 @@ pub fn register(
     for func in state.functions.iter() {
         let function_registration = FunctionRegistration {
             ctx,
-            loader_impl,
             function_create: function_create(func, dynlink),
-            ret: func.ret.as_ref().map(|ret| ret.ty.to_string()),
+            ret: unsafe { resolve_return_type(loader_impl, func.ret.as_ref()) },
             input: func
                 .args
                 .iter()
                 .map(|param| FunctionInputSignature {
                     name: param.name.clone(),
-                    t: param.ty.to_string(),
+                    t: unsafe { resolve_type(loader_impl, param) },
                 })
                 .collect(),
             template: None,
@@ -126,12 +127,9 @@ pub fn register(
     }
 
     for template in state.templates.iter() {
-        let template_impl = Box::into_raw(Box::new(TemplateImpl::new(
-            template.clone(),
-            loader_impl,
-            dynlink,
-            state,
-        ))) as OpaqueType;
+        let template_impl = Box::into_raw(Box::new(unsafe {
+            TemplateImpl::new(template.clone(), loader_impl, dynlink, state)
+        })) as OpaqueType;
 
         let tpl = unsafe {
             create_template(
@@ -164,12 +162,24 @@ pub fn register(
 
         assert_eq!(result, 0, "Failed to register template {}", template.name);
 
-        for instantiation in state
+        // The index of the wrapper is the position of the instantiation in the list
+        for (index, instantiation) in state
             .instantiations
             .iter()
-            .filter(|instantiation| instantiation.template == template.name)
+            .enumerate()
+            .filter(|(_, instantiation)| instantiation.template == template.name)
         {
-            let instance = instantiate_template(template, &instantiation.types, tpl, loader_impl);
+            let instance = state
+                .instances
+                .get(&template.wrapper_name(index))
+                .unwrap_or_else(|| {
+                    panic!(
+                        "Instantiation of template {} with types {:?} not found",
+                        template.name, instantiation.types
+                    )
+                });
+
+            let instance = instantiate_template(template, instance, tpl, loader_impl);
 
             assert!(
                 !instance.is_null(),

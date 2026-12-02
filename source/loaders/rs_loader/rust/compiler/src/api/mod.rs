@@ -9,6 +9,7 @@ mod class;
 mod function;
 mod object;
 mod template;
+mod types;
 
 #[repr(C)]
 pub struct TemplateArgument {
@@ -26,7 +27,9 @@ pub use function::{
 
 pub use class::{class_rs_singleton, register_class, ClassCreate, ClassRegistration};
 
-pub use template::{register_template, template_rs_singleton, TemplateImpl};
+pub use template::{instance_types, register_template, template_rs_singleton, TemplateImpl};
+
+pub use types::{resolve_return_type, resolve_type};
 
 pub struct LoaderLifecycleState {
     pub execution_paths: Vec<PathBuf>,
@@ -61,6 +64,8 @@ extern "C" {
     ) -> OpaqueType;
 
     fn type_name(t: OpaqueType) -> *const c_char;
+
+    fn type_destroy(t: OpaqueType);
 
     fn function_create(
         name: *const c_char,
@@ -243,6 +248,8 @@ pub enum PrimitiveMetacallProtocolTypes {
     Object = 16,
 }
 
+/// Creates a type and stores it in the loader, it returns null on error
+///
 /// # Safety
 /// All pointer arguments must be valid for the duration of type registration.
 pub unsafe fn define_type(
@@ -251,15 +258,24 @@ pub unsafe fn define_type(
     type_id: PrimitiveMetacallProtocolTypes,
     type_impl: OpaqueType,
     singleton: OpaqueType,
-) {
+) -> OpaqueType {
     let name = CString::new(name).expect("Failed to convert type name to C string");
     let type_id = type_id as c_int;
 
     unsafe {
         let t = type_create(type_id, name.as_ptr(), type_impl, singleton);
 
-        loader_impl_type_define(loader_impl, type_name(t), t)
-    };
+        if t.is_null() {
+            return t;
+        }
+
+        if loader_impl_type_define(loader_impl, type_name(t), t) != 0 {
+            type_destroy(t);
+            return std::ptr::null_mut();
+        }
+
+        t
+    }
 }
 
 pub fn rs_loader_destroyed() -> bool {

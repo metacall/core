@@ -14,7 +14,6 @@ extern crate rustc_middle;
 extern crate rustc_session;
 extern crate rustc_span;
 
-use rustc_ast::{visit, Impl, Item, ItemKind, VariantData};
 use rustc_driver::diagnostics_registry;
 use rustc_driver::Compilation;
 use rustc_driver::DEFAULT_LOCALE_RESOURCES;
@@ -22,14 +21,15 @@ use rustc_errors::emitter::stderr_destination;
 use rustc_errors::translation::Translator;
 use rustc_errors::DiagCtxt;
 
-use rustc_hir::def_id::DefId;
+use rustc_hir::def::DefKind;
+use rustc_hir::def_id::{CrateNum, DefId, LOCAL_CRATE};
 use rustc_interface::create_and_enter_global_ctxt;
 use rustc_interface::interface;
 use rustc_interface::passes;
 use rustc_interface::Linker;
 use rustc_interface::{interface::Compiler, Config};
 use rustc_middle::ty::AssocKind;
-use rustc_middle::ty::TyCtxt;
+use rustc_middle::ty::{TyCtxt, TyKind};
 use rustc_session::config::OutFileName;
 use rustc_session::config::{self, CrateType, ExternEntry, ExternLocation, Externs, Input};
 use rustc_session::search_paths::PathKind;
@@ -48,7 +48,6 @@ use std::{
 use std::ffi::{CStr, CString};
 use std::os::raw::c_char;
 
-mod ast;
 pub mod file;
 pub mod memory;
 mod middle;
@@ -522,6 +521,8 @@ pub struct FunctionParameter {
     reference: Reference,
     ty: FunctionType,
     type_args: Vec<FunctionParameter>,
+    // Type in Rust syntax with the full path as printed by the compiler (i.e: std::vec::Vec<i32>)
+    rust_type: String,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -550,16 +551,10 @@ impl Function {
         function
     }
 
-    pub fn instantiate_name(&self, types: Vec<String>) -> String {
-        format!(
-            "{}_{}",
-            self.name,
-            types
-                .iter()
-                .map(|t| t.replace("::", "_"))
-                .collect::<Vec<_>>()
-                .join("_")
-        )
+    /// Name of the wrapper of an instantiation, it only identifies the instantiation inside the
+    /// crate where it is compiled, the instantiations are identified by the types of their arguments
+    pub fn wrapper_name(&self, index: usize) -> String {
+        format!("{}{}_{}", FUNCTION_WRAPPER_PREFIX, self.name, index)
     }
 }
 
@@ -573,7 +568,6 @@ pub struct Attribute {
 pub struct Class {
     name: String,
     constructor: Option<Function>,
-    destructor: Option<Function>, // TODO: Maybe we don't need destructor, just drop the variable (review)
     methods: Vec<Function>,
     static_methods: Vec<Function>,
     attributes: Vec<Attribute>,
@@ -588,6 +582,7 @@ pub struct CompilerState {
     templates: Vec<Function>,
     classes: Vec<Class>,
     instantiations: Vec<TemplateInstantiation>,
+    instances: Instances,
 }
 
 /// Loads the library of a compiled crate, as defined by its linkage
@@ -626,6 +621,22 @@ pub struct CompilerError {
     err: String,
 }
 
+/// Instantiation of a template (i.e: identity::<std::vec::Vec<i32>>) obtained from the compiler
+#[derive(Clone, Debug)]
+pub struct Instance {
+    // Signature with the generics substituted (i.e: fn(std::vec::Vec<i32>) -> std::vec::Vec<i32>)
+    pub signature: Function,
+    // Arguments of the template (i.e: std::vec::Vec<i32>)
+    pub args: Vec<FunctionParameter>,
+}
+
+/// Instantiations of the templates compiled in a crate, indexed by the name of their wrapper
+/// (i.e: rs_loader_impl_register_fn_identity_0)
+pub type Instances = HashMap<String, Instance>;
+
+/// Prefix of the wrappers of the functions and the instantiations of the templates
+const FUNCTION_WRAPPER_PREFIX: &str = "rs_loader_impl_register_fn_";
+
 /// Crate compiled by the loader which another crate links against (i.e: the script crate
 /// of a template, which the crates of its instantiations link against)
 #[derive(Clone, Debug)]
@@ -641,155 +652,18 @@ pub struct CompilerCallbacks {
     functions: Vec<Function>,
     templates: Vec<Function>,
     classes: Vec<Class>,
+    instances: Instances,
     dependency: Option<CrateDependency>,
 }
 
 impl CompilerCallbacks {
-    fn analyze_source(&mut self, krate: &rustc_ast::Crate) {
-        let mut item_visitor = ItemVisitor::new();
-        rustc_ast::visit::walk_crate(&mut item_visitor, krate);
-        // Implementations of types that have not been registered (private, unit or tuple
-        // structs, enums...) create a class without name, those are not classes
-        self.classes = item_visitor
-            .classes
-            .into_values()
-            .filter(|class| !class.name.is_empty())
-            .collect();
-
-        for function in item_visitor.functions {
-            self.functions.push(function);
-        }
-
-        for template in item_visitor.templates {
-            self.templates.push(template);
-        }
-    }
-
-    fn analyze_metadata<'tcx>(&mut self, tcx: TyCtxt<'tcx>) {
-        use rustc_hir::def::{DefKind, Res};
-        let mut class_map: HashMap<DefId, Class> = HashMap::new();
-
-        let crate_name = self
-            .source
-            .input_path
-            .file_stem()
-            .unwrap()
-            .to_str()
-            .unwrap()
-            .trim_start_matches("lib");
-
-        let metacall_crate = tcx
-            .crates(())
-            .iter()
-            .find(|&&krate| tcx.crate_name(krate).as_str() == crate_name);
-
-        let krate = match metacall_crate {
-            Some(k) => *k,
-            None => {
-                return;
-            }
-        };
-
-        for child in tcx.module_children(krate.as_def_id()) {
-            let def_id = match child.res {
-                Res::Def(_, def_id) => def_id,
-                _ => continue,
-            };
-
-            if def_id.krate != krate {
-                continue;
-            }
-            let ident = child.ident;
-            let res = child.res;
-
-            match res {
-                Res::Def(DefKind::Struct, def_id) => {
-                    let mut class = Class {
-                        name: ident.to_string(),
-                        ..Default::default()
-                    };
-
-                    let adt = tcx.adt_def(def_id);
-                    for field in adt.all_fields() {
-                        class.attributes.push(Attribute {
-                            name: field.ident(tcx).to_string(),
-                            ty: FunctionParameter {
-                                name: "".into(),
-                                mutability: Mutability::No,
-                                reference: Reference::No,
-                                ty: FunctionType::Complex,
-                                type_args: vec![],
-                            },
-                        });
-                    }
-
-                    for impl_def_id in tcx.inherent_impls(def_id) {
-                        if impl_def_id.krate != krate {
-                            continue;
-                        }
-                        for assoc in tcx.associated_items(impl_def_id).in_definition_order() {
-                            if assoc.def_id.krate != krate {
-                                continue;
-                            }
-                            if let AssocKind::Fn { .. } = assoc.kind {
-                                let fn_def_id = assoc.def_id;
-                                let fn_sig = tcx.fn_sig(fn_def_id).instantiate_identity();
-                                let names: Vec<rustc_span::Ident> = fn_sig
-                                    .skip_binder()
-                                    .inputs()
-                                    .iter()
-                                    .enumerate()
-                                    .map(|(i, _)| rustc_span::Ident::from_str(&format!("arg{}", i)))
-                                    .collect();
-
-                                let generics = tcx
-                                    .generics_of(fn_def_id)
-                                    .own_params
-                                    .iter()
-                                    .map(|param| param.name.to_string())
-                                    .collect::<Vec<String>>();
-
-                                let function = middle::handle_fn(
-                                    assoc.ident(tcx).to_string(),
-                                    &fn_sig,
-                                    &names,
-                                    generics,
-                                );
-
-                                // TODO: Generic methods are not supported yet
-                                if function.generics.is_empty() {
-                                    if function.name == "new" {
-                                        class.constructor = Some(function);
-                                    } else if function.has_self() {
-                                        class.methods.push(function);
-                                    } else {
-                                        class.static_methods.push(function);
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    class_map.insert(def_id, class);
-                }
-
-                Res::Def(DefKind::Fn, def_id) => {
-                    let fn_sig = tcx.fn_sig(def_id).instantiate_identity();
-                    let names: Vec<rustc_span::Ident> = fn_sig
-                        .skip_binder()
-                        .inputs()
-                        .iter()
-                        .enumerate()
-                        .map(|(i, _)| rustc_span::Ident::from_str(&format!("arg{}", i)))
-                        .collect();
-
-                    let generics = tcx
-                        .generics_of(def_id)
-                        .own_params
-                        .iter()
-                        .map(|param| param.name.to_string())
-                        .collect::<Vec<String>>();
-                    let function = middle::handle_fn(ident.to_string(), &fn_sig, &names, generics);
+    /// Functions, templates and classes of a crate obtained from the type checked crate, the
+    /// crate is the local one for scripts (file and memory) and the dependency for packages
+    fn analyze_crate(&mut self, tcx: TyCtxt<'_>, krate: CrateNum) {
+        for def_id in root_items(tcx, krate) {
+            match tcx.def_kind(def_id) {
+                DefKind::Fn => {
+                    let function = middle::handle_fn(tcx, def_id);
 
                     if function.generics.is_empty() {
                         self.functions.push(function);
@@ -797,13 +671,127 @@ impl CompilerCallbacks {
                         self.templates.push(function);
                     }
                 }
-
+                DefKind::Struct => {
+                    // TODO: Generic structs (class templates) are not supported yet
+                    if tcx.visibility(def_id).is_public()
+                        && tcx.generics_of(def_id).own_params.is_empty()
+                    {
+                        self.classes.push(handle_class(tcx, def_id, krate));
+                    }
+                }
                 _ => {}
             }
         }
-
-        self.classes = class_map.into_values().collect();
     }
+}
+
+impl CompilerCallbacks {
+    /// Signatures of the instantiations of the templates compiled in the crate, the wrapper of an
+    /// instantiation (i.e: Function::new(identity::<i32>)) contains the function item of the
+    /// instantiation, its type has the arguments of the template, so the compiler substitutes
+    /// the generics of the signature (i.e: Vec<T> becomes std::vec::Vec<i32>)
+    fn analyze_instances(&mut self, tcx: TyCtxt<'_>) {
+        for def_id in root_items(tcx, LOCAL_CRATE) {
+            // The name is checked after the kind, some items have no name (i.e: use)
+            if tcx.def_kind(def_id) != DefKind::Fn {
+                continue;
+            }
+
+            let wrapper = tcx.item_name(def_id).to_string();
+
+            if !wrapper.starts_with(FUNCTION_WRAPPER_PREFIX) {
+                continue;
+            }
+
+            let typeck = tcx.typeck(def_id.expect_local());
+
+            for (_, ty) in typeck.node_types().items_in_stable_order() {
+                // The templates are free functions with generics, Function::new is an associated function
+                if let TyKind::FnDef(instance, args) = ty.kind() {
+                    if tcx.def_kind(*instance) == DefKind::Fn
+                        && !tcx.generics_of(*instance).own_params.is_empty()
+                    {
+                        let sig = tcx.fn_sig(*instance).instantiate(tcx, args);
+
+                        self.instances.insert(
+                            wrapper.clone(),
+                            Instance {
+                                signature: middle::handle_signature(tcx, *instance, sig),
+                                args: args.types().map(|ty| middle::handle_ty(&ty)).collect(),
+                            },
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Items of the root module of a crate, the scripts (local crate) register their private items
+/// too because their wrappers are generated in the same crate, the packages (external crate)
+/// only the public ones because their wrappers are generated in another crate
+fn root_items(tcx: TyCtxt<'_>, krate: CrateNum) -> Vec<DefId> {
+    let root = krate.as_def_id();
+
+    if krate == LOCAL_CRATE {
+        tcx.hir_crate_items(())
+            .free_items()
+            .map(|item| item.owner_id.to_def_id())
+            .filter(|def_id| tcx.opt_parent(*def_id) == Some(root))
+            .collect()
+    } else {
+        tcx.module_children(root)
+            .iter()
+            .filter(|child| child.vis.is_public())
+            .filter_map(|child| child.res.opt_def_id())
+            .filter(|def_id| def_id.krate == krate)
+            .collect()
+    }
+}
+
+/// Class from a struct, with its fields and the functions of its inherent implementations
+fn handle_class(tcx: TyCtxt<'_>, def_id: DefId, krate: CrateNum) -> Class {
+    let mut class = Class {
+        name: tcx.item_name(def_id).to_string(),
+        ..Default::default()
+    };
+
+    for field in tcx.adt_def(def_id).all_fields() {
+        class.attributes.push(Attribute {
+            name: field.name.to_string(),
+            ty: middle::handle_ty(&tcx.type_of(field.did).instantiate_identity()),
+        });
+    }
+
+    for impl_def_id in tcx.inherent_impls(def_id) {
+        if impl_def_id.krate != krate {
+            continue;
+        }
+
+        for assoc in tcx.associated_items(impl_def_id).in_definition_order() {
+            if !matches!(assoc.kind, AssocKind::Fn { .. }) {
+                continue;
+            }
+
+            let function = middle::handle_fn(tcx, assoc.def_id);
+
+            // TODO: Generic methods are not supported yet
+            if !function.generics.is_empty() {
+                continue;
+            }
+
+            // The wrapper registers the constructor as {class}::new
+            if function.name == "new" && !function.has_self() {
+                class.constructor = Some(function);
+            } else if function.has_self() {
+                class.methods.push(function);
+            } else {
+                class.static_methods.push(function);
+            }
+        }
+    }
+
+    class
 }
 
 static CHARSET_STR: &str = "abcdefghijklmnopqrstuvwxyz";
@@ -947,183 +935,39 @@ impl rustc_driver::Callbacks for CompilerCallbacks {
         }
     }
 
-    fn after_expansion<'tcx>(
-        &mut self,
-        _compiler: &Compiler,
-        _tcx: TyCtxt<'tcx>,
-    ) -> rustc_driver::Compilation {
-        if self.is_parsing {
-            match self.source.source {
-                Source::File { .. } | Source::Memory { .. } => rustc_driver::Compilation::Stop,
-                Source::Package { .. } => rustc_driver::Compilation::Continue,
-            }
-        } else {
-            rustc_driver::Compilation::Continue
-        }
-    }
-
     fn after_analysis<'tcx>(
         &mut self,
         _compiler: &Compiler,
         tcx: TyCtxt<'tcx>,
     ) -> rustc_driver::Compilation {
-        if self.is_parsing {
-            if let Source::Package { .. } = self.source.source {
-                self.analyze_metadata(tcx);
-                return rustc_driver::Compilation::Stop;
-            }
+        if !self.is_parsing {
+            self.analyze_instances(tcx);
+            return rustc_driver::Compilation::Continue;
         }
-        rustc_driver::Compilation::Continue
-    }
 
-    fn after_crate_root_parsing(
-        &mut self,
-        _compiler: &Compiler,
-        krate: &mut rustc_ast::Crate,
-    ) -> rustc_driver::Compilation {
-        if self.is_parsing {
-            match self.source.source {
-                Source::File { .. } | Source::Memory { .. } => {
-                    self.analyze_source(krate);
-                }
-                _ => {}
-            }
-        }
-        rustc_driver::Compilation::Continue
-    }
-}
+        match self.source.source {
+            Source::File { .. } | Source::Memory { .. } => self.analyze_crate(tcx, LOCAL_CRATE),
+            Source::Package { .. } => {
+                let crate_name = self
+                    .source
+                    .input_path
+                    .file_stem()
+                    .unwrap()
+                    .to_str()
+                    .unwrap()
+                    .trim_start_matches("lib");
 
-enum ImplKind {
-    Drop,
-    None,
-    Other,
-}
-
-struct ItemVisitor {
-    functions: Vec<Function>,
-    classes: HashMap<String, Class>,
-    templates: Vec<Function>,
-}
-
-impl ItemVisitor {
-    fn new() -> Self {
-        Self {
-            functions: vec![],
-            classes: HashMap::new(),
-            templates: vec![],
-        }
-    }
-}
-
-// visit::Visitor is the generic trait for walking an AST
-impl<'a> visit::Visitor<'a> for ItemVisitor {
-    fn visit_item(&mut self, i: &Item) {
-        match &i.kind {
-            ItemKind::Struct(ident, _, VariantData::Struct { fields, .. })
-                if matches!(i.vis.kind, rustc_ast::VisibilityKind::Public) =>
-            {
-                let name = ident.to_string();
-                // let def_id = i.
-                let class = self.classes.entry(name.clone()).or_default();
-                class.name = name.clone();
-                for field in fields {
-                    if let Some(ident) = field.ident {
-                        let attr = Attribute {
-                            name: ident.to_string(),
-                            ty: ast::handle_ty(&field.ty, &vec![]),
-                        };
-                        class.attributes.push(attr);
-                    }
+                if let Some(krate) = tcx
+                    .crates(())
+                    .iter()
+                    .find(|&&krate| tcx.crate_name(krate).as_str() == crate_name)
+                {
+                    self.analyze_crate(tcx, *krate);
                 }
             }
-            ItemKind::Impl(impl_kind) => {
-                let Impl {
-                    items,
-                    self_ty,
-                    of_trait,
-                    generics,
-                    ..
-                } = impl_kind;
-                let impl_kind = match of_trait {
-                    None => ImplKind::None,
-                    Some(of_trait) => {
-                        let of_trait_name = of_trait.trait_ref.path.segments[0].ident.to_string();
-                        if of_trait_name == "Drop" {
-                            ImplKind::Drop
-                        } else {
-                            ImplKind::Other
-                        }
-                    }
-                };
-                let class_name = match &self_ty.kind {
-                    rustc_ast::TyKind::Path(_, path) => path.segments[0].ident.to_string(),
-                    _ => unreachable!(),
-                };
-                let class = self.classes.entry(class_name.clone()).or_default();
-                let class_name_str = class_name.as_str();
-
-                for item in items {
-                    if let rustc_ast::AssocItemKind::Fn(fn_item) = &item.kind {
-                        let name = fn_item.ident.to_string();
-                        let sig = &fn_item.sig;
-                        // Function has self in parameters
-                        if sig.decl.has_self() {
-                            match impl_kind {
-                                ImplKind::Drop => {
-                                    class.destructor = Some(ast::handle_fn(name, sig, generics));
-                                }
-                                _ => {
-                                    class.methods.push(ast::handle_fn(name, sig, generics));
-                                }
-                            }
-                        } else {
-                            match &sig.decl.output {
-                                rustc_ast::FnRetTy::Ty(p) => {
-                                    let rustc_ast::Ty { kind, .. } = &**p;
-
-                                    match kind {
-                                        rustc_ast::TyKind::Path(_, p) => {
-                                            let ret_name = p.segments[0].ident.to_string();
-                                            if ret_name == "Self" || ret_name == class_name_str {
-                                                class.constructor =
-                                                    Some(ast::handle_fn(name, sig, generics));
-                                            } else {
-                                                class
-                                                    .static_methods
-                                                    .push(ast::handle_fn(name, sig, generics));
-                                            }
-                                        }
-                                        _ => {
-                                            class
-                                                .static_methods
-                                                .push(ast::handle_fn(name, sig, generics));
-                                        }
-                                    }
-                                }
-                                rustc_ast::FnRetTy::Default(_) => {
-                                    class
-                                        .static_methods
-                                        .push(ast::handle_fn(name, sig, generics));
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            ItemKind::Fn(box fn_item) => {
-                let item = fn_item.ident.to_string();
-
-                let function = ast::handle_fn(item, &fn_item.sig, &fn_item.generics);
-
-                if function.generics.is_empty() {
-                    self.functions.push(function);
-                } else {
-                    self.templates.push(function);
-                }
-            }
-            _ => {}
         }
+
+        rustc_driver::Compilation::Stop
     }
 }
 
@@ -1311,6 +1155,7 @@ pub fn compile(
         functions: Default::default(),
         templates: Default::default(),
         classes: Default::default(),
+        instances: Default::default(),
         dependency: None,
     };
 
@@ -1399,6 +1244,7 @@ pub fn compile(
             templates: patched_callback.templates,
             classes: patched_callback.classes,
             instantiations: found,
+            instances: patched_callback.instances,
         }),
         Err(err) => {
             // Read buffered diagnostics
@@ -1439,7 +1285,7 @@ pub fn compile_instance(
     library: &Path,
     template: &Function,
     types: &[String],
-) -> Result<DynlinkLibrary, CompilerError> {
+) -> Result<(DynlinkLibrary, Instances), CompilerError> {
     let error = |err: String| CompilerError {
         diagnostics: String::new(),
         errors: String::new(),
@@ -1482,6 +1328,7 @@ pub fn compile_instance(
         functions: Default::default(),
         templates: Default::default(),
         classes: Default::default(),
+        instances: Default::default(),
         dependency: Some(CrateDependency {
             crate_name: crate_name.to_owned(),
             library: library.to_path_buf(),
@@ -1502,7 +1349,9 @@ pub fn compile_instance(
         )));
     }
 
-    load_library(&callbacks.source.output, callbacks.linkage()).map_err(error)
+    load_library(&callbacks.source.output, callbacks.linkage())
+        .map(|library| (library, callbacks.instances))
+        .map_err(error)
 }
 
 #[cfg(test)]

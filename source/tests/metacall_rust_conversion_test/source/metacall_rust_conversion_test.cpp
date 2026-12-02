@@ -37,9 +37,7 @@ public:
 static bool is_synthetic_rust_type(const char *name)
 {
 	/* TODO: We must improve this with correct types once class templates are supported */
-	return std::strcmp(name, "Array") == 0 ||
-		   std::strcmp(name, "Map") == 0 ||
-		   std::strcmp(name, "Ptr") == 0 ||
+	return std::strcmp(name, "Ptr") == 0 ||
 		   std::strcmp(name, "Null") == 0;
 }
 

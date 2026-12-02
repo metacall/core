@@ -243,14 +243,12 @@ TEST_F(metacall_rust_template_test, DefaultConstructor)
 	/* The failed instantiation is not cached, the valid ones still work */
 	EXPECT_EQ(add_i32, metacall_rust_template_function(metacall_template_instantiate(add_tpl, add_i32_args, sizeof(add_i32_args) / sizeof(add_i32_args[0]))));
 
-	/* TODO: The Rust Loader registers type names that are not Rust types (Array, Map, Ptr and Null),
-	* so an instantiation like identity::<Array> cannot be compiled and it fails (returns NULL),
-	* they should be mapped to real Rust types (i.e: Array to Vec<...>), review it later
+	/* TODO: The Rust Loader registers type names that are not Rust types (Ptr and Null),
+	* so an instantiation like identity::<Ptr> cannot be compiled and it fails (returns NULL),
+	* they should be mapped to real Rust types, review it later
 	*/
 	{
 		static const char *non_rust_types[] = {
-			"Array",
-			"Map",
 			"Ptr",
 			"Null"
 		};
@@ -466,6 +464,215 @@ TEST_F(metacall_rust_template_test, FileWithoutLoadData)
 		EXPECT_EQ(20, quadruple(5).to_value());
 		EXPECT_EQ(42, twice(21).to_value());
 	}
+
+	EXPECT_EQ(0, metacall_clear(handle));
+}
+
+/* Containers (Vec and HashMap) are types created from the signatures, the loader only stores
+ * the instances (i.e: std::vec::Vec<i32>) by the name printed by the compiler (full path) */
+TEST_F(metacall_rust_template_test, ContainerSignatures)
+{
+	const char script[] =
+		"use std::collections::HashMap;\n"
+		"pub fn sum(v: Vec<i32>) -> i32 { v.iter().sum() }\n"
+		"pub fn nested(v: Vec<Vec<f64>>) -> Vec<Vec<f64>> { v }\n"
+		"pub fn count(m: HashMap<String, i32>) -> i64 { m.len() as i64 }\n";
+
+	void *handle = NULL;
+
+	ASSERT_EQ(0, metacall_load_from_memory_ex("rs", script, sizeof(script) - 1, &handle, NULL));
+
+	enum metacall_value_id id;
+
+	ASSERT_EQ(0, metacall_function_parameter_type(metacall_handle_function(handle, "sum"), 0, &id));
+	EXPECT_EQ(METACALL_ARRAY, id);
+
+	ASSERT_EQ(0, metacall_function_parameter_type(metacall_handle_function(handle, "nested"), 0, &id));
+	EXPECT_EQ(METACALL_ARRAY, id);
+
+	ASSERT_EQ(0, metacall_function_return_type(metacall_handle_function(handle, "nested"), &id));
+	EXPECT_EQ(METACALL_ARRAY, id);
+
+	ASSERT_EQ(0, metacall_function_parameter_type(metacall_handle_function(handle, "count"), 0, &id));
+	EXPECT_EQ(METACALL_MAP, id);
+
+	struct metacall_loader_type container_type;
+
+	ASSERT_EQ(0, metacall_loader_type("rs", "std::vec::Vec<i32>", &container_type));
+	EXPECT_EQ(METACALL_ARRAY, container_type.id);
+
+	ASSERT_EQ(0, metacall_loader_type("rs", "std::vec::Vec<std::vec::Vec<f64>>", &container_type));
+	EXPECT_EQ(METACALL_ARRAY, container_type.id);
+
+	ASSERT_EQ(0, metacall_loader_type("rs", "std::collections::HashMap<std::string::String, i32>", &container_type));
+	EXPECT_EQ(METACALL_MAP, container_type.id);
+
+	/* The containers are not registered without their arguments, neither by their short name */
+	EXPECT_NE(0, metacall_loader_type("rs", "Array", &container_type));
+	EXPECT_NE(0, metacall_loader_type("rs", "Map", &container_type));
+	EXPECT_NE(0, metacall_loader_type("rs", "Vec<i32>", &container_type));
+
+	/* The values are converted as before */
+	{
+		void *values[] = {
+			metacall_value_create_int(1),
+			metacall_value_create_int(2),
+			metacall_value_create_int(3)
+		};
+
+		void *args[] = {
+			metacall_value_create_array((const void **)values, sizeof(values) / sizeof(values[0]))
+		};
+
+		void *ret = metacallhv_s(handle, "sum", args, sizeof(args) / sizeof(args[0]));
+
+		ASSERT_NE(ret, nullptr);
+		EXPECT_EQ(6, metacall_value_to_int(ret));
+
+		metacall_value_destroy(ret);
+		metacall_value_destroy(args[0]);
+	}
+
+	EXPECT_EQ(0, metacall_clear(handle));
+}
+
+/* The signature of an instantiation is obtained from the compiler, so the containers of generics
+ * are substituted (i.e: Vec<T> becomes std::vec::Vec<i32>), and a container can be an argument */
+TEST_F(metacall_rust_template_test, ContainerInstantiation)
+{
+	const char script[] =
+		"pub fn identity<T>(x: T) -> T { x }\n"
+		"pub fn first<T: Clone>(v: Vec<T>) -> T { v[0].clone() }\n"
+		"pub fn wrap<T>(x: T) -> Vec<T> { vec![x] }\n";
+
+	void *handle = NULL;
+
+	ASSERT_EQ(0, metacall_load_from_memory_ex("rs", script, sizeof(script) - 1, &handle, NULL));
+
+	struct metacall_loader_type i32_type;
+
+	ASSERT_EQ(0, metacall_loader_type("rs", "i32", &i32_type));
+
+	struct metacall_template_argument i32_args[] = {
+		{ METACALL_TEMPLATE_ARGUMENT_TYPE, i32_type.t }
+	};
+
+	enum metacall_value_id id;
+
+	void *first = metacall_rust_template_function(metacall_template_instantiate(metacall_handle_template(handle, "first"), i32_args, sizeof(i32_args) / sizeof(i32_args[0])));
+
+	ASSERT_NE(first, nullptr);
+
+	ASSERT_EQ(0, metacall_function_parameter_type(first, 0, &id));
+	EXPECT_EQ(METACALL_ARRAY, id);
+
+	ASSERT_EQ(0, metacall_function_return_type(first, &id));
+	EXPECT_EQ(METACALL_INT, id);
+
+	void *wrap = metacall_rust_template_function(metacall_template_instantiate(metacall_handle_template(handle, "wrap"), i32_args, sizeof(i32_args) / sizeof(i32_args[0])));
+
+	ASSERT_NE(wrap, nullptr);
+
+	ASSERT_EQ(0, metacall_function_parameter_type(wrap, 0, &id));
+	EXPECT_EQ(METACALL_INT, id);
+
+	ASSERT_EQ(0, metacall_function_return_type(wrap, &id));
+	EXPECT_EQ(METACALL_ARRAY, id);
+
+	{
+		void *values[] = {
+			metacall_value_create_int(7),
+			metacall_value_create_int(8),
+			metacall_value_create_int(9)
+		};
+
+		void *args[] = {
+			metacall_value_create_array((const void **)values, sizeof(values) / sizeof(values[0]))
+		};
+
+		void *ret = metacallfv_s(first, args, sizeof(args) / sizeof(args[0]));
+
+		ASSERT_NE(ret, nullptr);
+		EXPECT_EQ(7, metacall_value_to_int(ret));
+
+		metacall_value_destroy(ret);
+		metacall_value_destroy(args[0]);
+	}
+
+	/* The container type created by the signature of first::<i32> is the argument of identity */
+	struct metacall_loader_type vec_type;
+
+	ASSERT_EQ(0, metacall_loader_type("rs", "std::vec::Vec<i32>", &vec_type));
+
+	struct metacall_template_argument vec_args[] = {
+		{ METACALL_TEMPLATE_ARGUMENT_TYPE, vec_type.t }
+	};
+
+	void *identity = metacall_rust_template_function(metacall_template_instantiate(metacall_handle_template(handle, "identity"), vec_args, sizeof(vec_args) / sizeof(vec_args[0])));
+
+	ASSERT_NE(identity, nullptr);
+
+	ASSERT_EQ(0, metacall_function_parameter_type(identity, 0, &id));
+	EXPECT_EQ(METACALL_ARRAY, id);
+
+	{
+		void *values[] = {
+			metacall_value_create_int(4),
+			metacall_value_create_int(5)
+		};
+
+		void *args[] = {
+			metacall_value_create_array((const void **)values, sizeof(values) / sizeof(values[0]))
+		};
+
+		void *ret = metacallfv_s(identity, args, sizeof(args) / sizeof(args[0]));
+
+		ASSERT_NE(ret, nullptr);
+		ASSERT_EQ(METACALL_ARRAY, metacall_value_id(ret));
+		ASSERT_EQ((size_t)2, metacall_value_count(ret));
+
+		void **array = metacall_value_to_array(ret);
+
+		EXPECT_EQ(4, metacall_value_to_int(array[0]));
+		EXPECT_EQ(5, metacall_value_to_int(array[1]));
+
+		metacall_value_destroy(ret);
+		metacall_value_destroy(args[0]);
+	}
+
+	EXPECT_EQ(0, metacall_clear(handle));
+}
+
+/* A container in the load data, the type of the argument is obtained from the compiler, so the
+ * instantiation at run time with the same type returns the one compiled at load time */
+TEST_F(metacall_rust_template_test, ContainerLoadData)
+{
+	const char script[] = "pub fn identity<T>(x: T) -> T { x }\n";
+
+	template_map data{ { "templates", metacall::array(template_map{ { "identity", metacall::array("std::vec::Vec<i32>") } }) } };
+
+	void *handle = NULL;
+
+	ASSERT_EQ(0, metacall_load_from_memory_ex("rs", script, sizeof(script) - 1, &handle, data.to_raw()));
+
+	void *loaded = metacall_handle_function(handle, "identity::<std::vec::Vec<i32>>");
+
+	ASSERT_NE(loaded, nullptr);
+
+	enum metacall_value_id id;
+
+	ASSERT_EQ(0, metacall_function_parameter_type(loaded, 0, &id));
+	EXPECT_EQ(METACALL_ARRAY, id);
+
+	struct metacall_loader_type vec_type;
+
+	ASSERT_EQ(0, metacall_loader_type("rs", "std::vec::Vec<i32>", &vec_type));
+
+	struct metacall_template_argument vec_args[] = {
+		{ METACALL_TEMPLATE_ARGUMENT_TYPE, vec_type.t }
+	};
+
+	EXPECT_EQ(loaded, metacall_rust_template_function(metacall_template_instantiate(metacall_handle_template(handle, "identity"), vec_args, sizeof(vec_args) / sizeof(vec_args[0]))));
 
 	EXPECT_EQ(0, metacall_clear(handle));
 }
