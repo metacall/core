@@ -25,7 +25,7 @@ unsafe extern "C" {
     fn metacall_value_to_double(v: *mut c_void) -> c_double;
     fn metacall_value_to_array(v: *mut c_void) -> *mut *mut c_void;
     fn metacall_value_to_map(v: *mut c_void) -> *mut *mut c_void;
-    // fn metacall_value_to_ptr(v: *mut c_void) -> *mut c_void;
+    fn metacall_value_to_ptr(v: *mut c_void) -> *mut c_void;
     fn metacall_value_to_string(v: *mut c_void) -> *mut c_char;
     // fn metacall_function(cfn: *const c_char) -> *mut c_void;
     fn metacall_value_create_int(i: c_int) -> *mut c_void;
@@ -39,6 +39,7 @@ unsafe extern "C" {
     fn metacall_value_create_array(values: *const *mut c_void, size: usize) -> *mut c_void;
     fn metacall_value_create_map(tuples: *const *mut c_void, size: usize) -> *mut c_void;
     fn metacall_value_create_null() -> *mut c_void;
+    fn metacall_value_create_ptr(ptr: *const c_void) -> *mut c_void;
 }
 
 type Attributes = HashMap<&'static str, AttributeGetter>;
@@ -508,6 +509,18 @@ where
     }
 }
 
+impl<T> ToMetaResult for *const T {
+    fn to_meta_result(self) -> Result<MetacallValue> {
+        Ok(unsafe { metacall_value_create_ptr(self as *const c_void) })
+    }
+}
+
+impl<T> ToMetaResult for *mut T {
+    fn to_meta_result(self) -> Result<MetacallValue> {
+        Ok(unsafe { metacall_value_create_ptr(self as *const c_void) })
+    }
+}
+
 impl ToMetaResult for bool {
     fn to_meta_result(self) -> Result<MetacallValue> {
         Ok(unsafe { metacall_value_create_bool(self as i32) })
@@ -668,11 +681,6 @@ pub trait FromMeta: Clone {
     unsafe fn from_meta(val: MetacallValue) -> Result<Self>;
 }
 
-impl FromMeta for MetacallValue {
-    unsafe fn from_meta(val: MetacallValue) -> Result<Self> {
-        Ok(val)
-    }
-}
 /// The null value is None, any other value is the value of Some
 impl<T> FromMeta for Option<T>
 where
@@ -685,6 +693,16 @@ where
         } else {
             unsafe { T::from_meta(val) }.map(Some)
         }
+    }
+}
+impl<T> FromMeta for *const T {
+    unsafe fn from_meta(val: MetacallValue) -> Result<Self> {
+        Ok(unsafe { metacall_value_to_ptr(val) } as *const T)
+    }
+}
+impl<T> FromMeta for *mut T {
+    unsafe fn from_meta(val: MetacallValue) -> Result<Self> {
+        Ok(unsafe { metacall_value_to_ptr(val) } as *mut T)
     }
 }
 impl FromMeta for () {

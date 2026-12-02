@@ -243,29 +243,6 @@ TEST_F(metacall_rust_template_test, DefaultConstructor)
 	/* The failed instantiation is not cached, the valid ones still work */
 	EXPECT_EQ(add_i32, metacall_rust_template_function(metacall_template_instantiate(add_tpl, add_i32_args, sizeof(add_i32_args) / sizeof(add_i32_args[0]))));
 
-	/* TODO: The Rust Loader registers type names that are not Rust types (Ptr),
-	* so an instantiation like identity::<Ptr> cannot be compiled and it fails (returns NULL),
-	* they should be mapped to real Rust types, review it later
-	*/
-	{
-		static const char *non_rust_types[] = {
-			"Ptr"
-		};
-
-		for (const char *name : non_rust_types)
-		{
-			struct metacall_loader_type non_rust_type;
-
-			ASSERT_EQ(0, metacall_loader_type("rs", name, &non_rust_type));
-
-			struct metacall_template_argument non_rust_args[] = {
-				{ METACALL_TEMPLATE_ARGUMENT_TYPE, non_rust_type.t }
-			};
-
-			EXPECT_EQ(nullptr, metacall_template_instantiate(identity_tpl, non_rust_args, sizeof(non_rust_args) / sizeof(non_rust_args[0])));
-		}
-	}
-
 	/* Invalid instantiations */
 	EXPECT_EQ(nullptr, metacall_template_instantiate(identity_tpl, pair_args, sizeof(pair_args) / sizeof(pair_args[0])));
 	EXPECT_EQ(nullptr, metacall_template_instantiate(identity_tpl, NULL, 0));
@@ -776,6 +753,93 @@ TEST_F(metacall_rust_template_test, OptionType)
 
 		ASSERT_NE(ret, nullptr);
 		EXPECT_EQ(3, metacall_value_to_int(ret));
+
+		metacall_value_destroy(ret);
+		metacall_value_destroy(args[0]);
+	}
+
+	EXPECT_EQ(0, metacall_clear(handle));
+}
+
+/* Pointers have the type of their pointee (i.e: *mut i32), they are created like the containers */
+TEST_F(metacall_rust_template_test, PointerType)
+{
+	const char script[] =
+		"pub fn address(x: *mut i32) -> *mut i32 { x }\n"
+		"pub fn read(x: *const i32) -> i32 { unsafe { *x } }\n"
+		"pub fn opaque(x: *mut std::ffi::c_void) -> *mut std::ffi::c_void { x }\n"
+		"pub fn identity<T>(x: T) -> T { x }\n";
+
+	void *handle = NULL;
+
+	ASSERT_EQ(0, metacall_load_from_memory_ex("rs", script, sizeof(script) - 1, &handle, NULL));
+
+	enum metacall_value_id id;
+
+	ASSERT_EQ(0, metacall_function_parameter_type(metacall_handle_function(handle, "address"), 0, &id));
+	EXPECT_EQ(METACALL_PTR, id);
+
+	ASSERT_EQ(0, metacall_function_return_type(metacall_handle_function(handle, "address"), &id));
+	EXPECT_EQ(METACALL_PTR, id);
+
+	ASSERT_EQ(0, metacall_function_parameter_type(metacall_handle_function(handle, "read"), 0, &id));
+	EXPECT_EQ(METACALL_PTR, id);
+
+	struct metacall_loader_type pointer_type;
+
+	ASSERT_EQ(0, metacall_loader_type("rs", "*const i32", &pointer_type));
+	EXPECT_EQ(METACALL_PTR, pointer_type.id);
+
+	ASSERT_EQ(0, metacall_loader_type("rs", "*mut std::ffi::c_void", &pointer_type));
+	EXPECT_EQ(METACALL_PTR, pointer_type.id);
+
+	ASSERT_EQ(0, metacall_loader_type("rs", "*mut i32", &pointer_type));
+	EXPECT_EQ(METACALL_PTR, pointer_type.id);
+
+	/* The pointer is passed and returned as it is */
+	int value = 42;
+
+	{
+		void *args[] = { metacall_value_create_ptr(&value) };
+		void *ret = metacallhv_s(handle, "read", args, sizeof(args) / sizeof(args[0]));
+
+		ASSERT_NE(ret, nullptr);
+		EXPECT_EQ(42, metacall_value_to_int(ret));
+
+		metacall_value_destroy(ret);
+		metacall_value_destroy(args[0]);
+	}
+
+	{
+		void *args[] = { metacall_value_create_ptr(&value) };
+		void *ret = metacallhv_s(handle, "address", args, sizeof(args) / sizeof(args[0]));
+
+		ASSERT_NE(ret, nullptr);
+		ASSERT_EQ(METACALL_PTR, metacall_value_id(ret));
+		EXPECT_EQ((void *)&value, metacall_value_to_ptr(ret));
+
+		metacall_value_destroy(ret);
+		metacall_value_destroy(args[0]);
+	}
+
+	/* A pointer can be the argument of a template */
+	struct metacall_template_argument pointer_args[] = {
+		{ METACALL_TEMPLATE_ARGUMENT_TYPE, pointer_type.t }
+	};
+
+	void *identity = metacall_rust_template_function(metacall_template_instantiate(metacall_handle_template(handle, "identity"), pointer_args, sizeof(pointer_args) / sizeof(pointer_args[0])));
+
+	ASSERT_NE(identity, nullptr);
+
+	ASSERT_EQ(0, metacall_function_parameter_type(identity, 0, &id));
+	EXPECT_EQ(METACALL_PTR, id);
+
+	{
+		void *args[] = { metacall_value_create_ptr(&value) };
+		void *ret = metacallfv_s(identity, args, sizeof(args) / sizeof(args[0]));
+
+		ASSERT_NE(ret, nullptr);
+		EXPECT_EQ((void *)&value, metacall_value_to_ptr(ret));
 
 		metacall_value_destroy(ret);
 		metacall_value_destroy(args[0]);

@@ -51,8 +51,9 @@ pub fn handle_ty(ty: &Ty) -> FunctionParameter {
             };
             result = inner;
         }
-        TyKind::RawPtr(_inner_ty, _) => {
+        TyKind::RawPtr(inner_ty, _) => {
             result.ty = FunctionType::Ptr;
+            result.type_args.push(handle_ty(inner_ty));
         }
         TyKind::Param(param) => {
             result.ty = FunctionType::Generic(param.name.to_string());

@@ -34,12 +34,6 @@ class metacall_rust_conversion_test : public testing::Test
 public:
 };
 
-static bool is_synthetic_rust_type(const char *name)
-{
-	/* TODO: We must improve this with correct types once class templates are supported */
-	return std::strcmp(name, "Ptr") == 0;
-}
-
 TEST_F(metacall_rust_conversion_test, DefaultConstructor)
 {
 	metacall_print_info();
@@ -76,15 +70,6 @@ TEST_F(metacall_rust_conversion_test, DefaultConstructor)
 		};
 
 		void *fn_val = metacall_template_instantiate(identity_tpl, args, sizeof(args) / sizeof(args[0]));
-
-		/* Non-Rust synthetic type names registered in initialize.rs (Array, Map, Ptr, Null)
-		 * fail rustc compilation because they are not valid Rust types */
-		if (is_synthetic_rust_type(types[i].name))
-		{
-			EXPECT_EQ(fn_val, nullptr);
-			std::cout << types[i].name << " (" << metacall_value_id_name(types[i].id) << ") => NULL (instantiation failed as expected)" << std::endl;
-			continue;
-		}
 
 		if (fn_val == nullptr || metacall_value_id(fn_val) != METACALL_FUNCTION)
 		{

@@ -26,6 +26,15 @@ pub unsafe fn resolve_type(loader_impl: OpaqueType, param: &FunctionParameter) -
                 PrimitiveMetacallProtocolTypes::Map.into(),
             )
         },
+        // Pointers (i.e: *mut i32) are created the first time they are needed like the containers,
+        // so the type of the pointee is kept
+        FunctionType::Ptr => unsafe {
+            get_or_define_type(
+                loader_impl,
+                &param.rust_type,
+                PrimitiveMetacallProtocolTypes::Pointer.into(),
+            )
+        },
         // Optional values (i.e: std::option::Option<i32>) have the type of their value, the null
         // value is None, they are created the first time they are needed like the containers
         FunctionType::Option => {
