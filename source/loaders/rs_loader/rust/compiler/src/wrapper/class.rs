@@ -495,6 +495,19 @@ impl ToMetaResult for () {
     }
 }
 
+/// None is the null value, the value of Some is converted as its type
+impl<T> ToMetaResult for Option<T>
+where
+    T: ToMetaResult,
+{
+    fn to_meta_result(self) -> Result<MetacallValue> {
+        match self {
+            Some(value) => value.to_meta_result(),
+            None => Ok(unsafe { metacall_value_create_null() }),
+        }
+    }
+}
+
 impl ToMetaResult for bool {
     fn to_meta_result(self) -> Result<MetacallValue> {
         Ok(unsafe { metacall_value_create_bool(self as i32) })
@@ -658,6 +671,20 @@ pub trait FromMeta: Clone {
 impl FromMeta for MetacallValue {
     unsafe fn from_meta(val: MetacallValue) -> Result<Self> {
         Ok(val)
+    }
+}
+/// The null value is None, any other value is the value of Some
+impl<T> FromMeta for Option<T>
+where
+    T: FromMeta,
+{
+    unsafe fn from_meta(val: MetacallValue) -> Result<Self> {
+        // TYPE_NULL (see reflect_type_id.h)
+        if unsafe { value_type_id(val) } == 14 {
+            Ok(None)
+        } else {
+            unsafe { T::from_meta(val) }.map(Some)
+        }
     }
 }
 impl FromMeta for () {

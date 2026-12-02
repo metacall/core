@@ -1,5 +1,6 @@
-use super::{define_type, get_loader_type, OpaqueType, PrimitiveMetacallProtocolTypes};
+use super::{define_type, get_loader_type, type_index, OpaqueType, PrimitiveMetacallProtocolTypes};
 use crate::{FunctionParameter, FunctionType};
+use std::os::raw::c_int;
 
 /// Resolves the type of a parameter of a signature, the signatures of the instantiations of the
 /// templates are obtained from the compiler, so they have no generics, it returns null if the
@@ -11,29 +12,54 @@ pub unsafe fn resolve_type(loader_impl: OpaqueType, param: &FunctionParameter) -
     match &param.ty {
         // Containers (i.e: std::vec::Vec<i32>) are created the first time they are needed, only
         // the instances are stored in the loader, by the name printed by the compiler
-        FunctionType::Array | FunctionType::Map => {
-            let t = unsafe { get_loader_type(loader_impl, &param.rust_type) };
-
-            if !t.is_null() {
-                return t;
-            }
-
-            let id = match param.ty {
-                FunctionType::Array => PrimitiveMetacallProtocolTypes::Array,
-                _ => PrimitiveMetacallProtocolTypes::Map,
+        FunctionType::Array => unsafe {
+            get_or_define_type(
+                loader_impl,
+                &param.rust_type,
+                PrimitiveMetacallProtocolTypes::Array.into(),
+            )
+        },
+        FunctionType::Map => unsafe {
+            get_or_define_type(
+                loader_impl,
+                &param.rust_type,
+                PrimitiveMetacallProtocolTypes::Map.into(),
+            )
+        },
+        // Optional values (i.e: std::option::Option<i32>) have the type of their value, the null
+        // value is None, they are created the first time they are needed like the containers
+        FunctionType::Option => {
+            let value = match param.type_args.as_slice() {
+                [value] => unsafe { resolve_type(loader_impl, value) },
+                _ => return std::ptr::null_mut(),
             };
 
-            unsafe {
-                define_type(
-                    loader_impl,
-                    &param.rust_type,
-                    id,
-                    std::ptr::null_mut(),
-                    std::ptr::null_mut(),
-                )
+            if value.is_null() {
+                return std::ptr::null_mut();
             }
+
+            unsafe { get_or_define_type(loader_impl, &param.rust_type, type_index(value)) }
         }
         ty => unsafe { get_loader_type(loader_impl, &ty.to_string()) },
+    }
+}
+
+/// Gets the type stored in the loader with this name, or creates it the first time
+unsafe fn get_or_define_type(loader_impl: OpaqueType, name: &str, id: c_int) -> OpaqueType {
+    let t = unsafe { get_loader_type(loader_impl, name) };
+
+    if !t.is_null() {
+        return t;
+    }
+
+    unsafe {
+        define_type(
+            loader_impl,
+            name,
+            id,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+        )
     }
 }
 

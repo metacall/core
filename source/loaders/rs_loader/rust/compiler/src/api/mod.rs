@@ -67,6 +67,8 @@ extern "C" {
 
     fn type_destroy(t: OpaqueType);
 
+    fn type_index(t: OpaqueType) -> c_int;
+
     fn function_create(
         name: *const c_char,
         args_count: usize,
@@ -248,6 +250,12 @@ pub enum PrimitiveMetacallProtocolTypes {
     Object = 16,
 }
 
+impl From<PrimitiveMetacallProtocolTypes> for c_int {
+    fn from(id: PrimitiveMetacallProtocolTypes) -> Self {
+        id as c_int
+    }
+}
+
 /// Creates a type and stores it in the loader, it returns null on error
 ///
 /// # Safety
@@ -255,12 +263,12 @@ pub enum PrimitiveMetacallProtocolTypes {
 pub unsafe fn define_type(
     loader_impl: OpaqueType,
     name: &str,
-    type_id: PrimitiveMetacallProtocolTypes,
+    type_id: impl Into<c_int>,
     type_impl: OpaqueType,
     singleton: OpaqueType,
 ) -> OpaqueType {
     let name = CString::new(name).expect("Failed to convert type name to C string");
-    let type_id = type_id as c_int;
+    let type_id = type_id.into();
 
     unsafe {
         let t = type_create(type_id, name.as_ptr(), type_impl, singleton);

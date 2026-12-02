@@ -499,6 +499,7 @@ pub enum FunctionType {
     char,
     Array,
     Map,
+    Option,
     Slice,
     str,
     String,

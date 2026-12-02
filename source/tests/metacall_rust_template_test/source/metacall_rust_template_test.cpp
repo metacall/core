@@ -676,6 +676,114 @@ TEST_F(metacall_rust_template_test, ContainerLoadData)
 	EXPECT_EQ(0, metacall_clear(handle));
 }
 
+/* An optional value has the type of its value, and the null value is None */
+TEST_F(metacall_rust_template_test, OptionType)
+{
+	const char script[] =
+		"pub fn find(id: i32) -> Option<String> { if id == 1 { Some(String::from(\"one\")) } else { None } }\n"
+		"pub fn or_default(x: Option<i32>) -> i32 { x.unwrap_or(-1) }\n"
+		"pub fn identity<T>(x: T) -> T { x }\n";
+
+	void *handle = NULL;
+
+	ASSERT_EQ(0, metacall_load_from_memory_ex("rs", script, sizeof(script) - 1, &handle, NULL));
+
+	enum metacall_value_id id;
+
+	ASSERT_EQ(0, metacall_function_return_type(metacall_handle_function(handle, "find"), &id));
+	EXPECT_EQ(METACALL_STRING, id);
+
+	ASSERT_EQ(0, metacall_function_parameter_type(metacall_handle_function(handle, "or_default"), 0, &id));
+	EXPECT_EQ(METACALL_INT, id);
+
+	struct metacall_loader_type option_type;
+
+	ASSERT_EQ(0, metacall_loader_type("rs", "std::option::Option<std::string::String>", &option_type));
+	EXPECT_EQ(METACALL_STRING, option_type.id);
+
+	ASSERT_EQ(0, metacall_loader_type("rs", "std::option::Option<i32>", &option_type));
+	EXPECT_EQ(METACALL_INT, option_type.id);
+
+	/* Some is the value and None is the null value */
+	{
+		void *args[] = { metacall_value_create_int(1) };
+		void *ret = metacallhv_s(handle, "find", args, sizeof(args) / sizeof(args[0]));
+
+		ASSERT_NE(ret, nullptr);
+		ASSERT_EQ(METACALL_STRING, metacall_value_id(ret));
+		EXPECT_STREQ("one", metacall_value_to_string(ret));
+
+		metacall_value_destroy(ret);
+		metacall_value_destroy(args[0]);
+	}
+
+	{
+		void *args[] = { metacall_value_create_int(2) };
+		void *ret = metacallhv_s(handle, "find", args, sizeof(args) / sizeof(args[0]));
+
+		ASSERT_NE(ret, nullptr);
+		EXPECT_EQ(METACALL_NULL, metacall_value_id(ret));
+
+		metacall_value_destroy(ret);
+		metacall_value_destroy(args[0]);
+	}
+
+	{
+		void *args[] = { metacall_value_create_null() };
+		void *ret = metacallhv_s(handle, "or_default", args, sizeof(args) / sizeof(args[0]));
+
+		ASSERT_NE(ret, nullptr);
+		EXPECT_EQ(-1, metacall_value_to_int(ret));
+
+		metacall_value_destroy(ret);
+		metacall_value_destroy(args[0]);
+	}
+
+	{
+		void *args[] = { metacall_value_create_int(5) };
+		void *ret = metacallhv_s(handle, "or_default", args, sizeof(args) / sizeof(args[0]));
+
+		ASSERT_NE(ret, nullptr);
+		EXPECT_EQ(5, metacall_value_to_int(ret));
+
+		metacall_value_destroy(ret);
+		metacall_value_destroy(args[0]);
+	}
+
+	/* An optional value can be the argument of a template */
+	struct metacall_template_argument option_args[] = {
+		{ METACALL_TEMPLATE_ARGUMENT_TYPE, option_type.t }
+	};
+
+	void *identity = metacall_rust_template_function(metacall_template_instantiate(metacall_handle_template(handle, "identity"), option_args, sizeof(option_args) / sizeof(option_args[0])));
+
+	ASSERT_NE(identity, nullptr);
+
+	{
+		void *args[] = { metacall_value_create_null() };
+		void *ret = metacallfv_s(identity, args, sizeof(args) / sizeof(args[0]));
+
+		ASSERT_NE(ret, nullptr);
+		EXPECT_EQ(METACALL_NULL, metacall_value_id(ret));
+
+		metacall_value_destroy(ret);
+		metacall_value_destroy(args[0]);
+	}
+
+	{
+		void *args[] = { metacall_value_create_int(3) };
+		void *ret = metacallfv_s(identity, args, sizeof(args) / sizeof(args[0]));
+
+		ASSERT_NE(ret, nullptr);
+		EXPECT_EQ(3, metacall_value_to_int(ret));
+
+		metacall_value_destroy(ret);
+		metacall_value_destroy(args[0]);
+	}
+
+	EXPECT_EQ(0, metacall_clear(handle));
+}
+
 /* TODO: Class templates are not implemented yet (see TemplateInstantiation in the compiler),
  * enable this test once they are, there is no metacall_handle_class for checking the instance */
 TEST_F(metacall_rust_template_test, DISABLED_Recursive)

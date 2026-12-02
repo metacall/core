@@ -84,6 +84,12 @@ pub fn handle_ty(ty: &Ty) -> FunctionParameter {
                         eprintln!("Rust Loader: Expect value, get nothing");
                     }
                 }
+                "std::option::Option" => {
+                    result.ty = FunctionType::Option;
+                    if let GenericArgKind::Type(ty) = gen[0].kind() {
+                        result.type_args.push(handle_ty(&ty));
+                    }
+                }
                 "std::string::String" => result.ty = FunctionType::String,
                 _ => result.ty = FunctionType::Null,
             }
