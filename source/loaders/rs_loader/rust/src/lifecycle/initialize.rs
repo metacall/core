@@ -51,41 +51,72 @@ pub unsafe extern "C" fn rs_loader_impl_initialize(
             std::ptr::null_mut::<c_void>(),
             std::ptr::null_mut::<c_void>(),
         );
-        // api::define_type(
-        //     loader_impl,
-        //     "Usize",
-        //     PrimitiveMetacallProtocolTypes::Int,
-        //     0 as c_int as *mut c_void,
-        //     0 as c_int as *mut c_void,
-        // );
-        // api::define_type(
-        //     loader_impl,
-        //     "U8",
-        //     PrimitiveMetacallProtocolTypes::Char,
-        //     0 as c_int as *mut c_void,
-        //     0 as c_int as *mut c_void,
-        // );
-        // api::define_type(
-        //     loader_impl,
-        //     "U16",
-        //     PrimitiveMetacallProtocolTypes::Short,
-        //     0 as c_int as *mut c_void,
-        //     0 as c_int as *mut c_void,
-        // );
-        // api::define_type(
-        //     loader_impl,
-        //     "U32",
-        //     PrimitiveMetacallProtocolTypes::Int,
-        //     0 as c_int as *mut c_void,
-        //     0 as c_int as *mut c_void,
-        // );
-        // api::define_type(
-        //     loader_impl,
-        //     "U64",
-        //     PrimitiveMetacallProtocolTypes::Long,
-        //     0 as c_int as *mut c_void,
-        //     0 as c_int as *mut c_void,
-        // );
+        // The integers without an equivalent in MetaCall use the type that contains them,
+        // the conversion panics if a value does not fit (i.e: a negative value into an unsigned)
+        api::define_type(
+            loader_impl,
+            "isize",
+            PrimitiveMetacallProtocolTypes::Long,
+            std::ptr::null_mut::<c_void>(),
+            std::ptr::null_mut::<c_void>(),
+        );
+        api::define_type(
+            loader_impl,
+            "i128",
+            PrimitiveMetacallProtocolTypes::Long,
+            std::ptr::null_mut::<c_void>(),
+            std::ptr::null_mut::<c_void>(),
+        );
+        api::define_type(
+            loader_impl,
+            "u8",
+            PrimitiveMetacallProtocolTypes::Short,
+            std::ptr::null_mut::<c_void>(),
+            std::ptr::null_mut::<c_void>(),
+        );
+        api::define_type(
+            loader_impl,
+            "u16",
+            PrimitiveMetacallProtocolTypes::Int,
+            std::ptr::null_mut::<c_void>(),
+            std::ptr::null_mut::<c_void>(),
+        );
+        api::define_type(
+            loader_impl,
+            "u32",
+            PrimitiveMetacallProtocolTypes::Long,
+            std::ptr::null_mut::<c_void>(),
+            std::ptr::null_mut::<c_void>(),
+        );
+        api::define_type(
+            loader_impl,
+            "u64",
+            PrimitiveMetacallProtocolTypes::Long,
+            std::ptr::null_mut::<c_void>(),
+            std::ptr::null_mut::<c_void>(),
+        );
+        api::define_type(
+            loader_impl,
+            "u128",
+            PrimitiveMetacallProtocolTypes::Long,
+            std::ptr::null_mut::<c_void>(),
+            std::ptr::null_mut::<c_void>(),
+        );
+        api::define_type(
+            loader_impl,
+            "usize",
+            PrimitiveMetacallProtocolTypes::Long,
+            std::ptr::null_mut::<c_void>(),
+            std::ptr::null_mut::<c_void>(),
+        );
+        // A char is a Unicode scalar value (code point)
+        api::define_type(
+            loader_impl,
+            "char",
+            PrimitiveMetacallProtocolTypes::Int,
+            std::ptr::null_mut::<c_void>(),
+            std::ptr::null_mut::<c_void>(),
+        );
         api::define_type(
             loader_impl,
             "f32",

@@ -495,30 +495,54 @@ impl ToMetaResult for () {
     }
 }
 
-// impl ToMetaResult for u32 {
-//     fn to_meta_result(self) -> Result<MetacallValue> {
-//         Ok(self as MetacallValue)
-//     }
-// }
-
 impl ToMetaResult for bool {
     fn to_meta_result(self) -> Result<MetacallValue> {
         Ok(unsafe { metacall_value_create_bool(self as i32) })
     }
 }
 
+/// A char is a Unicode scalar value (code point), it always fits in an int
 impl ToMetaResult for char {
     fn to_meta_result(self) -> Result<MetacallValue> {
-        Ok(unsafe { metacall_value_create_char(self as c_char) })
-    }
-}
-
-impl ToMetaResult for usize {
-    fn to_meta_result(self) -> Result<MetacallValue> {
-        // FIXME: convert usize to i32?
         Ok(unsafe { metacall_value_create_int(self as i32) })
     }
 }
+
+impl ToMetaResult for u8 {
+    fn to_meta_result(self) -> Result<MetacallValue> {
+        Ok(unsafe { metacall_value_create_short(i16::from(self)) })
+    }
+}
+
+impl ToMetaResult for u16 {
+    fn to_meta_result(self) -> Result<MetacallValue> {
+        Ok(unsafe { metacall_value_create_int(i32::from(self)) })
+    }
+}
+
+impl ToMetaResult for u32 {
+    fn to_meta_result(self) -> Result<MetacallValue> {
+        i64::from(self).to_meta_result()
+    }
+}
+
+/// The integers without an equivalent in MetaCall are converted into a long,
+/// it panics if the value does not fit (same as i64 in 32 bits platforms)
+macro_rules! to_meta_result_long {
+    ($($t:ty),*) => {$(
+        impl ToMetaResult for $t {
+            fn to_meta_result(self) -> Result<MetacallValue> {
+                i64::try_from(self)
+                    .unwrap_or_else(|_| {
+                        panic!("Rust Loader: {} {} does not fit in a long", stringify!($t), self)
+                    })
+                    .to_meta_result()
+            }
+        }
+    )*};
+}
+
+to_meta_result_long!(u64, u128, usize, i128, isize);
 
 impl ToMetaResult for i8 {
     fn to_meta_result(self) -> Result<MetacallValue> {
@@ -636,22 +660,11 @@ impl FromMeta for MetacallValue {
         Ok(val)
     }
 }
-// these types are not compatible
-// impl FromMeta for u32 {
-//     fn from_meta(val: MetacallValue) -> Result<Self> {
-//         Ok(val as u32)
-//     }
-// }
 impl FromMeta for bool {
     unsafe fn from_meta(val: MetacallValue) -> Result<Self> {
         Ok(unsafe { metacall_value_to_bool(val) != 0 })
     }
 }
-// impl FromMeta for char {
-//     fn from_meta(val: MetacallValue) -> Result<Self> {
-//         Ok(unsafe { metacall_value_to_char(val) as char })
-//     }
-// }
 
 // TODO: Finish the whole list of types
 enum PrimitiveMetacallProtocolTypes {
@@ -748,6 +761,36 @@ impl FromMeta for i32 {
 impl FromMeta for i64 {
     unsafe fn from_meta(val: MetacallValue) -> Result<Self> {
         convert_to!(i64, val)
+    }
+}
+
+/// The integers without an equivalent in MetaCall are converted from the number,
+/// it panics if the value does not fit (i.e: a negative value into an unsigned)
+macro_rules! from_meta_integer {
+    ($($t:ty),*) => {$(
+        impl FromMeta for $t {
+            unsafe fn from_meta(val: MetacallValue) -> Result<Self> {
+                convert_to!(i64, val).map(|v| {
+                    <$t>::try_from(v).unwrap_or_else(|_| {
+                        panic!("Rust Loader: {} does not fit in a {}", v, stringify!($t))
+                    })
+                })
+            }
+        }
+    )*};
+}
+
+from_meta_integer!(u8, u16, u32, u64, u128, usize, i128, isize);
+
+/// A char is a Unicode scalar value (code point), it panics if the value is not a valid one
+impl FromMeta for char {
+    unsafe fn from_meta(val: MetacallValue) -> Result<Self> {
+        convert_to!(i64, val).map(|v| {
+            u32::try_from(v)
+                .ok()
+                .and_then(char::from_u32)
+                .unwrap_or_else(|| panic!("Rust Loader: {} is not a valid char", v))
+        })
     }
 }
 impl FromMeta for f32 {

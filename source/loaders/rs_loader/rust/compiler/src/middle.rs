@@ -18,18 +18,20 @@ pub fn handle_ty(ty: &Ty) -> FunctionParameter {
     };
     match &ty.kind() {
         TyKind::Int(i) => match i {
-            IntTy::I8 => result.ty = FunctionType::char,
+            IntTy::I8 => result.ty = FunctionType::i8,
             IntTy::I16 => result.ty = FunctionType::i16,
             IntTy::I32 => result.ty = FunctionType::i32,
             IntTy::I64 => result.ty = FunctionType::i64,
-            _ => result.ty = FunctionType::Null,
+            IntTy::I128 => result.ty = FunctionType::i128,
+            IntTy::Isize => result.ty = FunctionType::isize,
         },
         TyKind::Uint(u) => match u {
+            UintTy::U8 => result.ty = FunctionType::u8,
             UintTy::U16 => result.ty = FunctionType::u16,
             UintTy::U32 => result.ty = FunctionType::u32,
             UintTy::U64 => result.ty = FunctionType::u64,
+            UintTy::U128 => result.ty = FunctionType::u128,
             UintTy::Usize => result.ty = FunctionType::usize,
-            _ => result.ty = FunctionType::Null,
         },
         TyKind::Float(f) => match f {
             FloatTy::F32 => result.ty = FunctionType::f32,
