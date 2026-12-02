@@ -243,14 +243,13 @@ TEST_F(metacall_rust_template_test, DefaultConstructor)
 	/* The failed instantiation is not cached, the valid ones still work */
 	EXPECT_EQ(add_i32, metacall_rust_template_function(metacall_template_instantiate(add_tpl, add_i32_args, sizeof(add_i32_args) / sizeof(add_i32_args[0]))));
 
-	/* TODO: The Rust Loader registers type names that are not Rust types (Ptr and Null),
+	/* TODO: The Rust Loader registers type names that are not Rust types (Ptr),
 	* so an instantiation like identity::<Ptr> cannot be compiled and it fails (returns NULL),
 	* they should be mapped to real Rust types, review it later
 	*/
 	{
 		static const char *non_rust_types[] = {
-			"Ptr",
-			"Null"
+			"Ptr"
 		};
 
 		for (const char *name : non_rust_types)

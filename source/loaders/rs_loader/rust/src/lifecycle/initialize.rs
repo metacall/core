@@ -145,9 +145,10 @@ pub unsafe extern "C" fn rs_loader_impl_initialize(
             std::ptr::null_mut::<c_void>(),
             std::ptr::null_mut::<c_void>(),
         );
+        // The null type of Rust is the unit type
         api::define_type(
             loader_impl,
-            "Null",
+            "()",
             PrimitiveMetacallProtocolTypes::Null,
             std::ptr::null_mut::<c_void>(),
             std::ptr::null_mut::<c_void>(),

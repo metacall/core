@@ -37,7 +37,7 @@ pub unsafe fn resolve_type(loader_impl: OpaqueType, param: &FunctionParameter) -
     }
 }
 
-/// Resolves the return type of a signature, the signatures without return type return Null
+/// Resolves the return type of a signature, the signatures without return type return the unit type
 ///
 /// # Safety
 /// `loader_impl` must be a valid loader implementation.
@@ -47,6 +47,6 @@ pub unsafe fn resolve_return_type(
 ) -> OpaqueType {
     match ret {
         Some(ret) => unsafe { resolve_type(loader_impl, ret) },
-        None => unsafe { get_loader_type(loader_impl, "Null") },
+        None => unsafe { get_loader_type(loader_impl, "()") },
     }
 }

@@ -514,6 +514,8 @@ impl fmt::Display for FunctionType {
         match self {
             // Type parameters are printed with their name (i.e: T)
             FunctionType::Generic(name) => fmt.write_str(name),
+            // The null type of Rust is the unit type
+            FunctionType::Null => fmt.write_str("()"),
             _ => fmt.write_str(format!("{:?}", self).as_str()),
         }
     }

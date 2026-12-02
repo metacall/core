@@ -660,6 +660,11 @@ impl FromMeta for MetacallValue {
         Ok(val)
     }
 }
+impl FromMeta for () {
+    unsafe fn from_meta(_val: MetacallValue) -> Result<Self> {
+        Ok(())
+    }
+}
 impl FromMeta for bool {
     unsafe fn from_meta(val: MetacallValue) -> Result<Self> {
         Ok(unsafe { metacall_value_to_bool(val) != 0 })
