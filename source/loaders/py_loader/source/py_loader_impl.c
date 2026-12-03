@@ -1497,9 +1497,58 @@ PyObject *py_loader_impl_value_to_capi(loader_impl impl, type_id id, value v)
 	}
 	else if (id == TYPE_FUTURE)
 	{
-		/* TODO */
-		log_write("metacall", LOG_LEVEL_ERROR, "TODO: Python future not implemented yet for arguments");
-		return Py_ReturnNone();
+		loader_impl_py py_impl = loader_impl_get(impl);
+		PyObject *f, *loop_future, *coroutine;
+		PyThreadState *thread_state;
+		void *ret;
+
+		/* The future is settled in the background loop, so the conversion does not need a running loop,
+		and the returned coroutine can be awaited later from any loop (i.e asyncio.run(async_fn())) */
+		f = py_loader_impl_future_create(py_impl, py_impl->asyncio_loop);
+
+		if (f == NULL)
+		{
+			return NULL;
+		}
+
+		/* This tuple is owned by the callbacks, they release it once the future is settled */
+		loop_future = PyTuple_Pack(2, py_impl->asyncio_loop, f);
+
+		if (loop_future == NULL)
+		{
+			Py_DecRef(f);
+			return NULL;
+		}
+
+		/* The GIL can be acquired more than once when converting a call return value, so py_loader_thread_release
+		may not release it, and the await callbacks need it from the other runtime thread, so release it explicitly */
+		thread_state = PyEval_SaveThread();
+
+		ret = metacall_await_future(value_to_future(v), &py_loader_port_await_resolve, &py_loader_port_await_reject, loop_future);
+
+		PyEval_RestoreThread(thread_state);
+
+		if (ret == NULL)
+		{
+			/* The callbacks will not be called, release the tuple and the future */
+			Py_DecRef(loop_future);
+			Py_DecRef(f);
+			PyErr_SetString(PyExc_RuntimeErrorPtr(), "Failed to await the future");
+			return NULL;
+		}
+
+		/* The future is settled through the callbacks, so the returned value is not needed */
+		thread_state = PyEval_SaveThread();
+
+		value_type_destroy(ret);
+
+		PyEval_RestoreThread(thread_state);
+
+		coroutine = PyObject_CallFunctionObjArgs(py_impl->thread_background_future_wrap, py_impl->asyncio_loop, f, NULL);
+
+		Py_DecRef(f);
+
+		return coroutine;
 	}
 	else if (id == TYPE_FUNCTION)
 	{

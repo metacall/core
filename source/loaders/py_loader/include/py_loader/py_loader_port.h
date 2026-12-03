@@ -29,6 +29,10 @@ extern "C" {
 
 PY_LOADER_NO_EXPORT int py_port_initialize(void);
 
+PY_LOADER_NO_EXPORT void *py_loader_port_await_resolve(void *result, void *data);
+
+PY_LOADER_NO_EXPORT void *py_loader_port_await_reject(void *result, void *data);
+
 #ifdef __cplusplus
 }
 #endif
