@@ -726,12 +726,12 @@ static void *py_loader_port_await_settle(void *result, void *data, int rejected)
 	return NULL;
 }
 
-static void *py_loader_port_await_resolve(void *result, void *data)
+void *py_loader_port_await_resolve(void *result, void *data)
 {
 	return py_loader_port_await_settle(result, data, 0);
 }
 
-static void *py_loader_port_await_reject(void *result, void *data)
+void *py_loader_port_await_reject(void *result, void *data)
 {
 	return py_loader_port_await_settle(result, data, 1);
 }
