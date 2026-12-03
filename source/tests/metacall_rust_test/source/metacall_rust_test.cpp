@@ -27,6 +27,19 @@ class metacall_rust_test : public testing::Test
 protected:
 };
 
+static void expect_throwable(void *ret, const char *label, const char *message)
+{
+	struct metacall_exception_type ex;
+
+	ASSERT_NE((void *)NULL, (void *)ret);
+	ASSERT_EQ((enum metacall_value_id)METACALL_THROWABLE, (enum metacall_value_id)metacall_value_id(ret));
+	ASSERT_EQ((int)0, (int)metacall_error_from_value(ret, &ex));
+	EXPECT_STREQ(label, ex.label);
+	EXPECT_STREQ(message, ex.message);
+
+	metacall_value_destroy(ret);
+}
+
 TEST_F(metacall_rust_test, DefaultConstructor)
 {
 	const char *rs_scripts[] = {
@@ -75,6 +88,40 @@ TEST_F(metacall_rust_test, DefaultConstructor)
 	{
 		void *ret = metacall("add", 5, 10);
 		EXPECT_EQ((int)15, (int)metacall_value_to_int(ret));
+		metacall_value_destroy(ret);
+	}
+
+	/* Invalid number of arguments must throw instead of aborting */
+	{
+		void *args[] = {
+			metacall_value_create_int(5)
+		};
+
+		void *ret = metacallv_s("add", args, sizeof(args) / sizeof(args[0]));
+		expect_throwable(ret, "Rust Loader Error", "Invalid number of arguments, expected 2 but received 1");
+		metacall_value_destroy(args[0]);
+	}
+
+	/* Invalid type of arguments must throw instead of aborting */
+	{
+		void *args[] = {
+			metacall_value_create_string("abc", 3),
+			metacall_value_create_int(10)
+		};
+
+		void *ret = metacallv_s("add", args, sizeof(args) / sizeof(args[0]));
+		expect_throwable(ret, "Rust Loader Error", "Value with type id #7 cannot be converted to i32");
+		metacall_value_destroy(args[0]);
+		metacall_value_destroy(args[1]);
+	}
+
+	/* A panic in the function must throw instead of aborting */
+	{
+		void *ret = metacall("divide", 10, 0);
+		expect_throwable(ret, "Rust Panic", "attempt to divide by zero");
+
+		ret = metacall("divide", 10, 2);
+		EXPECT_EQ((int)5, (int)metacall_value_to_int(ret));
 		metacall_value_destroy(ret);
 	}
 

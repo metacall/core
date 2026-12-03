@@ -217,6 +217,12 @@ impl MetaCallClass {
     pub fn into_raw(mut self) -> *mut c_void {
         self.leak = true;
 
+        // A class found by name is not a value but the class itself, so it must be wrapped into
+        // a new value, which holds its own reference to the class and can be destroyed by the receiver
+        if self.found_by_name {
+            return unsafe { metacall_value_create_class(self.value) };
+        }
+
         self.value
     }
 }

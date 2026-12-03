@@ -51,3 +51,14 @@ impl FileRegistration {
         }
     }
 }
+
+impl Drop for FileRegistration {
+    fn drop(&mut self) {
+        self.dynlink.take();
+
+        let mut path = std::mem::take(&mut self.state.output);
+        if path.pop() {
+            let _ = std::fs::remove_dir_all(path);
+        }
+    }
+}

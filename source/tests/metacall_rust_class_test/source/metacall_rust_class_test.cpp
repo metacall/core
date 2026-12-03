@@ -96,8 +96,46 @@ TEST_F(metacall_rust_class_test, DefaultConstructor)
 		ASSERT_EQ((int)100, (int)metacall_value_to_int(param2));
 		metacall_value_destroy(param2);
 
+		/* The receiver must not be part of the signature, otherwise the arguments are casted to the type of the previous parameter */
+		void *total_args[] = {
+			metacall_value_create_int(2),
+			metacall_value_create_double(0.5)
+		};
+		void *total = metacallv_object(new_object, "total", total_args, sizeof(total_args) / sizeof(total_args[0]));
+		metacall_value_destroy(total_args[0]);
+		metacall_value_destroy(total_args[1]);
+		ASSERT_EQ((enum metacall_value_id)METACALL_DOUBLE, (enum metacall_value_id)metacall_value_id(total));
+		EXPECT_EQ((double)199.5, (double)metacall_value_to_double(total));
+		metacall_value_destroy(total);
+
+		/* Invalid arguments in a method must throw instead of aborting */
+		void *invalid_args[] = {
+			metacall_value_create_int(2),
+			metacall_value_create_string("abc", 3)
+		};
+		void *invalid = metacallv_object(new_object, "total", invalid_args, sizeof(invalid_args) / sizeof(invalid_args[0]));
+		metacall_value_destroy(invalid_args[0]);
+		metacall_value_destroy(invalid_args[1]);
+		ASSERT_EQ((enum metacall_value_id)METACALL_THROWABLE, (enum metacall_value_id)metacall_value_id(invalid));
+		struct metacall_exception_type ex;
+		ASSERT_EQ((int)0, (int)metacall_error_from_value(invalid, &ex));
+		EXPECT_STREQ("Value with type id #7 cannot be converted to f64", ex.message);
+		metacall_value_destroy(invalid);
+
 		metacall_value_destroy(new_object_v);
 		metacall_value_destroy(ret);
+	}
+	{
+		void *book_class = metacall_class("Book");
+		ASSERT_NE((void *)NULL, (void *)book_class);
+
+		/* Invalid constructor arguments must fail instead of aborting */
+		void *constructor_params[] = {
+			metacall_value_create_string("abc", 3)
+		};
+		void *new_object_v = metacall_class_new(book_class, "book_invalid", constructor_params, sizeof(constructor_params) / sizeof(constructor_params[0]));
+		metacall_value_destroy(constructor_params[0]);
+		EXPECT_EQ((void *)NULL, (void *)new_object_v);
 	}
 
 	metacall_destroy();

@@ -1,7 +1,7 @@
 use super::object::{object_rs_singleton, Object};
 use super::*;
 use crate::wrapper::class;
-use crate::Class;
+use crate::{Class, FunctionType};
 
 use std::{
     ffi::{CStr, CString},
@@ -44,7 +44,15 @@ extern "C" fn class_rs_interface_constructor(
         let class_impl_ptr = class_impl as *mut class::Class;
         let class = Box::from_raw(class_impl_ptr);
         let args = std::slice::from_raw_parts(class_args, size).to_vec();
-        let instance = class.init(args);
+        let instance = match class.init(args) {
+            Ok(instance) => instance,
+            Err(error) => {
+                // The constructor returns an object, so the error cannot be returned
+                class::error_print(error);
+                std::mem::forget(class);
+                return std::ptr::null_mut();
+            }
+        };
         let obj_impl = Object {
             instance,
             class: class_impl_ptr,
@@ -100,11 +108,9 @@ extern "C" fn class_rs_interface_static_invoke(
         std::mem::forget(class);
         ret
     };
-    if let Ok(ret) = ret {
-        ret
-    } else {
-        0 as OpaqueType
-    }
+
+    // The error is a throwable value, so it is returned as the result of the call
+    ret.unwrap_or_else(|error| error)
 }
 
 #[no_mangle]
@@ -209,11 +215,20 @@ pub fn register_class(class_registration: ClassRegistration) {
     for method in class_info.methods.iter() {
         let name =
             CString::new(method.name.clone()).expect("Failed to convert function name to C string");
+
+        // The receiver (self) is the object the method is called on, not an argument, so it must
+        // not be part of the signature, otherwise every argument is cast to the previous parameter type
+        let params: Vec<_> = method
+            .args
+            .iter()
+            .filter(|param| !matches!(param.ty, FunctionType::This))
+            .collect();
+
         let m = unsafe {
             method_create(
                 class,
                 name.as_ptr(),
-                method.args.len(),
+                params.len(),
                 std::ptr::null_mut(),
                 0,
                 0,
@@ -227,7 +242,7 @@ pub fn register_class(class_registration: ClassRegistration) {
             signature_set_return(s, resolve_return_type(loader_impl, method.ret.as_ref()));
         };
 
-        for (idx, param) in method.args.iter().enumerate() {
+        for (idx, param) in params.into_iter().enumerate() {
             let name = CString::new(param.name.clone())
                 .expect("Failed to convert function parameter name to C string");
 

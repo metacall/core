@@ -33,10 +33,12 @@ extern "C" fn function_rs_interface_invoke(
     unsafe {
         let args = std::slice::from_raw_parts(args_p, size).to_vec();
         let nf = Box::from_raw(func_impl as *mut class::Function);
-        let res = nf.invoke(args).expect("Function return error");
+        let res = nf.invoke(args);
 
         std::mem::forget(nf);
-        res
+
+        // The error is a throwable value, so it is returned as the result of the call
+        res.unwrap_or_else(|error| error)
     }
 }
 

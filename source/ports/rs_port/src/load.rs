@@ -7,7 +7,7 @@ use crate::{
     types::{MetaCallError, MetaCallLoaderError},
 };
 use std::{
-    ffi::CString,
+    ffi::{c_char, CString},
     fmt,
     os::raw::c_void,
     path::{Path, PathBuf},
@@ -186,9 +186,10 @@ pub fn from_file(
     handle: Option<&mut Handle>,
 ) -> Result<(), MetaCallLoaderError> {
     let c_tag = cstring_enum!(tag, MetaCallLoaderError)?;
-    let mut c_path: CString;
 
-    let mut new_paths: Vec<*const i8> = Vec::new();
+    // The strings must outlive the call to metacall_load_from_file, so keep them all alive
+    // instead of reusing a single CString, which would free the previous path in each iteration
+    let mut c_paths: Vec<CString> = Vec::new();
     for path in paths.into_iter() {
         let path_as_pathbuf = PathBuf::from(path.as_ref());
         let path_as_str = path_as_pathbuf.to_str().unwrap();
@@ -202,10 +203,10 @@ pub fn from_file(
             ));
         }
 
-        c_path = cstring_enum!(path_as_str, MetaCallLoaderError)?;
-
-        new_paths.push(c_path.as_ptr());
+        c_paths.push(cstring_enum!(path_as_str, MetaCallLoaderError)?);
     }
+
+    let mut new_paths: Vec<*const c_char> = c_paths.iter().map(|path| path.as_ptr()).collect();
 
     let handle_ref = match handle {
         Some(handle_ptr) => &mut handle_ptr.0,

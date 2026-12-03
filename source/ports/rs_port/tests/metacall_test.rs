@@ -253,6 +253,15 @@ fn test_function() {
         },
     );
 }
+fn test_function_with_args() {
+    let function =
+        metacall::metacall_no_arg::<MetaCallFunction>("test_function_with_args").unwrap();
+    let ret = function
+        .call::<String, String>([String::from("hi "), String::from("there!")])
+        .unwrap();
+
+    assert_eq!(ret, "hi there!");
+}
 fn test_null() {
     metacall::metacall::<MetaCallNull>("return_the_argument_py", [MetaCallNull()]).unwrap();
 }
@@ -309,6 +318,15 @@ fn object_test_inner(object: MetaCallObject) {
     } else {
         invalid_return_value("there!", ret);
     }
+}
+fn test_class_from_name_as_argument() {
+    let class = MetaCallClass::from_name("TestClass").unwrap();
+    let name = metacall::metacall::<String>("class_name", [class]).unwrap();
+
+    assert_eq!(name, "TestClass");
+
+    // The class found by name must still be usable after passing it as an argument
+    class_test_inner(MetaCallClass::from_name("TestClass").unwrap());
 }
 fn test_object() {
     generate_test_custom_validation::<MetaCallObject>(
@@ -377,6 +395,7 @@ fn metacall() {
     if py_loaded {
         test_buffer();
         test_class();
+        test_class_from_name_as_argument();
         test_object();
         test_pointer();
         test_array();
@@ -384,6 +403,7 @@ fn metacall() {
         test_map();
         test_string();
         test_null();
+        test_function_with_args();
     }
     if load::from_single_file(load::Tag::C, c_test_file, None).is_ok() {
         test_char();

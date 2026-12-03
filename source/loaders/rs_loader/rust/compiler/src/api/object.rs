@@ -1,4 +1,4 @@
-use crate::wrapper::class::{Class, Instance};
+use crate::wrapper::class::{self, Class, Instance};
 
 use super::*;
 use std::{ffi::CStr, os::raw::c_int};
@@ -40,12 +40,20 @@ extern "C" fn object_rs_interface_set(
         let name = CStr::from_ptr(attribute_name(accessor_attribute(accessor)))
             .to_str()
             .expect("Unable to get attr name");
-        obj.instance.set_attr(name, value, &class);
+        let ret = obj.instance.set_attr(name, value, &class);
 
         std::mem::forget(class);
         std::mem::forget(obj);
-    };
-    0
+
+        match ret {
+            Ok(()) => 0,
+            Err(error) => {
+                // The setter returns a status, so the error cannot be returned
+                class::error_print(error);
+                1
+            }
+        }
+    }
 }
 
 #[no_mangle]
@@ -67,11 +75,9 @@ extern "C" fn object_rs_interface_get(
         std::mem::forget(obj);
         ret
     };
-    if let Ok(ret) = ret {
-        ret
-    } else {
-        0 as OpaqueType
-    }
+
+    // The error is a throwable value, so it is returned as the result of the call
+    ret.unwrap_or_else(|error| error)
 }
 
 #[no_mangle]
@@ -96,11 +102,9 @@ extern "C" fn object_rs_interface_method_invoke(
         std::mem::forget(obj);
         ret
     };
-    if let Ok(ret) = ret {
-        ret
-    } else {
-        0 as OpaqueType
-    }
+
+    // The error is a throwable value, so it is returned as the result of the call
+    ret.unwrap_or_else(|error| error)
 }
 
 #[no_mangle]

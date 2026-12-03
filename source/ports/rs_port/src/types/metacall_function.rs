@@ -47,7 +47,7 @@ impl MetaCallFunction {
     fn call_inner<T: MetaCallValue>(&self, args: impl IntoIterator<Item = T>) -> *mut c_void {
         let mut c_args = cast::metacallobj_to_raw_args(args);
         let ret: *mut c_void =
-            unsafe { metacallfv_s(self.value_to_function(), c_args.as_mut_ptr(), 0) };
+            unsafe { metacallfv_s(self.value_to_function(), c_args.as_mut_ptr(), c_args.len()) };
 
         for c_arg in c_args {
             unsafe { metacall_value_destroy(c_arg) };

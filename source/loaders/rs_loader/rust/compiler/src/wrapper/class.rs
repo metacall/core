@@ -8,9 +8,8 @@ use std::collections::HashMap;
 use std::convert::TryInto;
 use std::ffi::{CStr, CString};
 use std::fmt;
-use std::sync::Arc;
-type Result<T, E = i32> = core::result::Result<T, E>;
 use std::os::raw::{c_char, c_double, c_float, c_int, c_long, c_short, c_void};
+use std::sync::Arc;
 
 unsafe extern "C" {
     fn value_type_count(v: *mut c_void) -> c_int;
@@ -40,6 +39,99 @@ unsafe extern "C" {
     fn metacall_value_create_map(tuples: *const *mut c_void, size: usize) -> *mut c_void;
     fn metacall_value_create_null() -> *mut c_void;
     fn metacall_value_create_ptr(ptr: *const c_void) -> *mut c_void;
+    fn metacall_value_destroy(v: *mut c_void);
+    fn metacall_error_throw(
+        label: *const c_char,
+        code: i64,
+        stacktrace: *const c_char,
+        message: *const c_char,
+        ...
+    ) -> *mut c_void;
+    fn metacall_error_from_value(v: *mut c_void, ex: *mut MetacallException) -> c_int;
+}
+
+/// The errors are throwable values, so they can be returned to the caller as the result of the call
+type Result<T, E = MetacallValue> = core::result::Result<T, E>;
+
+/// Same as metacall_exception_type (see metacall_error.h)
+#[repr(C)]
+struct MetacallException {
+    message: *const c_char,
+    label: *const c_char,
+    code: i64,
+    stacktrace: *const c_char,
+}
+
+const ERROR_LABEL: &CStr = c"Rust Loader Error";
+const PANIC_LABEL: &CStr = c"Rust Panic";
+
+fn throw(label: &CStr, message: String) -> MetacallValue {
+    // The message cannot contain NUL bytes, there are no NUL bytes after the replace
+    let message = CString::new(message.replace('\0', "\\0")).unwrap_or_default();
+
+    unsafe {
+        metacall_error_throw(
+            label.as_ptr(),
+            0,
+            c"".as_ptr(),
+            c"%s".as_ptr(),
+            message.as_ptr(),
+        )
+    }
+}
+
+/// Creates the error returned when a call fails (i.e: the arguments cannot be converted)
+pub fn error(message: String) -> MetacallValue {
+    throw(ERROR_LABEL, message)
+}
+
+/// Prints the message of an error and destroys it, for the calls that cannot return the error
+///
+/// # Safety
+/// `error` must be null or a valid MetaCall value owned by the caller, it is destroyed.
+pub unsafe fn error_print(error: MetacallValue) {
+    if error.is_null() {
+        return;
+    }
+
+    let mut ex = MetacallException {
+        message: std::ptr::null(),
+        label: std::ptr::null(),
+        code: 0,
+        stacktrace: std::ptr::null(),
+    };
+
+    unsafe {
+        if metacall_error_from_value(error, &mut ex) == 0 && !ex.message.is_null() {
+            eprintln!(
+                "Rust Loader: {}",
+                CStr::from_ptr(ex.message).to_string_lossy()
+            );
+        }
+
+        metacall_value_destroy(error);
+    }
+}
+
+fn destroy_values(values: Vec<MetacallValue>) {
+    for value in values {
+        unsafe { metacall_value_destroy(value) };
+    }
+}
+
+/// Runs a call into the script, a panic cannot unwind into the caller (C), so it is returned as an error
+fn catch_panic<R>(f: impl FnOnce() -> Result<R>) -> Result<R> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_or_else(|payload| {
+        let message = if let Some(message) = payload.downcast_ref::<&str>() {
+            message.to_string()
+        } else if let Some(message) = payload.downcast_ref::<String>() {
+            message.clone()
+        } else {
+            String::from("Unknown panic")
+        };
+
+        Err(throw(PANIC_LABEL, message))
+    })
 }
 
 type Attributes = HashMap<&'static str, AttributeGetter>;
@@ -66,21 +158,20 @@ impl Class {
         ClassBuilder::new()
     }
 
-    pub fn init(&self, fields: Vec<MetacallValue>) -> Instance {
-        self.constructor
-            .as_ref()
-            .expect("Unable to get ref of constructor.")
-            .invoke(fields)
-            .expect("Invoke return error.")
+    pub fn init(&self, fields: Vec<MetacallValue>) -> Result<Instance> {
+        match self.constructor.as_ref() {
+            Some(constructor) => constructor.invoke(fields),
+            None => Err(error(format!("Class {} has no constructor", self.name))),
+        }
     }
 
     pub fn call(&self, attr: &str, args: Vec<MetacallValue>) -> Result<MetacallValue> {
-        let attr = self
+        let method = self
             .class_methods
             .get(attr)
-            .unwrap_or_else(|| panic!("Unable to get {} from {}", attr, self.name));
+            .ok_or_else(|| error(format!("Unable to find method {} from {}", attr, self.name)))?;
 
-        attr.clone().invoke(args)
+        method.clone().invoke(args)
     }
 
     fn get_method(&self, name: &str) -> Option<InstanceMethod> {
@@ -234,15 +325,27 @@ impl Instance {
         let attr = class
             .attributes
             .get(name)
-            .unwrap_or_else(|| panic!("Unable to find attribute {} from {}", name, self.name()))
+            .ok_or_else(|| {
+                error(format!(
+                    "Unable to find attribute {} from {}",
+                    name,
+                    self.name()
+                ))
+            })?
             .clone();
         attr.invoke(self)
     }
-    pub fn set_attr(&mut self, name: &str, value: MetacallValue, class: &Class) {
+    pub fn set_attr(&mut self, name: &str, value: MetacallValue, class: &Class) -> Result<()> {
         let attr = class
             .attr_setters
             .get(name)
-            .unwrap_or_else(|| panic!("Unable to find attribute {} from {}", name, self.name()))
+            .ok_or_else(|| {
+                error(format!(
+                    "Unable to find attribute {} from {}",
+                    name,
+                    self.name()
+                ))
+            })?
             .clone();
         attr.invoke(value, self)
     }
@@ -261,9 +364,13 @@ impl Instance {
         args: Vec<MetacallValue>,
         class: &Class,
     ) -> Result<MetacallValue> {
-        let method = class
-            .get_method(name)
-            .unwrap_or_else(|| panic!("Unable to find method {} from {}", name, self.name()));
+        let method = class.get_method(name).ok_or_else(|| {
+            error(format!(
+                "Unable to find method {} from {}",
+                name,
+                self.name()
+            ))
+        })?;
         method.invoke(self, args)
     }
 }
@@ -330,8 +437,11 @@ tuple_impls! { A B C D E F G H I J K L M N }
 tuple_impls! { A B C D E F G H I J K L M N O }
 tuple_impls! { A B C D E F G H I J K L M N O P }
 
-fn join<A, B>(left: Result<A>, right: Result<B>) -> Result<(A, B)> {
-    left.and_then(|l| right.map(|r| (l, r)))
+fn downcast_error<T>() -> MetacallValue {
+    error(format!(
+        "Unable to downcast the instance to {}",
+        std::any::type_name::<T>()
+    ))
 }
 
 type TypeErasedFunction<R> = Arc<dyn Fn(Vec<MetacallValue>) -> Result<R> + Send + Sync>;
@@ -349,7 +459,10 @@ impl Constructor {
         F::Result: Send + Sync + 'static,
     {
         Constructor(Arc::new(move |args: Vec<MetacallValue>| {
-            unsafe { Args::from_meta_list(&args) }.map(|args| Instance::new(f.invoke(args)))
+            catch_panic(|| {
+                let args = unsafe { Args::from_meta_list(&args) }?;
+                Ok(Instance::new(f.invoke(args)))
+            })
         }))
     }
 
@@ -370,11 +483,13 @@ impl AttributeGetter {
         R: ToMetaResult,
     {
         Self(Arc::new(move |receiver| {
-            let borrowed_receiver = receiver.borrow();
-            let receiver = Ok(borrowed_receiver
-                .downcast_ref::<T>()
-                .expect("Unable to downcast"));
-            receiver.map(&f).and_then(|v| v.to_meta_result())
+            catch_panic(|| {
+                let borrowed_receiver = receiver.borrow();
+                let receiver = borrowed_receiver
+                    .downcast_ref::<T>()
+                    .ok_or_else(downcast_error::<T>)?;
+                f(receiver).to_meta_result()
+            })
         }))
     }
 
@@ -383,7 +498,7 @@ impl AttributeGetter {
     }
 }
 
-type AttributeSetterFn = dyn Fn(MetacallValue, &mut Instance);
+type AttributeSetterFn = dyn Fn(MetacallValue, &mut Instance) -> Result<()>;
 
 #[derive(Clone)]
 pub struct AttributeSetter(Arc<AttributeSetterFn>);
@@ -395,15 +510,19 @@ impl AttributeSetter {
         F: Fn(Arg, &mut T) + 'static,
     {
         Self(Arc::new(move |value, receiver| {
-            let mut borrowed_receiver = receiver.borrow_mut();
-            let receiver = borrowed_receiver
-                .downcast_mut::<T>()
-                .expect("Unable to downcast");
-            f(unsafe { FromMeta::from_meta(value) }.unwrap(), receiver)
+            catch_panic(|| {
+                let value = unsafe { FromMeta::from_meta(value) }?;
+                let mut borrowed_receiver = receiver.borrow_mut();
+                let receiver = borrowed_receiver
+                    .downcast_mut::<T>()
+                    .ok_or_else(downcast_error::<T>)?;
+                f(value, receiver);
+                Ok(())
+            })
         }))
     }
 
-    pub fn invoke(&self, value: MetacallValue, receiver: &mut Instance) {
+    pub fn invoke(&self, value: MetacallValue, receiver: &mut Instance) -> Result<()> {
         self.0(value, receiver)
     }
 }
@@ -421,15 +540,15 @@ impl InstanceMethod {
     {
         Self(Arc::new(
             move |receiver: &Instance, args: Vec<MetacallValue>| {
-                let borrowed_receiver = receiver.borrow();
-                let receiver = Ok(borrowed_receiver
-                    .downcast_ref::<T>()
-                    .expect("Unable to downcast"));
+                catch_panic(|| {
+                    let borrowed_receiver = receiver.borrow();
+                    let receiver = borrowed_receiver
+                        .downcast_ref::<T>()
+                        .ok_or_else(downcast_error::<T>)?;
+                    let args = unsafe { Args::from_meta_list(&args) }?;
 
-                let args = unsafe { Args::from_meta_list(&args) };
-
-                join(receiver, args)
-                    .and_then(|(receiver, args)| f.invoke(receiver, args).to_meta_result())
+                    f.invoke(receiver, args).to_meta_result()
+                })
             },
         ))
     }
@@ -450,9 +569,9 @@ impl ClassMethod {
         F::Result: ToMetaResult + std::fmt::Debug,
     {
         Self(Arc::new(move |args: Vec<MetacallValue>| {
-            unsafe { Args::from_meta_list(&args) }.and_then(|args| {
-                let res = f.invoke(args);
-                res.to_meta_result()
+            catch_panic(|| {
+                let args = unsafe { Args::from_meta_list(&args) }?;
+                f.invoke(args).to_meta_result()
             })
         }))
     }
@@ -474,9 +593,9 @@ impl Function {
         F::Result: ToMetaResult + std::fmt::Debug,
     {
         Self(Arc::new(move |args: Vec<MetacallValue>| {
-            unsafe { Args::from_meta_list(&args) }.and_then(|args| {
-                let res = f.invoke(args);
-                res.to_meta_result()
+            catch_panic(|| {
+                let args = unsafe { Args::from_meta_list(&args) }?;
+                f.invoke(args).to_meta_result()
             })
         }))
     }
@@ -553,15 +672,15 @@ impl ToMetaResult for u32 {
 }
 
 /// The integers without an equivalent in MetaCall are converted into a long,
-/// it panics if the value does not fit (same as i64 in 32 bits platforms)
+/// it fails if the value does not fit (same as i64 in 32 bits platforms)
 macro_rules! to_meta_result_long {
     ($($t:ty),*) => {$(
         impl ToMetaResult for $t {
             fn to_meta_result(self) -> Result<MetacallValue> {
                 i64::try_from(self)
-                    .unwrap_or_else(|_| {
-                        panic!("Rust Loader: {} {} does not fit in a long", stringify!($t), self)
-                    })
+                    .map_err(|_| {
+                        error(format!("{} {} does not fit in a long", stringify!($t), self))
+                    })?
                     .to_meta_result()
             }
         }
@@ -593,12 +712,15 @@ impl ToMetaResult for i64 {
         // TODO: This issue happens because we do not have a clear type definition in the Core
         // We are not sure yet if we should use fixed sizes in the core, or adapt all the loaders
         // and ports to the standard C int type definition. We should define this but it's not yet.
-        // Meanwhile as a workaround, we just panic if it does not fit.
+        // Meanwhile as a workaround, we just return an error if it does not fit.
         // Here the error is wrose than in rs_port because the bindings.rs are hardcoded,
         // and not regenerated for each target platform so they will break ABI when using this.
         #[cfg(any(target_pointer_width = "32", windows))]
         {
-            Ok(unsafe { metacall_value_create_long(self.try_into().unwrap()) })
+            let value: c_long = self
+                .try_into()
+                .map_err(|_| error(format!("i64 {} does not fit in a long", self)))?;
+            Ok(unsafe { metacall_value_create_long(value) })
         }
         #[cfg(not(any(target_pointer_width = "32", windows)))]
         {
@@ -622,7 +744,12 @@ impl ToMetaResult for f64 {
 impl ToMetaResult for String {
     fn to_meta_result(self) -> Result<MetacallValue> {
         let length = self.len();
-        let cstring = CString::new(self).expect("Unable to cast String to CString");
+        let cstring = CString::new(self).map_err(|e| {
+            error(format!(
+                "String contains a NUL byte at {}",
+                e.nul_position()
+            ))
+        })?;
         let ptr = cstring.as_ptr();
         Ok(unsafe { metacall_value_create_string(ptr, length) })
     }
@@ -630,7 +757,12 @@ impl ToMetaResult for String {
 
 impl ToMetaResult for &str {
     fn to_meta_result(self) -> Result<MetacallValue> {
-        let cstring = CString::new(self).expect("Unable to cast str to CString");
+        let cstring = CString::new(self).map_err(|e| {
+            error(format!(
+                "String contains a NUL byte at {}",
+                e.nul_position()
+            ))
+        })?;
         let ptr = cstring.as_ptr();
         Ok(unsafe { metacall_value_create_string(ptr, self.len()) })
     }
@@ -641,10 +773,16 @@ where
     T: Clone + ToMetaResult,
 {
     fn to_meta_result(self) -> Result<MetacallValue> {
-        let ret_vec = self
-            .into_iter()
-            .map(|val| val.to_meta_result().unwrap())
-            .collect::<Vec<*mut c_void>>();
+        let mut ret_vec = Vec::with_capacity(self.len());
+        for val in self {
+            match val.to_meta_result() {
+                Ok(val) => ret_vec.push(val),
+                Err(error) => {
+                    destroy_values(ret_vec);
+                    return Err(error);
+                }
+            }
+        }
         Ok(unsafe { metacall_value_create_array(ret_vec.as_ptr(), ret_vec.len()) })
     }
 }
@@ -655,17 +793,27 @@ where
     V: Clone + ToMetaResult,
 {
     fn to_meta_result(self) -> Result<MetacallValue> {
-        unsafe {
-            let size = self.len();
-            let ret_map = self
-                .into_iter()
-                .map(|(key, val)| {
-                    let pair = [key.to_meta_result().unwrap(), val.to_meta_result().unwrap()];
-                    metacall_value_create_array(pair.as_ptr(), pair.len())
-                })
-                .collect::<Vec<*mut c_void>>();
-            Ok(metacall_value_create_map(ret_map.as_ptr(), size))
+        let mut ret_map = Vec::with_capacity(self.len());
+        for (key, val) in self {
+            let key = match key.to_meta_result() {
+                Ok(key) => key,
+                Err(error) => {
+                    destroy_values(ret_map);
+                    return Err(error);
+                }
+            };
+            let val = match val.to_meta_result() {
+                Ok(val) => val,
+                Err(error) => {
+                    destroy_values(ret_map);
+                    destroy_values(vec![key]);
+                    return Err(error);
+                }
+            };
+            let pair = [key, val];
+            ret_map.push(unsafe { metacall_value_create_array(pair.as_ptr(), pair.len()) });
         }
+        Ok(unsafe { metacall_value_create_map(ret_map.as_ptr(), ret_map.len()) })
     }
 }
 pub trait FromMetaList {
@@ -705,6 +853,25 @@ impl<T> FromMeta for *mut T {
         Ok(unsafe { metacall_value_to_ptr(val) } as *mut T)
     }
 }
+/// Checks the type of a value before reading it, the value is read as the expected type without checks otherwise
+unsafe fn check_type(val: MetacallValue, expected: c_int, name: &str) -> Result<()> {
+    let id = unsafe { value_type_id(val) };
+
+    if id != expected {
+        return Err(error(format!(
+            "Value with type id #{} cannot be converted to {}",
+            id, name
+        )));
+    }
+
+    Ok(())
+}
+
+const TYPE_ID_BOOL: c_int = 0;
+const TYPE_ID_STRING: c_int = 7;
+const TYPE_ID_ARRAY: c_int = 9;
+const TYPE_ID_MAP: c_int = 10;
+
 impl FromMeta for () {
     unsafe fn from_meta(_val: MetacallValue) -> Result<Self> {
         Ok(())
@@ -712,6 +879,7 @@ impl FromMeta for () {
 }
 impl FromMeta for bool {
     unsafe fn from_meta(val: MetacallValue) -> Result<Self> {
+        unsafe { check_type(val, TYPE_ID_BOOL, "bool")? };
         Ok(unsafe { metacall_value_to_bool(val) != 0 })
     }
 }
@@ -781,13 +949,11 @@ macro_rules! convert_to {
                 Ok(PrimitiveMetacallProtocolTypes::Double) => {
                     Ok(metacall_value_to_double($val) as $t)
                 }
-                Err(_) => {
-                    eprintln!(
-                        "Rust Loader: Return type with id #{} is not implemented, ",
-                        id
-                    );
-                    panic!("received mismatch type");
-                }
+                Err(_) => Err(error(format!(
+                    "Value with type id #{} cannot be converted to {}",
+                    id,
+                    stringify!($t)
+                ))),
             }
         }
     };
@@ -815,16 +981,14 @@ impl FromMeta for i64 {
 }
 
 /// The integers without an equivalent in MetaCall are converted from the number,
-/// it panics if the value does not fit (i.e: a negative value into an unsigned)
+/// it fails if the value does not fit (i.e: a negative value into an unsigned)
 macro_rules! from_meta_integer {
     ($($t:ty),*) => {$(
         impl FromMeta for $t {
             unsafe fn from_meta(val: MetacallValue) -> Result<Self> {
-                convert_to!(i64, val).map(|v| {
-                    <$t>::try_from(v).unwrap_or_else(|_| {
-                        panic!("Rust Loader: {} does not fit in a {}", v, stringify!($t))
-                    })
-                })
+                let v = convert_to!(i64, val)?;
+                <$t>::try_from(v)
+                    .map_err(|_| error(format!("{} does not fit in a {}", v, stringify!($t))))
             }
         }
     )*};
@@ -832,15 +996,14 @@ macro_rules! from_meta_integer {
 
 from_meta_integer!(u8, u16, u32, u64, u128, usize, i128, isize);
 
-/// A char is a Unicode scalar value (code point), it panics if the value is not a valid one
+/// A char is a Unicode scalar value (code point), it fails if the value is not a valid one
 impl FromMeta for char {
     unsafe fn from_meta(val: MetacallValue) -> Result<Self> {
-        convert_to!(i64, val).map(|v| {
-            u32::try_from(v)
-                .ok()
-                .and_then(char::from_u32)
-                .unwrap_or_else(|| panic!("Rust Loader: {} is not a valid char", v))
-        })
+        let v = convert_to!(i64, val)?;
+        u32::try_from(v)
+            .ok()
+            .and_then(char::from_u32)
+            .ok_or_else(|| error(format!("{} is not a valid char", v)))
     }
 }
 impl FromMeta for f32 {
@@ -856,24 +1019,20 @@ impl FromMeta for f64 {
 
 impl FromMeta for String {
     unsafe fn from_meta(val: MetacallValue) -> Result<Self> {
-        Ok(unsafe {
-            let s = metacall_value_to_string(val);
-            CStr::from_ptr(s)
-                .to_str()
-                .expect("Unable to cast Cstr to str")
-                .to_owned()
-        })
+        unsafe { check_type(val, TYPE_ID_STRING, "String")? };
+        let s = unsafe { CStr::from_ptr(metacall_value_to_string(val)) };
+        s.to_str()
+            .map(str::to_owned)
+            .map_err(|e| error(format!("String is not valid UTF-8: {}", e)))
     }
 }
 
 impl FromMeta for &str {
     unsafe fn from_meta(val: MetacallValue) -> Result<Self> {
-        Ok(unsafe {
-            let s = metacall_value_to_string(val);
-            CStr::from_ptr(s)
-                .to_str()
-                .expect("Unable to cast Cstr to str")
-        })
+        unsafe { check_type(val, TYPE_ID_STRING, "&str")? };
+        let s = unsafe { CStr::from_ptr(metacall_value_to_string(val)) };
+        s.to_str()
+            .map_err(|e| error(format!("String is not valid UTF-8: {}", e)))
     }
 }
 
@@ -882,16 +1041,16 @@ where
     T: Clone + FromMeta,
 {
     unsafe fn from_meta(val: MetacallValue) -> Result<Self> {
+        unsafe { check_type(val, TYPE_ID_ARRAY, "Vec")? };
         let count = unsafe { value_type_count(val) } as usize;
         if count == 0 {
             return Ok(Vec::new());
         }
         let arr = unsafe { metacall_value_to_array(val) };
-        let vec = unsafe { std::slice::from_raw_parts(arr, count) }
+        unsafe { std::slice::from_raw_parts(arr, count) }
             .iter()
-            .map(|p| unsafe { FromMeta::from_meta(*p).unwrap() })
-            .collect();
-        Ok(vec)
+            .map(|p| unsafe { FromMeta::from_meta(*p) })
+            .collect()
     }
 }
 
@@ -901,26 +1060,21 @@ where
     V: Clone + FromMeta,
 {
     unsafe fn from_meta(val: MetacallValue) -> Result<Self> {
-        Ok(unsafe {
-            let count = value_type_count(val) as usize;
-            if count == 0 {
-                return Ok(HashMap::new());
-            }
-            let map = metacall_value_to_map(val);
-            let count = value_type_count(val);
-            let map = std::slice::from_raw_parts(map, count as usize);
-            let mut r_map: HashMap<K, V> = HashMap::new();
-            for map_value in map {
-                println!("map_value = {:?}", *map_value);
-                let m_pair = metacall_value_to_array(*map_value);
-                println!("m_pair = {:?}", m_pair);
-                let m_pair = std::slice::from_raw_parts(m_pair, 2);
-                let key = FromMeta::from_meta(m_pair[0]).unwrap();
-                let val = FromMeta::from_meta(m_pair[1]).unwrap();
-                r_map.insert(key, val);
-            }
-            r_map
-        })
+        unsafe { check_type(val, TYPE_ID_MAP, "HashMap")? };
+        let count = unsafe { value_type_count(val) } as usize;
+        if count == 0 {
+            return Ok(HashMap::new());
+        }
+        let map = unsafe { std::slice::from_raw_parts(metacall_value_to_map(val), count) };
+        let mut r_map: HashMap<K, V> = HashMap::new();
+        for map_value in map {
+            let m_pair =
+                unsafe { std::slice::from_raw_parts(metacall_value_to_array(*map_value), 2) };
+            let key = unsafe { FromMeta::from_meta(m_pair[0]) }?;
+            let val = unsafe { FromMeta::from_meta(m_pair[1]) }?;
+            r_map.insert(key, val);
+        }
+        Ok(r_map)
     }
 }
 
@@ -938,9 +1092,32 @@ where
 //     }
 // }
 
+/// Checks the number of arguments of the call before converting them
+fn check_arguments(values: &[MetacallValue], expected: usize) -> Result<()> {
+    if values.len() != expected {
+        return Err(error(format!(
+            "Invalid number of arguments, expected {} but received {}",
+            expected,
+            values.len()
+        )));
+    }
+
+    Ok(())
+}
+
+/// Converts the next argument of the call, the number of arguments is checked before
+fn next_arg<T: FromMeta>(iter: &mut std::slice::Iter<'_, MetacallValue>) -> Result<T> {
+    match iter.next() {
+        // SAFETY: Only called from from_meta_list, which receives the argument values of the call
+        Some(value) => unsafe { T::from_meta(*value) },
+        None => Err(error(String::from("Invalid number of arguments"))),
+    }
+}
+
 #[allow(unused)]
 impl FromMetaList for () {
     unsafe fn from_meta_list(values: &[MetacallValue]) -> Result<Self> {
+        check_arguments(values, 0)?;
         let mut iter = values.iter();
         Ok(())
     }
@@ -948,8 +1125,9 @@ impl FromMetaList for () {
 #[allow(unused)]
 impl<TupleElement0: FromMeta> FromMetaList for (TupleElement0,) {
     unsafe fn from_meta_list(values: &[MetacallValue]) -> Result<Self> {
+        check_arguments(values, 1)?;
         let mut iter = values.iter();
-        Ok((unsafe { TupleElement0::from_meta(*iter.next().unwrap())? },))
+        Ok((next_arg::<TupleElement0>(&mut iter)?,))
     }
 }
 #[allow(unused)]
@@ -957,10 +1135,11 @@ impl<TupleElement0: FromMeta, TupleElement1: FromMeta> FromMetaList
     for (TupleElement0, TupleElement1)
 {
     unsafe fn from_meta_list(values: &[MetacallValue]) -> Result<Self> {
+        check_arguments(values, 2)?;
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement1::from_meta(*iter.next().unwrap())? },
+            next_arg::<TupleElement0>(&mut iter)?,
+            next_arg::<TupleElement1>(&mut iter)?,
         ))
     }
 }
@@ -969,11 +1148,12 @@ impl<TupleElement0: FromMeta, TupleElement1: FromMeta, TupleElement2: FromMeta> 
     for (TupleElement0, TupleElement1, TupleElement2)
 {
     unsafe fn from_meta_list(values: &[MetacallValue]) -> Result<Self> {
+        check_arguments(values, 3)?;
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement1::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement2::from_meta(*iter.next().unwrap())? },
+            next_arg::<TupleElement0>(&mut iter)?,
+            next_arg::<TupleElement1>(&mut iter)?,
+            next_arg::<TupleElement2>(&mut iter)?,
         ))
     }
 }
@@ -986,12 +1166,13 @@ impl<
     > FromMetaList for (TupleElement0, TupleElement1, TupleElement2, TupleElement3)
 {
     unsafe fn from_meta_list(values: &[MetacallValue]) -> Result<Self> {
+        check_arguments(values, 4)?;
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement1::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement2::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement3::from_meta(*iter.next().unwrap())? },
+            next_arg::<TupleElement0>(&mut iter)?,
+            next_arg::<TupleElement1>(&mut iter)?,
+            next_arg::<TupleElement2>(&mut iter)?,
+            next_arg::<TupleElement3>(&mut iter)?,
         ))
     }
 }
@@ -1012,13 +1193,14 @@ impl<
     )
 {
     unsafe fn from_meta_list(values: &[MetacallValue]) -> Result<Self> {
+        check_arguments(values, 5)?;
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement1::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement2::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement3::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement4::from_meta(*iter.next().unwrap())? },
+            next_arg::<TupleElement0>(&mut iter)?,
+            next_arg::<TupleElement1>(&mut iter)?,
+            next_arg::<TupleElement2>(&mut iter)?,
+            next_arg::<TupleElement3>(&mut iter)?,
+            next_arg::<TupleElement4>(&mut iter)?,
         ))
     }
 }
@@ -1041,14 +1223,15 @@ impl<
     )
 {
     unsafe fn from_meta_list(values: &[MetacallValue]) -> Result<Self> {
+        check_arguments(values, 6)?;
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement1::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement2::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement3::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement4::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement5::from_meta(*iter.next().unwrap())? },
+            next_arg::<TupleElement0>(&mut iter)?,
+            next_arg::<TupleElement1>(&mut iter)?,
+            next_arg::<TupleElement2>(&mut iter)?,
+            next_arg::<TupleElement3>(&mut iter)?,
+            next_arg::<TupleElement4>(&mut iter)?,
+            next_arg::<TupleElement5>(&mut iter)?,
         ))
     }
 }
@@ -1073,15 +1256,16 @@ impl<
     )
 {
     unsafe fn from_meta_list(values: &[MetacallValue]) -> Result<Self> {
+        check_arguments(values, 7)?;
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement1::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement2::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement3::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement4::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement5::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement6::from_meta(*iter.next().unwrap())? },
+            next_arg::<TupleElement0>(&mut iter)?,
+            next_arg::<TupleElement1>(&mut iter)?,
+            next_arg::<TupleElement2>(&mut iter)?,
+            next_arg::<TupleElement3>(&mut iter)?,
+            next_arg::<TupleElement4>(&mut iter)?,
+            next_arg::<TupleElement5>(&mut iter)?,
+            next_arg::<TupleElement6>(&mut iter)?,
         ))
     }
 }
@@ -1108,16 +1292,17 @@ impl<
     )
 {
     unsafe fn from_meta_list(values: &[MetacallValue]) -> Result<Self> {
+        check_arguments(values, 8)?;
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement1::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement2::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement3::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement4::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement5::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement6::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement7::from_meta(*iter.next().unwrap())? },
+            next_arg::<TupleElement0>(&mut iter)?,
+            next_arg::<TupleElement1>(&mut iter)?,
+            next_arg::<TupleElement2>(&mut iter)?,
+            next_arg::<TupleElement3>(&mut iter)?,
+            next_arg::<TupleElement4>(&mut iter)?,
+            next_arg::<TupleElement5>(&mut iter)?,
+            next_arg::<TupleElement6>(&mut iter)?,
+            next_arg::<TupleElement7>(&mut iter)?,
         ))
     }
 }
@@ -1146,17 +1331,18 @@ impl<
     )
 {
     unsafe fn from_meta_list(values: &[MetacallValue]) -> Result<Self> {
+        check_arguments(values, 9)?;
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement1::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement2::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement3::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement4::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement5::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement6::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement7::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement8::from_meta(*iter.next().unwrap())? },
+            next_arg::<TupleElement0>(&mut iter)?,
+            next_arg::<TupleElement1>(&mut iter)?,
+            next_arg::<TupleElement2>(&mut iter)?,
+            next_arg::<TupleElement3>(&mut iter)?,
+            next_arg::<TupleElement4>(&mut iter)?,
+            next_arg::<TupleElement5>(&mut iter)?,
+            next_arg::<TupleElement6>(&mut iter)?,
+            next_arg::<TupleElement7>(&mut iter)?,
+            next_arg::<TupleElement8>(&mut iter)?,
         ))
     }
 }
@@ -1187,18 +1373,19 @@ impl<
     )
 {
     unsafe fn from_meta_list(values: &[MetacallValue]) -> Result<Self> {
+        check_arguments(values, 10)?;
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement1::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement2::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement3::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement4::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement5::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement6::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement7::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement8::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement9::from_meta(*iter.next().unwrap())? },
+            next_arg::<TupleElement0>(&mut iter)?,
+            next_arg::<TupleElement1>(&mut iter)?,
+            next_arg::<TupleElement2>(&mut iter)?,
+            next_arg::<TupleElement3>(&mut iter)?,
+            next_arg::<TupleElement4>(&mut iter)?,
+            next_arg::<TupleElement5>(&mut iter)?,
+            next_arg::<TupleElement6>(&mut iter)?,
+            next_arg::<TupleElement7>(&mut iter)?,
+            next_arg::<TupleElement8>(&mut iter)?,
+            next_arg::<TupleElement9>(&mut iter)?,
         ))
     }
 }
@@ -1231,19 +1418,20 @@ impl<
     )
 {
     unsafe fn from_meta_list(values: &[MetacallValue]) -> Result<Self> {
+        check_arguments(values, 11)?;
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement1::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement2::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement3::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement4::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement5::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement6::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement7::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement8::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement9::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement10::from_meta(*iter.next().unwrap())? },
+            next_arg::<TupleElement0>(&mut iter)?,
+            next_arg::<TupleElement1>(&mut iter)?,
+            next_arg::<TupleElement2>(&mut iter)?,
+            next_arg::<TupleElement3>(&mut iter)?,
+            next_arg::<TupleElement4>(&mut iter)?,
+            next_arg::<TupleElement5>(&mut iter)?,
+            next_arg::<TupleElement6>(&mut iter)?,
+            next_arg::<TupleElement7>(&mut iter)?,
+            next_arg::<TupleElement8>(&mut iter)?,
+            next_arg::<TupleElement9>(&mut iter)?,
+            next_arg::<TupleElement10>(&mut iter)?,
         ))
     }
 }
@@ -1278,20 +1466,21 @@ impl<
     )
 {
     unsafe fn from_meta_list(values: &[MetacallValue]) -> Result<Self> {
+        check_arguments(values, 12)?;
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement1::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement2::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement3::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement4::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement5::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement6::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement7::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement8::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement9::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement10::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement11::from_meta(*iter.next().unwrap())? },
+            next_arg::<TupleElement0>(&mut iter)?,
+            next_arg::<TupleElement1>(&mut iter)?,
+            next_arg::<TupleElement2>(&mut iter)?,
+            next_arg::<TupleElement3>(&mut iter)?,
+            next_arg::<TupleElement4>(&mut iter)?,
+            next_arg::<TupleElement5>(&mut iter)?,
+            next_arg::<TupleElement6>(&mut iter)?,
+            next_arg::<TupleElement7>(&mut iter)?,
+            next_arg::<TupleElement8>(&mut iter)?,
+            next_arg::<TupleElement9>(&mut iter)?,
+            next_arg::<TupleElement10>(&mut iter)?,
+            next_arg::<TupleElement11>(&mut iter)?,
         ))
     }
 }
@@ -1328,21 +1517,22 @@ impl<
     )
 {
     unsafe fn from_meta_list(values: &[MetacallValue]) -> Result<Self> {
+        check_arguments(values, 13)?;
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement1::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement2::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement3::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement4::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement5::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement6::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement7::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement8::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement9::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement10::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement11::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement12::from_meta(*iter.next().unwrap())? },
+            next_arg::<TupleElement0>(&mut iter)?,
+            next_arg::<TupleElement1>(&mut iter)?,
+            next_arg::<TupleElement2>(&mut iter)?,
+            next_arg::<TupleElement3>(&mut iter)?,
+            next_arg::<TupleElement4>(&mut iter)?,
+            next_arg::<TupleElement5>(&mut iter)?,
+            next_arg::<TupleElement6>(&mut iter)?,
+            next_arg::<TupleElement7>(&mut iter)?,
+            next_arg::<TupleElement8>(&mut iter)?,
+            next_arg::<TupleElement9>(&mut iter)?,
+            next_arg::<TupleElement10>(&mut iter)?,
+            next_arg::<TupleElement11>(&mut iter)?,
+            next_arg::<TupleElement12>(&mut iter)?,
         ))
     }
 }
@@ -1381,22 +1571,23 @@ impl<
     )
 {
     unsafe fn from_meta_list(values: &[MetacallValue]) -> Result<Self> {
+        check_arguments(values, 14)?;
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement1::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement2::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement3::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement4::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement5::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement6::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement7::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement8::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement9::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement10::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement11::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement12::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement13::from_meta(*iter.next().unwrap())? },
+            next_arg::<TupleElement0>(&mut iter)?,
+            next_arg::<TupleElement1>(&mut iter)?,
+            next_arg::<TupleElement2>(&mut iter)?,
+            next_arg::<TupleElement3>(&mut iter)?,
+            next_arg::<TupleElement4>(&mut iter)?,
+            next_arg::<TupleElement5>(&mut iter)?,
+            next_arg::<TupleElement6>(&mut iter)?,
+            next_arg::<TupleElement7>(&mut iter)?,
+            next_arg::<TupleElement8>(&mut iter)?,
+            next_arg::<TupleElement9>(&mut iter)?,
+            next_arg::<TupleElement10>(&mut iter)?,
+            next_arg::<TupleElement11>(&mut iter)?,
+            next_arg::<TupleElement12>(&mut iter)?,
+            next_arg::<TupleElement13>(&mut iter)?,
         ))
     }
 }
@@ -1437,23 +1628,24 @@ impl<
     )
 {
     unsafe fn from_meta_list(values: &[MetacallValue]) -> Result<Self> {
+        check_arguments(values, 15)?;
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement1::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement2::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement3::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement4::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement5::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement6::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement7::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement8::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement9::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement10::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement11::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement12::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement13::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement14::from_meta(*iter.next().unwrap())? },
+            next_arg::<TupleElement0>(&mut iter)?,
+            next_arg::<TupleElement1>(&mut iter)?,
+            next_arg::<TupleElement2>(&mut iter)?,
+            next_arg::<TupleElement3>(&mut iter)?,
+            next_arg::<TupleElement4>(&mut iter)?,
+            next_arg::<TupleElement5>(&mut iter)?,
+            next_arg::<TupleElement6>(&mut iter)?,
+            next_arg::<TupleElement7>(&mut iter)?,
+            next_arg::<TupleElement8>(&mut iter)?,
+            next_arg::<TupleElement9>(&mut iter)?,
+            next_arg::<TupleElement10>(&mut iter)?,
+            next_arg::<TupleElement11>(&mut iter)?,
+            next_arg::<TupleElement12>(&mut iter)?,
+            next_arg::<TupleElement13>(&mut iter)?,
+            next_arg::<TupleElement14>(&mut iter)?,
         ))
     }
 }
@@ -1496,24 +1688,25 @@ impl<
     )
 {
     unsafe fn from_meta_list(values: &[MetacallValue]) -> Result<Self> {
+        check_arguments(values, 16)?;
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement1::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement2::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement3::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement4::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement5::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement6::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement7::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement8::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement9::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement10::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement11::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement12::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement13::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement14::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement15::from_meta(*iter.next().unwrap())? },
+            next_arg::<TupleElement0>(&mut iter)?,
+            next_arg::<TupleElement1>(&mut iter)?,
+            next_arg::<TupleElement2>(&mut iter)?,
+            next_arg::<TupleElement3>(&mut iter)?,
+            next_arg::<TupleElement4>(&mut iter)?,
+            next_arg::<TupleElement5>(&mut iter)?,
+            next_arg::<TupleElement6>(&mut iter)?,
+            next_arg::<TupleElement7>(&mut iter)?,
+            next_arg::<TupleElement8>(&mut iter)?,
+            next_arg::<TupleElement9>(&mut iter)?,
+            next_arg::<TupleElement10>(&mut iter)?,
+            next_arg::<TupleElement11>(&mut iter)?,
+            next_arg::<TupleElement12>(&mut iter)?,
+            next_arg::<TupleElement13>(&mut iter)?,
+            next_arg::<TupleElement14>(&mut iter)?,
+            next_arg::<TupleElement15>(&mut iter)?,
         ))
     }
 }
