@@ -139,6 +139,7 @@ struct loader_impl_py_type
 	PyObject *thread_background_future_create;
 	PyObject *thread_background_future_resolve;
 	PyObject *thread_background_future_reject;
+	PyObject *thread_background_future_wrap;
 	PyObject *thread_background_module;
 	PyObject *thread_background_start;
 	PyObject *thread_background_run;
@@ -2440,6 +2441,10 @@ int py_loader_impl_initialize_thread_background_module(loader_impl_py py_impl)
 		"	loop.call_soon_threadsafe(f.set_result, value)\n"
 		"def future_reject(loop, f, exception):\n"
 		"	loop.call_soon_threadsafe(f.set_exception, exception)\n"
+		"async def future_wrap(loop, f):\n"
+		"	async def future_wait():\n"
+		"		return await f\n"
+		"	return await asyncio.wrap_future(asyncio.run_coroutine_threadsafe(future_wait(), loop))\n"
 		"def background_loop(loop):\n"
 		"	asyncio.set_event_loop(loop)\n"
 		"	try:\n"
@@ -2572,6 +2577,14 @@ int py_loader_impl_initialize_thread_background_module(loader_impl_py py_impl)
 		goto error_thread_background_future_reject;
 	}
 
+	py_impl->thread_background_future_wrap = PyObject_GetAttrString(py_impl->thread_background_module, "future_wrap");
+
+	if (py_impl->thread_background_future_wrap == NULL || !PyCallable_Check(py_impl->thread_background_future_wrap))
+	{
+		log_write("metacall", LOG_LEVEL_ERROR, "Error getting future_wrap function");
+		goto error_thread_background_future_wrap;
+	}
+
 	py_impl->thread_background_start = PyObject_GetAttrString(py_impl->thread_background_module, "start_background_loop");
 
 	if (py_impl->thread_background_start == NULL || !PyCallable_Check(py_impl->thread_background_start))
@@ -2624,6 +2637,8 @@ error_thread_background_run:
 	Py_DecRef(py_impl->thread_background_run);
 error_thread_background_start:
 	Py_DecRef(py_impl->thread_background_start);
+error_thread_background_future_wrap:
+	Py_DecRef(py_impl->thread_background_future_wrap);
 error_thread_background_future_reject:
 	Py_DecRef(py_impl->thread_background_future_reject);
 error_thread_background_future_resolve:
@@ -2904,6 +2919,7 @@ error_after_thread_background_module:
 	Py_DecRef(py_impl->thread_background_future_create);
 	Py_DecRef(py_impl->thread_background_future_resolve);
 	Py_DecRef(py_impl->thread_background_future_reject);
+	Py_DecRef(py_impl->thread_background_future_wrap);
 error_after_import:
 	Py_DecRef(py_impl->import_module);
 	Py_DecRef(py_impl->import_function);
@@ -4524,6 +4540,7 @@ int py_loader_impl_destroy(loader_impl impl)
 	Py_DecRef(py_impl->thread_background_future_create);
 	Py_DecRef(py_impl->thread_background_future_resolve);
 	Py_DecRef(py_impl->thread_background_future_reject);
+	Py_DecRef(py_impl->thread_background_future_wrap);
 	Py_DecRef(py_impl->thread_background_module);
 	Py_DecRef(py_impl->thread_background_start);
 	Py_DecRef(py_impl->thread_background_run);
