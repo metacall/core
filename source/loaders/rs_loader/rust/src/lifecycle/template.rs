@@ -1,9 +1,11 @@
-use compiler::TemplateInstantiation;
+use compiler::{TemplateArgument, TemplateInstantiation};
 use metacall::MetaCallValue;
 use std::os::raw::c_void;
 
 /// Templates to instantiate at load time, the load data has the format:
 /// { "templates": [ { "identity": [ "i64" ] }, { "pair": [ "i32", "i64" ] } ] }
+/// an argument can be the instantiation of a class template with the same format:
+/// { "templates": [ { "Recursive": [ "i32", { "Inner": [ "i64", "i64" ] } ] } ] }
 pub fn instantiations_from_data(data: *mut c_void) -> Result<Vec<TemplateInstantiation>, String> {
     if data.is_null() {
         return Ok(Vec::new());
@@ -45,33 +47,47 @@ fn instantiation_from_value(
         ));
     };
 
-    let types = types
-        .as_array()
-        .ok_or_else(|| format!("Template '{}' types must be an array.", template))?
-        .iter()
-        .map(|ty| type_from_value(template, &**ty))
-        .collect::<Result<Vec<String>, String>>()?;
-
     Ok(TemplateInstantiation {
         template: template.clone(),
-        types,
+        types: arguments_from_value(template, &**types)?,
     })
 }
 
-fn type_from_value(
+fn arguments_from_value(
     template: &str,
     value: &(dyn MetaCallValue + 'static),
-) -> Result<String, String> {
+) -> Result<Vec<TemplateArgument>, String> {
+    value
+        .as_array()
+        .ok_or_else(|| format!("Template '{}' types must be an array.", template))?
+        .iter()
+        .map(|ty| argument_from_value(template, &**ty))
+        .collect()
+}
+
+/// An argument is a type (i.e: "i64") or a nested template (i.e: { "Inner": [ "i64", "i64" ] })
+fn argument_from_value(
+    template: &str,
+    value: &(dyn MetaCallValue + 'static),
+) -> Result<TemplateArgument, String> {
     if let Some(ty) = value.as_str() {
-        return Ok(ty.to_owned());
+        return Ok(TemplateArgument::Type(ty.to_owned()));
     }
 
-    // TODO: Nested template arguments need class templates (see TemplateInstantiation)
-    if value.as_map().is_some() {
-        return Err(format!(
-            "Template '{}' has a nested template argument, which is not supported yet.",
-            template
-        ));
+    if let Some(map) = value.as_map() {
+        let mut entries = map.iter();
+
+        let (Some((name, args)), None) = (entries.next(), entries.next()) else {
+            return Err(format!(
+                "Template '{}' has a nested template argument without exactly one name.",
+                template
+            ));
+        };
+
+        return Ok(TemplateArgument::Template {
+            name: name.clone(),
+            args: arguments_from_value(name, &**args)?,
+        });
     }
 
     Err(format!(

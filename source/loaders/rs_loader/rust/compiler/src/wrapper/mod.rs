@@ -1,8 +1,111 @@
 pub mod class;
-use super::{config::Input, rustc_span::FileName::Custom, CompilerCallbacks, Function, Source};
+use super::{
+    config::Input, rustc_span::FileName::Custom, CompilerCallbacks, Function, FunctionParameter,
+    FunctionType, Mutability, Reference, Source,
+};
+use crate::api::TemplateItem;
 use crate::TemplateInstantiation;
 use std::fs::File;
 use std::io::Write;
+
+/// The functions and methods which return a value of a class (i.e: Inner) return an instance,
+/// the loader creates the object with the class of the return type of the signature
+fn returns_object(func: &Function) -> bool {
+    matches!(
+        func.ret.as_ref().map(|ret| &ret.ty),
+        Some(FunctionType::Class(_))
+    )
+}
+
+/// Constructor of the runtime function of a function (Function::new or Function::new_object)
+fn function_constructor(func: &Function) -> &'static str {
+    if returns_object(func) {
+        "new_object"
+    } else {
+        "new"
+    }
+}
+
+/// Suffix of the builder of a method (i.e: add_method or add_method_object)
+fn object_suffix(method: &Function) -> &'static str {
+    if returns_object(method) {
+        "_object"
+    } else {
+        ""
+    }
+}
+
+/// Wrapper of an argument whose type is a class and the expression which passes it to the function,
+/// by value the value of the object is cloned, by reference it is borrowed (i.e: ObjectRef<_> and
+/// &*arg0 for &Inner), it is None for the other arguments
+fn object_arg(module: &str, param: &FunctionParameter, arg: &str) -> Option<(String, String)> {
+    if !matches!(param.ty, FunctionType::Class(_)) {
+        return None;
+    }
+
+    Some(match (&param.reference, &param.mutability) {
+        (Reference::No, _) => (
+            format!("{arg}: {module}ObjectValue<_>"),
+            format!("{arg}.into_inner()"),
+        ),
+        (Reference::Yes, Mutability::No) => {
+            (format!("{arg}: {module}ObjectRef<_>"), format!("&*{arg}"))
+        }
+        (Reference::Yes, Mutability::Yes) => (
+            format!("mut {arg}: {module}ObjectMut<_>"),
+            format!("&mut *{arg}"),
+        ),
+    })
+}
+
+/// Callable registered in the runtime for a function, method or constructor (@callee), when an
+/// argument is a class the arguments are forwarded by a closure which converts them (i.e:
+/// |arg0, arg1: ObjectRef<_>| f(arg0, &*arg1)), the other types are inferred from the call,
+/// @receiver is the type of self for the methods (i.e: Outer)
+fn generate_callable(
+    module: &str,
+    callee: &str,
+    func: &Function,
+    receiver: Option<&str>,
+) -> String {
+    let params = func
+        .args
+        .iter()
+        .filter(|arg| !matches!(arg.ty, FunctionType::This))
+        .collect::<Vec<_>>();
+
+    if !params
+        .iter()
+        .any(|param| matches!(param.ty, FunctionType::Class(_)))
+    {
+        return callee.to_owned();
+    }
+
+    let mut args = Vec::new();
+    let mut exprs = Vec::new();
+
+    if let Some(receiver) = receiver {
+        args.push(format!("receiver: &{receiver}"));
+        exprs.push("receiver".to_owned());
+    }
+
+    for (index, param) in params.iter().enumerate() {
+        let arg = format!("arg{index}");
+
+        match object_arg(module, param, &arg) {
+            Some((decl, expr)) => {
+                args.push(decl);
+                exprs.push(expr);
+            }
+            None => {
+                args.push(arg.clone());
+                exprs.push(arg);
+            }
+        }
+    }
+
+    format!("|{}| {}({})", args.join(", "), callee, exprs.join(", "))
+}
 
 fn generate_function_wrapper(functions: &[Function]) -> String {
     let mut ret = String::new();
@@ -12,7 +115,11 @@ fn generate_function_wrapper(functions: &[Function]) -> String {
             func.name
         ));
         if func.generics.is_empty() {
-            ret.push_str(&format!("\tlet f = Function::new({});\n", func.name));
+            ret.push_str(&format!(
+                "\tlet f = Function::{}({});\n",
+                function_constructor(func),
+                generate_callable("", &func.name, func, None)
+            ));
 
             ret.push_str("\tBox::into_raw(Box::new(f))\n");
         } else {
@@ -26,21 +133,24 @@ fn generate_function_wrapper(functions: &[Function]) -> String {
 }
 
 /// The instantiation (i.e: identity::<f64>) is a function item, rustc obtains its signature
-/// from the template declaration, so only the template arguments are written in the wrapper
+/// from the template declaration, so only the template arguments are written in the wrapper,
+/// the type parameters whose argument is a class are classes in @template (i.e: identity::<Inner>)
 fn generate_instantiated_function_wrapper(
     template: &Function,
     types: &[String],
     index: usize,
 ) -> String {
+    let callee = format!("{}::<{}>", template.name, types.join(", "));
+
     format!(
         "#[unsafe(no_mangle)]\n\
         pub unsafe extern \"C\" fn {wrapper_name}() -> *mut Function {{\n\
-            let f = Function::new({name}::<{types}>);\n\
+            let f = Function::{constructor}({callable});\n\
             Box::into_raw(Box::new(f))\n\
         }}\n",
         wrapper_name = template.wrapper_name(index),
-        name = template.name,
-        types = types.join(", "),
+        constructor = function_constructor(template),
+        callable = generate_callable("", &callee, template, None),
     )
 }
 
@@ -57,75 +167,151 @@ pub(crate) fn generate_instance_wrapper(
     template: &Function,
     types: &[String],
 ) -> String {
+    let module = format!("{}::metacall_class::", crate_name);
+    let callee = format!("{}::{}::<{}>", crate_name, template.name, types.join(", "));
+
+    // The type parameters whose argument is a class are classes in @template (i.e: identity::<Inner>)
     format!(
         "#[unsafe(no_mangle)]\n\
-        pub unsafe extern \"C\" fn {wrapper_name}() -> *mut {crate_name}::metacall_class::Function {{\n\
-            let f = {crate_name}::metacall_class::Function::new({crate_name}::{name}::<{types}>);\n\
+        pub unsafe extern \"C\" fn {wrapper_name}() -> *mut {module}Function {{\n\
+            let f = {module}Function::{constructor}({callable});\n\
             Box::into_raw(Box::new(f))\n\
         }}\n",
         // The crate of an instantiation compiled after load has only one wrapper
         wrapper_name = template.wrapper_name(0),
-        crate_name = crate_name,
-        name = template.name,
-        types = types.join(", "),
+        module = module,
+        constructor = function_constructor(template),
+        callable = generate_callable(&module, &callee, template, None),
     )
 }
 
-fn generate_class_wrapper(classes: &[&crate::Class]) -> String {
-    let mut ret = String::new();
-    for class in classes {
-        ret.push_str(&format!(
-            "#[unsafe(no_mangle)]\npub unsafe extern \"C\" fn rs_loader_impl_register_class_{}() -> *mut Class {{\n",
-            class.name
-        ));
-        ret.push_str(&format!(
-            "\tlet class = Class::builder::<{}>()\n",
-            class.name
-        ));
-
-        // Set constructor
-        if let Some(_ctor) = &class.constructor {
-            ret.push_str(&format!("\t\t.set_constructor({}::new)\n", class.name));
-        } else {
-            println!(
-                "Rust Loader: Class {} does not contain a constructor",
-                class.name
-            );
-        }
-
-        // Set attributes
-        for attr in &class.attributes {
-            ret.push_str(&format!(
-                "\t\t.add_attribute_getter(\"{}\", |f| f.{})\n",
-                attr.name, attr.name
-            ));
-            ret.push_str(&format!(
-                "\t\t.add_attribute_setter(\"{}\", |val, f| f.{} = val)\n",
-                attr.name, attr.name
-            ));
-        }
-
-        // Set methods
-        for method in &class.methods {
-            ret.push_str(&format!(
-                "\t\t.add_method(\"{}\", {}::{})\n",
-                method.name, class.name, method.name
-            ));
-        }
-
-        // Set static methods
-        for method in &class.static_methods {
-            ret.push_str(&format!(
-                "\t\t.add_class_method(\"{}\", {}::{})\n",
-                method.name, class.name, method.name
-            ));
-        }
-
-        // No need to set destructor
-        ret.push_str("\t\t.build();\n");
-        ret.push_str("\tBox::into_raw(Box::new(class))\n}\n");
+/// Generates the getter and setter of an attribute, the attributes whose type is a class (i.e: the
+/// field inner of Outer) are child objects which view the field, so the projections are generated,
+/// they can only be set when the class implements Clone (@classes are the classes of the crate)
+fn generate_attribute(attr: &crate::Attribute, classes: &[crate::Class]) -> String {
+    match &attr.ty.ty {
+        FunctionType::Class(name) => format!(
+            "\t\t.{builder}(\"{name}\", |f| &f.{name}, |f| &mut f.{name})\n",
+            builder = if classes
+                .iter()
+                .any(|class| class.name == crate::class_base_name(name) && class.clone)
+            {
+                "add_attribute_object"
+            } else {
+                "add_attribute_object_readonly"
+            },
+            name = attr.name
+        ),
+        _ => format!(
+            "\t\t.add_attribute_getter(\"{name}\", |f| f.{name})\n\
+            \t\t.add_attribute_setter(\"{name}\", |val, f| f.{name} = val)\n",
+            name = attr.name
+        ),
     }
+}
+
+/// Generates the wrapper which builds a class (@symbol), @path is the Rust path of the struct
+/// (i.e: Point or crate::Point::<i32>) and @module the path of the runtime (metacall_class)
+fn generate_class_builder(
+    symbol: &str,
+    module: &str,
+    path: &str,
+    class: &crate::Class,
+    classes: &[crate::Class],
+) -> String {
+    let mut ret = String::new();
+
+    ret.push_str(&format!(
+        "#[unsafe(no_mangle)]\npub unsafe extern \"C\" fn {}() -> *mut {}Class {{\n",
+        symbol, module
+    ));
+    ret.push_str(&format!(
+        "\tlet class = {}Class::builder::<{}>()\n",
+        module, path
+    ));
+
+    // Set constructor
+    if let Some(ctor) = &class.constructor {
+        ret.push_str(&format!(
+            "\t\t.set_constructor({})\n",
+            generate_callable(module, &format!("{}::new", path), ctor, None)
+        ));
+    } else {
+        println!(
+            "Rust Loader: Class {} does not contain a constructor",
+            class.name
+        );
+    }
+
+    // Set attributes
+    for attr in &class.attributes {
+        ret.push_str(&generate_attribute(attr, classes));
+    }
+
+    // Set methods
+    for method in &class.methods {
+        ret.push_str(&format!(
+            "\t\t.add_method{}(\"{}\", {})\n",
+            object_suffix(method),
+            method.name,
+            generate_callable(
+                module,
+                &format!("{}::{}", path, method.name),
+                method,
+                Some(path)
+            )
+        ));
+    }
+
+    // Set static methods
+    for method in &class.static_methods {
+        ret.push_str(&format!(
+            "\t\t.add_class_method{}(\"{}\", {})\n",
+            object_suffix(method),
+            method.name,
+            generate_callable(module, &format!("{}::{}", path, method.name), method, None)
+        ));
+    }
+
+    // No need to set destructor
+    ret.push_str("\t\t.build();\n");
+    ret.push_str("\tBox::into_raw(Box::new(class))\n}\n");
+
     ret
+}
+
+/// Generates the builders of the classes, @all are the classes and the class templates of the crate
+fn generate_class_wrapper(classes: &[crate::Class], all: &[crate::Class]) -> String {
+    classes
+        .iter()
+        .map(|class| {
+            generate_class_builder(
+                &format!("rs_loader_impl_register_class_{}", class.name),
+                "",
+                &class.name,
+                class,
+                all,
+            )
+        })
+        .collect()
+}
+
+/// Generates the crate of an instantiation of a class template compiled after load (i.e: Point<i32>),
+/// it links against the crate of the template (@crate_name) and uses its runtime (metacall_class)
+pub(crate) fn generate_class_instance_wrapper(
+    crate_name: &str,
+    class: &crate::Class,
+    types: &[String],
+    classes: &[crate::Class],
+) -> String {
+    // The crate of an instantiation compiled after load has only one wrapper
+    generate_class_builder(
+        &class.wrapper_name(0),
+        &format!("{}::metacall_class::", crate_name),
+        &format!("{}::{}::<{}>", crate_name, class.name, types.join(", ")),
+        class,
+        classes,
+    )
 }
 
 fn generate_function_wrapper_for_package(functions: &[Function]) -> String {
@@ -136,14 +322,15 @@ fn generate_function_wrapper_for_package(functions: &[Function]) -> String {
             func.name
         ));
         ret.push_str(&format!(
-            "\tlet f = Function::new(metacall_package::{});\n",
-            func.name
+            "\tlet f = Function::{}({});\n",
+            function_constructor(func),
+            generate_callable("", &format!("metacall_package::{}", func.name), func, None)
         ));
         ret.push_str("\tBox::into_raw(Box::new(f))\n}\n");
     }
     ret
 }
-fn generate_class_wrapper_for_package(classes: &[&crate::Class]) -> String {
+fn generate_class_wrapper_for_package(classes: &[crate::Class]) -> String {
     let mut ret = String::new();
     for class in classes {
         ret.push_str(&format!(
@@ -156,8 +343,11 @@ fn generate_class_wrapper_for_package(classes: &[&crate::Class]) -> String {
         ));
 
         // Set constructor
-        if let Some(_ctor) = &class.constructor {
-            ret.push_str(&format!("\t\t.set_constructor({}::new)\n", class.name));
+        if let Some(ctor) = &class.constructor {
+            ret.push_str(&format!(
+                "\t\t.set_constructor({})\n",
+                generate_callable("", &format!("{}::new", class.name), ctor, None)
+            ));
         } else {
             println!(
                 "Rust Loader: Class {} does not contain a constructor",
@@ -167,29 +357,36 @@ fn generate_class_wrapper_for_package(classes: &[&crate::Class]) -> String {
 
         // Set attributes
         for attr in &class.attributes {
-            ret.push_str(&format!(
-                "\t\t.add_attribute_getter(\"{}\", |f| f.{})\n",
-                attr.name, attr.name
-            ));
-            ret.push_str(&format!(
-                "\t\t.add_attribute_setter(\"{}\", |val, f| f.{} = val)\n",
-                attr.name, attr.name
-            ));
+            ret.push_str(&generate_attribute(attr, classes));
         }
 
         // Set methods
         for method in &class.methods {
             ret.push_str(&format!(
-                "\t\t.add_method(\"{}\", {}::{})\n",
-                method.name, class.name, method.name
+                "\t\t.add_method{}(\"{}\", {})\n",
+                object_suffix(method),
+                method.name,
+                generate_callable(
+                    "",
+                    &format!("{}::{}", class.name, method.name),
+                    method,
+                    Some(&class.name)
+                )
             ));
         }
 
         // Set static methods
         for method in &class.static_methods {
             ret.push_str(&format!(
-                "\t\t.add_class_method(\"{}\", {}::{})\n",
-                method.name, class.name, method.name
+                "\t\t.add_class_method{}(\"{}\", {})\n",
+                object_suffix(method),
+                method.name,
+                generate_callable(
+                    "",
+                    &format!("{}::{}", class.name, method.name),
+                    method,
+                    None
+                )
             ));
         }
 
@@ -201,15 +398,14 @@ fn generate_class_wrapper_for_package(classes: &[&crate::Class]) -> String {
 }
 pub fn generate_wrapper(
     callbacks: CompilerCallbacks,
-    instantiations: &[TemplateInstantiation],
+    instantiations: &[(TemplateInstantiation, TemplateItem)],
 ) -> std::io::Result<CompilerCallbacks> {
     match callbacks.source.source {
         Source::Package { ref path } => {
             let mut content = String::new();
             let function_wrapper = generate_function_wrapper_for_package(&callbacks.functions);
             content.push_str(&function_wrapper);
-            let class_wrapper =
-                generate_class_wrapper_for_package(&callbacks.classes.iter().collect::<Vec<_>>());
+            let class_wrapper = generate_class_wrapper_for_package(&callbacks.classes);
             content.push_str(&class_wrapper);
 
             // Create metacall_class file
@@ -242,28 +438,33 @@ pub fn generate_wrapper(
             })
         }
         _ => {
+            // The classes and the class templates, the instantiations of a class template are classes
+            let classes = callbacks.all_classes();
             let mut content = String::new();
             let function_wrapper = generate_function_wrapper(&callbacks.functions);
             content.push_str(&function_wrapper);
 
-            // The index of the wrapper is the position of the instantiation in the list
-            for (index, instantiation) in instantiations.iter().enumerate() {
-                if let Some(template) = callbacks
-                    .templates
-                    .iter()
-                    .find(|template| template.name == instantiation.template)
-                {
-                    let instantiated_wrapper = generate_instantiated_function_wrapper(
-                        template,
-                        &instantiation.types,
-                        index,
-                    );
+            // The index of the wrapper is the position of the instantiation in the list, the
+            // templates have the type parameters whose argument is a class substituted
+            for (index, (instantiation, template)) in instantiations.iter().enumerate() {
+                let types = instantiation.type_names();
 
-                    content.push_str(&instantiated_wrapper);
+                match template {
+                    TemplateItem::Function(function) => content.push_str(
+                        &generate_instantiated_function_wrapper(function, &types, index),
+                    ),
+                    // The instantiation of a class template (i.e: Point::<i32>) is built from the
+                    // struct of the instantiation, so only the template arguments are written
+                    TemplateItem::Class(class) => content.push_str(&generate_class_builder(
+                        &class.wrapper_name(index),
+                        "",
+                        &format!("{}::<{}>", class.name, types.join(", ")),
+                        class,
+                        &classes,
+                    )),
                 }
             }
-            let class_wrapper =
-                generate_class_wrapper(&callbacks.classes.iter().collect::<Vec<_>>());
+            let class_wrapper = generate_class_wrapper(&callbacks.classes, &classes);
             content.push_str(&class_wrapper);
 
             match callbacks.source.input.0 {

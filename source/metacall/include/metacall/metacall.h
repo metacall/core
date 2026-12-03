@@ -1482,6 +1482,21 @@ METACALL_API void *metacall_class(const char *name);
 
 /**
 *  @brief
+*    Get the class by @name from @handle
+*
+*  @param[in] handle
+*    Pointer to the handle returned by metacall_load_from_{file, memory, package}
+*
+*  @param[in] name
+*    Name of the class
+*
+*  @return
+*    Class reference, null if the class does not exist
+*/
+METACALL_API void *metacall_handle_class(void *handle, const char *name);
+
+/**
+*  @brief
 *    Call a class method anonymously by value array @args (this procedure assumes there's no overloaded methods and does type conversion on values)
 *
 *  @param[in] cls

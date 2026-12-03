@@ -44,6 +44,7 @@ unsafe extern "C" {
 
 type Attributes = HashMap<&'static str, AttributeGetter>;
 type AttributeSetters = HashMap<&'static str, AttributeSetter>;
+type ObjectFields = HashMap<&'static str, ObjectField>;
 type InstanceMethods = HashMap<&'static str, InstanceMethod>;
 type ClassMethods = HashMap<&'static str, ClassMethod>;
 pub type MetacallValue = *mut c_void;
@@ -57,6 +58,7 @@ pub struct Class {
     constructor: Option<Constructor>,
     attributes: Attributes,
     attr_setters: AttributeSetters,
+    object_fields: ObjectFields,
     instance_methods: InstanceMethods,
     pub class_methods: ClassMethods,
 }
@@ -66,15 +68,21 @@ impl Class {
         ClassBuilder::new()
     }
 
-    pub fn init(&self, fields: Vec<MetacallValue>) -> Instance {
+    /// Fields whose type is a class (i.e: the field inner of Outer)
+    pub fn object_fields(&self) -> &ObjectFields {
+        &self.object_fields
+    }
+
+    /// Creates an instance with the constructor, it fails if the arguments are not valid (i.e: an
+    /// object of another class)
+    pub fn init(&self, fields: Vec<MetacallArg>) -> Result<Instance> {
         self.constructor
             .as_ref()
             .expect("Unable to get ref of constructor.")
             .invoke(fields)
-            .expect("Invoke return error.")
     }
 
-    pub fn call(&self, attr: &str, args: Vec<MetacallValue>) -> Result<MetacallValue> {
+    pub fn call(&self, attr: &str, args: Vec<MetacallArg>) -> Result<MetacallReturn> {
         let attr = self
             .class_methods
             .get(attr)
@@ -109,6 +117,7 @@ where
                 constructor: None,
                 attributes: Attributes::new(),
                 attr_setters: AttributeSetters::new(),
+                object_fields: ObjectFields::new(),
                 instance_methods: InstanceMethods::new(),
                 class_methods: ClassMethods::new(),
                 type_id: TypeId::of::<T>(),
@@ -149,6 +158,41 @@ where
         self
     }
 
+    /// Adds a field whose type is a class (i.e: the field inner of Outer), its value is a child
+    /// object of the object of the class, @get and @get_mut project the struct into the field
+    pub fn add_attribute_object<R, G, M>(mut self, name: &'static str, get: G, get_mut: M) -> Self
+    where
+        R: Clone + Send + Sync + 'static,
+        G: Fn(&T) -> &R + Send + Sync + 'static,
+        M: Fn(&mut T) -> &mut R + Send + Sync + 'static,
+        T: 'static,
+    {
+        self.class
+            .object_fields
+            .insert(name, ObjectField::new::<T, R, G, M>(get, get_mut));
+        self
+    }
+
+    /// Adds a field whose type is a class which does not implement Clone, its child object can be
+    /// used but the field cannot be set (the value of an object cannot be cloned into it)
+    pub fn add_attribute_object_readonly<R, G, M>(
+        mut self,
+        name: &'static str,
+        get: G,
+        get_mut: M,
+    ) -> Self
+    where
+        R: Send + Sync + 'static,
+        G: Fn(&T) -> &R + Send + Sync + 'static,
+        M: Fn(&mut T) -> &mut R + Send + Sync + 'static,
+        T: 'static,
+    {
+        self.class
+            .object_fields
+            .insert(name, ObjectField::new_readonly::<T, R, G, M>(get, get_mut));
+        self
+    }
+
     pub fn with_constructor<F, Args>(f: F) -> Self
     where
         F: Functor<Args, Result = T>,
@@ -182,10 +226,36 @@ where
         self
     }
 
+    /// Adds a method which returns a value of a class (i.e: Inner), the loader creates its object
+    pub fn add_method_object<F, Args, R>(mut self, name: &'static str, f: F) -> Self
+    where
+        Args: FromMetaList,
+        F: Method<T, Args, Result = R>,
+        R: Send + Sync + 'static,
+    {
+        self.class
+            .instance_methods
+            .insert(name, InstanceMethod::new_object(f));
+        self
+    }
+
+    /// Adds a static method which returns a value of a class (i.e: Inner), the loader creates its object
+    pub fn add_class_method_object<F, Args, R>(mut self, name: &'static str, f: F) -> Self
+    where
+        F: Functor<Args, Result = R>,
+        Args: FromMetaList,
+        R: Send + Sync + 'static,
+    {
+        self.class
+            .class_methods
+            .insert(name, ClassMethod::new_object(f));
+        self
+    }
+
     pub fn add_class_method<F, Args, R>(mut self, name: &'static str, f: F) -> Self
     where
         F: Functor<Args, Result = R>,
-        Args: FromMetaList + std::fmt::Debug,
+        Args: FromMetaList,
         R: ToMetaResult + std::fmt::Debug + 'static,
     {
         self.class.class_methods.insert(name, ClassMethod::new(f));
@@ -193,10 +263,145 @@ where
     }
 }
 
+type ProjectFn = dyn Fn(&(dyn Any + Send + Sync)) -> &(dyn Any + Send + Sync) + Send + Sync;
+type ProjectMutFn =
+    dyn Fn(&mut (dyn Any + Send + Sync)) -> &mut (dyn Any + Send + Sync) + Send + Sync;
+
+/// Projection of a struct into one of its fields (i.e: from Outer into its field inner)
+#[derive(Clone)]
+pub struct Projection {
+    get: Arc<ProjectFn>,
+    get_mut: Arc<ProjectMutFn>,
+    // Type of the field, it is the type of the instances which view it
+    type_id: TypeId,
+    debug_type_name: &'static str,
+}
+
+/// Constrains a closure to the signature of a projection, so the reference to the field is
+/// coerced into a reference to Any
+fn project<F>(f: F) -> F
+where
+    F: Fn(&(dyn Any + Send + Sync)) -> &(dyn Any + Send + Sync),
+{
+    f
+}
+
+fn project_mut<F>(f: F) -> F
+where
+    F: Fn(&mut (dyn Any + Send + Sync)) -> &mut (dyn Any + Send + Sync),
+{
+    f
+}
+
+type ObjectFieldSetterFn = dyn Fn(&Instance, &Instance) -> Result<()> + Send + Sync;
+
+/// Field whose type is a class (i.e: the field inner of Outer), its value is a child object
+/// which views the field in the storage of the parent object, so both share the value, the
+/// class of the field is the implementation of the type of the attribute
+#[derive(Clone)]
+pub struct ObjectField {
+    projection: Projection,
+    // Clones the value of an object of the class of the field into the field, it is None when
+    // the class does not implement Clone
+    setter: Option<Arc<ObjectFieldSetterFn>>,
+}
+
+impl ObjectField {
+    /// Projection of the struct (T) into the field (R)
+    fn projection<T, R, G, M>(get: G, get_mut: M) -> Projection
+    where
+        T: 'static,
+        R: Send + Sync + 'static,
+        G: Fn(&T) -> &R + Send + Sync + 'static,
+        M: Fn(&mut T) -> &mut R + Send + Sync + 'static,
+    {
+        Projection {
+            get: Arc::new(project(move |value| {
+                get(value.downcast_ref::<T>().expect("Unable to downcast"))
+            })),
+            get_mut: Arc::new(project_mut(move |value| {
+                get_mut(value.downcast_mut::<T>().expect("Unable to downcast"))
+            })),
+            type_id: TypeId::of::<R>(),
+            debug_type_name: std::any::type_name::<R>(),
+        }
+    }
+
+    fn new<T, R, G, M>(get: G, get_mut: M) -> Self
+    where
+        T: 'static,
+        R: Clone + Send + Sync + 'static,
+        G: Fn(&T) -> &R + Send + Sync + 'static,
+        M: Fn(&mut T) -> &mut R + Send + Sync + 'static,
+    {
+        let projection = Self::projection::<T, R, G, M>(get, get_mut);
+        let field = projection.clone();
+
+        Self {
+            projection,
+            setter: Some(Arc::new(move |value: &Instance, receiver: &Instance| {
+                // The value is cloned before borrowing the receiver, both can share the storage
+                // (i.e: setting the field of an object with the object of the same field), it
+                // fails if the value is an instance of another type (i.e: an object of another class)
+                let value = value.borrow().downcast_ref::<R>().ok_or(1)?.clone();
+                let mut receiver = receiver.borrow_mut();
+
+                *(field.get_mut)(&mut *receiver)
+                    .downcast_mut::<R>()
+                    .expect("Unable to downcast") = value;
+
+                Ok(())
+            })),
+        }
+    }
+
+    fn new_readonly<T, R, G, M>(get: G, get_mut: M) -> Self
+    where
+        T: 'static,
+        R: Send + Sync + 'static,
+        G: Fn(&T) -> &R + Send + Sync + 'static,
+        M: Fn(&mut T) -> &mut R + Send + Sync + 'static,
+    {
+        Self {
+            projection: Self::projection::<T, R, G, M>(get, get_mut),
+            setter: None,
+        }
+    }
+
+    /// Instance of the child object, it views the field in the instance of the parent
+    pub fn instance(&self, parent: &Instance) -> Instance {
+        parent.project(&self.projection)
+    }
+
+    /// Clones the value of the instance of an object (@value) into the field of @receiver, it
+    /// fails if the value does not have the type of the field
+    pub fn set(&self, value: &Instance, receiver: &Instance) -> Result<()> {
+        match &self.setter {
+            Some(setter) => setter(value, receiver),
+            None => Err(1),
+        }
+    }
+
+    /// The field can be set, its class implements Clone
+    pub fn settable(&self) -> bool {
+        self.setter.is_some()
+    }
+
+    /// Type of the field (i.e: Inner for the field inner of Outer)
+    pub fn type_id(&self) -> TypeId {
+        self.projection.type_id
+    }
+}
+
 #[repr(C)]
 #[derive(Clone)]
 pub struct Instance {
     inner: Arc<RefCell<dyn std::any::Any + Send + Sync>>,
+    // Projections from the storage into the value, it is empty if the instance owns the value,
+    // the instance of a child object (i.e: outer.inner) views a field of the storage of its parent
+    path: Vec<Projection>,
+    // Type of the value (i.e: Inner), the type of the field for the instances which view a field
+    type_id: TypeId,
     debug_type_name: &'static str,
 }
 
@@ -211,7 +416,23 @@ impl Instance {
     pub fn new<T: Send + Sync + 'static>(instance: T) -> Self {
         Self {
             inner: Arc::new(RefCell::new(instance)),
+            path: Vec::new(),
+            type_id: TypeId::of::<T>(),
             debug_type_name: std::any::type_name::<T>(),
+        }
+    }
+
+    /// Instance which views a field of this instance, it shares the storage
+    fn project(&self, projection: &Projection) -> Self {
+        let mut path = self.path.clone();
+
+        path.push(projection.clone());
+
+        Self {
+            inner: self.inner.clone(),
+            path,
+            type_id: projection.type_id,
+            debug_type_name: projection.debug_type_name,
         }
     }
 
@@ -220,8 +441,9 @@ impl Instance {
         self.type_id() == class.type_id
     }
 
+    /// Type of the value of the instance (i.e: Inner)
     pub fn type_id(&self) -> std::any::TypeId {
-        self.inner.as_ref().type_id()
+        self.type_id
     }
 
     /// Get the canonical name of this instance.
@@ -248,19 +470,45 @@ impl Instance {
     }
 
     pub fn borrow(&self) -> Ref<'_, dyn std::any::Any + Send + Sync> {
-        self.inner.as_ref().borrow()
+        self.path
+            .iter()
+            .fold(self.inner.as_ref().borrow(), |value, projection| {
+                Ref::map(value, |value| (projection.get)(value))
+            })
+    }
+
+    /// Borrows the value, it returns None if it is borrowed mutably
+    pub fn try_borrow(&self) -> Option<Ref<'_, dyn std::any::Any + Send + Sync>> {
+        let value = self.inner.as_ref().try_borrow().ok()?;
+
+        Some(self.path.iter().fold(value, |value, projection| {
+            Ref::map(value, |value| (projection.get)(value))
+        }))
+    }
+
+    /// Borrows the value mutably, it returns None if it is already borrowed
+    pub fn try_borrow_mut(&self) -> Option<RefMut<'_, dyn std::any::Any + Send + Sync>> {
+        let value = self.inner.as_ref().try_borrow_mut().ok()?;
+
+        Some(self.path.iter().fold(value, |value, projection| {
+            RefMut::map(value, |value| (projection.get_mut)(value))
+        }))
     }
 
     pub fn borrow_mut(&self) -> RefMut<'_, dyn std::any::Any + Send + Sync> {
-        self.inner.as_ref().borrow_mut()
+        self.path
+            .iter()
+            .fold(self.inner.as_ref().borrow_mut(), |value, projection| {
+                RefMut::map(value, |value| (projection.get_mut)(value))
+            })
     }
 
     pub fn call(
         &self,
         name: &str,
-        args: Vec<MetacallValue>,
+        args: Vec<MetacallArg>,
         class: &Class,
-    ) -> Result<MetacallValue> {
+    ) -> Result<MetacallReturn> {
         let method = class
             .get_method(name)
             .unwrap_or_else(|| panic!("Unable to find method {} from {}", name, self.name()));
@@ -334,8 +582,15 @@ fn join<A, B>(left: Result<A>, right: Result<B>) -> Result<(A, B)> {
     left.and_then(|l| right.map(|r| (l, r)))
 }
 
-type TypeErasedFunction<R> = Arc<dyn Fn(Vec<MetacallValue>) -> Result<R> + Send + Sync>;
-type TypeErasedMethod<R> = Arc<dyn Fn(&Instance, Vec<MetacallValue>) -> Result<R> + Send + Sync>;
+/// Value returned by a function or a method, the values of the classes (i.e: Inner) are returned
+/// as instances, the loader creates their objects with the class of the return type of the signature
+pub enum MetacallReturn {
+    Value(MetacallValue),
+    Object(Instance),
+}
+
+type TypeErasedFunction<R> = Arc<dyn Fn(Vec<MetacallArg>) -> Result<R> + Send + Sync>;
+type TypeErasedMethod<R> = Arc<dyn Fn(&Instance, Vec<MetacallArg>) -> Result<R> + Send + Sync>;
 
 #[repr(C)]
 #[derive(Clone)]
@@ -348,12 +603,12 @@ impl Constructor {
         F: Functor<Args>,
         F::Result: Send + Sync + 'static,
     {
-        Constructor(Arc::new(move |args: Vec<MetacallValue>| {
+        Constructor(Arc::new(move |args: Vec<MetacallArg>| {
             unsafe { Args::from_meta_list(&args) }.map(|args| Instance::new(f.invoke(args)))
         }))
     }
 
-    pub fn invoke(&self, args: Vec<MetacallValue>) -> Result<Instance> {
+    pub fn invoke(&self, args: Vec<MetacallArg>) -> Result<Instance> {
         self.0(args)
     }
 }
@@ -409,7 +664,7 @@ impl AttributeSetter {
 }
 
 #[derive(Clone)]
-pub struct InstanceMethod(TypeErasedMethod<MetacallValue>);
+pub struct InstanceMethod(TypeErasedMethod<MetacallReturn>);
 
 impl InstanceMethod {
     pub fn new<T, F, Args>(f: F) -> Self
@@ -420,7 +675,7 @@ impl InstanceMethod {
         T: 'static,
     {
         Self(Arc::new(
-            move |receiver: &Instance, args: Vec<MetacallValue>| {
+            move |receiver: &Instance, args: Vec<MetacallArg>| {
                 let borrowed_receiver = receiver.borrow();
                 let receiver = Ok(borrowed_receiver
                     .downcast_ref::<T>()
@@ -428,60 +683,113 @@ impl InstanceMethod {
 
                 let args = unsafe { Args::from_meta_list(&args) };
 
-                join(receiver, args)
-                    .and_then(|(receiver, args)| f.invoke(receiver, args).to_meta_result())
+                join(receiver, args).and_then(|(receiver, args)| {
+                    f.invoke(receiver, args)
+                        .to_meta_result()
+                        .map(MetacallReturn::Value)
+                })
             },
         ))
     }
 
-    pub fn invoke(&self, receiver: &Instance, args: Vec<MetacallValue>) -> Result<MetacallValue> {
+    /// Method which returns a value of a class, it is returned as an instance
+    pub fn new_object<T, F, Args>(f: F) -> Self
+    where
+        Args: FromMetaList,
+        F: Method<T, Args>,
+        F::Result: Send + Sync + 'static,
+        T: 'static,
+    {
+        Self(Arc::new(
+            move |receiver: &Instance, args: Vec<MetacallArg>| {
+                let borrowed_receiver = receiver.borrow();
+                let receiver = Ok(borrowed_receiver
+                    .downcast_ref::<T>()
+                    .expect("Unable to downcast"));
+
+                let args = unsafe { Args::from_meta_list(&args) };
+
+                join(receiver, args).map(|(receiver, args)| {
+                    MetacallReturn::Object(Instance::new(f.invoke(receiver, args)))
+                })
+            },
+        ))
+    }
+
+    pub fn invoke(&self, receiver: &Instance, args: Vec<MetacallArg>) -> Result<MetacallReturn> {
         self.0(receiver, args)
     }
 }
 
 #[derive(Clone)]
-pub struct ClassMethod(TypeErasedFunction<MetacallValue>);
+pub struct ClassMethod(TypeErasedFunction<MetacallReturn>);
 
 impl ClassMethod {
     pub fn new<F, Args>(f: F) -> Self
     where
-        Args: FromMetaList + std::fmt::Debug,
+        Args: FromMetaList,
         F: Functor<Args>,
         F::Result: ToMetaResult + std::fmt::Debug,
     {
-        Self(Arc::new(move |args: Vec<MetacallValue>| {
+        Self(Arc::new(move |args: Vec<MetacallArg>| {
             unsafe { Args::from_meta_list(&args) }.and_then(|args| {
                 let res = f.invoke(args);
-                res.to_meta_result()
+                res.to_meta_result().map(MetacallReturn::Value)
             })
         }))
     }
 
-    pub fn invoke(&self, args: Vec<MetacallValue>) -> Result<MetacallValue> {
+    /// Function which returns a value of a class, it is returned as an instance
+    pub fn new_object<F, Args>(f: F) -> Self
+    where
+        Args: FromMetaList,
+        F: Functor<Args>,
+        F::Result: Send + Sync + 'static,
+    {
+        Self(Arc::new(move |args: Vec<MetacallArg>| {
+            unsafe { Args::from_meta_list(&args) }
+                .map(|args| MetacallReturn::Object(Instance::new(f.invoke(args))))
+        }))
+    }
+
+    pub fn invoke(&self, args: Vec<MetacallArg>) -> Result<MetacallReturn> {
         self.0(args)
     }
 }
 
 #[repr(C)]
 #[derive(Clone)]
-pub struct Function(TypeErasedFunction<MetacallValue>);
+pub struct Function(TypeErasedFunction<MetacallReturn>);
 
 impl Function {
     pub fn new<F, Args>(f: F) -> Self
     where
-        Args: FromMetaList + std::fmt::Debug,
+        Args: FromMetaList,
         F: Functor<Args>,
         F::Result: ToMetaResult + std::fmt::Debug,
     {
-        Self(Arc::new(move |args: Vec<MetacallValue>| {
+        Self(Arc::new(move |args: Vec<MetacallArg>| {
             unsafe { Args::from_meta_list(&args) }.and_then(|args| {
                 let res = f.invoke(args);
-                res.to_meta_result()
+                res.to_meta_result().map(MetacallReturn::Value)
             })
         }))
     }
 
-    pub fn invoke(&self, args: Vec<MetacallValue>) -> Result<MetacallValue> {
+    /// Function which returns a value of a class, it is returned as an instance
+    pub fn new_object<F, Args>(f: F) -> Self
+    where
+        Args: FromMetaList,
+        F: Functor<Args>,
+        F::Result: Send + Sync + 'static,
+    {
+        Self(Arc::new(move |args: Vec<MetacallArg>| {
+            unsafe { Args::from_meta_list(&args) }
+                .map(|args| MetacallReturn::Object(Instance::new(f.invoke(args))))
+        }))
+    }
+
+    pub fn invoke(&self, args: Vec<MetacallArg>) -> Result<MetacallReturn> {
         self.0(args)
     }
 }
@@ -671,10 +979,144 @@ where
 pub trait FromMetaList {
     /// # Safety
     /// Every value must be a valid MetaCall value pointer for the conversion.
-    unsafe fn from_meta_list(values: &[MetacallValue]) -> Result<Self>
+    unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self>
     where
         Self: Sized;
 }
+
+/// Argument of a function or a method, the objects of the classes of this loader (i.e: an object
+/// of Inner) are passed as instances, the loader takes them from the objects
+pub enum MetacallArg {
+    Value(MetacallValue),
+    Object(Instance),
+}
+
+/// Conversion of an argument, the values are converted with FromMeta, the objects are only
+/// accepted by the arguments whose type is a class (ObjectValue, ObjectRef and ObjectMut)
+pub trait FromMetaArg: Sized {
+    /// # Safety
+    /// The value of the argument must be a valid MetaCall value pointer of a compatible type.
+    unsafe fn from_arg(arg: &MetacallArg) -> Result<Self>;
+}
+
+impl<T: FromMeta> FromMetaArg for T {
+    unsafe fn from_arg(arg: &MetacallArg) -> Result<Self> {
+        match arg {
+            MetacallArg::Value(value) => unsafe { T::from_meta(*value) },
+            MetacallArg::Object(_) => Err(1),
+        }
+    }
+}
+
+/// Argument whose type is a class passed by value (i.e: Inner), the value of the object is
+/// cloned, so the object of the caller is not modified
+pub struct ObjectValue<T>(T);
+
+impl<T> ObjectValue<T> {
+    pub fn into_inner(self) -> T {
+        self.0
+    }
+}
+
+impl<T: Clone + 'static> FromMetaArg for ObjectValue<T> {
+    unsafe fn from_arg(arg: &MetacallArg) -> Result<Self> {
+        let MetacallArg::Object(instance) = arg else {
+            return Err(1);
+        };
+
+        // The object is borrowed mutably (i.e: by another argument) or it is an object of another class
+        let value = instance.try_borrow().ok_or(1)?;
+
+        Ok(ObjectValue(value.downcast_ref::<T>().ok_or(1)?.clone()))
+    }
+}
+
+/// Argument whose type is a reference to a class (i.e: &Inner), it borrows the value of the object
+pub struct ObjectRef<T: 'static> {
+    // The borrow is declared before the instance, so it is released before the storage it borrows
+    value: Ref<'static, T>,
+    _instance: Instance,
+}
+
+impl<T: 'static> std::ops::Deref for ObjectRef<T> {
+    type Target = T;
+
+    fn deref(&self) -> &T {
+        &self.value
+    }
+}
+
+impl<T: 'static> FromMetaArg for ObjectRef<T> {
+    unsafe fn from_arg(arg: &MetacallArg) -> Result<Self> {
+        let MetacallArg::Object(instance) = arg else {
+            return Err(1);
+        };
+
+        let instance = instance.clone();
+
+        // The object is borrowed mutably (i.e: by another argument) or it is an object of another class
+        let value = Ref::filter_map(instance.try_borrow().ok_or(1)?, |value| {
+            value.downcast_ref::<T>()
+        })
+        .map_err(|_| 1)?;
+
+        // The instance holds the storage, it is kept with the borrow and dropped after it
+        let value = unsafe { std::mem::transmute::<Ref<'_, T>, Ref<'static, T>>(value) };
+
+        Ok(ObjectRef {
+            value,
+            _instance: instance,
+        })
+    }
+}
+
+/// Argument whose type is a mutable reference to a class (i.e: &mut Inner), it borrows the value
+/// of the object mutably, so the object of the caller is modified
+pub struct ObjectMut<T: 'static> {
+    // The borrow is declared before the instance, so it is released before the storage it borrows
+    value: RefMut<'static, T>,
+    _instance: Instance,
+}
+
+impl<T: 'static> std::ops::Deref for ObjectMut<T> {
+    type Target = T;
+
+    fn deref(&self) -> &T {
+        &self.value
+    }
+}
+
+impl<T: 'static> std::ops::DerefMut for ObjectMut<T> {
+    fn deref_mut(&mut self) -> &mut T {
+        &mut self.value
+    }
+}
+
+impl<T: 'static> FromMetaArg for ObjectMut<T> {
+    unsafe fn from_arg(arg: &MetacallArg) -> Result<Self> {
+        let MetacallArg::Object(instance) = arg else {
+            return Err(1);
+        };
+
+        let instance = instance.clone();
+
+        // The object is already borrowed (i.e: it is the receiver of the method or another
+        // argument) or it is an object of another class
+        let value = RefMut::filter_map(instance.try_borrow_mut().ok_or(1)?, |value| {
+            value.downcast_mut::<T>()
+        })
+        .map_err(|_| 1)?;
+
+        // The instance holds the storage, it is kept with the borrow and dropped after it
+        let value = unsafe { std::mem::transmute::<RefMut<'_, T>, RefMut<'static, T>>(value) };
+
+        Ok(ObjectMut {
+            value,
+            _instance: instance,
+        })
+    }
+}
+
 pub trait FromMeta: Clone {
     /// # Safety
     /// `val` must be a valid MetaCall value pointer of a compatible type.
@@ -940,68 +1382,68 @@ where
 
 #[allow(unused)]
 impl FromMetaList for () {
-    unsafe fn from_meta_list(values: &[MetacallValue]) -> Result<Self> {
+    unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok(())
     }
 }
 #[allow(unused)]
-impl<TupleElement0: FromMeta> FromMetaList for (TupleElement0,) {
-    unsafe fn from_meta_list(values: &[MetacallValue]) -> Result<Self> {
+impl<TupleElement0: FromMetaArg> FromMetaList for (TupleElement0,) {
+    unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
-        Ok((unsafe { TupleElement0::from_meta(*iter.next().unwrap())? },))
+        Ok((unsafe { TupleElement0::from_arg(iter.next().unwrap())? },))
     }
 }
 #[allow(unused)]
-impl<TupleElement0: FromMeta, TupleElement1: FromMeta> FromMetaList
+impl<TupleElement0: FromMetaArg, TupleElement1: FromMetaArg> FromMetaList
     for (TupleElement0, TupleElement1)
 {
-    unsafe fn from_meta_list(values: &[MetacallValue]) -> Result<Self> {
+    unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement1::from_meta(*iter.next().unwrap())? },
+            unsafe { TupleElement0::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement1::from_arg(iter.next().unwrap())? },
         ))
     }
 }
 #[allow(unused)]
-impl<TupleElement0: FromMeta, TupleElement1: FromMeta, TupleElement2: FromMeta> FromMetaList
-    for (TupleElement0, TupleElement1, TupleElement2)
+impl<TupleElement0: FromMetaArg, TupleElement1: FromMetaArg, TupleElement2: FromMetaArg>
+    FromMetaList for (TupleElement0, TupleElement1, TupleElement2)
 {
-    unsafe fn from_meta_list(values: &[MetacallValue]) -> Result<Self> {
+    unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement1::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement2::from_meta(*iter.next().unwrap())? },
+            unsafe { TupleElement0::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement1::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement2::from_arg(iter.next().unwrap())? },
         ))
     }
 }
 #[allow(unused)]
 impl<
-        TupleElement0: FromMeta,
-        TupleElement1: FromMeta,
-        TupleElement2: FromMeta,
-        TupleElement3: FromMeta,
+        TupleElement0: FromMetaArg,
+        TupleElement1: FromMetaArg,
+        TupleElement2: FromMetaArg,
+        TupleElement3: FromMetaArg,
     > FromMetaList for (TupleElement0, TupleElement1, TupleElement2, TupleElement3)
 {
-    unsafe fn from_meta_list(values: &[MetacallValue]) -> Result<Self> {
+    unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement1::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement2::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement3::from_meta(*iter.next().unwrap())? },
+            unsafe { TupleElement0::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement1::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement2::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement3::from_arg(iter.next().unwrap())? },
         ))
     }
 }
 #[allow(unused)]
 impl<
-        TupleElement0: FromMeta,
-        TupleElement1: FromMeta,
-        TupleElement2: FromMeta,
-        TupleElement3: FromMeta,
-        TupleElement4: FromMeta,
+        TupleElement0: FromMetaArg,
+        TupleElement1: FromMetaArg,
+        TupleElement2: FromMetaArg,
+        TupleElement3: FromMetaArg,
+        TupleElement4: FromMetaArg,
     > FromMetaList
     for (
         TupleElement0,
@@ -1011,25 +1453,25 @@ impl<
         TupleElement4,
     )
 {
-    unsafe fn from_meta_list(values: &[MetacallValue]) -> Result<Self> {
+    unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement1::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement2::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement3::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement4::from_meta(*iter.next().unwrap())? },
+            unsafe { TupleElement0::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement1::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement2::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement3::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement4::from_arg(iter.next().unwrap())? },
         ))
     }
 }
 #[allow(unused)]
 impl<
-        TupleElement0: FromMeta,
-        TupleElement1: FromMeta,
-        TupleElement2: FromMeta,
-        TupleElement3: FromMeta,
-        TupleElement4: FromMeta,
-        TupleElement5: FromMeta,
+        TupleElement0: FromMetaArg,
+        TupleElement1: FromMetaArg,
+        TupleElement2: FromMetaArg,
+        TupleElement3: FromMetaArg,
+        TupleElement4: FromMetaArg,
+        TupleElement5: FromMetaArg,
     > FromMetaList
     for (
         TupleElement0,
@@ -1040,27 +1482,27 @@ impl<
         TupleElement5,
     )
 {
-    unsafe fn from_meta_list(values: &[MetacallValue]) -> Result<Self> {
+    unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement1::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement2::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement3::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement4::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement5::from_meta(*iter.next().unwrap())? },
+            unsafe { TupleElement0::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement1::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement2::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement3::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement4::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement5::from_arg(iter.next().unwrap())? },
         ))
     }
 }
 #[allow(unused)]
 impl<
-        TupleElement0: FromMeta,
-        TupleElement1: FromMeta,
-        TupleElement2: FromMeta,
-        TupleElement3: FromMeta,
-        TupleElement4: FromMeta,
-        TupleElement5: FromMeta,
-        TupleElement6: FromMeta,
+        TupleElement0: FromMetaArg,
+        TupleElement1: FromMetaArg,
+        TupleElement2: FromMetaArg,
+        TupleElement3: FromMetaArg,
+        TupleElement4: FromMetaArg,
+        TupleElement5: FromMetaArg,
+        TupleElement6: FromMetaArg,
     > FromMetaList
     for (
         TupleElement0,
@@ -1072,29 +1514,29 @@ impl<
         TupleElement6,
     )
 {
-    unsafe fn from_meta_list(values: &[MetacallValue]) -> Result<Self> {
+    unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement1::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement2::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement3::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement4::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement5::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement6::from_meta(*iter.next().unwrap())? },
+            unsafe { TupleElement0::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement1::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement2::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement3::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement4::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement5::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement6::from_arg(iter.next().unwrap())? },
         ))
     }
 }
 #[allow(unused)]
 impl<
-        TupleElement0: FromMeta,
-        TupleElement1: FromMeta,
-        TupleElement2: FromMeta,
-        TupleElement3: FromMeta,
-        TupleElement4: FromMeta,
-        TupleElement5: FromMeta,
-        TupleElement6: FromMeta,
-        TupleElement7: FromMeta,
+        TupleElement0: FromMetaArg,
+        TupleElement1: FromMetaArg,
+        TupleElement2: FromMetaArg,
+        TupleElement3: FromMetaArg,
+        TupleElement4: FromMetaArg,
+        TupleElement5: FromMetaArg,
+        TupleElement6: FromMetaArg,
+        TupleElement7: FromMetaArg,
     > FromMetaList
     for (
         TupleElement0,
@@ -1107,31 +1549,31 @@ impl<
         TupleElement7,
     )
 {
-    unsafe fn from_meta_list(values: &[MetacallValue]) -> Result<Self> {
+    unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement1::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement2::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement3::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement4::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement5::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement6::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement7::from_meta(*iter.next().unwrap())? },
+            unsafe { TupleElement0::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement1::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement2::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement3::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement4::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement5::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement6::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement7::from_arg(iter.next().unwrap())? },
         ))
     }
 }
 #[allow(unused)]
 impl<
-        TupleElement0: FromMeta,
-        TupleElement1: FromMeta,
-        TupleElement2: FromMeta,
-        TupleElement3: FromMeta,
-        TupleElement4: FromMeta,
-        TupleElement5: FromMeta,
-        TupleElement6: FromMeta,
-        TupleElement7: FromMeta,
-        TupleElement8: FromMeta,
+        TupleElement0: FromMetaArg,
+        TupleElement1: FromMetaArg,
+        TupleElement2: FromMetaArg,
+        TupleElement3: FromMetaArg,
+        TupleElement4: FromMetaArg,
+        TupleElement5: FromMetaArg,
+        TupleElement6: FromMetaArg,
+        TupleElement7: FromMetaArg,
+        TupleElement8: FromMetaArg,
     > FromMetaList
     for (
         TupleElement0,
@@ -1145,33 +1587,33 @@ impl<
         TupleElement8,
     )
 {
-    unsafe fn from_meta_list(values: &[MetacallValue]) -> Result<Self> {
+    unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement1::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement2::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement3::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement4::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement5::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement6::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement7::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement8::from_meta(*iter.next().unwrap())? },
+            unsafe { TupleElement0::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement1::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement2::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement3::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement4::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement5::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement6::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement7::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement8::from_arg(iter.next().unwrap())? },
         ))
     }
 }
 #[allow(unused)]
 impl<
-        TupleElement0: FromMeta,
-        TupleElement1: FromMeta,
-        TupleElement2: FromMeta,
-        TupleElement3: FromMeta,
-        TupleElement4: FromMeta,
-        TupleElement5: FromMeta,
-        TupleElement6: FromMeta,
-        TupleElement7: FromMeta,
-        TupleElement8: FromMeta,
-        TupleElement9: FromMeta,
+        TupleElement0: FromMetaArg,
+        TupleElement1: FromMetaArg,
+        TupleElement2: FromMetaArg,
+        TupleElement3: FromMetaArg,
+        TupleElement4: FromMetaArg,
+        TupleElement5: FromMetaArg,
+        TupleElement6: FromMetaArg,
+        TupleElement7: FromMetaArg,
+        TupleElement8: FromMetaArg,
+        TupleElement9: FromMetaArg,
     > FromMetaList
     for (
         TupleElement0,
@@ -1186,35 +1628,35 @@ impl<
         TupleElement9,
     )
 {
-    unsafe fn from_meta_list(values: &[MetacallValue]) -> Result<Self> {
+    unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement1::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement2::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement3::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement4::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement5::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement6::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement7::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement8::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement9::from_meta(*iter.next().unwrap())? },
+            unsafe { TupleElement0::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement1::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement2::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement3::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement4::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement5::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement6::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement7::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement8::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement9::from_arg(iter.next().unwrap())? },
         ))
     }
 }
 #[allow(unused)]
 impl<
-        TupleElement0: FromMeta,
-        TupleElement1: FromMeta,
-        TupleElement2: FromMeta,
-        TupleElement3: FromMeta,
-        TupleElement4: FromMeta,
-        TupleElement5: FromMeta,
-        TupleElement6: FromMeta,
-        TupleElement7: FromMeta,
-        TupleElement8: FromMeta,
-        TupleElement9: FromMeta,
-        TupleElement10: FromMeta,
+        TupleElement0: FromMetaArg,
+        TupleElement1: FromMetaArg,
+        TupleElement2: FromMetaArg,
+        TupleElement3: FromMetaArg,
+        TupleElement4: FromMetaArg,
+        TupleElement5: FromMetaArg,
+        TupleElement6: FromMetaArg,
+        TupleElement7: FromMetaArg,
+        TupleElement8: FromMetaArg,
+        TupleElement9: FromMetaArg,
+        TupleElement10: FromMetaArg,
     > FromMetaList
     for (
         TupleElement0,
@@ -1230,37 +1672,37 @@ impl<
         TupleElement10,
     )
 {
-    unsafe fn from_meta_list(values: &[MetacallValue]) -> Result<Self> {
+    unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement1::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement2::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement3::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement4::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement5::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement6::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement7::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement8::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement9::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement10::from_meta(*iter.next().unwrap())? },
+            unsafe { TupleElement0::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement1::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement2::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement3::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement4::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement5::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement6::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement7::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement8::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement9::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement10::from_arg(iter.next().unwrap())? },
         ))
     }
 }
 #[allow(unused)]
 impl<
-        TupleElement0: FromMeta,
-        TupleElement1: FromMeta,
-        TupleElement2: FromMeta,
-        TupleElement3: FromMeta,
-        TupleElement4: FromMeta,
-        TupleElement5: FromMeta,
-        TupleElement6: FromMeta,
-        TupleElement7: FromMeta,
-        TupleElement8: FromMeta,
-        TupleElement9: FromMeta,
-        TupleElement10: FromMeta,
-        TupleElement11: FromMeta,
+        TupleElement0: FromMetaArg,
+        TupleElement1: FromMetaArg,
+        TupleElement2: FromMetaArg,
+        TupleElement3: FromMetaArg,
+        TupleElement4: FromMetaArg,
+        TupleElement5: FromMetaArg,
+        TupleElement6: FromMetaArg,
+        TupleElement7: FromMetaArg,
+        TupleElement8: FromMetaArg,
+        TupleElement9: FromMetaArg,
+        TupleElement10: FromMetaArg,
+        TupleElement11: FromMetaArg,
     > FromMetaList
     for (
         TupleElement0,
@@ -1277,39 +1719,39 @@ impl<
         TupleElement11,
     )
 {
-    unsafe fn from_meta_list(values: &[MetacallValue]) -> Result<Self> {
+    unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement1::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement2::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement3::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement4::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement5::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement6::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement7::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement8::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement9::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement10::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement11::from_meta(*iter.next().unwrap())? },
+            unsafe { TupleElement0::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement1::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement2::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement3::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement4::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement5::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement6::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement7::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement8::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement9::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement10::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement11::from_arg(iter.next().unwrap())? },
         ))
     }
 }
 #[allow(unused)]
 impl<
-        TupleElement0: FromMeta,
-        TupleElement1: FromMeta,
-        TupleElement2: FromMeta,
-        TupleElement3: FromMeta,
-        TupleElement4: FromMeta,
-        TupleElement5: FromMeta,
-        TupleElement6: FromMeta,
-        TupleElement7: FromMeta,
-        TupleElement8: FromMeta,
-        TupleElement9: FromMeta,
-        TupleElement10: FromMeta,
-        TupleElement11: FromMeta,
-        TupleElement12: FromMeta,
+        TupleElement0: FromMetaArg,
+        TupleElement1: FromMetaArg,
+        TupleElement2: FromMetaArg,
+        TupleElement3: FromMetaArg,
+        TupleElement4: FromMetaArg,
+        TupleElement5: FromMetaArg,
+        TupleElement6: FromMetaArg,
+        TupleElement7: FromMetaArg,
+        TupleElement8: FromMetaArg,
+        TupleElement9: FromMetaArg,
+        TupleElement10: FromMetaArg,
+        TupleElement11: FromMetaArg,
+        TupleElement12: FromMetaArg,
     > FromMetaList
     for (
         TupleElement0,
@@ -1327,41 +1769,41 @@ impl<
         TupleElement12,
     )
 {
-    unsafe fn from_meta_list(values: &[MetacallValue]) -> Result<Self> {
+    unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement1::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement2::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement3::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement4::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement5::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement6::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement7::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement8::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement9::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement10::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement11::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement12::from_meta(*iter.next().unwrap())? },
+            unsafe { TupleElement0::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement1::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement2::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement3::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement4::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement5::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement6::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement7::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement8::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement9::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement10::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement11::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement12::from_arg(iter.next().unwrap())? },
         ))
     }
 }
 #[allow(unused)]
 impl<
-        TupleElement0: FromMeta,
-        TupleElement1: FromMeta,
-        TupleElement2: FromMeta,
-        TupleElement3: FromMeta,
-        TupleElement4: FromMeta,
-        TupleElement5: FromMeta,
-        TupleElement6: FromMeta,
-        TupleElement7: FromMeta,
-        TupleElement8: FromMeta,
-        TupleElement9: FromMeta,
-        TupleElement10: FromMeta,
-        TupleElement11: FromMeta,
-        TupleElement12: FromMeta,
-        TupleElement13: FromMeta,
+        TupleElement0: FromMetaArg,
+        TupleElement1: FromMetaArg,
+        TupleElement2: FromMetaArg,
+        TupleElement3: FromMetaArg,
+        TupleElement4: FromMetaArg,
+        TupleElement5: FromMetaArg,
+        TupleElement6: FromMetaArg,
+        TupleElement7: FromMetaArg,
+        TupleElement8: FromMetaArg,
+        TupleElement9: FromMetaArg,
+        TupleElement10: FromMetaArg,
+        TupleElement11: FromMetaArg,
+        TupleElement12: FromMetaArg,
+        TupleElement13: FromMetaArg,
     > FromMetaList
     for (
         TupleElement0,
@@ -1380,43 +1822,43 @@ impl<
         TupleElement13,
     )
 {
-    unsafe fn from_meta_list(values: &[MetacallValue]) -> Result<Self> {
+    unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement1::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement2::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement3::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement4::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement5::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement6::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement7::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement8::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement9::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement10::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement11::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement12::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement13::from_meta(*iter.next().unwrap())? },
+            unsafe { TupleElement0::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement1::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement2::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement3::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement4::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement5::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement6::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement7::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement8::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement9::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement10::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement11::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement12::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement13::from_arg(iter.next().unwrap())? },
         ))
     }
 }
 #[allow(unused)]
 impl<
-        TupleElement0: FromMeta,
-        TupleElement1: FromMeta,
-        TupleElement2: FromMeta,
-        TupleElement3: FromMeta,
-        TupleElement4: FromMeta,
-        TupleElement5: FromMeta,
-        TupleElement6: FromMeta,
-        TupleElement7: FromMeta,
-        TupleElement8: FromMeta,
-        TupleElement9: FromMeta,
-        TupleElement10: FromMeta,
-        TupleElement11: FromMeta,
-        TupleElement12: FromMeta,
-        TupleElement13: FromMeta,
-        TupleElement14: FromMeta,
+        TupleElement0: FromMetaArg,
+        TupleElement1: FromMetaArg,
+        TupleElement2: FromMetaArg,
+        TupleElement3: FromMetaArg,
+        TupleElement4: FromMetaArg,
+        TupleElement5: FromMetaArg,
+        TupleElement6: FromMetaArg,
+        TupleElement7: FromMetaArg,
+        TupleElement8: FromMetaArg,
+        TupleElement9: FromMetaArg,
+        TupleElement10: FromMetaArg,
+        TupleElement11: FromMetaArg,
+        TupleElement12: FromMetaArg,
+        TupleElement13: FromMetaArg,
+        TupleElement14: FromMetaArg,
     > FromMetaList
     for (
         TupleElement0,
@@ -1436,45 +1878,45 @@ impl<
         TupleElement14,
     )
 {
-    unsafe fn from_meta_list(values: &[MetacallValue]) -> Result<Self> {
+    unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement1::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement2::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement3::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement4::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement5::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement6::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement7::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement8::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement9::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement10::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement11::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement12::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement13::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement14::from_meta(*iter.next().unwrap())? },
+            unsafe { TupleElement0::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement1::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement2::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement3::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement4::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement5::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement6::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement7::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement8::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement9::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement10::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement11::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement12::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement13::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement14::from_arg(iter.next().unwrap())? },
         ))
     }
 }
 #[allow(unused)]
 impl<
-        TupleElement0: FromMeta,
-        TupleElement1: FromMeta,
-        TupleElement2: FromMeta,
-        TupleElement3: FromMeta,
-        TupleElement4: FromMeta,
-        TupleElement5: FromMeta,
-        TupleElement6: FromMeta,
-        TupleElement7: FromMeta,
-        TupleElement8: FromMeta,
-        TupleElement9: FromMeta,
-        TupleElement10: FromMeta,
-        TupleElement11: FromMeta,
-        TupleElement12: FromMeta,
-        TupleElement13: FromMeta,
-        TupleElement14: FromMeta,
-        TupleElement15: FromMeta,
+        TupleElement0: FromMetaArg,
+        TupleElement1: FromMetaArg,
+        TupleElement2: FromMetaArg,
+        TupleElement3: FromMetaArg,
+        TupleElement4: FromMetaArg,
+        TupleElement5: FromMetaArg,
+        TupleElement6: FromMetaArg,
+        TupleElement7: FromMetaArg,
+        TupleElement8: FromMetaArg,
+        TupleElement9: FromMetaArg,
+        TupleElement10: FromMetaArg,
+        TupleElement11: FromMetaArg,
+        TupleElement12: FromMetaArg,
+        TupleElement13: FromMetaArg,
+        TupleElement14: FromMetaArg,
+        TupleElement15: FromMetaArg,
     > FromMetaList
     for (
         TupleElement0,
@@ -1495,25 +1937,25 @@ impl<
         TupleElement15,
     )
 {
-    unsafe fn from_meta_list(values: &[MetacallValue]) -> Result<Self> {
+    unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement1::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement2::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement3::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement4::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement5::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement6::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement7::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement8::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement9::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement10::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement11::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement12::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement13::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement14::from_meta(*iter.next().unwrap())? },
-            unsafe { TupleElement15::from_meta(*iter.next().unwrap())? },
+            unsafe { TupleElement0::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement1::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement2::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement3::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement4::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement5::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement6::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement7::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement8::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement9::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement10::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement11::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement12::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement13::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement14::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement15::from_arg(iter.next().unwrap())? },
         ))
     }
 }

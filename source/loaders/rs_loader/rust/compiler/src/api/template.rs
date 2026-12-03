@@ -6,12 +6,43 @@ use std::{
     sync::Mutex,
 };
 
+use super::object::class_crate;
 use super::*;
 use crate::wrapper::class;
 use crate::{
-    compile_instance, CompilerState, Dynlink, DynlinkLibrary, DynlinkSymbolAddr, Function,
-    Instance, Linkage,
+    compile_instance, Class, CompilerState, Dynlink, DynlinkLibrary, DynlinkSymbolAddr, Function,
+    Instance, InstanceArgument, Linkage,
 };
+
+/// Item of a template, a generic function or a generic struct (class)
+#[derive(Clone, Debug)]
+pub enum TemplateItem {
+    Function(Function),
+    Class(Class),
+}
+
+impl TemplateItem {
+    pub fn name(&self) -> &str {
+        match self {
+            TemplateItem::Function(function) => &function.name,
+            TemplateItem::Class(class) => &class.name,
+        }
+    }
+
+    pub fn generics(&self) -> &[String] {
+        match self {
+            TemplateItem::Function(function) => &function.generics,
+            TemplateItem::Class(class) => &class.generics,
+        }
+    }
+
+    pub fn wrapper_name(&self, index: usize) -> String {
+        match self {
+            TemplateItem::Function(function) => function.wrapper_name(index),
+            TemplateItem::Class(class) => class.wrapper_name(index),
+        }
+    }
+}
 
 /// Types of the arguments of an instantiation, they are created from the arguments obtained from
 /// the compiler, so they are the same types as the ones of the signatures (i.e: std::vec::Vec<i32>)
@@ -37,22 +68,25 @@ pub struct TemplateInterface {
 /// the crate where it has been compiled (with the instantiations requested at load time)
 /// and the libraries of the instantiations compiled after load
 pub struct TemplateImpl {
-    template: Function,
+    template: TemplateItem,
     loader_impl: OpaqueType,
     dynlink: Dynlink,
     crate_name: String,
     library: PathBuf,
     linkage: Linkage,
     instances: Mutex<Vec<DynlinkLibrary>>,
-    // Wrappers and signatures of the instantiations compiled at load time, indexed by their types
-    loaded: HashMap<Vec<OpaqueType>, (String, Function)>,
+    // Wrappers and instantiated functions or classes compiled at load time, indexed by their types
+    loaded: HashMap<Vec<OpaqueType>, (String, TemplateItem)>,
+    // Classes and class templates of the crate, the fields of the instantiations whose class
+    // implements Clone can be set (i.e: the field inner: Inner<i64> of Outer<i64>)
+    classes: Vec<Class>,
 }
 
 impl TemplateImpl {
     /// # Safety
     /// `loader_impl` must be a valid loader implementation.
     pub unsafe fn new(
-        template: Function,
+        template: TemplateItem,
         loader_impl: OpaqueType,
         dynlink: &DynlinkLibrary,
         state: &CompilerState,
@@ -62,13 +96,13 @@ impl TemplateImpl {
             .instantiations
             .iter()
             .enumerate()
-            .filter(|(_, instantiation)| instantiation.template == template.name)
+            .filter(|(_, instantiation)| instantiation.template == template.name())
             .filter_map(|(index, _)| {
                 let wrapper = template.wrapper_name(index);
                 let instance = state.instances.get(&wrapper)?;
                 let types = unsafe { instance_types(loader_impl, instance) };
 
-                Some((types, (wrapper, instance.signature.clone())))
+                Some((types, (wrapper, instance.item.clone())))
             })
             .collect();
 
@@ -81,32 +115,46 @@ impl TemplateImpl {
             linkage: state.linkage,
             instances: Mutex::new(Vec::new()),
             loaded,
+            classes: state
+                .classes
+                .iter()
+                .chain(state.class_templates.iter())
+                .cloned()
+                .collect(),
         }
     }
 
     /// Compiles the instantiation into a new crate linked against the crate of the template,
     /// only crates with shared linkage can be linked against (see Linkage), it returns the
-    /// wrapper of the instantiation and its signature
-    fn compile_instance(&self, types: &[String]) -> Option<(DynlinkSymbolAddr, Function)> {
+    /// wrapper of the instantiation and the instantiated function or class
+    fn compile_instance(
+        &self,
+        args: &[InstanceArgument],
+    ) -> Option<(DynlinkSymbolAddr, TemplateItem)> {
         if self.linkage != Linkage::Shared {
             eprintln!(
                 "Rust Loader: The template {} cannot be instantiated after load, its crate is not shared",
-                self.template.name
+                self.template.name()
             );
             return None;
         }
 
-        let (library, mut signatures) =
-            match compile_instance(&self.crate_name, &self.library, &self.template, types) {
-                Ok(instance) => instance,
-                Err(error) => {
-                    eprintln!(
-                        "Rust Loader: {}\n{}\n{}",
-                        error.err, error.errors, error.diagnostics
-                    );
-                    return None;
-                }
-            };
+        let (library, mut signatures) = match compile_instance(
+            &self.crate_name,
+            &self.library,
+            &self.template,
+            args,
+            &self.classes,
+        ) {
+            Ok(instance) => instance,
+            Err(error) => {
+                eprintln!(
+                    "Rust Loader: {}\n{}\n{}",
+                    error.err, error.errors, error.diagnostics
+                );
+                return None;
+            }
+        };
 
         // The crate of an instantiation compiled after load has only one wrapper
         let symbol_name = self.template.wrapper_name(0);
@@ -119,7 +167,7 @@ impl TemplateImpl {
             }
         };
 
-        let signature = signatures.remove(&symbol_name)?.signature;
+        let item = signatures.remove(&symbol_name)?.item;
 
         // The library is kept until the template is destroyed, after its instances
         self.instances
@@ -127,7 +175,7 @@ impl TemplateImpl {
             .expect("Unable to lock the instances of the template")
             .push(library);
 
-        Some((symbol, signature))
+        Some((symbol, item))
     }
 
     fn symbol(&self, symbol_name: &str) -> Option<DynlinkSymbolAddr> {
@@ -149,19 +197,72 @@ impl TemplateImpl {
         }
     }
 
-    /// The instantiation is identified by its types, the names of the types are the Rust
-    /// syntax used for generating the instantiation (i.e: std::vec::Vec<i32>)
-    fn instantiate_function(&self, names: Vec<String>, types: &[OpaqueType]) -> OpaqueType {
+    /// A class is an argument of the template if it is a Rust class of the crate of the template
+    /// (i.e: Inner or the instantiation Cell<i64>), its type is the type of its objects
+    fn class_argument(&self, klass: OpaqueType) -> Option<(InstanceArgument, OpaqueType)> {
+        if klass.is_null() {
+            return None;
+        }
+
+        let name = unsafe { c_string(class_name(klass)) }?;
+
+        if unsafe { class_interface_get(klass) } != class_rs_singleton() as OpaqueType {
+            eprintln!(
+                "Rust Loader: The class {} cannot be an argument of the template {}, it is not a Rust class",
+                name,
+                self.template.name()
+            );
+            return None;
+        }
+
+        // TODO: The classes of other crates (i.e: loaded in another handle) need the crate
+        // of the instantiation to depend on their crate too
+        if class_crate(klass).as_deref() != Some(self.crate_name.as_str()) {
+            eprintln!(
+                "Rust Loader: The class {} cannot be an argument of the template {}, it does not belong to the crate of the template",
+                name,
+                self.template.name()
+            );
+            return None;
+        }
+
+        let t = unsafe { class_type(self.loader_impl, &name) };
+
+        if t.is_null() {
+            return None;
+        }
+
+        Some((InstanceArgument::Class(name), t))
+    }
+
+    /// The instantiation is identified by its types, the names of the arguments are the Rust
+    /// syntax used for generating the instantiation (i.e: std::vec::Vec<i32> or Inner)
+    fn instantiate_function(
+        &self,
+        args: Vec<InstanceArgument>,
+        types: &[OpaqueType],
+    ) -> OpaqueType {
+        let TemplateItem::Function(template) = &self.template else {
+            return std::ptr::null_mut();
+        };
+
         // Name of the instantiation, it is the same as the Rust syntax (i.e: identity::<f64>)
-        let name = self.template.instantiate(names.clone()).name;
+        let names = args.iter().map(|arg| arg.name().to_owned()).collect();
+        let name = template.instantiate(names).name;
 
         // The instantiations requested at load time are in the crate of the template,
         // otherwise the instantiation is compiled into a new crate
         let instance = match self.loaded.get(types) {
-            Some((wrapper, signature)) => self
+            Some((wrapper, TemplateItem::Function(signature))) => self
                 .symbol(wrapper)
                 .map(|symbol| (symbol, signature.clone())),
-            None => self.compile_instance(&names),
+            Some(_) => None,
+            None => self
+                .compile_instance(&args)
+                .and_then(|(symbol, item)| match item {
+                    TemplateItem::Function(signature) => Some((symbol, signature)),
+                    TemplateItem::Class(_) => None,
+                }),
         };
 
         let (symbol, signature) = match instance {
@@ -202,6 +303,78 @@ impl TemplateImpl {
 
         unsafe { create_function_with_signature(function_create, ret, &input) }
     }
+
+    /// The class of an instantiation is created from the struct of the instantiation, so its
+    /// fields and methods have the types of the arguments
+    fn instantiate_class(&self, args: Vec<InstanceArgument>, types: &[OpaqueType]) -> OpaqueType {
+        let TemplateItem::Class(template) = &self.template else {
+            return std::ptr::null_mut();
+        };
+
+        // The instantiations requested at load time are in the crate of the template,
+        // otherwise the instantiation is compiled into a new crate
+        let instance = match self.loaded.get(types) {
+            Some((wrapper, TemplateItem::Class(instance))) => self
+                .symbol(wrapper)
+                .map(|symbol| (symbol, instance.clone())),
+            Some(_) => None,
+            None => self
+                .compile_instance(&args)
+                .and_then(|(symbol, item)| match item {
+                    TemplateItem::Class(instance) => Some((symbol, instance)),
+                    TemplateItem::Function(_) => None,
+                }),
+        };
+
+        let (symbol, mut instance) = match instance {
+            Some(instance) => instance,
+            None => return std::ptr::null_mut(),
+        };
+
+        // Name of the instantiation, it is the same as the Rust type syntax (i.e: Point<i32>)
+        let names = args.iter().map(InstanceArgument::name).collect::<Vec<_>>();
+        instance.name = format!("{}<{}>", template.name, names.join(", "));
+
+        let register_class = unsafe {
+            std::mem::transmute::<DynlinkSymbolAddr, unsafe extern "C" fn() -> *mut class::Class>(
+                symbol,
+            )
+        };
+
+        let class_impl = unsafe { register_class() } as OpaqueType;
+
+        if class_impl.is_null() {
+            return std::ptr::null_mut();
+        }
+
+        unsafe {
+            create_class(
+                self.loader_impl,
+                ClassCreate {
+                    name: instance.name.clone(),
+                    crate_name: self.crate_name.clone(),
+                    class_impl,
+                    singleton: class_rs_singleton as OpaqueType,
+                    class_info: instance,
+                },
+            )
+        }
+    }
+}
+
+/// Copies a C string owned by MetaCall, it is None if it is null or not UTF-8
+///
+/// # Safety
+/// `s` must be null or a valid C string.
+unsafe fn c_string(s: *const std::os::raw::c_char) -> Option<String> {
+    if s.is_null() {
+        return None;
+    }
+
+    unsafe { CStr::from_ptr(s) }
+        .to_str()
+        .ok()
+        .map(str::to_owned)
 }
 
 #[no_mangle]
@@ -224,32 +397,36 @@ extern "C" fn template_rs_interface_instantiate(
 
     let template_impl = unsafe { &*(tpl_impl as *const TemplateImpl) };
     let args = unsafe { std::slice::from_raw_parts(args_p as *const TemplateArgument, size) };
-    let mut names = Vec::with_capacity(size);
+    let mut instance_args = Vec::with_capacity(size);
     let mut types = Vec::with_capacity(size);
 
     for arg in args {
-        // TODO: Template arguments (nested templates) are not supported yet
-        if arg.kind != TEMPLATE_ARGUMENT_TYPE {
-            return std::ptr::null_mut();
+        let argument = match arg.kind {
+            TEMPLATE_ARGUMENT_TYPE => unsafe { c_string(type_name(arg.value)) }
+                .map(|name| (InstanceArgument::Type(name), arg.value)),
+            TEMPLATE_ARGUMENT_CLASS => template_impl.class_argument(arg.value),
+            TEMPLATE_ARGUMENT_TEMPLATE => {
+                eprintln!(
+                    "Rust Loader: The template {} cannot be instantiated with a template, Rust has no higher-kinded types",
+                    template_impl.template.name()
+                );
+                None
+            }
+            _ => None,
+        };
+
+        match argument {
+            Some((instance_arg, t)) => {
+                instance_args.push(instance_arg);
+                types.push(t);
+            }
+            None => return std::ptr::null_mut(),
         }
-
-        let name = unsafe { type_name(arg.value) };
-
-        if name.is_null() {
-            return std::ptr::null_mut();
-        }
-
-        match unsafe { CStr::from_ptr(name) }.to_str() {
-            Ok(name) => names.push(name.to_owned()),
-            Err(_) => return std::ptr::null_mut(),
-        }
-
-        types.push(arg.value);
     }
 
     match unsafe { template_type(tpl) } {
         TYPE_FUNCTION => {
-            let f = template_impl.instantiate_function(names, &types);
+            let f = template_impl.instantiate_function(instance_args, &types);
 
             if f.is_null() {
                 return std::ptr::null_mut();
@@ -264,8 +441,22 @@ extern "C" fn template_rs_interface_instantiate(
 
             v
         }
-        // TODO: Generic structs (class templates) are not supported yet
-        TYPE_CLASS => std::ptr::null_mut(),
+        TYPE_CLASS => {
+            let c = template_impl.instantiate_class(instance_args, &types);
+
+            if c.is_null() {
+                return std::ptr::null_mut();
+            }
+
+            let v = unsafe { value_create_class(c) };
+
+            if v.is_null() {
+                // The class has no references yet, so it is destroyed
+                unsafe { class_destroy(c) };
+            }
+
+            v
+        }
         _ => std::ptr::null_mut(),
     }
 }

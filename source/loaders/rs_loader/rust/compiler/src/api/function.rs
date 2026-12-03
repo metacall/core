@@ -31,12 +31,20 @@ extern "C" fn function_rs_interface_invoke(
     size: usize,
 ) -> OpaqueType {
     unsafe {
-        let args = std::slice::from_raw_parts(args_p, size).to_vec();
+        let args = object::object_args(std::slice::from_raw_parts(args_p, size));
         let nf = Box::from_raw(func_impl as *mut class::Function);
-        let res = nf.invoke(args).expect("Function return error");
+        let res = nf.invoke(args);
 
         std::mem::forget(nf);
-        res
+
+        // TODO: Return the error as a MetaCall exception (throwable)
+        match res {
+            Ok(res) => object::return_value(res),
+            Err(_) => {
+                eprintln!("Rust Loader: Invalid arguments when calling a function");
+                std::ptr::null_mut()
+            }
+        }
     }
 }
 

@@ -19,17 +19,21 @@ pub struct TemplateArgument {
 }
 
 pub const TEMPLATE_ARGUMENT_TYPE: c_int = 0;
+pub const TEMPLATE_ARGUMENT_CLASS: c_int = 1;
+pub const TEMPLATE_ARGUMENT_TEMPLATE: c_int = 2;
 
 pub use function::{
     create_function_with_signature, function_rs_singleton, register_existing_function,
     register_function, FunctionCreate, FunctionInputSignature, FunctionRegistration,
 };
 
-pub use class::{class_rs_singleton, register_class, ClassCreate, ClassRegistration};
+pub use class::{class_rs_singleton, create_class, register_existing_class, ClassCreate};
 
-pub use template::{instance_types, register_template, template_rs_singleton, TemplateImpl};
+pub use template::{
+    instance_types, register_template, template_rs_singleton, TemplateImpl, TemplateItem,
+};
 
-pub use types::{resolve_return_type, resolve_type};
+pub use types::{class_type, resolve_return_type, resolve_type};
 
 pub struct LoaderLifecycleState {
     pub execution_paths: Vec<PathBuf>,
@@ -90,6 +94,8 @@ extern "C" {
 
     pub fn value_to_function(v: OpaqueType) -> OpaqueType;
 
+    pub fn value_to_class(v: OpaqueType) -> OpaqueType;
+
     fn value_type_destroy(v: OpaqueType);
 
     fn signature_set_return(signature: OpaqueType, t: OpaqueType);
@@ -104,6 +110,8 @@ extern "C" {
         singleton: OpaqueType,
     ) -> OpaqueType;
     fn value_create_class(class: OpaqueType) -> OpaqueType;
+
+    fn class_destroy(class: OpaqueType);
     fn class_name(class: OpaqueType) -> *mut c_char;
     fn constructor_create(count: usize, visibility: c_int) -> OpaqueType;
     fn constructor_set(ctor: OpaqueType, index: usize, name: *const c_char, t: OpaqueType);
@@ -140,6 +148,13 @@ extern "C" {
         singleton: OpaqueType,
         class: OpaqueType,
     ) -> OpaqueType;
+    fn object_impl_get(obj: OpaqueType) -> OpaqueType;
+    fn object_class_get(obj: OpaqueType) -> OpaqueType;
+    fn value_create_object(obj: OpaqueType) -> OpaqueType;
+    fn value_to_object(v: OpaqueType) -> OpaqueType;
+    fn value_type_id(v: OpaqueType) -> c_int;
+    fn value_type_copy(v: OpaqueType) -> OpaqueType;
+    fn class_interface_get(klass: OpaqueType) -> OpaqueType;
 
     fn metacall_loader(tag: *const c_char) -> OpaqueType;
     fn loader_is_destroyed(loader_impl: OpaqueType) -> i32;

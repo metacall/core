@@ -1,15 +1,16 @@
-use crate::api::ClassRegistration;
 use crate::api::{
-    add_template_parameter, class_rs_singleton, create_template, function_rs_singleton,
-    instance_types, register_class, register_existing_function, register_function,
-    register_template, resolve_return_type, resolve_type, template_instantiate,
-    template_rs_singleton, value_to_function, ClassCreate, FunctionCreate, FunctionInputSignature,
-    FunctionRegistration, OpaqueType, TemplateArgument, TemplateImpl, TEMPLATE_ARGUMENT_TYPE,
-    TYPE_FUNCTION,
+    add_template_parameter, class_rs_singleton, create_class, create_template,
+    function_rs_singleton, instance_types, register_existing_class, register_existing_function,
+    register_function, register_template, resolve_return_type, resolve_type, template_instantiate,
+    template_rs_singleton, value_to_class, value_to_function, ClassCreate, FunctionCreate,
+    FunctionInputSignature, FunctionRegistration, OpaqueType, TemplateArgument, TemplateImpl,
+    TemplateItem, TEMPLATE_ARGUMENT_CLASS, TEMPLATE_ARGUMENT_TYPE, TYPE_CLASS, TYPE_FUNCTION,
 };
 use crate::wrapper::class;
-use crate::{Class, CompilerState, DynlinkLibrary, Function, Instance};
+use crate::{Class, CompilerState, DynlinkLibrary, Function, FunctionType, Instance};
+use std::collections::HashMap;
 use std::ffi::CString;
+use std::os::raw::c_int;
 
 fn function_create(func: &Function, dynlink: &DynlinkLibrary) -> FunctionCreate {
     let name = func.name.clone();
@@ -35,32 +36,34 @@ fn function_create(func: &Function, dynlink: &DynlinkLibrary) -> FunctionCreate 
 /// Instantiates a template through the template interface, the instantiation
 /// itself (name, implementation and signature) is done by TemplateImpl, it returns
 /// a value owned by the template (cached), so it must not be destroyed, the types
-/// are the arguments of the instantiation obtained from the compiler
+/// are the arguments of the instantiation obtained from the compiler, the arguments whose type
+/// is a class are passed as the class (@classes), as it is done when instantiating after load
 fn instantiate_template(
-    template: &Function,
+    template: &TemplateItem,
     instance: &Instance,
     tpl: OpaqueType,
     loader_impl: OpaqueType,
+    classes: &HashMap<String, OpaqueType>,
 ) -> OpaqueType {
     let types = unsafe { instance_types(loader_impl, instance) };
 
     assert_eq!(
-        template.generics.len(),
+        template.generics().len(),
         types.len(),
         "Template {} expects {} types, got {}",
-        template.name,
-        template.generics.len(),
+        template.name(),
+        template.generics().len(),
         types.len()
     );
 
     let names: Vec<CString> = template
-        .generics
+        .generics()
         .iter()
         .map(|generic| CString::new(generic.as_str()).unwrap())
         .collect();
 
     let mut args = template
-        .generics
+        .generics()
         .iter()
         .enumerate()
         .map(|(index, _)| {
@@ -70,10 +73,23 @@ fn instantiate_template(
                 instance.args[index].rust_type
             );
 
-            TemplateArgument {
-                name: names[index].as_ptr(),
-                kind: TEMPLATE_ARGUMENT_TYPE,
-                value: types[index],
+            match &instance.args[index].ty {
+                FunctionType::Class(name) => TemplateArgument {
+                    name: names[index].as_ptr(),
+                    kind: TEMPLATE_ARGUMENT_CLASS,
+                    value: *classes.get(name).unwrap_or_else(|| {
+                        panic!(
+                            "The class {} of the instantiation of {} is not loaded",
+                            name,
+                            template.name()
+                        )
+                    }),
+                },
+                _ => TemplateArgument {
+                    name: names[index].as_ptr(),
+                    kind: TEMPLATE_ARGUMENT_TYPE,
+                    value: types[index],
+                },
             }
         })
         .collect::<Vec<_>>();
@@ -81,7 +97,7 @@ fn instantiate_template(
     unsafe { template_instantiate(tpl, args.as_mut_ptr(), args.len()) }
 }
 
-fn class_create(class: &Class, dynlink: &DynlinkLibrary) -> ClassCreate {
+fn class_create(class: &Class, dynlink: &DynlinkLibrary, crate_name: &str) -> ClassCreate {
     let name = class.name.clone();
     let register_func_name = format!("rs_loader_impl_register_class_{}", name);
     let register_func: unsafe extern "C" fn() -> *mut class::Class = unsafe {
@@ -95,9 +111,123 @@ fn class_create(class: &Class, dynlink: &DynlinkLibrary) -> ClassCreate {
 
     ClassCreate {
         name,
+        crate_name: crate_name.to_owned(),
         class_impl,
         singleton: class_rs_singleton as OpaqueType,
         class_info: class.clone(),
+    }
+}
+
+/// Registers the template of a generic function or struct (class) in the context, the
+/// template value registered in the context owns the template
+fn register_generic(
+    ctx: OpaqueType,
+    loader_impl: OpaqueType,
+    dynlink: &DynlinkLibrary,
+    state: &CompilerState,
+    item: TemplateItem,
+    kind: c_int,
+) -> OpaqueType {
+    let name = item.name().to_owned();
+    let generics = item.generics().to_vec();
+
+    let template_impl = Box::into_raw(Box::new(unsafe {
+        TemplateImpl::new(item, loader_impl, dynlink, state)
+    })) as OpaqueType;
+
+    let tpl = unsafe {
+        create_template(
+            &name,
+            kind,
+            template_impl,
+            template_rs_singleton as OpaqueType,
+        )
+    };
+
+    if tpl.is_null() {
+        // The template interface is not called if the creation fails, so the implementation must be released here
+        drop(unsafe { Box::from_raw(template_impl as *mut TemplateImpl) });
+
+        panic!("Failed to create template {}", name);
+    }
+
+    for generic in &generics {
+        let result = unsafe { add_template_parameter(tpl, generic) };
+
+        assert_eq!(
+            result, 0,
+            "Failed to add generic parameter {} to {}",
+            generic, name
+        );
+    }
+
+    let result = unsafe { register_template(ctx, tpl) };
+
+    assert_eq!(result, 0, "Failed to register template {}", name);
+
+    tpl
+}
+
+/// Instantiates the templates requested at load time and registers the instantiations in the
+/// context by their name (i.e: identity::<i32> or Point<i32>), they are instantiated in the order
+/// of the list, where the nested instantiations go first (i.e: Inner<i64, i64> before
+/// Recursive<i32, Inner<i64, i64>>), so the classes of the arguments exist (@classes)
+fn instantiate_loaded(
+    ctx: OpaqueType,
+    loader_impl: OpaqueType,
+    state: &CompilerState,
+    templates: &HashMap<String, (TemplateItem, OpaqueType)>,
+    classes: &mut HashMap<String, OpaqueType>,
+) {
+    // The index of the wrapper is the position of the instantiation in the list
+    for (index, instantiation) in state.instantiations.iter().enumerate() {
+        let (template, tpl) = templates.get(&instantiation.template).unwrap_or_else(|| {
+            panic!(
+                "Template {} of the instantiation with types {:?} not found",
+                instantiation.template, instantiation.types
+            )
+        });
+
+        let instance = state
+            .instances
+            .get(&template.wrapper_name(index))
+            .unwrap_or_else(|| {
+                panic!(
+                    "Instantiation of template {} with types {:?} not found",
+                    template.name(),
+                    instantiation.types
+                )
+            });
+
+        let instance_value = instantiate_template(template, instance, *tpl, loader_impl, classes);
+
+        assert!(
+            !instance_value.is_null(),
+            "Failed to instantiate template {} with types {:?}",
+            template.name(),
+            instantiation.types
+        );
+
+        match template {
+            TemplateItem::Function(_) => unsafe {
+                register_existing_function(ctx, value_to_function(instance_value))
+            },
+            TemplateItem::Class(_) => {
+                let klass = unsafe { value_to_class(instance_value) };
+
+                unsafe { register_existing_class(ctx, klass) };
+
+                // The name of the class as the compiler names the arguments of the instantiations
+                // which use it (i.e: Inner<i64, i64>), see class_name in middle.rs
+                let args = instance
+                    .args
+                    .iter()
+                    .map(|arg| arg.rust_type.as_str())
+                    .collect::<Vec<_>>();
+
+                classes.insert(format!("{}<{}>", template.name(), args.join(", ")), klass);
+            }
+        }
     }
 }
 
@@ -126,82 +256,42 @@ pub fn register(
         register_function(function_registration);
     }
 
-    for template in state.templates.iter() {
-        let template_impl = Box::into_raw(Box::new(unsafe {
-            TemplateImpl::new(template.clone(), loader_impl, dynlink, state)
-        })) as OpaqueType;
+    // Register classes, before the instantiations as they can be arguments of the templates
+    let mut classes = HashMap::new();
 
-        let tpl = unsafe {
-            create_template(
-                &template.name,
-                TYPE_FUNCTION,
-                template_impl,
-                template_rs_singleton as OpaqueType,
-            )
-        };
+    for class in state.classes.iter() {
+        let create = class_create(class, dynlink, &state.crate_name);
 
-        if tpl.is_null() {
-            // The template interface is not called if the creation fails, so the implementation must be released here
-            drop(unsafe { Box::from_raw(template_impl as *mut TemplateImpl) });
-
-            panic!("Failed to create template {}", template.name);
-        }
-
-        for generic in &template.generics {
-            let result = unsafe { add_template_parameter(tpl, generic) };
-
-            assert_eq!(
-                result, 0,
-                "Failed to add generic parameter {} to {}",
-                generic, template.name
-            );
-        }
-
-        // The template value registered in the context owns the template
-        let result = unsafe { register_template(ctx, tpl) };
-
-        assert_eq!(result, 0, "Failed to register template {}", template.name);
-
-        // The index of the wrapper is the position of the instantiation in the list
-        for (index, instantiation) in state
-            .instantiations
-            .iter()
-            .enumerate()
-            .filter(|(_, instantiation)| instantiation.template == template.name)
-        {
-            let instance = state
-                .instances
-                .get(&template.wrapper_name(index))
-                .unwrap_or_else(|| {
-                    panic!(
-                        "Instantiation of template {} with types {:?} not found",
-                        template.name, instantiation.types
-                    )
-                });
-
-            let instance = instantiate_template(template, instance, tpl, loader_impl);
-
-            assert!(
-                !instance.is_null(),
-                "Failed to instantiate template {} with types {:?}",
-                template.name,
-                instantiation.types
-            );
-
-            unsafe {
-                register_existing_function(ctx, value_to_function(instance));
-            }
+        unsafe {
+            let klass = create_class(loader_impl, create);
+            register_existing_class(ctx, klass);
+            classes.insert(class.name.clone(), klass);
         }
     }
 
-    // Register classes
-    for class in state.classes.iter() {
-        let class_registration = ClassRegistration {
+    // Register templates
+    let mut templates = HashMap::new();
+
+    for template in state.templates.iter() {
+        let item = TemplateItem::Function(template.clone());
+        let tpl = register_generic(
             ctx,
             loader_impl,
-            class_create: class_create(class, dynlink),
-        };
+            dynlink,
+            state,
+            item.clone(),
+            TYPE_FUNCTION,
+        );
 
-        register_class(class_registration);
+        templates.insert(template.name.clone(), (item, tpl));
     }
+
+    for class in state.class_templates.iter() {
+        let item = TemplateItem::Class(class.clone());
+        let tpl = register_generic(ctx, loader_impl, dynlink, state, item.clone(), TYPE_CLASS);
+
+        templates.insert(class.name.clone(), (item, tpl));
+    }
+
+    instantiate_loaded(ctx, loader_impl, state, &templates, &mut classes);
 }

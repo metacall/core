@@ -2300,6 +2300,27 @@ void *metacall_class(const char *name)
 	return c;
 }
 
+void *metacall_handle_class(void *handle, const char *name)
+{
+	value c_val;
+	klass c = NULL;
+
+	if (loader_impl_handle_validate(handle) != 0)
+	{
+		log_write("metacall", LOG_LEVEL_ERROR, "Handle %p passed to metacall_handle_class is not valid", handle);
+		return NULL;
+	}
+
+	c_val = loader_handle_get(handle, name);
+
+	if (value_type_id(c_val) == TYPE_CLASS)
+	{
+		c = value_to_class(c_val);
+	}
+
+	return c;
+}
+
 void *metacall_class_new(void *cls, const char *name, void *args[], size_t size)
 {
 	type_id *ids = metacall_type_ids(args, size);

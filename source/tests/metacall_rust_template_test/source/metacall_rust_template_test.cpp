@@ -340,8 +340,11 @@ TEST_F(metacall_rust_template_test, MemoryLoadData)
 	/* A type is not a string */
 	EXPECT_NE(0, load(template_map{ { "templates", metacall::array(template_map{ { "identity", metacall::array(64) } }) } }.to_raw()));
 
-	/* TODO: Nested template arguments need class templates, they fail until they are implemented */
+	/* The nested template does not exist */
 	EXPECT_NE(0, load(template_map{ { "templates", metacall::array(template_map{ { "identity", metacall::array(template_map{ { "Inner", metacall::array("i64", "i64") } }) } }) } }.to_raw()));
+
+	/* A nested template must be a class template, Rust has no higher-kinded types */
+	EXPECT_NE(0, load(template_map{ { "templates", metacall::array(template_map{ { "identity", metacall::array(template_map{ { "pair", metacall::array("i32", "i64") } }) } }) } }.to_raw()));
 
 	/* The template does not exist */
 	EXPECT_NE(0, load(template_map{ { "templates", metacall::array(template_map{ { "does_not_exist", metacall::array("i64") } }) } }.to_raw()));
@@ -848,21 +851,569 @@ TEST_F(metacall_rust_template_test, PointerType)
 	EXPECT_EQ(0, metacall_clear(handle));
 }
 
-/* TODO: Class templates are not implemented yet (see TemplateInstantiation in the compiler),
- * enable this test once they are, there is no metacall_handle_class for checking the instance */
-TEST_F(metacall_rust_template_test, DISABLED_Recursive)
+/* Generic structs are class templates, they are registered with their type parameters and
+ * they are instantiated at run time, the class has the types of the arguments */
+TEST_F(metacall_rust_template_test, ClassTemplate)
 {
 	const char script[] =
-		"pub fn identity<T>(x: T) -> T { x }"
-		"pub fn pair<T, U>(_a: T, b: U) -> U { b }"
-		"pub struct Inner<T, U> { pub first: T, pub second: U }"
-		"pub struct Recursive<T, U> { pub value: T, pub inner: U }";
+		"pub struct Point<T> { pub x: T, pub y: T }\n"
+		"impl<T: Copy + std::ops::Add<Output = T>> Point<T> {\n"
+		"    pub fn new(x: T, y: T) -> Self { Point { x, y } }\n"
+		"    pub fn sum(&self) -> T { self.x + self.y }\n"
+		"    pub fn twice(value: T) -> T { value + value }\n"
+		"}\n"
+		"pub struct Pair<T, U> { pub first: T, pub second: U }\n";
 
+	void *handle = NULL;
+
+	ASSERT_EQ(0, metacall_load_from_memory_ex("rs", script, sizeof(script) - 1, &handle, NULL));
+
+	void *point_tpl = metacall_handle_template(handle, "Point");
+
+	ASSERT_NE(point_tpl, nullptr);
+
+	EXPECT_EQ((size_t)1, metacall_template_size(point_tpl));
+	EXPECT_STREQ("T", metacall_template_parameter(point_tpl, 0));
+
+	void *pair_tpl = metacall_handle_template(handle, "Pair");
+
+	ASSERT_NE(pair_tpl, nullptr);
+
+	EXPECT_EQ((size_t)2, metacall_template_size(pair_tpl));
+	EXPECT_STREQ("T", metacall_template_parameter(pair_tpl, 0));
+	EXPECT_STREQ("U", metacall_template_parameter(pair_tpl, 1));
+
+	/* Instantiation at run time, the class is compiled into a new crate */
+	struct metacall_loader_type i32_type;
+
+	ASSERT_EQ(0, metacall_loader_type("rs", "i32", &i32_type));
+
+	struct metacall_template_argument args[] = {
+		{ METACALL_TEMPLATE_ARGUMENT_TYPE, i32_type.t }
+	};
+
+	void *point_v = metacall_template_instantiate(point_tpl, args, sizeof(args) / sizeof(args[0]));
+
+	ASSERT_NE(point_v, nullptr);
+	ASSERT_EQ(METACALL_CLASS, metacall_value_id(point_v));
+
+	/* The instantiation is cached in the template, it is not compiled again */
+	EXPECT_EQ(point_v, metacall_template_instantiate(point_tpl, args, sizeof(args) / sizeof(args[0])));
+
+	void *point = metacall_value_to_class(point_v);
+
+	/* The object is created with the constructor (new) */
+	void *constructor_args[] = {
+		metacall_value_create_int(3),
+		metacall_value_create_int(4)
+	};
+
+	void *object_v = metacall_class_new(point, "point", constructor_args, sizeof(constructor_args) / sizeof(constructor_args[0]));
+
+	metacall_value_destroy(constructor_args[0]);
+	metacall_value_destroy(constructor_args[1]);
+
+	ASSERT_NE(object_v, nullptr);
+	ASSERT_EQ(METACALL_OBJECT, metacall_value_id(object_v));
+
+	void *object = metacall_value_to_object(object_v);
+
+	/* Get and set the fields */
+	{
+		void *x = metacall_object_get(object, "x");
+
+		ASSERT_NE(x, nullptr);
+		ASSERT_EQ(METACALL_INT, metacall_value_id(x));
+		EXPECT_EQ(3, metacall_value_to_int(x));
+
+		metacall_value_destroy(x);
+
+		void *value = metacall_value_create_int(10);
+
+		EXPECT_EQ(0, metacall_object_set(object, "x", value));
+
+		metacall_value_destroy(value);
+
+		x = metacall_object_get(object, "x");
+
+		ASSERT_NE(x, nullptr);
+		EXPECT_EQ(10, metacall_value_to_int(x));
+
+		metacall_value_destroy(x);
+	}
+
+	/* Call a method */
+	{
+		void *ret = metacallv_object(object, "sum", metacall_null_args, 0);
+
+		ASSERT_NE(ret, nullptr);
+		ASSERT_EQ(METACALL_INT, metacall_value_id(ret));
+		EXPECT_EQ(14, metacall_value_to_int(ret));
+
+		metacall_value_destroy(ret);
+	}
+
+	/* Call a static method */
+	{
+		void *static_args[] = { metacall_value_create_int(5) };
+		void *ret = metacallv_class(point, "twice", static_args, sizeof(static_args) / sizeof(static_args[0]));
+
+		ASSERT_NE(ret, nullptr);
+		ASSERT_EQ(METACALL_INT, metacall_value_id(ret));
+		EXPECT_EQ(10, metacall_value_to_int(ret));
+
+		metacall_value_destroy(ret);
+		metacall_value_destroy(static_args[0]);
+	}
+
+	metacall_value_destroy(object_v);
+
+	EXPECT_EQ(0, metacall_clear(handle));
+}
+
+/* A class template in the load data is instantiated at load time and registered by its name
+ * (there is no metacall_handle_class, so the script is loaded in the global scope) */
+TEST_F(metacall_rust_template_test, ClassTemplateLoadData)
+{
+	const char script[] =
+		"pub struct Vector<T> { pub x: T, pub y: T }\n"
+		"impl<T: Copy + std::ops::Add<Output = T>> Vector<T> {\n"
+		"    pub fn new(x: T, y: T) -> Self { Vector { x, y } }\n"
+		"    pub fn sum(&self) -> T { self.x + self.y }\n"
+		"    pub fn twice(value: T) -> T { value + value }\n"
+		"}\n";
+
+	template_map data{ { "templates", metacall::array(template_map{ { "Vector", metacall::array("i32") } }) } };
+
+	ASSERT_EQ(0, metacall_load_from_memory_ex("rs", script, sizeof(script) - 1, NULL, data.to_raw()));
+
+	void *vector = metacall_class("Vector<i32>");
+
+	ASSERT_NE(vector, nullptr);
+
+	/* The object is created with the constructor (new) */
+	void *constructor_args[] = {
+		metacall_value_create_int(1),
+		metacall_value_create_int(2)
+	};
+
+	void *object_v = metacall_class_new(vector, "vector", constructor_args, sizeof(constructor_args) / sizeof(constructor_args[0]));
+
+	metacall_value_destroy(constructor_args[0]);
+	metacall_value_destroy(constructor_args[1]);
+
+	ASSERT_NE(object_v, nullptr);
+	ASSERT_EQ(METACALL_OBJECT, metacall_value_id(object_v));
+
+	void *object = metacall_value_to_object(object_v);
+
+	/* Get and set the fields */
+	{
+		void *y = metacall_object_get(object, "y");
+
+		ASSERT_NE(y, nullptr);
+		ASSERT_EQ(METACALL_INT, metacall_value_id(y));
+		EXPECT_EQ(2, metacall_value_to_int(y));
+
+		metacall_value_destroy(y);
+
+		void *value = metacall_value_create_int(5);
+
+		EXPECT_EQ(0, metacall_object_set(object, "y", value));
+
+		metacall_value_destroy(value);
+
+		y = metacall_object_get(object, "y");
+
+		ASSERT_NE(y, nullptr);
+		EXPECT_EQ(5, metacall_value_to_int(y));
+
+		metacall_value_destroy(y);
+	}
+
+	/* Call a method */
+	{
+		void *ret = metacallv_object(object, "sum", metacall_null_args, 0);
+
+		ASSERT_NE(ret, nullptr);
+		ASSERT_EQ(METACALL_INT, metacall_value_id(ret));
+		EXPECT_EQ(6, metacall_value_to_int(ret));
+
+		metacall_value_destroy(ret);
+	}
+
+	/* Call a static method */
+	{
+		void *static_args[] = { metacall_value_create_int(4) };
+		void *ret = metacallv_class(vector, "twice", static_args, sizeof(static_args) / sizeof(static_args[0]));
+
+		ASSERT_NE(ret, nullptr);
+		ASSERT_EQ(METACALL_INT, metacall_value_id(ret));
+		EXPECT_EQ(8, metacall_value_to_int(ret));
+
+		metacall_value_destroy(ret);
+		metacall_value_destroy(static_args[0]);
+	}
+
+	metacall_value_destroy(object_v);
+
+	/* The instantiation at run time with the same type returns the one compiled at load time */
+	struct metacall_loader_type i32_type;
+
+	ASSERT_EQ(0, metacall_loader_type("rs", "i32", &i32_type));
+
+	struct metacall_template_argument args[] = {
+		{ METACALL_TEMPLATE_ARGUMENT_TYPE, i32_type.t }
+	};
+
+	void *vector_v = metacall_template_instantiate(metacall_template("Vector"), args, sizeof(args) / sizeof(args[0]));
+
+	ASSERT_NE(vector_v, nullptr);
+	ASSERT_EQ(METACALL_CLASS, metacall_value_id(vector_v));
+	EXPECT_EQ(vector, metacall_value_to_class(vector_v));
+}
+
+/* The instantiations of the class templates are classes, so the fields, arguments and return values of
+ * their types are objects of the instantiated class (i.e: Cell<i32>), in the crate of the template and in
+ * the crates of the instantiations compiled after load */
+TEST_F(metacall_rust_template_test, ClassTemplateField)
+{
+	const char script[] =
+		"#[derive(Clone)]\n"
+		"pub struct Cell<T> { pub value: T }\n"
+		"impl<T: Copy> Cell<T> {\n"
+		"    pub fn new(value: T) -> Self { Cell { value } }\n"
+		"    pub fn get(&self) -> T { self.value }\n"
+		"}\n"
+		"pub struct Holder { pub cell: Cell<i32> }\n"
+		"impl Holder {\n"
+		"    pub fn new(value: i32) -> Self { Holder { cell: Cell::new(value) } }\n"
+		"    pub fn make(value: i32) -> Cell<i32> { Cell::new(value) }\n"
+		"    pub fn read(cell: &Cell<i32>) -> i32 { cell.value }\n"
+		"}\n"
+		"pub struct Duo<T> { pub left: Cell<T> }\n"
+		"impl<T: Copy> Duo<T> {\n"
+		"    pub fn new(value: T) -> Self { Duo { left: Cell::new(value) } }\n"
+		"}\n";
+
+	/* The class Cell<i32> is instantiated at load time */
+	template_map data{ { "templates", metacall::array(template_map{ { "Cell", metacall::array("i32") } }) } };
+
+	void *handle = NULL;
+
+	ASSERT_EQ(0, metacall_load_from_memory_ex("rs", script, sizeof(script) - 1, &handle, data.to_raw()));
+
+	void *holder_class = metacall_handle_class(handle, "Holder");
+	ASSERT_NE(holder_class, nullptr);
+
+	void *holder_args[] = {
+		metacall_value_create_int(5)
+	};
+
+	void *holder_v = metacall_class_new(holder_class, "holder", holder_args, 1);
+	metacall_value_destroy(holder_args[0]);
+	ASSERT_NE(holder_v, nullptr);
+
+	void *holder = metacall_value_to_object(holder_v);
+
+	/* The field is an object of Cell<i32> */
+	void *cell_v = metacall_object_get(holder, "cell");
+	ASSERT_NE(cell_v, nullptr);
+	ASSERT_EQ(METACALL_OBJECT, metacall_value_id(cell_v));
+
+	void *ret = metacallv_object(metacall_value_to_object(cell_v), "get", metacall_null_args, 0);
+	ASSERT_NE(ret, nullptr);
+	EXPECT_EQ(5, metacall_value_to_int(ret));
+	metacall_value_destroy(ret);
+
+	/* Static method returning a Cell<i32> and taking a &Cell<i32> */
+	void *make_args[] = {
+		metacall_value_create_int(7)
+	};
+
+	void *made_v = metacallv_class(holder_class, "make", make_args, 1);
+	metacall_value_destroy(make_args[0]);
+	ASSERT_NE(made_v, nullptr);
+	ASSERT_EQ(METACALL_OBJECT, metacall_value_id(made_v));
+
+	ret = metacallv_object(metacall_value_to_object(made_v), "get", metacall_null_args, 0);
+	EXPECT_EQ(7, metacall_value_to_int(ret));
+	metacall_value_destroy(ret);
+	metacall_value_destroy(made_v);
+
+	void *read_args[] = { cell_v };
+	ret = metacallv_class(holder_class, "read", read_args, 1);
+	ASSERT_NE(ret, nullptr);
+	EXPECT_EQ(5, metacall_value_to_int(ret));
+	metacall_value_destroy(ret);
+
+	metacall_value_destroy(cell_v);
+	metacall_value_destroy(holder_v);
+
+	/* Instantiations compiled after load, the field left of Duo<i64> is a Cell<i64> */
+	struct metacall_loader_type i64_type;
+
+	ASSERT_EQ(0, metacall_loader_type("rs", "i64", &i64_type));
+
+	struct metacall_template_argument args[] = {
+		{ METACALL_TEMPLATE_ARGUMENT_TYPE, i64_type.t }
+	};
+
+	void *cell_tpl = metacall_handle_template(handle, "Cell");
+	ASSERT_NE(cell_tpl, nullptr);
+
+	ASSERT_NE(nullptr, metacall_template_instantiate(cell_tpl, args, 1));
+
+	void *duo_tpl = metacall_handle_template(handle, "Duo");
+	ASSERT_NE(duo_tpl, nullptr);
+
+	void *duo_class_v = metacall_template_instantiate(duo_tpl, args, 1);
+	ASSERT_NE(duo_class_v, nullptr);
+	ASSERT_EQ(METACALL_CLASS, metacall_value_id(duo_class_v));
+
+	void *duo_args[] = {
+		metacall_value_create_long(9)
+	};
+
+	void *duo_v = metacall_class_new(metacall_value_to_class(duo_class_v), "duo", duo_args, 1);
+	metacall_value_destroy(duo_args[0]);
+	ASSERT_NE(duo_v, nullptr);
+
+	void *left_v = metacall_object_get(metacall_value_to_object(duo_v), "left");
+	ASSERT_NE(left_v, nullptr);
+	ASSERT_EQ(METACALL_OBJECT, metacall_value_id(left_v));
+
+	ret = metacallv_object(metacall_value_to_object(left_v), "get", metacall_null_args, 0);
+	ASSERT_NE(ret, nullptr);
+	EXPECT_EQ(9, metacall_value_to_long(ret));
+	metacall_value_destroy(ret);
+
+	metacall_value_destroy(left_v);
+	metacall_value_destroy(duo_v);
+
+	EXPECT_EQ(0, metacall_clear(handle));
+}
+
+TEST_F(metacall_rust_template_test, ClassArgument)
+{
+	const char script[] =
+		"#[derive(Clone)]\n"
+		"pub struct Inner { pub value: i64 }\n"
+		"impl Inner {\n"
+		"    pub fn new(value: i64) -> Self { Inner { value } }\n"
+		"    pub fn get(&self) -> i64 { self.value }\n"
+		"}\n"
+		"pub struct Handle { pub id: i64 }\n"
+		"impl Handle {\n"
+		"    pub fn new(id: i64) -> Self { Handle { id } }\n"
+		"}\n"
+		"#[derive(Clone)]\n"
+		"pub struct Cell<T> { pub value: T }\n"
+		"impl<T: Clone> Cell<T> {\n"
+		"    pub fn new(value: T) -> Self { Cell { value } }\n"
+		"    pub fn get(&self) -> T { self.value.clone() }\n"
+		"}\n"
+		"pub fn identity<T>(x: T) -> T { x }\n"
+		"pub fn peek<T: Clone>(x: &T) -> T { x.clone() }\n";
+
+	void *handle = NULL;
+
+	ASSERT_EQ(0, metacall_load_from_memory_ex("rs", script, sizeof(script) - 1, &handle, NULL));
+
+	void *inner_class = metacall_handle_class(handle, "Inner");
+	ASSERT_NE(inner_class, nullptr);
+
+	void *inner_args[] = {
+		metacall_value_create_long(3)
+	};
+
+	void *inner_v = metacall_class_new(inner_class, "inner", inner_args, 1);
+	metacall_value_destroy(inner_args[0]);
+	ASSERT_NE(inner_v, nullptr);
+
+	struct metacall_template_argument inner_arg[] = {
+		{ METACALL_TEMPLATE_ARGUMENT_CLASS, inner_class }
+	};
+
+	/* Function templates, the object is cloned by value and borrowed by reference */
+	void *identity_tpl = metacall_handle_template(handle, "identity");
+	ASSERT_NE(identity_tpl, nullptr);
+
+	void *identity_v = metacall_template_instantiate(identity_tpl, inner_arg, 1);
+	ASSERT_NE(identity_v, nullptr);
+	ASSERT_EQ(METACALL_FUNCTION, metacall_value_id(identity_v));
+
+	void *call_args[] = { inner_v };
+	void *ret = metacallfv_s(metacall_value_to_function(identity_v), call_args, 1);
+	ASSERT_NE(ret, nullptr);
+	ASSERT_EQ(METACALL_OBJECT, metacall_value_id(ret));
+
+	void *value = metacallv_object(metacall_value_to_object(ret), "get", metacall_null_args, 0);
+	ASSERT_NE(value, nullptr);
+	EXPECT_EQ(3, metacall_value_to_long(value));
+	metacall_value_destroy(value);
+	metacall_value_destroy(ret);
+
+	void *peek_tpl = metacall_handle_template(handle, "peek");
+	ASSERT_NE(peek_tpl, nullptr);
+
+	void *peek_v = metacall_template_instantiate(peek_tpl, inner_arg, 1);
+	ASSERT_NE(peek_v, nullptr);
+
+	ret = metacallfv_s(metacall_value_to_function(peek_v), call_args, 1);
+	ASSERT_NE(ret, nullptr);
+	ASSERT_EQ(METACALL_OBJECT, metacall_value_id(ret));
+
+	value = metacallv_object(metacall_value_to_object(ret), "get", metacall_null_args, 0);
+	EXPECT_EQ(3, metacall_value_to_long(value));
+	metacall_value_destroy(value);
+	metacall_value_destroy(ret);
+
+	/* Class templates, the field value of Cell<Inner> is an Inner object */
+	void *cell_tpl = metacall_handle_template(handle, "Cell");
+	ASSERT_NE(cell_tpl, nullptr);
+
+	void *cell_class_v = metacall_template_instantiate(cell_tpl, inner_arg, 1);
+	ASSERT_NE(cell_class_v, nullptr);
+	ASSERT_EQ(METACALL_CLASS, metacall_value_id(cell_class_v));
+
+	void *cell_class = metacall_value_to_class(cell_class_v);
+
+	void *cell_args[] = { inner_v };
+	void *cell_v = metacall_class_new(cell_class, "cell", cell_args, 1);
+	ASSERT_NE(cell_v, nullptr);
+
+	void *field_v = metacall_object_get(metacall_value_to_object(cell_v), "value");
+	ASSERT_NE(field_v, nullptr);
+	ASSERT_EQ(METACALL_OBJECT, metacall_value_id(field_v));
+
+	value = metacallv_object(metacall_value_to_object(field_v), "get", metacall_null_args, 0);
+	EXPECT_EQ(3, metacall_value_to_long(value));
+	metacall_value_destroy(value);
+	metacall_value_destroy(field_v);
+
+	ret = metacallv_object(metacall_value_to_object(cell_v), "get", metacall_null_args, 0);
+	ASSERT_NE(ret, nullptr);
+	ASSERT_EQ(METACALL_OBJECT, metacall_value_id(ret));
+
+	value = metacallv_object(metacall_value_to_object(ret), "get", metacall_null_args, 0);
+	EXPECT_EQ(3, metacall_value_to_long(value));
+	metacall_value_destroy(value);
+	metacall_value_destroy(ret);
+
+	/* An instantiation is a class of the crate too (i.e: Cell<Cell<Inner>>) */
+	struct metacall_template_argument cell_arg[] = {
+		{ METACALL_TEMPLATE_ARGUMENT_CLASS, cell_class }
+	};
+
+	void *nested_class_v = metacall_template_instantiate(cell_tpl, cell_arg, 1);
+	ASSERT_NE(nested_class_v, nullptr);
+
+	void *nested_args[] = { cell_v };
+	void *nested_v = metacall_class_new(metacall_value_to_class(nested_class_v), "nested", nested_args, 1);
+	ASSERT_NE(nested_v, nullptr);
+
+	field_v = metacall_object_get(metacall_value_to_object(nested_v), "value");
+	ASSERT_NE(field_v, nullptr);
+	ASSERT_EQ(METACALL_OBJECT, metacall_value_id(field_v));
+
+	void *inner_field_v = metacall_object_get(metacall_value_to_object(field_v), "value");
+	ASSERT_NE(inner_field_v, nullptr);
+	ASSERT_EQ(METACALL_OBJECT, metacall_value_id(inner_field_v));
+
+	value = metacallv_object(metacall_value_to_object(inner_field_v), "get", metacall_null_args, 0);
+	EXPECT_EQ(3, metacall_value_to_long(value));
+	metacall_value_destroy(value);
+	metacall_value_destroy(inner_field_v);
+	metacall_value_destroy(field_v);
+
+	/* A class which does not implement Clone cannot be passed by value */
+	void *handle_class = metacall_handle_class(handle, "Handle");
+	ASSERT_NE(handle_class, nullptr);
+
+	struct metacall_template_argument handle_arg[] = {
+		{ METACALL_TEMPLATE_ARGUMENT_CLASS, handle_class }
+	};
+
+	EXPECT_EQ(nullptr, metacall_template_instantiate(identity_tpl, handle_arg, 1));
+
+	/* Rust has no higher-kinded types, a template cannot be an argument */
+	struct metacall_template_argument template_arg[] = {
+		{ METACALL_TEMPLATE_ARGUMENT_TEMPLATE, cell_tpl }
+	};
+
+	EXPECT_EQ(nullptr, metacall_template_instantiate(identity_tpl, template_arg, 1));
+
+	/* The instantiations are owned by their template */
+	metacall_value_destroy(nested_v);
+	metacall_value_destroy(cell_v);
+	metacall_value_destroy(inner_v);
+
+	EXPECT_EQ(0, metacall_clear(handle));
+}
+
+/* TODO: The classes of other crates (i.e: loaded in another handle) cannot be arguments of the
+ * templates yet, the crate of the instantiation must depend on their crate too, this test shows
+ * the current behavior, the instantiation fails */
+TEST_F(metacall_rust_template_test, ClassArgumentOtherHandle)
+{
+	const char template_script[] =
+		"pub fn identity<T>(x: T) -> T { x }\n";
+
+	const char class_script[] =
+		"#[derive(Clone)]\n"
+		"pub struct Other { pub value: i64 }\n"
+		"impl Other {\n"
+		"    pub fn new(value: i64) -> Self { Other { value } }\n"
+		"}\n";
+
+	void *template_handle = NULL;
+	void *class_handle = NULL;
+
+	ASSERT_EQ(0, metacall_load_from_memory_ex("rs", template_script, sizeof(template_script) - 1, &template_handle, NULL));
+	ASSERT_EQ(0, metacall_load_from_memory_ex("rs", class_script, sizeof(class_script) - 1, &class_handle, NULL));
+
+	void *identity_tpl = metacall_handle_template(template_handle, "identity");
+	ASSERT_NE(identity_tpl, nullptr);
+
+	void *other_class = metacall_handle_class(class_handle, "Other");
+	ASSERT_NE(other_class, nullptr);
+
+	struct metacall_template_argument args[] = {
+		{ METACALL_TEMPLATE_ARGUMENT_CLASS, other_class }
+	};
+
+	EXPECT_EQ(nullptr, metacall_template_instantiate(identity_tpl, args, 1));
+
+	EXPECT_EQ(0, metacall_clear(class_handle));
+	EXPECT_EQ(0, metacall_clear(template_handle));
+}
+
+TEST_F(metacall_rust_template_test, Recursive)
+{
+	const char script[] =
+		"pub fn identity<T>(x: T) -> T { x }\n"
+		"pub fn pair<T, U>(_a: T, b: U) -> U { b }\n"
+		"#[derive(Clone)]\n"
+		"pub struct Inner<T, U> { pub first: T, pub second: U }\n"
+		"impl<T: Clone, U: Clone> Inner<T, U> {\n"
+		"    pub fn new(first: T, second: U) -> Self { Inner { first, second } }\n"
+		"    pub fn get_first(&self) -> T { self.first.clone() }\n"
+		"}\n"
+		"#[derive(Clone)]\n"
+		"pub struct Recursive<T, U> { pub value: T, pub inner: U }\n"
+		"impl<T: Clone, U: Clone> Recursive<T, U> {\n"
+		"    pub fn new(value: T, inner: U) -> Self { Recursive { value, inner } }\n"
+		"    pub fn get_inner(&self) -> U { self.inner.clone() }\n"
+		"}\n";
+
+	/* The nested instantiation Inner<i64, i64> is instantiated once, before the ones which use it */
 	template_map data{ { "templates", metacall::array(
 										  template_map{ { "identity", metacall::array("i64") } },
 										  template_map{ { "identity", metacall::array("i32") } },
 										  template_map{ { "pair", metacall::array("i32", "i64") } },
-										  template_map{ { "Recursive", metacall::array("i32", template_map{ { "Inner", metacall::array("i64", "i64") } }) } }) } };
+										  template_map{ { "Recursive", metacall::array("i32", template_map{ { "Inner", metacall::array("i64", "i64") } }) } },
+										  template_map{ { "identity", metacall::array(template_map{ { "Inner", metacall::array("i64", "i64") } }) } }) } };
 
 	void *handle = NULL;
 
@@ -873,6 +1424,124 @@ TEST_F(metacall_rust_template_test, DISABLED_Recursive)
 	EXPECT_NE(nullptr, metacall_handle_function(handle, "pair::<i32, i64>"));
 	EXPECT_NE(nullptr, metacall_handle_template(handle, "Recursive"));
 	EXPECT_NE(nullptr, metacall_handle_template(handle, "Inner"));
+
+	/* The instantiations are registered in the handle by name */
+	void *inner_class = metacall_handle_class(handle, "Inner<i64, i64>");
+	ASSERT_NE(inner_class, nullptr);
+
+	void *recursive_class = metacall_handle_class(handle, "Recursive<i32, Inner<i64, i64>>");
+	ASSERT_NE(recursive_class, nullptr);
+
+	void *identity_inner = metacall_handle_function(handle, "identity::<Inner<i64, i64>>");
+	ASSERT_NE(identity_inner, nullptr);
+
+	/* Objects of the instantiations */
+	void *inner_args[] = {
+		metacall_value_create_long(1),
+		metacall_value_create_long(2)
+	};
+
+	void *inner_v = metacall_class_new(inner_class, "inner", inner_args, 2);
+	metacall_value_destroy(inner_args[0]);
+	metacall_value_destroy(inner_args[1]);
+	ASSERT_NE(inner_v, nullptr);
+
+	void *recursive_args[] = {
+		metacall_value_create_int(7),
+		inner_v
+	};
+
+	void *recursive_v = metacall_class_new(recursive_class, "recursive", recursive_args, 2);
+	metacall_value_destroy(recursive_args[0]);
+	ASSERT_NE(recursive_v, nullptr);
+
+	void *recursive = metacall_value_to_object(recursive_v);
+
+	void *value_v = metacall_object_get(recursive, "value");
+	ASSERT_NE(value_v, nullptr);
+	EXPECT_EQ(7, metacall_value_to_int(value_v));
+	metacall_value_destroy(value_v);
+
+	/* The field inner is an object of Inner<i64, i64> */
+	void *field_v = metacall_object_get(recursive, "inner");
+	ASSERT_NE(field_v, nullptr);
+	ASSERT_EQ(METACALL_OBJECT, metacall_value_id(field_v));
+
+	void *ret = metacallv_object(metacall_value_to_object(field_v), "get_first", metacall_null_args, 0);
+	ASSERT_NE(ret, nullptr);
+	EXPECT_EQ(1, metacall_value_to_long(ret));
+	metacall_value_destroy(ret);
+	metacall_value_destroy(field_v);
+
+	/* The method returns an object of Inner<i64, i64> */
+	void *got_v = metacallv_object(recursive, "get_inner", metacall_null_args, 0);
+	ASSERT_NE(got_v, nullptr);
+	ASSERT_EQ(METACALL_OBJECT, metacall_value_id(got_v));
+
+	ret = metacallv_object(metacall_value_to_object(got_v), "get_first", metacall_null_args, 0);
+	EXPECT_EQ(1, metacall_value_to_long(ret));
+	metacall_value_destroy(ret);
+	metacall_value_destroy(got_v);
+
+	/* The field can be set, Inner<i64, i64> implements Clone */
+	void *other_args[] = {
+		metacall_value_create_long(5),
+		metacall_value_create_long(6)
+	};
+
+	void *other_v = metacall_class_new(inner_class, "other", other_args, 2);
+	metacall_value_destroy(other_args[0]);
+	metacall_value_destroy(other_args[1]);
+	ASSERT_NE(other_v, nullptr);
+
+	EXPECT_EQ(0, metacall_object_set(recursive, "inner", other_v));
+	metacall_value_destroy(other_v);
+
+	field_v = metacall_object_get(recursive, "inner");
+	ASSERT_NE(field_v, nullptr);
+
+	ret = metacallv_object(metacall_value_to_object(field_v), "get_first", metacall_null_args, 0);
+	EXPECT_EQ(5, metacall_value_to_long(ret));
+	metacall_value_destroy(ret);
+	metacall_value_destroy(field_v);
+
+	/* Function template instantiated with a class at load time */
+	void *call_args[] = { inner_v };
+	ret = metacallfv_s(identity_inner, call_args, 1);
+	ASSERT_NE(ret, nullptr);
+	ASSERT_EQ(METACALL_OBJECT, metacall_value_id(ret));
+
+	void *first = metacallv_object(metacall_value_to_object(ret), "get_first", metacall_null_args, 0);
+	EXPECT_EQ(1, metacall_value_to_long(first));
+	metacall_value_destroy(first);
+	metacall_value_destroy(ret);
+
+	/* Instantiating after load with the same arguments returns the instantiations of the load */
+	struct metacall_loader_type i32_type, i64_type;
+
+	ASSERT_EQ(0, metacall_loader_type("rs", "i32", &i32_type));
+	ASSERT_EQ(0, metacall_loader_type("rs", "i64", &i64_type));
+
+	struct metacall_template_argument inner_types[] = {
+		{ METACALL_TEMPLATE_ARGUMENT_TYPE, i64_type.t },
+		{ METACALL_TEMPLATE_ARGUMENT_TYPE, i64_type.t }
+	};
+
+	void *inner_class_v = metacall_template_instantiate(metacall_handle_template(handle, "Inner"), inner_types, 2);
+	ASSERT_NE(inner_class_v, nullptr);
+	EXPECT_EQ(inner_class, metacall_value_to_class(inner_class_v));
+
+	struct metacall_template_argument recursive_types[] = {
+		{ METACALL_TEMPLATE_ARGUMENT_TYPE, i32_type.t },
+		{ METACALL_TEMPLATE_ARGUMENT_CLASS, inner_class }
+	};
+
+	void *recursive_class_v = metacall_template_instantiate(metacall_handle_template(handle, "Recursive"), recursive_types, 2);
+	ASSERT_NE(recursive_class_v, nullptr);
+	EXPECT_EQ(recursive_class, metacall_value_to_class(recursive_class_v));
+
+	metacall_value_destroy(recursive_v);
+	metacall_value_destroy(inner_v);
 
 	EXPECT_EQ(0, metacall_clear(handle));
 }

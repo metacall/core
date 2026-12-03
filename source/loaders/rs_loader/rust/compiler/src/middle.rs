@@ -1,8 +1,8 @@
 use super::rustc_ast;
 use super::rustc_hir::def_id::DefId;
 use super::rustc_middle::ty::{
-    print::with_no_trimmed_paths, AssocKind, FloatTy, GenericArgKind, IntTy, PolyFnSig, Ty, TyCtxt,
-    TyKind, UintTy,
+    print::with_no_trimmed_paths, tls, AdtDef, AssocKind, FloatTy, GenericArgKind, GenericArgsRef,
+    IntTy, PolyFnSig, Ty, TyCtxt, TyKind, UintTy,
 };
 use super::{Function, FunctionParameter, FunctionType, Mutability, Reference};
 
@@ -92,12 +92,59 @@ pub fn handle_ty(ty: &Ty) -> FunctionParameter {
                     }
                 }
                 "std::string::String" => result.ty = FunctionType::String,
+                // The structs outside of the standard library are classes (i.e: Inner or the
+                // instantiation of a class template Inner<i64, i64>), their values are objects
+                _ if def.is_struct() => match class_name(*def, gen) {
+                    Some(name) => {
+                        result.ty = FunctionType::Class(name.clone());
+                        result.rust_type = name;
+                    }
+                    None => result.ty = FunctionType::Null,
+                },
                 _ => result.ty = FunctionType::Null,
             }
         }
         _ => {}
     }
     result
+}
+
+/// Name of the class of a struct (i.e: Inner or Inner<i64, i64>), it is relative to the crate of the
+/// struct, so it is the same in the crate of a template and in the crates of its instantiations
+/// (where the compiler prints it with the path of the dependency), it is None for the structs of
+/// the standard library and for the generic arguments which are not types (const generics)
+fn class_name<'tcx>(def: AdtDef<'tcx>, args: GenericArgsRef<'tcx>) -> Option<String> {
+    let name = tls::with(|tcx| match tcx.crate_name(def.did().krate).as_str() {
+        "std" | "core" | "alloc" => None,
+        _ => Some(tcx.item_name(def.did()).to_string()),
+    })?;
+
+    let mut types = Vec::new();
+
+    for arg in args.iter() {
+        match arg.kind() {
+            GenericArgKind::Type(ty) => types.push(type_name(ty)),
+            // The lifetimes are inferred where the class is used
+            GenericArgKind::Lifetime(_) => {}
+            GenericArgKind::Const(_) => return None,
+        }
+    }
+
+    if types.is_empty() {
+        Some(name)
+    } else {
+        Some(format!("{}<{}>", name, types.join(", ")))
+    }
+}
+
+/// Type in Rust syntax, the classes are relative to their crate (see class_name)
+fn type_name(ty: Ty<'_>) -> String {
+    match ty.kind() {
+        TyKind::Adt(def, args) if def.is_struct() => {
+            class_name(*def, args).unwrap_or_else(|| with_no_trimmed_paths!(ty.to_string()))
+        }
+        _ => with_no_trimmed_paths!(ty.to_string()),
+    }
 }
 
 /// Function (or method) from its definition in the type checked crate
