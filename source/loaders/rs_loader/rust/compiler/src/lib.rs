@@ -543,6 +543,7 @@ impl fmt::Display for FunctionType {
             FunctionType::Class(name) => fmt.write_str(name),
             // The null type of Rust is the unit type
             FunctionType::Null => fmt.write_str("()"),
+            FunctionType::String => fmt.write_str("std::string::String"),
             _ => fmt.write_str(format!("{:?}", self).as_str()),
         }
     }

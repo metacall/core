@@ -8,6 +8,7 @@ use std::collections::HashMap;
 use std::convert::TryInto;
 use std::ffi::{CStr, CString};
 use std::fmt;
+use std::mem::ManuallyDrop;
 use std::sync::Arc;
 type Result<T, E = i32> = core::result::Result<T, E>;
 use std::os::raw::{c_char, c_double, c_float, c_int, c_long, c_short, c_void};
@@ -1032,10 +1033,26 @@ impl<T: Clone + 'static> FromMetaArg for ObjectValue<T> {
 }
 
 /// Argument whose type is a reference to a class (i.e: &Inner), it borrows the value of the object
+///
+/// The borrow is kept along with the instance which holds the storage it borrows (owning reference),
+/// its lifetime is extended to 'static, it is sound because:
+/// - The borrow points to the storage in the heap (Arc<RefCell<_>>), which does not move when the
+///   instance is moved, and the instance keeps it alive while the borrow exists.
+/// - The borrow is released before the instance (see Drop), whatever the order of the fields.
+/// - The fields are private and Deref ties the reference to the lifetime of ObjectRef, so the
+///   borrow cannot outlive it (forgetting it only leaks the storage and keeps it borrowed).
+/// - The RefCell checks the borrows, so the same object cannot be borrowed mutably and immutably
+///   in the same call (i.e: by two arguments), the conversion of the argument fails instead.
 pub struct ObjectRef<T: 'static> {
-    // The borrow is declared before the instance, so it is released before the storage it borrows
-    value: Ref<'static, T>,
+    value: ManuallyDrop<Ref<'static, T>>,
     _instance: Instance,
+}
+
+impl<T: 'static> Drop for ObjectRef<T> {
+    fn drop(&mut self) {
+        // SAFETY: The borrow is released once, before the fields (the instance) are dropped
+        unsafe { ManuallyDrop::drop(&mut self.value) };
+    }
 }
 
 impl<T: 'static> std::ops::Deref for ObjectRef<T> {
@@ -1060,22 +1077,29 @@ impl<T: 'static> FromMetaArg for ObjectRef<T> {
         })
         .map_err(|_| 1)?;
 
-        // The instance holds the storage, it is kept with the borrow and dropped after it
+        // SAFETY: The instance holds the storage, it is kept with the borrow and dropped after it
         let value = unsafe { std::mem::transmute::<Ref<'_, T>, Ref<'static, T>>(value) };
 
         Ok(ObjectRef {
-            value,
+            value: ManuallyDrop::new(value),
             _instance: instance,
         })
     }
 }
 
 /// Argument whose type is a mutable reference to a class (i.e: &mut Inner), it borrows the value
-/// of the object mutably, so the object of the caller is modified
+/// of the object mutably, so the object of the caller is modified, it is sound for the same
+/// reasons as ObjectRef (DerefMut ties the mutable reference to the lifetime of ObjectMut)
 pub struct ObjectMut<T: 'static> {
-    // The borrow is declared before the instance, so it is released before the storage it borrows
-    value: RefMut<'static, T>,
+    value: ManuallyDrop<RefMut<'static, T>>,
     _instance: Instance,
+}
+
+impl<T: 'static> Drop for ObjectMut<T> {
+    fn drop(&mut self) {
+        // SAFETY: The borrow is released once, before the fields (the instance) are dropped
+        unsafe { ManuallyDrop::drop(&mut self.value) };
+    }
 }
 
 impl<T: 'static> std::ops::Deref for ObjectMut<T> {
@@ -1107,11 +1131,11 @@ impl<T: 'static> FromMetaArg for ObjectMut<T> {
         })
         .map_err(|_| 1)?;
 
-        // The instance holds the storage, it is kept with the borrow and dropped after it
+        // SAFETY: The instance holds the storage, it is kept with the borrow and dropped after it
         let value = unsafe { std::mem::transmute::<RefMut<'_, T>, RefMut<'static, T>>(value) };
 
         Ok(ObjectMut {
-            value,
+            value: ManuallyDrop::new(value),
             _instance: instance,
         })
     }

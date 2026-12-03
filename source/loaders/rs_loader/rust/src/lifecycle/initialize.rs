@@ -131,9 +131,11 @@ pub unsafe extern "C" fn rs_loader_impl_initialize(
             std::ptr::null_mut::<c_void>(),
             std::ptr::null_mut::<c_void>(),
         );
+        // The string is registered by its full path like the other types of the standard library
+        // (i.e: std::vec::Vec<i32>), so the names of the types are the ones printed by the compiler
         api::define_type(
             loader_impl,
-            "String",
+            "std::string::String",
             PrimitiveMetacallProtocolTypes::String,
             std::ptr::null_mut::<c_void>(),
             std::ptr::null_mut::<c_void>(),

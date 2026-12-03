@@ -40,7 +40,7 @@ pub fn handle_ty(ty: &Ty) -> FunctionParameter {
         },
         TyKind::Bool => result.ty = FunctionType::bool,
         TyKind::Char => result.ty = FunctionType::char,
-        // The registered type of str is String
+        // The registered type of str is std::string::String
         TyKind::Str => result.ty = FunctionType::String,
         TyKind::Ref(_, inner_ty, mutability) => {
             let mut inner = handle_ty(inner_ty);

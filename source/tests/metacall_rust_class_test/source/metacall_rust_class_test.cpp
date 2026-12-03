@@ -387,7 +387,9 @@ TEST_F(metacall_rust_class_test, ObjectArgument)
 		"}\n"
 		"pub fn bump(mut inner: Inner) -> i32 { inner.value += 1; inner.value }\n"
 		"pub fn read(inner: &Inner) -> i32 { inner.value }\n"
-		"pub fn increment(inner: &mut Inner, amount: i32) -> i32 { inner.value += amount; inner.value }\n";
+		"pub fn increment(inner: &mut Inner, amount: i32) -> i32 { inner.value += amount; inner.value }\n"
+		"pub fn assign(dst: &mut Inner, src: &Inner) -> i32 { dst.value = src.value; dst.value }\n"
+		"pub fn assign_from(src: &Inner, dst: &mut Inner) -> i32 { dst.value = src.value; dst.value }\n";
 
 	ASSERT_EQ((int)0, (int)metacall_initialize());
 
@@ -444,6 +446,36 @@ TEST_F(metacall_rust_class_test, ObjectArgument)
 	ASSERT_NE((void *)NULL, (void *)ret);
 	EXPECT_EQ((int)16, (int)metacall_value_to_int(ret));
 	metacall_value_destroy(ret);
+
+	/* The same object borrowed mutably and immutably in the same call is a borrow conflict, in both
+	 * orders of the arguments, it fails without modifying it */
+	void *alias_args[] = { inner_v, inner_v };
+	EXPECT_EQ((void *)NULL, (void *)metacallv_s("assign", alias_args, 2));
+	EXPECT_EQ((void *)NULL, (void *)metacallv_s("assign_from", alias_args, 2));
+
+	value = metacall_object_get(inner, "value");
+	EXPECT_EQ((int)8, (int)metacall_value_to_int(value));
+	metacall_value_destroy(value);
+
+	/* With different objects the borrows do not conflict */
+	void *source_args[] = {
+		metacall_value_create_int(20)
+	};
+
+	void *source_v = metacall_class_new(inner_class, "source", source_args, 1);
+	metacall_value_destroy(source_args[0]);
+	ASSERT_NE((void *)NULL, (void *)source_v);
+
+	void *assign_args[] = { source_v, inner_v };
+	ret = metacallv_s("assign", assign_args, 2);
+	ASSERT_NE((void *)NULL, (void *)ret);
+	EXPECT_EQ((int)8, (int)metacall_value_to_int(ret));
+	metacall_value_destroy(ret);
+
+	value = metacall_object_get(metacall_value_to_object(source_v), "value");
+	EXPECT_EQ((int)8, (int)metacall_value_to_int(value));
+	metacall_value_destroy(value);
+	metacall_value_destroy(source_v);
 
 	/* Constructor taking a struct by value, the field has a copy */
 	void *outer_v = metacall_class_new(outer_class, "outer", args, 1);

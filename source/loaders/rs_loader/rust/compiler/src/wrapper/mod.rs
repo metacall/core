@@ -156,8 +156,18 @@ fn generate_instantiated_function_wrapper(
 
 /// Runtime module (class.rs) of the crates of files and memory scripts, it is public so the
 /// crates of the instantiations of their templates use it instead of compiling their own
-const METACALL_CLASS_MODULE: &str =
-    "#[doc(hidden)]\npub mod metacall_class;\nuse metacall_class::*;\n";
+const METACALL_CLASS_MODULE: &str = "#[doc(hidden)]\npub mod metacall_class;\n";
+
+/// Import of the runtime in the wrapper, all the wrappers (@content) use it, a crate with only
+/// templates has no wrappers (the templates are registered when they are instantiated), so the
+/// runtime is not imported for avoiding the unused import warning
+fn metacall_class_import(content: &str) -> &'static str {
+    if content.is_empty() {
+        ""
+    } else {
+        "use metacall_class::*;\n"
+    }
+}
 
 /// Generates the crate of an instantiation compiled after load (i.e: identity::<f32>), it links
 /// against the crate of the template (@crate_name) and uses its runtime (metacall_class), the
@@ -419,7 +429,8 @@ pub fn generate_wrapper(
                 .open(temp_dir.join("metacall_wrapped_package.rs"))?;
 
             // Include class module
-            wrapper_file.write_all(b"mod metacall_class;\nuse metacall_class::*;\n")?;
+            wrapper_file.write_all(b"mod metacall_class;\n")?;
+            wrapper_file.write_all(metacall_class_import(&content).as_bytes())?;
             wrapper_file.write_all(content.as_bytes())?;
 
             let mut source = Source::build_with_crate_name(
@@ -487,6 +498,7 @@ pub fn generate_wrapper(
                     let mut wrapper_file =
                         File::create(temp_dir.join("wrapped_".to_owned() + &source_file))?;
                     wrapper_file.write_all(METACALL_CLASS_MODULE.as_bytes())?;
+                    wrapper_file.write_all(metacall_class_import(&content).as_bytes())?;
                     wrapper_file.write_all(content.as_bytes())?;
                     let dst = format!("include!({:?});", callbacks.source.input_path);
                     wrapper_file.write_all(dst.as_bytes())?;
@@ -524,6 +536,7 @@ pub fn generate_wrapper(
 
                         // Include class module
                         wrapper_file.write_all(METACALL_CLASS_MODULE.as_bytes())?;
+                        wrapper_file.write_all(metacall_class_import(&content).as_bytes())?;
                         wrapper_file.write_all(content.as_bytes())?;
                         let dst = format!("include!({:?});", source_path.join("script.rs"));
                         wrapper_file.write_all(dst.as_bytes())?;

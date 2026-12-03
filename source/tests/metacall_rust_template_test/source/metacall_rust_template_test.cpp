@@ -232,7 +232,7 @@ TEST_F(metacall_rust_template_test, DefaultConstructor)
 	/* String does not implement Add<String>, so the instantiation does not compile */
 	struct metacall_loader_type string_type;
 
-	ASSERT_EQ(0, metacall_loader_type("rs", "String", &string_type));
+	ASSERT_EQ(0, metacall_loader_type("rs", "std::string::String", &string_type));
 
 	struct metacall_template_argument add_string_args[] = {
 		{ METACALL_TEMPLATE_ARGUMENT_TYPE, string_type.t }
@@ -1542,6 +1542,44 @@ TEST_F(metacall_rust_template_test, Recursive)
 
 	metacall_value_destroy(recursive_v);
 	metacall_value_destroy(inner_v);
+
+	EXPECT_EQ(0, metacall_clear(handle));
+}
+
+/* The types are named by their full path, so the instantiations with a String are named
+ * with std::string::String, as the compiler names them in the signatures
+ * TODO: Check the name of a class template instantiated with a String (i.e: Inner<std::string::String>)
+ * once the attributes of types which are not Copy are supported, a field of type String does not compile */
+TEST_F(metacall_rust_template_test, StringNames)
+{
+	const char script[] =
+		"pub fn identity<T>(x: T) -> T { x }\n";
+
+	template_map data{ { "templates", metacall::array(template_map{ { "identity", metacall::array("String") } }) } };
+
+	void *handle = NULL;
+
+	ASSERT_EQ(0, metacall_load_from_memory_ex("rs", script, sizeof(script) - 1, &handle, data.to_raw()));
+
+	struct metacall_loader_type string_type;
+
+	ASSERT_EQ(0, metacall_loader_type("rs", "std::string::String", &string_type));
+	EXPECT_NE(0, metacall_loader_type("rs", "String", &string_type));
+
+	EXPECT_EQ(nullptr, metacall_handle_function(handle, "identity::<String>"));
+
+	void *identity = metacall_handle_function(handle, "identity::<std::string::String>");
+	ASSERT_NE(identity, nullptr);
+
+	void *args[] = {
+		metacall_value_create_string("hello", sizeof("hello") - 1)
+	};
+
+	void *ret = metacallfv_s(identity, args, 1);
+	metacall_value_destroy(args[0]);
+	ASSERT_NE(ret, nullptr);
+	EXPECT_STREQ("hello", metacall_value_to_string(ret));
+	metacall_value_destroy(ret);
 
 	EXPECT_EQ(0, metacall_clear(handle));
 }
