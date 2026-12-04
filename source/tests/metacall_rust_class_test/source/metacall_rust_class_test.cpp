@@ -659,3 +659,150 @@ TEST_F(metacall_rust_class_test, ObjectInContainer)
 
 	metacall_destroy();
 }
+
+TEST_F(metacall_rust_class_test, MutableReceiver)
+{
+	const char script[] =
+		"#[derive(Clone)]\n"
+		"pub struct Counter { pub count: i64 }\n"
+		"impl Counter {\n"
+		"    pub fn new(count: i64) -> Self { Counter { count } }\n"
+		"    pub fn get(&self) -> i64 { self.count }\n"
+		"    pub fn increment(&mut self) { self.count += 1; }\n"
+		"    pub fn add(&mut self, value: i64) -> i64 { self.count += value; self.count }\n"
+		"    pub fn absorb(&mut self, other: &Counter) { self.count += other.count; }\n"
+		"    pub fn split(&mut self) -> Counter { let half = self.count / 2; self.count -= half; Counter { count: half } }\n"
+		"    pub fn into_count(self) -> i64 { self.count }\n"
+		"}\n"
+		"pub struct Holder { pub counter: Counter }\n"
+		"impl Holder {\n"
+		"    pub fn new(count: i64) -> Self { Holder { counter: Counter::new(count) } }\n"
+		"    pub fn count(&self) -> i64 { self.counter.count }\n"
+		"}\n";
+
+	ASSERT_EQ((int)0, (int)metacall_initialize());
+
+	/* The methods which take self by value are not registered, the rest of the class is loaded */
+	ASSERT_EQ((int)0, (int)metacall_load_from_memory("rs", script, sizeof(script) - 1, NULL));
+
+	metacall_class_t *counter_class = metacall_class("Counter");
+	ASSERT_NE((void *)NULL, (void *)counter_class);
+
+	metacall_value_t *counter_args[] = {
+		metacall_value_create_long(0)
+	};
+
+	metacall_value_t *counter_v = metacall_class_new(counter_class, "counter", counter_args, 1);
+	ASSERT_NE((void *)NULL, (void *)counter_v);
+
+	metacall_object_t *counter = metacall_value_to_object(counter_v);
+
+	/* The object of the caller is modified by the methods with a mutable receiver */
+	metacall_value_t *ret = metacallv_object(counter, "increment", metacall_null_args, 0);
+	ASSERT_NE((void *)NULL, (void *)ret);
+	metacall_value_destroy(ret);
+
+	ret = metacallv_object(counter, "increment", metacall_null_args, 0);
+	ASSERT_NE((void *)NULL, (void *)ret);
+	metacall_value_destroy(ret);
+
+	ret = metacallv_object(counter, "get", metacall_null_args, 0);
+	ASSERT_NE((void *)NULL, (void *)ret);
+	EXPECT_EQ((long)2, (long)metacall_value_to_long(ret));
+	metacall_value_destroy(ret);
+
+	{
+		metacall_value_t *args[] = {
+			metacall_value_create_long(8)
+		};
+
+		ret = metacallv_object(counter, "add", args, 1);
+		metacall_value_destroy(args[0]);
+		ASSERT_NE((void *)NULL, (void *)ret);
+		EXPECT_EQ((long)10, (long)metacall_value_to_long(ret));
+		metacall_value_destroy(ret);
+	}
+
+	/* A mutable receiver which returns a value of a class, it is returned as a new object */
+	{
+		metacall_value_t *half_v = metacallv_object(counter, "split", metacall_null_args, 0);
+		ASSERT_NE((void *)NULL, (void *)half_v);
+		ASSERT_EQ((enum metacall_value_id)METACALL_OBJECT, (enum metacall_value_id)metacall_value_id(half_v));
+
+		ret = metacallv_object(metacall_value_to_object(half_v), "get", metacall_null_args, 0);
+		ASSERT_NE((void *)NULL, (void *)ret);
+		EXPECT_EQ((long)5, (long)metacall_value_to_long(ret));
+		metacall_value_destroy(ret);
+
+		ret = metacallv_object(counter, "get", metacall_null_args, 0);
+		ASSERT_NE((void *)NULL, (void *)ret);
+		EXPECT_EQ((long)5, (long)metacall_value_to_long(ret));
+		metacall_value_destroy(ret);
+
+		/* Another object can be borrowed while the receiver is borrowed mutably */
+		metacall_value_t *args[] = { half_v };
+
+		ret = metacallv_object(counter, "absorb", args, 1);
+		ASSERT_NE((void *)NULL, (void *)ret);
+		metacall_value_destroy(ret);
+
+		ret = metacallv_object(counter, "get", metacall_null_args, 0);
+		ASSERT_NE((void *)NULL, (void *)ret);
+		EXPECT_EQ((long)10, (long)metacall_value_to_long(ret));
+		metacall_value_destroy(ret);
+
+		metacall_value_destroy(half_v);
+	}
+
+	/* The receiver cannot be an argument of the same call, the call fails instead of aborting */
+	{
+		metacall_value_t *args[] = { counter_v };
+
+		EXPECT_EQ((void *)NULL, (void *)metacallv_object(counter, "absorb", args, 1));
+
+		ret = metacallv_object(counter, "get", metacall_null_args, 0);
+		ASSERT_NE((void *)NULL, (void *)ret);
+		EXPECT_EQ((long)10, (long)metacall_value_to_long(ret));
+		metacall_value_destroy(ret);
+	}
+
+	/* The method which takes self by value is not registered */
+	EXPECT_EQ((void *)NULL, (void *)metacallv_object(counter, "into_count", metacall_null_args, 0));
+
+	metacall_value_destroy(counter_args[0]);
+	metacall_value_destroy(counter_v);
+
+	/* The child object views the field, so a mutable receiver modifies the field of the parent */
+	{
+		metacall_class_t *holder_class = metacall_class("Holder");
+		ASSERT_NE((void *)NULL, (void *)holder_class);
+
+		metacall_value_t *holder_args[] = {
+			metacall_value_create_long(3)
+		};
+
+		metacall_value_t *holder_v = metacall_class_new(holder_class, "holder", holder_args, 1);
+		metacall_value_destroy(holder_args[0]);
+		ASSERT_NE((void *)NULL, (void *)holder_v);
+
+		metacall_object_t *holder = metacall_value_to_object(holder_v);
+
+		metacall_value_t *child_v = metacall_object_get(holder, "counter");
+		ASSERT_NE((void *)NULL, (void *)child_v);
+		ASSERT_EQ((enum metacall_value_id)METACALL_OBJECT, (enum metacall_value_id)metacall_value_id(child_v));
+
+		ret = metacallv_object(metacall_value_to_object(child_v), "increment", metacall_null_args, 0);
+		ASSERT_NE((void *)NULL, (void *)ret);
+		metacall_value_destroy(ret);
+
+		ret = metacallv_object(holder, "count", metacall_null_args, 0);
+		ASSERT_NE((void *)NULL, (void *)ret);
+		EXPECT_EQ((long)4, (long)metacall_value_to_long(ret));
+		metacall_value_destroy(ret);
+
+		metacall_value_destroy(child_v);
+		metacall_value_destroy(holder_v);
+	}
+
+	metacall_destroy();
+}

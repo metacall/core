@@ -1159,6 +1159,10 @@ enum Unsupported {
     // A class inside a container (i.e: Option<Inner>, Vec<Inner>)
     // TODO: Convert the classes inside containers (i.e: None or an object, an array of objects)
     Container(String),
+    // A method which takes self by value (i.e: fn into_count(self)), it consumes the value, but the
+    // object is shared (copies of the value, child objects), so it cannot be moved out of it
+    // TODO: Move semantics, the object is consumed and the uses after the call fail
+    ConsumingSelf,
 }
 
 impl fmt::Display for Unsupported {
@@ -1171,6 +1175,10 @@ impl fmt::Display for Unsupported {
             Unsupported::Container(rust_type) => write!(
                 fmt,
                 "uses {rust_type}, a class inside a container is not supported yet, it will not be registered"
+            ),
+            Unsupported::ConsumingSelf => write!(
+                fmt,
+                "takes self by value, which would consume the object, it will not be registered (take &self or &mut self)"
             ),
         }
     }
@@ -1287,11 +1295,22 @@ fn substitute_classes(
 
 /// Checks the arguments and return type of a function (@item names it in the warning)
 fn supported(classes: &[Class], function: &Function, item: &str) -> bool {
-    let reason = function
-        .args
-        .iter()
-        .filter(|arg| !matches!(arg.ty, FunctionType::This))
-        .find_map(|arg| unsupported_arg(classes, arg))
+    let consuming_self = function.args.first().is_some_and(|arg| {
+        matches!(
+            (&arg.ty, &arg.reference),
+            (FunctionType::This, Reference::No)
+        )
+    });
+
+    let reason = consuming_self
+        .then_some(Unsupported::ConsumingSelf)
+        .or_else(|| {
+            function
+                .args
+                .iter()
+                .filter(|arg| !matches!(arg.ty, FunctionType::This))
+                .find_map(|arg| unsupported_arg(classes, arg))
+        })
         .or_else(|| function.ret.as_ref().and_then(unsupported_type));
 
     match reason {

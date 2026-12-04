@@ -240,6 +240,33 @@ where
         self
     }
 
+    /// Adds a method whose receiver is mutable (&mut self)
+    pub fn add_method_mut<F, Args, R>(mut self, name: &'static str, f: F) -> Self
+    where
+        Args: FromMetaList,
+        F: MethodMut<T, Args, Result = R>,
+        R: ToMetaResult + 'static,
+    {
+        self.class
+            .instance_methods
+            .insert(name, InstanceMethod::new_mut(f));
+        self
+    }
+
+    /// Adds a method whose receiver is mutable (&mut self) and which returns a value of a class
+    /// (i.e: Inner), the loader creates its object
+    pub fn add_method_object_mut<F, Args, R>(mut self, name: &'static str, f: F) -> Self
+    where
+        Args: FromMetaList,
+        F: MethodMut<T, Args, Result = R>,
+        R: Send + Sync + 'static,
+    {
+        self.class
+            .instance_methods
+            .insert(name, InstanceMethod::new_object_mut(f));
+        self
+    }
+
     /// Adds a static method which returns a value of a class (i.e: Inner), the loader creates its object
     pub fn add_class_method_object<F, Args, R>(mut self, name: &'static str, f: F) -> Self
     where
@@ -531,6 +558,13 @@ pub trait Method<Receiver, Args = ()>: Send + Sync + 'static {
     fn invoke(&self, receiver: &Receiver, args: Args) -> Self::Result;
 }
 
+/// Same as `Method` but the receiver is mutable (i.e. the `&mut self` param)
+pub trait MethodMut<Receiver, Args = ()>: Send + Sync + 'static {
+    type Result;
+
+    fn invoke(&self, receiver: &mut Receiver, args: Args) -> Self::Result;
+}
+
 macro_rules! tuple_impls {
     ( $( $name:ident )* ) => {
         impl<Fun, Res, $($name),*> Functor<($($name,)*)> for Fun
@@ -553,6 +587,19 @@ macro_rules! tuple_impls {
             type Result = Res;
 
             fn invoke(&self, receiver: &Receiver, args: ($($name,)*)) -> Self::Result {
+                #[allow(non_snake_case)]
+                let ($($name,)*) = args;
+                (self)(receiver, $($name,)*)
+            }
+        }
+
+        impl<Fun, Res, Receiver, $($name),*> MethodMut<Receiver, ($($name,)*)> for Fun
+        where
+            Fun: Fn(&mut Receiver, $($name),*) -> Res + Send + Sync + 'static,
+        {
+            type Result = Res;
+
+            fn invoke(&self, receiver: &mut Receiver, args: ($($name,)*)) -> Self::Result {
                 #[allow(non_snake_case)]
                 let ($($name,)*) = args;
                 (self)(receiver, $($name,)*)
@@ -713,6 +760,57 @@ impl InstanceMethod {
                 join(receiver, args).map(|(receiver, args)| {
                     MetacallReturn::Object(Instance::new(f.invoke(receiver, args)))
                 })
+            },
+        ))
+    }
+
+    /// Method whose receiver is mutable (&mut self), the receiver is borrowed mutably before the
+    /// arguments are converted, so the call fails instead of panicking when the object is already
+    /// borrowed (i.e: re-entrant call) or when it is also an argument of the call (i.e: a.f(a))
+    pub fn new_mut<T, F, Args>(f: F) -> Self
+    where
+        Args: FromMetaList,
+        F: MethodMut<T, Args>,
+        F::Result: ToMetaResult,
+        T: 'static,
+    {
+        Self(Arc::new(
+            move |receiver: &Instance, args: Vec<MetacallArg>| {
+                let mut borrowed_receiver = receiver.try_borrow_mut().ok_or(1)?;
+                let receiver = borrowed_receiver
+                    .downcast_mut::<T>()
+                    .expect("Unable to downcast");
+
+                let args = unsafe { Args::from_meta_list(&args) }?;
+
+                f.invoke(receiver, args)
+                    .to_meta_result()
+                    .map(MetacallReturn::Value)
+            },
+        ))
+    }
+
+    /// Method whose receiver is mutable (&mut self) which returns a value of a class, it is
+    /// returned as an instance (see new_mut)
+    pub fn new_object_mut<T, F, Args>(f: F) -> Self
+    where
+        Args: FromMetaList,
+        F: MethodMut<T, Args>,
+        F::Result: Send + Sync + 'static,
+        T: 'static,
+    {
+        Self(Arc::new(
+            move |receiver: &Instance, args: Vec<MetacallArg>| {
+                let mut borrowed_receiver = receiver.try_borrow_mut().ok_or(1)?;
+                let receiver = borrowed_receiver
+                    .downcast_mut::<T>()
+                    .expect("Unable to downcast");
+
+                let args = unsafe { Args::from_meta_list(&args) }?;
+
+                Ok(MetacallReturn::Object(Instance::new(
+                    f.invoke(receiver, args),
+                )))
             },
         ))
     }

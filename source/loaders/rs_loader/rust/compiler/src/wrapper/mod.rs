@@ -35,6 +35,26 @@ fn object_suffix(method: &Function) -> &'static str {
     }
 }
 
+/// The receiver of the method is mutable (&mut self)
+fn mutable_receiver(method: &Function) -> bool {
+    method.args.first().is_some_and(|arg| {
+        matches!(arg.ty, FunctionType::This)
+            && matches!(
+                (&arg.reference, &arg.mutability),
+                (Reference::Yes, Mutability::Yes)
+            )
+    })
+}
+
+/// Builder of a method (i.e: add_method, add_method_object, add_method_mut or add_method_object_mut)
+fn method_builder(method: &Function) -> String {
+    format!(
+        "add_method{}{}",
+        object_suffix(method),
+        if mutable_receiver(method) { "_mut" } else { "" }
+    )
+}
+
 /// Wrapper of an argument whose type is a class and the expression which passes it to the function,
 /// by value the value of the object is cloned, by reference it is borrowed (i.e: ObjectRef<_> and
 /// &*arg0 for &Inner), it is None for the other arguments
@@ -61,7 +81,7 @@ fn object_arg(module: &str, param: &FunctionParameter, arg: &str) -> Option<(Str
 /// Callable registered in the runtime for a function, method or constructor (@callee), when an
 /// argument is a class the arguments are forwarded by a closure which converts them (i.e:
 /// |arg0, arg1: ObjectRef<_>| f(arg0, &*arg1)), the other types are inferred from the call,
-/// @receiver is the type of self for the methods (i.e: Outer)
+/// @receiver is the type of self for the methods (i.e: Outer), borrowed mutably for &mut self
 fn generate_callable(
     module: &str,
     callee: &str,
@@ -85,7 +105,9 @@ fn generate_callable(
     let mut exprs = Vec::new();
 
     if let Some(receiver) = receiver {
-        args.push(format!("receiver: &{receiver}"));
+        let mutability = if mutable_receiver(func) { "mut " } else { "" };
+
+        args.push(format!("receiver: &{mutability}{receiver}"));
         exprs.push("receiver".to_owned());
     }
 
@@ -261,8 +283,8 @@ fn generate_class_builder(
     // Set methods
     for method in &class.methods {
         ret.push_str(&format!(
-            "\t\t.add_method{}(\"{}\", {})\n",
-            object_suffix(method),
+            "\t\t.{}(\"{}\", {})\n",
+            method_builder(method),
             method.name,
             generate_callable(
                 module,
@@ -373,8 +395,8 @@ fn generate_class_wrapper_for_package(classes: &[crate::Class]) -> String {
         // Set methods
         for method in &class.methods {
             ret.push_str(&format!(
-                "\t\t.add_method{}(\"{}\", {})\n",
-                object_suffix(method),
+                "\t\t.{}(\"{}\", {})\n",
+                method_builder(method),
                 method.name,
                 generate_callable(
                     "",
