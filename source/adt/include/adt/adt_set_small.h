@@ -53,51 +53,41 @@ struct set_small_storage_type;
 
 struct set_small_iterator_type;
 
-/* -- Type Definitions -- */
-
-typedef struct set_small_type *set_small;
-
-typedef struct set_small_element_type *set_small_element;
-
-typedef struct set_small_storage_type *set_small_storage;
-
-typedef struct set_small_iterator_type *set_small_iterator;
-
 /* -- Member Data -- */
 
 struct set_small_iterator_type
 {
-	set_small s;
+	struct set_small_type *s;
 	size_t index;
 };
 
 /* -- Methods -- */
 
-ADT_API set_small set_small_create(size_t capacity);
+ADT_API struct set_small_type *set_small_create(size_t capacity);
 
-ADT_API size_t set_small_capacity(set_small s);
+ADT_API size_t set_small_capacity(struct set_small_type *s);
 
-ADT_API size_t set_small_size(set_small s);
+ADT_API size_t set_small_size(struct set_small_type *s);
 
-ADT_API int set_small_insert(set_small s, const char *key, void *value);
+ADT_API int set_small_insert(struct set_small_type *s, const char *key, void *value);
 
-ADT_API void *set_small_get(set_small s, const char *key);
+ADT_API void *set_small_get(struct set_small_type *s, const char *key);
 
-ADT_API void *set_small_remove(set_small s, const char *key);
+ADT_API void *set_small_remove(struct set_small_type *s, const char *key);
 
-ADT_API int set_small_clear(set_small s);
+ADT_API int set_small_clear(struct set_small_type *s);
 
-ADT_API void set_small_destroy(set_small s);
+ADT_API void set_small_destroy(struct set_small_type *s);
 
-ADT_API void set_small_iterator_begin(set_small_iterator it, set_small s);
+ADT_API void set_small_iterator_begin(struct set_small_iterator_type *it, struct set_small_type *s);
 
-ADT_API const char *set_small_iterator_key(set_small_iterator it);
+ADT_API const char *set_small_iterator_key(struct set_small_iterator_type *it);
 
-ADT_API void *set_small_iterator_value(set_small_iterator it);
+ADT_API void *set_small_iterator_value(struct set_small_iterator_type *it);
 
-ADT_API void set_small_iterator_next(set_small_iterator it);
+ADT_API void set_small_iterator_next(struct set_small_iterator_type *it);
 
-ADT_API int set_small_iterator_end(set_small_iterator it);
+ADT_API int set_small_iterator_end(struct set_small_iterator_type *it);
 
 #ifdef __cplusplus
 }

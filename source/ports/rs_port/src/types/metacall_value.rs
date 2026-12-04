@@ -74,7 +74,7 @@ use std::{
 pub trait MetaCallValue: MetaCallClone + MetaCallDowncast + Debug {
     // It tries to convert the raw pointer to the value or return a trait object on failure.
     #[doc(hidden)]
-    fn from_metacall_raw(v: *mut c_void) -> Result<Self, Box<dyn MetaCallValue>>
+    fn from_metacall_raw(v: *mut metacall_value_t) -> Result<Self, Box<dyn MetaCallValue>>
     where
         Self: Sized,
     {
@@ -86,7 +86,7 @@ pub trait MetaCallValue: MetaCallClone + MetaCallDowncast + Debug {
     }
     // Same as `from_metacall_raw` but doesn't free the memory on drop and leaks.
     #[doc(hidden)]
-    fn from_metacall_raw_leak(v: *mut c_void) -> Result<Self, Box<dyn MetaCallValue>>
+    fn from_metacall_raw_leak(v: *mut metacall_value_t) -> Result<Self, Box<dyn MetaCallValue>>
     where
         Self: Sized;
     // It returns the enum index of MetaCall Protocol in the core. It's used for faster type matching.
@@ -96,19 +96,19 @@ pub trait MetaCallValue: MetaCallClone + MetaCallDowncast + Debug {
         Self: Sized;
     // It converts the value to a raw value known by the metacall core.
     #[doc(hidden)]
-    fn into_metacall_raw(self) -> *mut c_void;
+    fn into_metacall_raw(self) -> *mut metacall_value_t;
 }
 /// Equivalent to MetaCall boolean type.
 impl MetaCallValue for bool {
     fn get_metacall_id() -> metacall_value_id {
         metacall_value_id::METACALL_BOOL
     }
-    fn from_metacall_raw_leak(v: *mut c_void) -> Result<Self, Box<dyn MetaCallValue>> {
+    fn from_metacall_raw_leak(v: *mut metacall_value_t) -> Result<Self, Box<dyn MetaCallValue>> {
         let value = unsafe { metacall_value_to_bool(v) != 0 };
 
         Ok(value)
     }
-    fn into_metacall_raw(self) -> *mut c_void {
+    fn into_metacall_raw(self) -> *mut metacall_value_t {
         unsafe { metacall_value_create_bool((self as c_int).try_into().unwrap()) }
     }
 }
@@ -117,12 +117,12 @@ impl MetaCallValue for char {
     fn get_metacall_id() -> metacall_value_id {
         metacall_value_id::METACALL_CHAR
     }
-    fn from_metacall_raw_leak(v: *mut c_void) -> Result<Self, Box<dyn MetaCallValue>> {
+    fn from_metacall_raw_leak(v: *mut metacall_value_t) -> Result<Self, Box<dyn MetaCallValue>> {
         let value = unsafe { metacall_value_to_char(v) as u8 as char };
 
         Ok(value)
     }
-    fn into_metacall_raw(self) -> *mut c_void {
+    fn into_metacall_raw(self) -> *mut metacall_value_t {
         unsafe { metacall_value_create_char(self as c_char) }
     }
 }
@@ -131,12 +131,12 @@ impl MetaCallValue for i16 {
     fn get_metacall_id() -> metacall_value_id {
         metacall_value_id::METACALL_SHORT
     }
-    fn from_metacall_raw_leak(v: *mut c_void) -> Result<Self, Box<dyn MetaCallValue>> {
+    fn from_metacall_raw_leak(v: *mut metacall_value_t) -> Result<Self, Box<dyn MetaCallValue>> {
         let value = unsafe { metacall_value_to_short(v) };
 
         Ok(value)
     }
-    fn into_metacall_raw(self) -> *mut c_void {
+    fn into_metacall_raw(self) -> *mut metacall_value_t {
         unsafe { metacall_value_create_short(self) }
     }
 }
@@ -145,12 +145,12 @@ impl MetaCallValue for i32 {
     fn get_metacall_id() -> metacall_value_id {
         metacall_value_id::METACALL_INT
     }
-    fn from_metacall_raw_leak(v: *mut c_void) -> Result<Self, Box<dyn MetaCallValue>> {
+    fn from_metacall_raw_leak(v: *mut metacall_value_t) -> Result<Self, Box<dyn MetaCallValue>> {
         let value = unsafe { metacall_value_to_int(v) };
 
         Ok(value)
     }
-    fn into_metacall_raw(self) -> *mut c_void {
+    fn into_metacall_raw(self) -> *mut metacall_value_t {
         unsafe { metacall_value_create_int(self) }
     }
 }
@@ -159,12 +159,12 @@ impl MetaCallValue for i64 {
     fn get_metacall_id() -> metacall_value_id {
         metacall_value_id::METACALL_LONG
     }
-    fn from_metacall_raw_leak(v: *mut c_void) -> Result<Self, Box<dyn MetaCallValue>> {
+    fn from_metacall_raw_leak(v: *mut metacall_value_t) -> Result<Self, Box<dyn MetaCallValue>> {
         let value = unsafe { metacall_value_to_long(v) };
 
         Ok(value as i64)
     }
-    fn into_metacall_raw(self) -> *mut c_void {
+    fn into_metacall_raw(self) -> *mut metacall_value_t {
         // TODO: This issue happens because we do not have a clear type definition in the Core
         // We are not sure yet if we should use fixed sizes in the core, or adapt all the loaders
         // and ports to the standard C int type definition. We should define this but it's not yet.
@@ -184,12 +184,12 @@ impl MetaCallValue for f32 {
     fn get_metacall_id() -> metacall_value_id {
         metacall_value_id::METACALL_FLOAT
     }
-    fn from_metacall_raw_leak(v: *mut c_void) -> Result<Self, Box<dyn MetaCallValue>> {
+    fn from_metacall_raw_leak(v: *mut metacall_value_t) -> Result<Self, Box<dyn MetaCallValue>> {
         let value = unsafe { metacall_value_to_float(v) };
 
         Ok(value)
     }
-    fn into_metacall_raw(self) -> *mut c_void {
+    fn into_metacall_raw(self) -> *mut metacall_value_t {
         unsafe { metacall_value_create_float(self) }
     }
 }
@@ -198,12 +198,12 @@ impl MetaCallValue for f64 {
     fn get_metacall_id() -> metacall_value_id {
         metacall_value_id::METACALL_DOUBLE
     }
-    fn from_metacall_raw_leak(v: *mut c_void) -> Result<Self, Box<dyn MetaCallValue>> {
+    fn from_metacall_raw_leak(v: *mut metacall_value_t) -> Result<Self, Box<dyn MetaCallValue>> {
         let value = unsafe { metacall_value_to_double(v) };
 
         Ok(value)
     }
-    fn into_metacall_raw(self) -> *mut c_void {
+    fn into_metacall_raw(self) -> *mut metacall_value_t {
         unsafe { metacall_value_create_double(self) }
     }
 }
@@ -212,13 +212,13 @@ impl MetaCallValue for String {
     fn get_metacall_id() -> metacall_value_id {
         metacall_value_id::METACALL_STRING
     }
-    fn from_metacall_raw_leak(v: *mut c_void) -> Result<Self, Box<dyn MetaCallValue>> {
+    fn from_metacall_raw_leak(v: *mut metacall_value_t) -> Result<Self, Box<dyn MetaCallValue>> {
         let c_str = unsafe { CStr::from_ptr(metacall_value_to_string(v)) };
         let value = String::from(c_str.to_str().unwrap());
 
         Ok(value)
     }
-    fn into_metacall_raw(self) -> *mut c_void {
+    fn into_metacall_raw(self) -> *mut metacall_value_t {
         let raw = cstring!(self.as_str()).unwrap();
 
         unsafe { metacall_value_create_string(raw.as_ptr(), self.len()) }
@@ -229,7 +229,7 @@ impl MetaCallValue for Vec<i8> {
     fn get_metacall_id() -> metacall_value_id {
         metacall_value_id::METACALL_BUFFER
     }
-    fn from_metacall_raw_leak(v: *mut c_void) -> Result<Self, Box<dyn MetaCallValue>> {
+    fn from_metacall_raw_leak(v: *mut metacall_value_t) -> Result<Self, Box<dyn MetaCallValue>> {
         Ok(unsafe {
             slice::from_raw_parts(
                 metacall_value_to_buffer(v) as *mut c_char,
@@ -238,7 +238,7 @@ impl MetaCallValue for Vec<i8> {
             .to_vec()
         })
     }
-    fn into_metacall_raw(mut self) -> *mut c_void {
+    fn into_metacall_raw(mut self) -> *mut metacall_value_t {
         unsafe { metacall_value_create_buffer(self.as_mut_ptr() as *mut c_void, self.len()) }
     }
 }
@@ -247,7 +247,7 @@ impl<T: MetaCallValue + Clone> MetaCallValue for Vec<T> {
     fn get_metacall_id() -> metacall_value_id {
         metacall_value_id::METACALL_ARRAY
     }
-    fn from_metacall_raw_leak(v: *mut c_void) -> Result<Self, Box<dyn MetaCallValue>> {
+    fn from_metacall_raw_leak(v: *mut metacall_value_t) -> Result<Self, Box<dyn MetaCallValue>> {
         let count = unsafe { metacall_value_count(v) };
         let vec = unsafe { slice::from_raw_parts(metacall_value_to_array(v), count) }
             .iter()
@@ -256,11 +256,11 @@ impl<T: MetaCallValue + Clone> MetaCallValue for Vec<T> {
 
         Ok(vec)
     }
-    fn into_metacall_raw(self) -> *mut c_void {
+    fn into_metacall_raw(self) -> *mut metacall_value_t {
         let mut array = self
             .into_iter()
-            .map(|element| element.into_metacall_raw().cast_const())
-            .collect::<Vec<*const c_void>>();
+            .map(|element| element.into_metacall_raw())
+            .collect::<Vec<*mut metacall_value_t>>();
 
         unsafe { metacall_value_create_array(array.as_mut_ptr(), array.len()) }
     }
@@ -270,7 +270,7 @@ impl<T: MetaCallValue + Clone> MetaCallValue for HashMap<String, T> {
     fn get_metacall_id() -> metacall_value_id {
         metacall_value_id::METACALL_MAP
     }
-    fn from_metacall_raw_leak(v: *mut c_void) -> Result<Self, Box<dyn MetaCallValue>> {
+    fn from_metacall_raw_leak(v: *mut metacall_value_t) -> Result<Self, Box<dyn MetaCallValue>> {
         unsafe {
             let mut hashmap = HashMap::new();
             for map_value in
@@ -299,8 +299,8 @@ impl<T: MetaCallValue + Clone> MetaCallValue for HashMap<String, T> {
             Ok(hashmap)
         }
     }
-    fn into_metacall_raw(self) -> *mut c_void {
-        let mut hashmap: Vec<*const c_void> = self
+    fn into_metacall_raw(self) -> *mut metacall_value_t {
+        let mut hashmap: Vec<*mut metacall_value_t> = self
             .into_iter()
             .map(|(key, value)| {
                 let key = key.into_metacall_raw();
@@ -308,9 +308,10 @@ impl<T: MetaCallValue + Clone> MetaCallValue for HashMap<String, T> {
 
                 unsafe {
                     metacall_value_create_array(
-                        vec![key as *const c_void, value as *const c_void].as_mut_ptr(),
+                        vec![key as *mut metacall_value_t, value as *mut metacall_value_t]
+                            .as_mut_ptr(),
                         2,
-                    ) as *const c_void
+                    ) as *mut metacall_value_t
                 }
             })
             .collect();
@@ -323,13 +324,13 @@ impl MetaCallValue for MetaCallPointer {
     fn get_metacall_id() -> metacall_value_id {
         metacall_value_id::METACALL_PTR
     }
-    fn from_metacall_raw_leak(v: *mut c_void) -> Result<Self, Box<dyn MetaCallValue>> {
+    fn from_metacall_raw_leak(v: *mut metacall_value_t) -> Result<Self, Box<dyn MetaCallValue>> {
         Self::new_raw_leak(v)
     }
-    fn from_metacall_raw(v: *mut c_void) -> Result<Self, Box<dyn MetaCallValue>> {
+    fn from_metacall_raw(v: *mut metacall_value_t) -> Result<Self, Box<dyn MetaCallValue>> {
         Self::new_raw(v)
     }
-    fn into_metacall_raw(self) -> *mut c_void {
+    fn into_metacall_raw(self) -> *mut metacall_value_t {
         self.into_raw()
     }
 }
@@ -338,13 +339,13 @@ impl MetaCallValue for MetaCallFuture {
     fn get_metacall_id() -> metacall_value_id {
         metacall_value_id::METACALL_FUTURE
     }
-    fn from_metacall_raw_leak(v: *mut c_void) -> Result<Self, Box<dyn MetaCallValue>> {
+    fn from_metacall_raw_leak(v: *mut metacall_value_t) -> Result<Self, Box<dyn MetaCallValue>> {
         Ok(Self::new_raw_leak(v))
     }
-    fn from_metacall_raw(v: *mut c_void) -> Result<Self, Box<dyn MetaCallValue>> {
+    fn from_metacall_raw(v: *mut metacall_value_t) -> Result<Self, Box<dyn MetaCallValue>> {
         Ok(Self::new_raw(v))
     }
-    fn into_metacall_raw(self) -> *mut c_void {
+    fn into_metacall_raw(self) -> *mut metacall_value_t {
         self.into_raw()
     }
 }
@@ -353,13 +354,13 @@ impl MetaCallValue for MetaCallFunction {
     fn get_metacall_id() -> metacall_value_id {
         metacall_value_id::METACALL_FUNCTION
     }
-    fn from_metacall_raw_leak(v: *mut c_void) -> Result<Self, Box<dyn MetaCallValue>> {
+    fn from_metacall_raw_leak(v: *mut metacall_value_t) -> Result<Self, Box<dyn MetaCallValue>> {
         Ok(Self::new_raw_leak(v))
     }
-    fn from_metacall_raw(v: *mut c_void) -> Result<Self, Box<dyn MetaCallValue>> {
+    fn from_metacall_raw(v: *mut metacall_value_t) -> Result<Self, Box<dyn MetaCallValue>> {
         Ok(Self::new_raw(v))
     }
-    fn into_metacall_raw(self) -> *mut c_void {
+    fn into_metacall_raw(self) -> *mut metacall_value_t {
         self.into_raw()
     }
 }
@@ -368,10 +369,10 @@ impl MetaCallValue for MetaCallNull {
     fn get_metacall_id() -> metacall_value_id {
         metacall_value_id::METACALL_NULL
     }
-    fn from_metacall_raw_leak(_v: *mut c_void) -> Result<Self, Box<dyn MetaCallValue>> {
+    fn from_metacall_raw_leak(_v: *mut metacall_value_t) -> Result<Self, Box<dyn MetaCallValue>> {
         Ok(MetaCallNull())
     }
-    fn into_metacall_raw(self) -> *mut c_void {
+    fn into_metacall_raw(self) -> *mut metacall_value_t {
         self.into_raw()
     }
 }
@@ -380,13 +381,13 @@ impl MetaCallValue for MetaCallClass {
     fn get_metacall_id() -> metacall_value_id {
         metacall_value_id::METACALL_CLASS
     }
-    fn from_metacall_raw_leak(v: *mut c_void) -> Result<Self, Box<dyn MetaCallValue>> {
+    fn from_metacall_raw_leak(v: *mut metacall_value_t) -> Result<Self, Box<dyn MetaCallValue>> {
         Ok(Self::new_raw_leak(v))
     }
-    fn from_metacall_raw(v: *mut c_void) -> Result<Self, Box<dyn MetaCallValue>> {
+    fn from_metacall_raw(v: *mut metacall_value_t) -> Result<Self, Box<dyn MetaCallValue>> {
         Ok(Self::new_raw(v))
     }
-    fn into_metacall_raw(self) -> *mut c_void {
+    fn into_metacall_raw(self) -> *mut metacall_value_t {
         self.into_raw()
     }
 }
@@ -395,13 +396,13 @@ impl MetaCallValue for MetaCallObject {
     fn get_metacall_id() -> metacall_value_id {
         metacall_value_id::METACALL_OBJECT
     }
-    fn from_metacall_raw_leak(v: *mut c_void) -> Result<Self, Box<dyn MetaCallValue>> {
+    fn from_metacall_raw_leak(v: *mut metacall_value_t) -> Result<Self, Box<dyn MetaCallValue>> {
         Ok(Self::new_raw_leak(v))
     }
-    fn from_metacall_raw(v: *mut c_void) -> Result<Self, Box<dyn MetaCallValue>> {
+    fn from_metacall_raw(v: *mut metacall_value_t) -> Result<Self, Box<dyn MetaCallValue>> {
         Ok(Self::new_raw(v))
     }
-    fn into_metacall_raw(self) -> *mut c_void {
+    fn into_metacall_raw(self) -> *mut metacall_value_t {
         self.into_raw()
     }
 }
@@ -410,13 +411,13 @@ impl MetaCallValue for MetaCallException {
     fn get_metacall_id() -> metacall_value_id {
         metacall_value_id::METACALL_EXCEPTION
     }
-    fn from_metacall_raw_leak(v: *mut c_void) -> Result<Self, Box<dyn MetaCallValue>> {
+    fn from_metacall_raw_leak(v: *mut metacall_value_t) -> Result<Self, Box<dyn MetaCallValue>> {
         Ok(Self::new_raw_leak(v))
     }
-    fn from_metacall_raw(v: *mut c_void) -> Result<Self, Box<dyn MetaCallValue>> {
+    fn from_metacall_raw(v: *mut metacall_value_t) -> Result<Self, Box<dyn MetaCallValue>> {
         Ok(Self::new_raw(v))
     }
-    fn into_metacall_raw(self) -> *mut c_void {
+    fn into_metacall_raw(self) -> *mut metacall_value_t {
         self.into_raw()
     }
 }
@@ -425,13 +426,13 @@ impl MetaCallValue for MetaCallThrowable {
     fn get_metacall_id() -> metacall_value_id {
         metacall_value_id::METACALL_THROWABLE
     }
-    fn from_metacall_raw_leak(v: *mut c_void) -> Result<Self, Box<dyn MetaCallValue>> {
+    fn from_metacall_raw_leak(v: *mut metacall_value_t) -> Result<Self, Box<dyn MetaCallValue>> {
         Ok(Self::new_raw_leak(v))
     }
-    fn from_metacall_raw(v: *mut c_void) -> Result<Self, Box<dyn MetaCallValue>> {
+    fn from_metacall_raw(v: *mut metacall_value_t) -> Result<Self, Box<dyn MetaCallValue>> {
         Ok(Self::new_raw(v))
     }
-    fn into_metacall_raw(self) -> *mut c_void {
+    fn into_metacall_raw(self) -> *mut metacall_value_t {
         self.into_raw()
     }
 }
@@ -440,10 +441,10 @@ impl MetaCallValue for Box<dyn MetaCallValue> {
     fn get_metacall_id() -> metacall_value_id {
         metacall_value_id::METACALL_INVALID
     }
-    fn from_metacall_raw_leak(v: *mut c_void) -> Result<Self, Box<dyn MetaCallValue>> {
+    fn from_metacall_raw_leak(v: *mut metacall_value_t) -> Result<Self, Box<dyn MetaCallValue>> {
         Ok(cast::raw_to_metacallobj_untyped_leak(v))
     }
-    fn into_metacall_raw(self) -> *mut c_void {
+    fn into_metacall_raw(self) -> *mut metacall_value_t {
         match_metacall_value!(self, {
             bool: bool => bool.into_metacall_raw(),
             char: char => char.into_metacall_raw(),

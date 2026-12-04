@@ -29,7 +29,7 @@
 extern "C" {
 #endif
 
-FILE_LOADER_API loader_impl_interface file_loader_impl_interface_singleton(void);
+FILE_LOADER_API struct loader_impl_interface_type *file_loader_impl_interface_singleton(void);
 
 FILE_LOADER_API const char *file_loader_print_info(void);
 

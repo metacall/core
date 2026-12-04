@@ -23,7 +23,7 @@
 #include <rs_loader/rs_loader.h>
 #include <rs_loader/rs_loader_impl.h>
 
-loader_impl_interface rs_loader_impl_interface_singleton(void)
+struct loader_impl_interface_type *rs_loader_impl_interface_singleton(void)
 {
 	static struct loader_impl_interface_type loader_impl_interface_rs = {
 		&rs_loader_impl_initialize,

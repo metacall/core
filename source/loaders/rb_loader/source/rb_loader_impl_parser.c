@@ -26,7 +26,7 @@
 
 /* -- Enumerations -- */
 
-enum rb_loader_impl_parser_state
+enum rb_loader_impl_parser_state_id
 {
 	rb_loader_impl_parser_state_function,
 	rb_loader_impl_parser_state_function_name,
@@ -34,7 +34,7 @@ enum rb_loader_impl_parser_state
 	rb_loader_impl_parser_state_reset
 };
 
-enum rb_loader_impl_comment_state
+enum rb_loader_impl_comment_state_id
 {
 	rb_loader_impl_comment_state_none,
 	rb_loader_impl_comment_state_line,
@@ -44,13 +44,13 @@ enum rb_loader_impl_comment_state
 
 /* -- Methods -- */
 
-int rb_loader_impl_key_parse(const char *source, set function_map)
+int rb_loader_impl_key_parse(const char *source, struct set_type *function_map)
 {
 	static const char func_def_name[] = "def", func_do_name[] = "do", func_end_name[] = "end";
 	static const char comment_begin[] = "begin\n", comment_end[] = "end\n";
 
-	enum rb_loader_impl_parser_state state = rb_loader_impl_parser_state_function;
-	enum rb_loader_impl_comment_state comment = rb_loader_impl_comment_state_none;
+	enum rb_loader_impl_parser_state_id state = rb_loader_impl_parser_state_function;
+	enum rb_loader_impl_comment_state_id comment = rb_loader_impl_comment_state_none;
 
 	size_t func_def_index = 0, func_do_index = 0, func_end_index = 0;
 	size_t function_index = 0;
@@ -243,7 +243,7 @@ int rb_loader_impl_key_parse(const char *source, set function_map)
 				case rb_loader_impl_parser_state_params: {
 					if (character == ')')
 					{
-						rb_function_parser function;
+						struct rb_function_parser_type *function;
 
 						state = rb_loader_impl_parser_state_reset;
 
@@ -390,7 +390,7 @@ int rb_loader_impl_key_parse(const char *source, set function_map)
 	return 0;
 }
 
-void rb_loader_impl_key_print(set function_map)
+void rb_loader_impl_key_print(struct set_type *function_map)
 {
 	struct set_iterator_type it;
 
@@ -398,7 +398,7 @@ void rb_loader_impl_key_print(set function_map)
 	{
 		size_t parameter;
 
-		rb_function_parser function = set_iterator_value(&it);
+		struct rb_function_parser_type *function = set_iterator_value(&it);
 
 		log_write("metacall", LOG_LEVEL_DEBUG, "Ruby loader key parse function (%s)", function->name);
 
@@ -412,13 +412,13 @@ void rb_loader_impl_key_print(set function_map)
 	}
 }
 
-void rb_loader_impl_key_clear(set function_map)
+void rb_loader_impl_key_clear(struct set_type *function_map)
 {
 	struct set_iterator_type it;
 
 	for (set_iterator_begin(&it, function_map); set_iterator_end(&it) != 0; set_iterator_next(&it))
 	{
-		rb_function_parser function = set_iterator_value(&it);
+		struct rb_function_parser_type *function = set_iterator_value(&it);
 
 		free(function);
 	}

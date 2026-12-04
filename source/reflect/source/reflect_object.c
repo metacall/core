@@ -40,18 +40,18 @@ struct object_type
 	char *name;
 	enum accessor_type_id accessor;
 	object_impl impl;
-	object_interface interface;
-	threading_atomic_ref_count_type ref;
-	klass cls;
+	struct object_interface_type *interface;
+	struct threading_atomic_ref_count_type ref;
+	struct class_type *cls;
 };
 
 reflect_memory_tracker(object_stats);
 
-static value object_metadata_name(object obj);
+static struct value_type *object_metadata_name(struct object_type *obj);
 
-object object_create(const char *name, enum accessor_type_id accessor, object_impl impl, object_impl_interface_singleton singleton, klass cls)
+struct object_type *object_create(const char *name, enum accessor_type_id accessor, object_impl impl, object_impl_interface_singleton singleton, struct class_type *cls)
 {
-	object obj = malloc(sizeof(struct object_type));
+	struct object_type *obj = malloc(sizeof(struct object_type));
 
 	if (obj == NULL)
 	{
@@ -116,7 +116,7 @@ name_error:
 	return NULL;
 }
 
-int object_increment_reference(object obj)
+int object_increment_reference(struct object_type *obj)
 {
 	if (obj == NULL)
 	{
@@ -133,7 +133,7 @@ int object_increment_reference(object obj)
 	return 0;
 }
 
-int object_decrement_reference(object obj)
+int object_decrement_reference(struct object_type *obj)
 {
 	if (obj == NULL)
 	{
@@ -150,12 +150,12 @@ int object_decrement_reference(object obj)
 	return 0;
 }
 
-object_impl object_impl_get(object obj)
+object_impl object_impl_get(struct object_type *obj)
 {
 	return obj->impl;
 }
 
-object_interface object_interface_get(object obj)
+struct object_interface_type *object_interface_get(struct object_type *obj)
 {
 	if (obj != NULL)
 	{
@@ -165,7 +165,7 @@ object_interface object_interface_get(object obj)
 	return NULL;
 }
 
-klass object_class_get(object obj)
+struct class_type *object_class_get(struct object_type *obj)
 {
 	if (obj != NULL)
 	{
@@ -175,7 +175,7 @@ klass object_class_get(object obj)
 	return NULL;
 }
 
-vector object_methods(object obj, const char *key)
+struct vector_type *object_methods(struct object_type *obj, const char *key)
 {
 	if (obj == NULL || key == NULL)
 	{
@@ -185,7 +185,7 @@ vector object_methods(object obj, const char *key)
 	return class_methods(obj->cls, key);
 }
 
-method object_method(object obj, const char *key, type_id ret, type_id args[], size_t size)
+struct method_type *object_method(struct object_type *obj, const char *key, type_id ret, type_id args[], size_t size)
 {
 	if (obj == NULL || key == NULL)
 	{
@@ -195,7 +195,7 @@ method object_method(object obj, const char *key, type_id ret, type_id args[], s
 	return class_method(obj->cls, key, ret, args, size);
 }
 
-const char *object_name(object obj)
+const char *object_name(struct object_type *obj)
 {
 	if (obj != NULL)
 	{
@@ -205,13 +205,13 @@ const char *object_name(object obj)
 	return NULL;
 }
 
-value object_metadata_name(object obj)
+struct value_type *object_metadata_name(struct object_type *obj)
 {
 	static const char object_str[] = "name";
 
-	value name = value_create_array(NULL, 2);
+	struct value_type *name = value_create_array(NULL, 2);
 
-	value *name_array;
+	struct value_type **name_array;
 
 	if (name == NULL)
 	{
@@ -241,11 +241,11 @@ value object_metadata_name(object obj)
 	return name;
 }
 
-value object_metadata(object obj)
+struct value_type *object_metadata(struct object_type *obj)
 {
-	value name, f;
+	struct value_type *name, *f;
 
-	value *f_map;
+	struct value_type **f_map;
 
 	/* Create object name array */
 	name = object_metadata_name(obj);
@@ -272,12 +272,12 @@ value object_metadata(object obj)
 	return f;
 }
 
-value object_get(object obj, const char *key)
+struct value_type *object_get(struct object_type *obj, const char *key)
 {
 	if (obj != NULL && obj->interface != NULL && obj->interface->get != NULL)
 	{
 		struct accessor_type accessor;
-		attribute attr = class_attribute(obj->cls, key);
+		struct attribute_type *attr = class_attribute(obj->cls, key);
 
 		if (attr == NULL)
 		{
@@ -301,7 +301,7 @@ value object_get(object obj, const char *key)
 			accessor.id = ACCESSOR_TYPE_STATIC;
 		}
 
-		value v = obj->interface->get(obj, obj->impl, &accessor);
+		struct value_type *v = obj->interface->get(obj, obj->impl, &accessor);
 
 		if (v == NULL)
 		{
@@ -314,12 +314,12 @@ value object_get(object obj, const char *key)
 	return NULL;
 }
 
-int object_set(object obj, const char *key, value v)
+int object_set(struct object_type *obj, const char *key, struct value_type *v)
 {
 	if (obj != NULL && obj->interface != NULL && obj->interface->set != NULL)
 	{
 		struct accessor_type accessor;
-		attribute attr = class_attribute(obj->cls, key);
+		struct attribute_type *attr = class_attribute(obj->cls, key);
 
 		if (attr == NULL)
 		{
@@ -355,11 +355,11 @@ int object_set(object obj, const char *key, value v)
 	return 1;
 }
 
-value object_call(object obj, method m, object_args args, size_t argc)
+struct value_type *object_call(struct object_type *obj, struct method_type *m, struct value_type *args[], size_t argc)
 {
 	if (obj != NULL && obj->interface != NULL && obj->interface->method_invoke != NULL)
 	{
-		value v = obj->interface->method_invoke(obj, obj->impl, m, args, argc);
+		struct value_type *v = obj->interface->method_invoke(obj, obj->impl, m, args, argc);
 
 		if (v == NULL)
 		{
@@ -373,11 +373,11 @@ value object_call(object obj, method m, object_args args, size_t argc)
 	return NULL;
 }
 
-value object_await(object obj, method m, object_args args, size_t size, object_resolve_callback resolve_callback, object_reject_callback reject_callback, void *context)
+struct value_type *object_await(struct object_type *obj, struct method_type *m, struct value_type *args[], size_t size, object_resolve_callback resolve_callback, object_reject_callback reject_callback, void *context)
 {
 	if (obj != NULL && obj->interface != NULL && obj->interface->method_await != NULL)
 	{
-		value v = obj->interface->method_await(obj, obj->impl, m, args, size, resolve_callback, reject_callback, context);
+		struct value_type *v = obj->interface->method_await(obj, obj->impl, m, args, size, resolve_callback, reject_callback, context);
 
 		if (v == NULL)
 		{
@@ -392,7 +392,7 @@ value object_await(object obj, method m, object_args args, size_t size, object_r
 	return NULL;
 }
 
-int object_delete(object obj)
+int object_delete(struct object_type *obj)
 {
 	if (obj != NULL && obj->interface != NULL && obj->interface->destructor != NULL)
 	{
@@ -414,7 +414,7 @@ void object_stats_debug(void)
 	reflect_memory_tracker_print(object_stats, "OBJECTS");
 }
 
-void object_destroy(object obj)
+void object_destroy(struct object_type *obj)
 {
 	if (obj != NULL)
 	{

@@ -39,31 +39,27 @@ extern "C" {
 
 struct log_handle_type;
 
-/* -- Type Definitions -- */
-
-typedef struct log_handle_type *log_handle;
-
 /* -- Methods -- */
 
-LOG_API log_handle log_handle_create(void);
+LOG_API struct log_handle_type *log_handle_create(void);
 
-LOG_API log_handle log_handle_initialize(log_handle handle);
+LOG_API struct log_handle_type *log_handle_initialize(struct log_handle_type *handle);
 
-LOG_API log_record log_handle_get(log_handle handle, const size_t record_id);
+LOG_API struct log_record_type *log_handle_get(struct log_handle_type *handle, const size_t record_id);
 
-LOG_API log_record log_handle_set(log_handle handle, const size_t record_id, const log_record_ctor record_ctor);
+LOG_API struct log_record_type *log_handle_set(struct log_handle_type *handle, const size_t record_id, struct log_record_ctor_type *const record_ctor);
 
-LOG_API log_record log_handle_push(log_handle handle, const log_record_ctor record_ctor);
+LOG_API struct log_record_type *log_handle_push(struct log_handle_type *handle, struct log_record_ctor_type *const record_ctor);
 
-LOG_API log_record log_handle_pop(log_handle handle);
+LOG_API struct log_record_type *log_handle_pop(struct log_handle_type *handle);
 
-LOG_API size_t log_handle_count(log_handle handle);
+LOG_API size_t log_handle_count(struct log_handle_type *handle);
 
-LOG_API size_t log_handle_size(log_handle handle);
+LOG_API size_t log_handle_size(struct log_handle_type *handle);
 
-LOG_API int log_handle_clear(log_handle handle);
+LOG_API int log_handle_clear(struct log_handle_type *handle);
 
-LOG_API int log_handle_destroy(log_handle handle);
+LOG_API int log_handle_destroy(struct log_handle_type *handle);
 
 #ifdef __cplusplus
 }

@@ -35,25 +35,25 @@
 extern "C" {
 #endif
 
-RB_LOADER_API loader_impl_data rb_loader_impl_initialize(loader_impl impl, configuration config);
+RB_LOADER_API loader_impl_data rb_loader_impl_initialize(struct loader_impl_type *impl, struct configuration_type *config);
 
-RB_LOADER_API int rb_loader_impl_execution_path(loader_impl impl, const loader_path path);
+RB_LOADER_API int rb_loader_impl_execution_path(struct loader_impl_type *impl, const loader_path path);
 
-RB_LOADER_API loader_handle rb_loader_impl_load_from_file(loader_impl impl, const loader_path paths[], size_t size, void *data);
+RB_LOADER_API loader_handle rb_loader_impl_load_from_file(struct loader_impl_type *impl, const loader_path paths[], size_t size, struct value_type *data);
 
-RB_LOADER_API loader_handle rb_loader_impl_load_from_memory(loader_impl impl, const loader_name name, const char *buffer, size_t size, void *data);
+RB_LOADER_API loader_handle rb_loader_impl_load_from_memory(struct loader_impl_type *impl, const loader_name name, const char *buffer, size_t size, struct value_type *data);
 
-RB_LOADER_API loader_handle rb_loader_impl_load_from_package(loader_impl impl, const loader_path path, void *data);
+RB_LOADER_API loader_handle rb_loader_impl_load_from_package(struct loader_impl_type *impl, const loader_path path, struct value_type *data);
 
-RB_LOADER_API int rb_loader_impl_clear(loader_impl impl, loader_handle handle);
+RB_LOADER_API int rb_loader_impl_clear(struct loader_impl_type *impl, loader_handle handle);
 
-RB_LOADER_API int rb_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx);
+RB_LOADER_API int rb_loader_impl_discover(struct loader_impl_type *impl, loader_handle handle, struct context_type *ctx);
 
-RB_LOADER_API int rb_loader_impl_destroy(loader_impl impl);
+RB_LOADER_API int rb_loader_impl_destroy(struct loader_impl_type *impl);
 
-RB_LOADER_NO_EXPORT const char *rb_type_deserialize(loader_impl impl, VALUE v, value *result);
+RB_LOADER_NO_EXPORT const char *rb_type_deserialize(struct loader_impl_type *impl, VALUE v, struct value_type **result);
 
-RB_LOADER_NO_EXPORT VALUE rb_type_serialize(value v);
+RB_LOADER_NO_EXPORT VALUE rb_type_serialize(struct value_type *v);
 
 #ifdef __cplusplus
 }

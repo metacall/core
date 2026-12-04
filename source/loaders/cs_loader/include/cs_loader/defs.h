@@ -25,32 +25,32 @@
 	#define MAX_LONGPATH 255
 #endif
 #include <stdlib.h>
-typedef struct
+struct parameters_type
 {
 	short type;
 	void *ptr;
-} parameters;
+};
 
-typedef struct
+struct execution_result_type
 {
 	short type;
 	char failed;
 	void *ptr;
-} execution_result;
+};
 
-typedef struct
+struct reflect_param_type
 {
 	short type;
 	char name[100];
-} reflect_param;
+};
 
-typedef struct
+struct reflect_function_type
 {
 	short return_type;
 	int param_count;
 	char name[100];
-	reflect_param pars[10];
-} reflect_function;
+	struct reflect_param_type pars[10];
+};
 
 typedef char(execution_path_w)(const wchar_t *source);
 typedef char(execution_path_c)(const char *source);
@@ -64,12 +64,12 @@ typedef char(load_from_files_c)(const char **source, size_t size);
 typedef char(load_from_assembly_w)(const wchar_t *source);
 typedef char(load_from_assembly_c)(const char *source);
 
-typedef void(corefunction_destroy_execution_result)(execution_result *er);
-typedef execution_result *(execute_function_c)(const char *function);
-typedef execution_result *(execute_function_w)(const wchar_t *function);
-typedef execution_result *(execute_function_with_params_w)(const wchar_t *function, parameters *);
-typedef execution_result *(execute_function_with_params_c)(const char *function, parameters *);
-typedef void(get_loaded_functions)(int *, reflect_function *);
+typedef void(corefunction_destroy_execution_result)(struct execution_result_type *er);
+typedef struct execution_result_type *(execute_function_c)(const char *function);
+typedef struct execution_result_type *(execute_function_w)(const wchar_t *function);
+typedef struct execution_result_type *(execute_function_with_params_w)(const wchar_t *function, struct parameters_type *);
+typedef struct execution_result_type *(execute_function_with_params_c)(const char *function, struct parameters_type *);
+typedef void(get_loaded_functions)(int *, struct reflect_function_type *);
 
 typedef void(destroy_clr)(void);
 

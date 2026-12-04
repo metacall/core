@@ -35,30 +35,27 @@
 // TODO: Add Julia headers here
 #include <julia.h>
 
-typedef struct loader_impl_jl_function_type
+struct loader_impl_jl_function_type
 {
 	// TODO: The reference to Julia function must be stored here
 	void *todo;
+};
 
-} *loader_impl_jl_function;
-
-typedef struct loader_impl_jl_handle_type
+struct loader_impl_jl_handle_type
 {
 	// TODO: The references to Julia scripts must be stored here
 	// This should contain a vector with all Julia scripts loaded
 	void *todo;
+};
 
-} *loader_impl_jl_handle;
-
-typedef struct loader_impl_jl_type
+struct loader_impl_jl_type
 {
 	// TODO: The reference to Julia runtime instance must be stored here
 	// This structure holds any data that must live between initialize and destroy
 	void *todo;
+};
 
-} *loader_impl_jl;
-
-int type_jl_interface_create(type t, type_impl impl)
+int type_jl_interface_create(struct type_type *t, type_impl impl)
 {
 	/* TODO */
 
@@ -68,7 +65,7 @@ int type_jl_interface_create(type t, type_impl impl)
 	return 0;
 }
 
-void type_jl_interface_destroy(type t, type_impl impl)
+void type_jl_interface_destroy(struct type_type *t, type_impl impl)
 {
 	/* TODO */
 
@@ -76,7 +73,7 @@ void type_jl_interface_destroy(type t, type_impl impl)
 	(void)impl;
 }
 
-type_interface type_jl_singleton(void)
+struct type_interface_type *type_jl_singleton(void)
 {
 	static struct type_interface_type jl_type_interface = {
 		&type_jl_interface_create,
@@ -86,7 +83,7 @@ type_interface type_jl_singleton(void)
 	return &jl_type_interface;
 }
 
-int function_jl_interface_create(function func, function_impl impl)
+int function_jl_interface_create(struct function_type *func, function_impl impl)
 {
 	/* TODO */
 
@@ -96,7 +93,7 @@ int function_jl_interface_create(function func, function_impl impl)
 	return 0;
 }
 
-function_return function_jl_interface_invoke(function func, function_impl impl, function_args args, size_t size)
+struct value_type *function_jl_interface_invoke(struct function_type *func, function_impl impl, struct value_type *args[], size_t size)
 {
 	/* TODO */
 
@@ -108,7 +105,7 @@ function_return function_jl_interface_invoke(function func, function_impl impl, 
 	return NULL;
 }
 
-function_return function_jl_interface_await(function func, function_impl impl, function_args args, size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context)
+struct value_type *function_jl_interface_await(struct function_type *func, function_impl impl, struct value_type *args[], size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context)
 {
 	/* TODO */
 
@@ -123,7 +120,7 @@ function_return function_jl_interface_await(function func, function_impl impl, f
 	return NULL;
 }
 
-void function_jl_interface_destroy(function func, function_impl impl)
+void function_jl_interface_destroy(struct function_type *func, function_impl impl)
 {
 	/* TODO */
 
@@ -131,7 +128,7 @@ void function_jl_interface_destroy(function func, function_impl impl)
 	(void)impl;
 }
 
-function_interface function_jl_singleton(void)
+struct function_interface_type *function_jl_singleton(void)
 {
 	static struct function_interface_type jl_function_interface = {
 		&function_jl_interface_create,
@@ -143,7 +140,7 @@ function_interface function_jl_singleton(void)
 	return &jl_function_interface;
 }
 
-int jl_loader_impl_register_types(loader_impl impl)
+int jl_loader_impl_register_types(struct loader_impl_type *impl)
 {
 	// TODO: Implement the rest of the types
 	// https://docs.julialang.org/en/v1/manual/types/
@@ -175,7 +172,7 @@ int jl_loader_impl_register_types(loader_impl impl)
 	for (auto &pair : type_id_name_pair)
 	{
 		// TODO: Do we need to pass the builtin?
-		type builtin_type = type_create(pair.id, pair.name, /* builtin */ NULL, &type_jl_singleton);
+		struct type_type *builtin_type = type_create(pair.id, pair.name, /* builtin */ NULL, &type_jl_singleton);
 
 		if (builtin_type == NULL)
 		{
@@ -194,9 +191,9 @@ int jl_loader_impl_register_types(loader_impl impl)
 	return 0;
 }
 
-loader_impl_data jl_loader_impl_initialize(loader_impl impl, configuration config)
+loader_impl_data jl_loader_impl_initialize(struct loader_impl_type *impl, struct configuration_type *config)
 {
-	loader_impl_jl jl_impl = new loader_impl_jl_type();
+	struct loader_impl_jl_type *jl_impl = new loader_impl_jl_type();
 
 	if (jl_impl == nullptr)
 	{
@@ -224,9 +221,9 @@ loader_impl_data jl_loader_impl_initialize(loader_impl impl, configuration confi
 	return jl_impl;
 }
 
-int jl_loader_impl_execution_path(loader_impl impl, const loader_path path)
+int jl_loader_impl_execution_path(struct loader_impl_type *impl, const loader_path path)
 {
-	loader_impl_jl jl_impl = static_cast<loader_impl_jl>(loader_impl_get(impl));
+	struct loader_impl_jl_type *jl_impl = static_cast<struct loader_impl_jl_type *>(loader_impl_get(impl));
 
 	// TODO:
 	// Add the path to the execution path list of Julia,
@@ -238,10 +235,10 @@ int jl_loader_impl_execution_path(loader_impl impl, const loader_path path)
 	return 0;
 }
 
-loader_handle jl_loader_impl_load_from_file(loader_impl impl, const loader_path paths[], size_t size, void *data)
+loader_handle jl_loader_impl_load_from_file(struct loader_impl_type *impl, const loader_path paths[], size_t size, struct value_type *data)
 {
-	loader_impl_jl jl_impl = static_cast<loader_impl_jl>(loader_impl_get(impl));
-	loader_impl_jl_handle jl_handle = new loader_impl_jl_handle_type();
+	struct loader_impl_jl_type *jl_impl = static_cast<struct loader_impl_jl_type *>(loader_impl_get(impl));
+	struct loader_impl_jl_handle_type *jl_handle = new loader_impl_jl_handle_type();
 
 	if (jl_handle == nullptr)
 	{
@@ -260,10 +257,10 @@ loader_handle jl_loader_impl_load_from_file(loader_impl impl, const loader_path 
 	return static_cast<loader_handle>(jl_handle);
 }
 
-loader_handle jl_loader_impl_load_from_memory(loader_impl impl, const loader_name name, const char *buffer, size_t size, void *data)
+loader_handle jl_loader_impl_load_from_memory(struct loader_impl_type *impl, const loader_name name, const char *buffer, size_t size, struct value_type *data)
 {
-	loader_impl_jl jl_impl = static_cast<loader_impl_jl>(loader_impl_get(impl));
-	loader_impl_jl_handle jl_handle = new loader_impl_jl_handle_type();
+	struct loader_impl_jl_type *jl_impl = static_cast<struct loader_impl_jl_type *>(loader_impl_get(impl));
+	struct loader_impl_jl_handle_type *jl_handle = new loader_impl_jl_handle_type();
 
 	if (jl_handle == nullptr)
 	{
@@ -284,10 +281,10 @@ loader_handle jl_loader_impl_load_from_memory(loader_impl impl, const loader_nam
 	return static_cast<loader_handle>(jl_handle);
 }
 
-loader_handle jl_loader_impl_load_from_package(loader_impl impl, const loader_path path, void *data)
+loader_handle jl_loader_impl_load_from_package(struct loader_impl_type *impl, const loader_path path, struct value_type *data)
 {
-	loader_impl_jl jl_impl = static_cast<loader_impl_jl>(loader_impl_get(impl));
-	loader_impl_jl_handle jl_handle = new loader_impl_jl_handle_type();
+	struct loader_impl_jl_type *jl_impl = static_cast<struct loader_impl_jl_type *>(loader_impl_get(impl));
+	struct loader_impl_jl_handle_type *jl_handle = new loader_impl_jl_handle_type();
 
 	if (jl_handle == nullptr)
 	{
@@ -307,10 +304,10 @@ loader_handle jl_loader_impl_load_from_package(loader_impl impl, const loader_pa
 	return static_cast<loader_handle>(jl_handle);
 }
 
-int jl_loader_impl_clear(loader_impl impl, loader_handle handle)
+int jl_loader_impl_clear(struct loader_impl_type *impl, loader_handle handle)
 {
-	loader_impl_jl jl_impl = static_cast<loader_impl_jl>(loader_impl_get(impl));
-	loader_impl_jl_handle jl_handle = static_cast<loader_impl_jl_handle>(handle);
+	struct loader_impl_jl_type *jl_impl = static_cast<struct loader_impl_jl_type *>(loader_impl_get(impl));
+	struct loader_impl_jl_handle_type *jl_handle = static_cast<struct loader_impl_jl_handle_type *>(handle);
 
 	// TODO: Clear the array of modules from the jl_handle and free all the memory related to it
 	(void)jl_impl;
@@ -321,10 +318,10 @@ int jl_loader_impl_clear(loader_impl impl, loader_handle handle)
 	return 0;
 }
 
-int jl_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx)
+int jl_loader_impl_discover(struct loader_impl_type *impl, loader_handle handle, struct context_type *ctx)
 {
-	loader_impl_jl jl_impl = static_cast<loader_impl_jl>(loader_impl_get(impl));
-	loader_impl_jl_handle jl_handle = static_cast<loader_impl_jl_handle>(handle);
+	struct loader_impl_jl_type *jl_impl = static_cast<struct loader_impl_jl_type *>(loader_impl_get(impl));
+	struct loader_impl_jl_handle_type *jl_handle = static_cast<struct loader_impl_jl_handle_type *>(handle);
 
 	// TODO:
 	// Iterate all the modules loaded by this jl_handle,
@@ -337,9 +334,9 @@ int jl_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx)
 	return 0;
 }
 
-int jl_loader_impl_destroy(loader_impl impl)
+int jl_loader_impl_destroy(struct loader_impl_type *impl)
 {
-	loader_impl_jl jl_impl = static_cast<loader_impl_jl>(loader_impl_get(impl));
+	struct loader_impl_jl_type *jl_impl = static_cast<struct loader_impl_jl_type *>(loader_impl_get(impl));
 
 	/* Destroy children loaders */
 	loader_unload_children(impl);

@@ -37,13 +37,11 @@ struct log_policy_schedule_impl_type;
 
 typedef void *log_policy_schedule_data;
 
-typedef struct log_policy_schedule_impl_type *log_policy_schedule_impl;
+typedef int (*log_policy_schedule_execute_cb)(struct log_policy_type *, log_policy_schedule_data);
 
-typedef int (*log_policy_schedule_execute_cb)(log_policy, log_policy_schedule_data);
-
-typedef int (*log_policy_schedule_lock)(log_policy);
-typedef int (*log_policy_schedule_execute)(log_policy, log_policy_schedule_execute_cb, log_policy_schedule_data);
-typedef int (*log_policy_schedule_unlock)(log_policy);
+typedef int (*log_policy_schedule_lock)(struct log_policy_type *);
+typedef int (*log_policy_schedule_execute)(struct log_policy_type *, log_policy_schedule_execute_cb, log_policy_schedule_data);
+typedef int (*log_policy_schedule_unlock)(struct log_policy_type *);
 
 /* -- Member Data -- */
 
@@ -56,11 +54,11 @@ struct log_policy_schedule_impl_type
 
 /* -- Methods -- */
 
-LOG_API log_policy_interface log_policy_schedule(const log_policy_id policy_schedule_id);
+LOG_API struct log_policy_interface_type *log_policy_schedule(const log_policy_id policy_schedule_id);
 
-LOG_API log_policy log_policy_schedule_async(void);
+LOG_API struct log_policy_type *log_policy_schedule_async(void);
 
-LOG_API log_policy log_policy_schedule_sync(void);
+LOG_API struct log_policy_type *log_policy_schedule_sync(void);
 
 #ifdef __cplusplus
 }

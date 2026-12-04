@@ -38,14 +38,13 @@ struct detour_interface_type;
 /* -- Type Definitions -- */
 
 typedef void *detour_impl_handle;
-typedef struct detour_interface_type *detour_interface;
 
 /* -- Member Data -- */
 
 struct detour_interface_type
 {
 	int (*initialize_file)(detour_impl_handle *, const char *);
-	int (*initialize_handle)(detour_impl_handle *, dynlink);
+	int (*initialize_handle)(detour_impl_handle *, struct dynlink_type *);
 	int (*initialize_address)(detour_impl_handle *, void (*)(void));
 	int (*enumerate)(detour_impl_handle, unsigned int *, const char **, void ***);
 	int (*replace)(detour_impl_handle, const char *, void (*)(void), void **);

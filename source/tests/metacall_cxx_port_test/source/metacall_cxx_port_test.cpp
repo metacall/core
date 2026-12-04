@@ -454,7 +454,7 @@ TEST_F(metacall_cxx_port_test, map_value)
 		"	\"retry\": 60\n"
 		"}\n";
 
-	metacall::metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+	metacall::metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 	void *allocator = metacall_allocator_create(metacall::METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 
@@ -500,7 +500,7 @@ TEST_F(metacall_cxx_port_test, inspect)
 
 	size_t size = 0;
 
-	metacall::metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+	metacall::metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 	void *allocator = metacall_allocator_create(metacall::METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 

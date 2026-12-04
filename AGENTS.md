@@ -178,7 +178,7 @@ The pre-commit hook in `githooks/` runs the `eol` and `check` modes on the stage
 
 MetaCall uses a plugin architecture at multiple levels:
 
-1. **Loaders** - Embed language runtimes (each loader implements `loader_impl_interface`)
+1. **Loaders** - Embed language runtimes (each loader implements `struct loader_impl_interface_type`)
 2. **Serials** - Handle (de)serialization of values
 3. **Detours** - Patch C functions to work within existing runtimes (e.g., node.exe, python.exe)
 

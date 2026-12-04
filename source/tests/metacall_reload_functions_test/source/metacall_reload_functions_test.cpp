@@ -41,11 +41,11 @@ TEST_F(metacall_reload_functions_test, DefaultConstructor)
 			"def f():\n"
 			"	return 5\n";
 
-		void *handle0 = NULL;
+		metacall_handle_t *handle0 = NULL;
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_memory("py", buffer0, sizeof(buffer0), &handle0));
 
-		void *ret = metacallhv_s(handle0, "f", metacall_null_args, 0);
+		metacall_value_t *ret = metacallhv_s(handle0, "f", metacall_null_args, 0);
 
 		EXPECT_EQ((long)5, (long)metacall_value_to_long(ret));
 
@@ -57,7 +57,7 @@ TEST_F(metacall_reload_functions_test, DefaultConstructor)
 			"def f():\n"
 			"	return 6\n";
 
-		void *handle1 = NULL;
+		metacall_handle_t *handle1 = NULL;
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_memory("py", buffer1, sizeof(buffer1), &handle1));
 
@@ -79,11 +79,11 @@ TEST_F(metacall_reload_functions_test, DefaultConstructor)
 			"	return 5\n"
 			"end\n";
 
-		void *handle0 = NULL;
+		metacall_handle_t *handle0 = NULL;
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_memory("rb", buffer0, sizeof(buffer0), &handle0));
 
-		void *ret = metacallhv_s(handle0, "f", metacall_null_args, 0);
+		metacall_value_t *ret = metacallhv_s(handle0, "f", metacall_null_args, 0);
 
 		EXPECT_EQ((long)5, (long)metacall_value_to_long(ret));
 
@@ -96,7 +96,7 @@ TEST_F(metacall_reload_functions_test, DefaultConstructor)
 			"	return 6\n"
 			"end\n";
 
-		void *handle1 = NULL;
+		metacall_handle_t *handle1 = NULL;
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_memory("rb", buffer1, sizeof(buffer1), &handle1));
 
@@ -118,11 +118,11 @@ TEST_F(metacall_reload_functions_test, DefaultConstructor)
 			"	f: () => 5,\n"
 			"};\n";
 
-		void *handle0 = NULL;
+		metacall_handle_t *handle0 = NULL;
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_memory("node", buffer0, sizeof(buffer0), &handle0));
 
-		void *ret = metacallhv_s(handle0, "f", metacall_null_args, 0);
+		metacall_value_t *ret = metacallhv_s(handle0, "f", metacall_null_args, 0);
 
 		EXPECT_EQ((double)5.0, (double)metacall_value_to_double(ret));
 
@@ -135,7 +135,7 @@ TEST_F(metacall_reload_functions_test, DefaultConstructor)
 			"	f: () => 6,\n"
 			"};\n";
 
-		void *handle1 = NULL;
+		metacall_handle_t *handle1 = NULL;
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_memory("node", buffer1, sizeof(buffer1), &handle1));
 
@@ -153,7 +153,7 @@ TEST_F(metacall_reload_functions_test, DefaultConstructor)
 	{
 		size_t size = 0;
 
-		struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+		metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 		void *allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 

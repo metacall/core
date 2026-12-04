@@ -51,18 +51,18 @@ TEST_F(metacall_callback_complex_test, DefaultConstructor)
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_file("py", py_scripts, sizeof(py_scripts) / sizeof(py_scripts[0]), NULL));
 
-		void *py_function_factorial = metacall_function("py_function_factorial");
+		metacall_function_t *py_function_factorial = metacall_function("py_function_factorial");
 		ASSERT_NE((void *)NULL, (void *)py_function_factorial);
 
-		void *v_py_function_factorial = metacall_value_create_function(py_function_factorial);
+		metacall_value_t *v_py_function_factorial = metacall_value_create_function(py_function_factorial);
 		ASSERT_NE((void *)NULL, (void *)v_py_function_factorial);
 
-		void *args[] = { v_py_function_factorial };
-		void *py_py_factorial = metacallv("function_chain", args);
+		metacall_value_t *args[] = { v_py_function_factorial };
+		metacall_value_t *py_py_factorial = metacallv("function_chain", args);
 		ASSERT_NE((void *)NULL, (void *)py_py_factorial);
 
-		void *args_fact[] = { metacall_value_create_long(5L) };
-		void *ret = metacallfv(metacall_value_to_function(py_py_factorial), args_fact);
+		metacall_value_t *args_fact[] = { metacall_value_create_long(5L) };
+		metacall_value_t *ret = metacallfv(metacall_value_to_function(py_py_factorial), args_fact);
 		ASSERT_NE((void *)NULL, (void *)ret);
 		ASSERT_EQ((enum metacall_value_id)METACALL_LONG, (enum metacall_value_id)metacall_value_id(ret));
 		EXPECT_EQ((long)120L, (long)metacall_value_to_long(ret));
@@ -98,20 +98,20 @@ TEST_F(metacall_callback_complex_test, DefaultConstructor)
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_file("node", node_scripts, sizeof(node_scripts) / sizeof(node_scripts[0]), NULL));
 
-		void *js_function_factorial = metacall_function("js_function_factorial");
+		metacall_function_t *js_function_factorial = metacall_function("js_function_factorial");
 		ASSERT_NE((void *)NULL, (void *)js_function_factorial);
 
-		void *v_js_function_factorial = metacall_value_create_function(js_function_factorial);
+		metacall_value_t *v_js_function_factorial = metacall_value_create_function(js_function_factorial);
 		ASSERT_NE((void *)NULL, (void *)v_js_function_factorial);
 		EXPECT_EQ((enum metacall_value_id)METACALL_FUNCTION, (enum metacall_value_id)metacall_value_id(v_js_function_factorial));
 
-		void *args[] = { v_js_function_factorial };
-		void *js_js_factorial = metacallv("js_function_chain", args);
+		metacall_value_t *args[] = { v_js_function_factorial };
+		metacall_value_t *js_js_factorial = metacallv("js_function_chain", args);
 		ASSERT_NE((void *)NULL, (void *)js_js_factorial);
 		EXPECT_EQ((enum metacall_value_id)METACALL_FUNCTION, (enum metacall_value_id)metacall_value_id(js_js_factorial));
 
-		void *args_fact[] = { metacall_value_create_long(5L) };
-		void *ret = metacallfv(metacall_value_to_function(js_js_factorial), args_fact);
+		metacall_value_t *args_fact[] = { metacall_value_create_long(5L) };
+		metacall_value_t *ret = metacallfv(metacall_value_to_function(js_js_factorial), args_fact);
 		ASSERT_NE((void *)NULL, (void *)ret);
 		ASSERT_EQ((enum metacall_value_id)METACALL_DOUBLE, (enum metacall_value_id)metacall_value_id(ret));
 		EXPECT_EQ((double)120.0, (double)metacall_value_to_double(ret));
@@ -134,7 +134,7 @@ TEST_F(metacall_callback_complex_test, DefaultConstructor)
 	{
 		size_t size = 0;
 
-		struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+		metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 		void *allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 

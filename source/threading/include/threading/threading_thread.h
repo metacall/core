@@ -45,14 +45,13 @@ routine, its argument and its result, and the native callback trampolines into
 the routine through it. Because of this, the thread memory must remain valid
 until the routine finishes (after threading_thread_join or, if detached, until
 the routine returns) */
-typedef struct threading_thread_type
+struct threading_thread_type
 {
 	HANDLE handle;
 	threading_thread_routine routine;
 	void *arg;
 	void *result;
-
-} threading_thread;
+};
 
 typedef DWORD threading_thread_id;
 #elif (defined(linux) || defined(__linux) || defined(__linux__) || defined(__gnu_linux) || defined(__gnu_linux__) || defined(__TOS_LINUX__)) || \
@@ -65,7 +64,11 @@ typedef DWORD threading_thread_id;
 	((defined(__APPLE__) && defined(__MACH__)) || defined(__MACOSX__))
 	#include <pthread.h>
 
-typedef pthread_t threading_thread;
+struct threading_thread_type
+{
+	pthread_t handle;
+};
+
 typedef pthread_t threading_thread_id;
 #else
 	#error "Platform not supported for thread implementation"
@@ -89,7 +92,7 @@ typedef pthread_t threading_thread_id;
 *  @return
 *    Zero on success, non-zero on failure
 */
-THREADING_API int threading_thread_create(threading_thread *thread, threading_thread_routine routine, void *arg);
+THREADING_API int threading_thread_create(struct threading_thread_type *thread, threading_thread_routine routine, void *arg);
 
 /**
 *  @brief
@@ -104,7 +107,7 @@ THREADING_API int threading_thread_create(threading_thread *thread, threading_th
 *  @return
 *    Zero on success, non-zero on failure
 */
-THREADING_API int threading_thread_join(threading_thread *thread, void **result);
+THREADING_API int threading_thread_join(struct threading_thread_type *thread, void **result);
 
 /**
 *  @brief
@@ -117,7 +120,7 @@ THREADING_API int threading_thread_join(threading_thread *thread, void **result)
 *  @return
 *    Zero on success, non-zero on failure
 */
-THREADING_API int threading_thread_detach(threading_thread *thread);
+THREADING_API int threading_thread_detach(struct threading_thread_type *thread);
 
 /**
 *  @brief
@@ -138,7 +141,7 @@ THREADING_API threading_thread_id threading_thread_self(void);
 *  @param[in] thread
 *    Pointer to the thread handle to be destroyed
 */
-THREADING_API void threading_thread_destroy(threading_thread *thread);
+THREADING_API void threading_thread_destroy(struct threading_thread_type *thread);
 
 #ifdef __cplusplus
 }

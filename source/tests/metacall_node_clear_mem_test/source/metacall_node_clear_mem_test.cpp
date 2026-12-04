@@ -43,7 +43,7 @@ TEST_F(metacall_node_clear_mem_test, DefaultConstructor)
 		const char bufferA[] =
 			"console.log('A');\n";
 
-		void *handleA = NULL;
+		metacall_handle_t *handleA = NULL;
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_memory("node", bufferA, sizeof(bufferA), &handleA));
 
@@ -54,7 +54,7 @@ TEST_F(metacall_node_clear_mem_test, DefaultConstructor)
 		const char bufferB[] =
 			"console.log('B');\n";
 
-		void *handleB = NULL;
+		metacall_handle_t *handleB = NULL;
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_memory("node", bufferB, sizeof(bufferB), &handleB));
 

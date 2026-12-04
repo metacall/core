@@ -10,6 +10,18 @@ fn metacall_exception() {
 
     assert!(is_initialized());
 
+    let val = metacall::MetaCallException::new("message", "label", "stacktrace", 123).unwrap();
+
+    assert_eq!(val.get_message(), "message");
+    assert_eq!(val.get_label(), "label");
+    assert_eq!(val.get_stacktrace(), "stacktrace");
+    assert_eq!(val.get_code(), 123);
+
+    let cloned_val = val.clone();
+
+    drop(val);
+    drop(cloned_val);
+
     let tests_dir = env::current_dir().unwrap().join("tests/scripts");
     let js_test_file = tests_dir.join("script.js");
 

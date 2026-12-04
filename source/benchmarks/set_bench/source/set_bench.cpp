@@ -54,12 +54,12 @@ public:
 		set_destroy(s);
 	}
 
-	set s;
+	struct set_type *s;
 	std::vector<std::string> keys;
 	std::vector<int> values;
 };
 
-int set_cb_iterate_sum(set s, set_key key, set_value value, set_cb_iterate_args args)
+int set_cb_iterate_sum(struct set_type *s, set_key key, set_value value, set_cb_iterate_args args)
 {
 	int *i = (int *)value;
 	uint64_t *sum = (uint64_t *)args;

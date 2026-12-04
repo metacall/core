@@ -28,7 +28,7 @@ class metacall_python_loader_port_test : public testing::Test
 public:
 };
 
-void *callback_host(size_t argc, void *args[], void *data)
+metacall_value_t *callback_host(size_t argc, metacall_value_t *args[], void *data)
 {
 	const char *str = metacall_value_cast_string(&args[0]);
 
@@ -62,7 +62,7 @@ TEST_F(metacall_python_loader_port_test, DefaultConstructor)
 			"hello.rb", "second.rb"
 		};
 
-		void *ret = NULL;
+		metacall_value_t *ret = NULL;
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_file("rb", rb_scripts, sizeof(rb_scripts) / sizeof(rb_scripts[0]), NULL));
 
@@ -109,7 +109,7 @@ TEST_F(metacall_python_loader_port_test, DefaultConstructor)
 			"callback.py"
 		};
 
-		void *ret = NULL;
+		metacall_value_t *ret = NULL;
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_file("py", py_scripts, sizeof(py_scripts) / sizeof(py_scripts[0]), NULL));
 

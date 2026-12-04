@@ -31,21 +31,21 @@
 extern "C" {
 #endif
 
-JL_LOADER_API loader_impl_data jl_loader_impl_initialize(loader_impl impl, configuration config);
+JL_LOADER_API loader_impl_data jl_loader_impl_initialize(struct loader_impl_type *impl, struct configuration_type *config);
 
-JL_LOADER_API int jl_loader_impl_execution_path(loader_impl impl, const loader_path path);
+JL_LOADER_API int jl_loader_impl_execution_path(struct loader_impl_type *impl, const loader_path path);
 
-JL_LOADER_API loader_handle jl_loader_impl_load_from_file(loader_impl impl, const loader_path paths[], size_t size, void *data);
+JL_LOADER_API loader_handle jl_loader_impl_load_from_file(struct loader_impl_type *impl, const loader_path paths[], size_t size, struct value_type *data);
 
-JL_LOADER_API loader_handle jl_loader_impl_load_from_memory(loader_impl impl, const loader_name name, const char *buffer, size_t size, void *data);
+JL_LOADER_API loader_handle jl_loader_impl_load_from_memory(struct loader_impl_type *impl, const loader_name name, const char *buffer, size_t size, struct value_type *data);
 
-JL_LOADER_API loader_handle jl_loader_impl_load_from_package(loader_impl impl, const loader_path path, void *data);
+JL_LOADER_API loader_handle jl_loader_impl_load_from_package(struct loader_impl_type *impl, const loader_path path, struct value_type *data);
 
-JL_LOADER_API int jl_loader_impl_clear(loader_impl impl, loader_handle handle);
+JL_LOADER_API int jl_loader_impl_clear(struct loader_impl_type *impl, loader_handle handle);
 
-JL_LOADER_API int jl_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx);
+JL_LOADER_API int jl_loader_impl_discover(struct loader_impl_type *impl, loader_handle handle, struct context_type *ctx);
 
-JL_LOADER_API int jl_loader_impl_destroy(loader_impl impl);
+JL_LOADER_API int jl_loader_impl_destroy(struct loader_impl_type *impl);
 
 #ifdef __cplusplus
 }

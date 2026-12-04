@@ -52,6 +52,7 @@ set(source_path  "${CMAKE_CURRENT_SOURCE_DIR}/source")
 set(headers
 	${include_bin_path}/metacall_def.h
 	${include_path}/metacall.h
+	${include_path}/metacall_decl.h
 	${include_path}/metacall_value.h
 	${include_path}/metacall_log.h
 	${include_path}/metacall_allocator.h

@@ -32,7 +32,7 @@ class metacall_node_python_ruby_test : public testing::Test
 public:
 };
 
-static void *hello_world_await_ok(void *result, void *data)
+static metacall_value_t *hello_world_await_ok(metacall_value_t *result, void *data)
 {
 	EXPECT_NE((void *)NULL, (void *)result);
 
@@ -47,7 +47,7 @@ static void *hello_world_await_ok(void *result, void *data)
 	return NULL;
 }
 
-static void *hello_world_await_fail(void *, void *data)
+static metacall_value_t *hello_world_await_fail(metacall_value_t *, void *data)
 {
 	int this_should_never_happen = 1;
 
@@ -99,7 +99,7 @@ TEST_F(metacall_node_python_ruby_test, DefaultConstructor)
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory("node", buffer, sizeof(buffer), NULL));
 
 		/* Await function that returns */
-		void *ret = metacall_await("test", metacall_null_args, hello_world_await_ok, hello_world_await_fail, NULL);
+		metacall_value_t *ret = metacall_await("test", metacall_null_args, hello_world_await_ok, hello_world_await_fail, NULL);
 
 		EXPECT_NE((void *)NULL, (void *)ret);
 

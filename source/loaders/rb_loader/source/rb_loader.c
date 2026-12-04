@@ -23,7 +23,7 @@
 #include <rb_loader/rb_loader.h>
 #include <rb_loader/rb_loader_impl.h>
 
-loader_impl_interface rb_loader_impl_interface_singleton(void)
+struct loader_impl_interface_type *rb_loader_impl_interface_singleton(void)
 {
 	static struct loader_impl_interface_type loader_impl_interface_rb = {
 		&rb_loader_impl_initialize,

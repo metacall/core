@@ -34,7 +34,7 @@ extern "C" {
 #include <stdlib.h>
 #include <string.h>
 
-inline int node_loader_impl_bootstrap_path(const char file[], size_t file_length, configuration config, loader_path path, size_t *size)
+inline int node_loader_impl_bootstrap_path(const char file[], size_t file_length, struct configuration_type *config, loader_path path, size_t *size)
 {
 	size_t path_size = 0;
 	const char *load_library_path = value_to_string(configuration_value(config, "loader_library_path"));
@@ -62,7 +62,7 @@ inline int node_loader_impl_bootstrap_path(const char file[], size_t file_length
 	}
 
 	/* Detect if another bootstrap script has been defined in the configuration */
-	value bootstrap_value = configuration_value(config, "bootstrap_script");
+	struct value_type *bootstrap_value = configuration_value(config, "bootstrap_script");
 
 	if (bootstrap_value != NULL)
 	{

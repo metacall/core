@@ -37,8 +37,6 @@ struct log_policy_stream_nginx_data_type;
 
 typedef void (*log_policy_stream_nginx_error)(uintptr_t, ngx_log_t *, ngx_err_t, const char *, ...);
 
-typedef struct log_policy_stream_nginx_data_type *log_policy_stream_nginx_data;
-
 /* -- Member Data -- */
 
 struct log_policy_stream_nginx_data_type
@@ -50,17 +48,17 @@ struct log_policy_stream_nginx_data_type
 
 /* -- Private Methods -- */
 
-static int log_policy_stream_nginx_create(log_policy policy, const log_policy_ctor ctor);
+static int log_policy_stream_nginx_create(struct log_policy_type *policy, const log_policy_ctor ctor);
 
-static int log_policy_stream_nginx_write(log_policy policy, const void *buffer, const size_t size);
+static int log_policy_stream_nginx_write(struct log_policy_type *policy, const void *buffer, const size_t size);
 
-static int log_policy_stream_nginx_flush(log_policy policy);
+static int log_policy_stream_nginx_flush(struct log_policy_type *policy);
 
-static int log_policy_stream_nginx_destroy(log_policy policy);
+static int log_policy_stream_nginx_destroy(struct log_policy_type *policy);
 
 /* -- Methods -- */
 
-log_policy_interface log_policy_stream_nginx_interface(void)
+struct log_policy_interface_type *log_policy_stream_nginx_interface(void)
 {
 	static struct log_policy_stream_impl_type log_policy_stream_nginx_impl_obj = {
 		&log_policy_stream_nginx_write,
@@ -76,11 +74,11 @@ log_policy_interface log_policy_stream_nginx_interface(void)
 	return &policy_interface_stream;
 }
 
-static int log_policy_stream_nginx_create(log_policy policy, const log_policy_ctor ctor)
+static int log_policy_stream_nginx_create(struct log_policy_type *policy, const log_policy_ctor ctor)
 {
-	log_policy_stream_nginx_data nginx_data = NULL;
+	struct log_policy_stream_nginx_data_type *nginx_data = NULL;
 
-	const log_policy_stream_nginx_ctor nginx_ctor = ctor;
+	struct log_policy_stream_nginx_ctor_type *const nginx_ctor = ctor;
 
 	if (nginx_ctor->ngx_log_ptr == NULL || nginx_ctor->ngx_error_ptr == NULL)
 	{
@@ -105,9 +103,9 @@ static int log_policy_stream_nginx_create(log_policy policy, const log_policy_ct
 	return 0;
 }
 
-static int log_policy_stream_nginx_write(log_policy policy, const void *buffer, const size_t size)
+static int log_policy_stream_nginx_write(struct log_policy_type *policy, const void *buffer, const size_t size)
 {
-	log_policy_stream_nginx_data nginx_data = log_policy_instance(policy);
+	struct log_policy_stream_nginx_data_type *nginx_data = log_policy_instance(policy);
 
 	(void)size;
 
@@ -116,16 +114,16 @@ static int log_policy_stream_nginx_write(log_policy policy, const void *buffer, 
 	return 0;
 }
 
-static int log_policy_stream_nginx_flush(log_policy policy)
+static int log_policy_stream_nginx_flush(struct log_policy_type *policy)
 {
 	(void)policy;
 
 	return 0;
 }
 
-static int log_policy_stream_nginx_destroy(log_policy policy)
+static int log_policy_stream_nginx_destroy(struct log_policy_type *policy)
 {
-	log_policy_stream_nginx_data nginx_data = log_policy_instance(policy);
+	struct log_policy_stream_nginx_data_type *nginx_data = log_policy_instance(policy);
 
 	if (nginx_data != NULL)
 	{

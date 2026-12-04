@@ -30,7 +30,7 @@ public:
 
 TEST_F(reflect_value_cast_double_test, double_to_bool_cast)
 {
-	value v = value_create_double(78.31245);
+	struct value_type *v = value_create_double(78.31245);
 
 	boolean b = 1L; /* Because C compiler cast doesn't convert 78.31245 to 1L */
 
@@ -43,7 +43,7 @@ TEST_F(reflect_value_cast_double_test, double_to_bool_cast)
 
 TEST_F(reflect_value_cast_double_test, double_to_char_cast)
 {
-	value v = value_create_double(78.31245);
+	struct value_type *v = value_create_double(78.31245);
 
 	double d = value_to_double(v);
 
@@ -56,7 +56,7 @@ TEST_F(reflect_value_cast_double_test, double_to_char_cast)
 
 TEST_F(reflect_value_cast_double_test, double_to_short_cast)
 {
-	value v = value_create_double(78.31245);
+	struct value_type *v = value_create_double(78.31245);
 
 	double d = value_to_double(v);
 
@@ -69,7 +69,7 @@ TEST_F(reflect_value_cast_double_test, double_to_short_cast)
 
 TEST_F(reflect_value_cast_double_test, double_to_int_cast)
 {
-	value v = value_create_double(78.31245);
+	struct value_type *v = value_create_double(78.31245);
 
 	double d = value_to_double(v);
 
@@ -82,7 +82,7 @@ TEST_F(reflect_value_cast_double_test, double_to_int_cast)
 
 TEST_F(reflect_value_cast_double_test, double_to_long_cast)
 {
-	value v = value_create_double(78.31245);
+	struct value_type *v = value_create_double(78.31245);
 
 	double d = value_to_double(v);
 
@@ -95,7 +95,7 @@ TEST_F(reflect_value_cast_double_test, double_to_long_cast)
 
 TEST_F(reflect_value_cast_double_test, double_to_float_cast)
 {
-	value v = value_create_double(78.31245);
+	struct value_type *v = value_create_double(78.31245);
 
 	double d = value_to_double(v);
 
@@ -108,7 +108,7 @@ TEST_F(reflect_value_cast_double_test, double_to_float_cast)
 
 TEST_F(reflect_value_cast_double_test, double_to_double_cast)
 {
-	value v = value_create_double(78.31245);
+	struct value_type *v = value_create_double(78.31245);
 
 	double d = value_to_double(v);
 

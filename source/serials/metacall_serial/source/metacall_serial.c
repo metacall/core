@@ -15,7 +15,7 @@
 
 /* -- Methods -- */
 
-serial_interface metacall_serial_impl_interface_singleton(void)
+struct serial_interface_type *metacall_serial_impl_interface_singleton(void)
 {
 	static struct serial_interface_type interface_instance_metacall = {
 		&metacall_serial_impl_extension,

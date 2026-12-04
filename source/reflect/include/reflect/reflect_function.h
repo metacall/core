@@ -33,34 +33,27 @@ struct function_type;
 
 typedef void *function_impl;
 
-typedef struct function_type *function;
+typedef struct value_type *(*function_resolve_callback)(struct value_type *, void *);
 
-typedef void *function_args[];
+typedef struct value_type *(*function_reject_callback)(struct value_type *, void *);
 
-typedef value function_return;
+typedef int (*function_impl_interface_create)(struct function_type *, function_impl);
 
-typedef value (*function_resolve_callback)(value, void *);
+typedef struct value_type *(*function_impl_interface_invoke)(struct function_type *, function_impl, struct value_type *[], size_t);
 
-typedef value (*function_reject_callback)(value, void *);
+typedef struct value_type *(*function_impl_interface_await)(struct function_type *, function_impl, struct value_type *[], size_t, function_resolve_callback, function_reject_callback, void *);
 
-typedef int (*function_impl_interface_create)(function, function_impl);
+typedef void (*function_impl_interface_destroy)(struct function_type *, function_impl);
 
-typedef function_return (*function_impl_interface_invoke)(function, function_impl, function_args, size_t);
-
-typedef function_return (*function_impl_interface_await)(function, function_impl, function_args, size_t, function_resolve_callback, function_reject_callback, void *);
-
-typedef void (*function_impl_interface_destroy)(function, function_impl);
-
-typedef struct function_interface_type
+struct function_interface_type
 {
 	function_impl_interface_create create;
 	function_impl_interface_invoke invoke;
 	function_impl_interface_await await;
 	function_impl_interface_destroy destroy;
+};
 
-} *function_interface;
-
-typedef function_interface (*function_impl_interface_singleton)(void);
+typedef struct function_interface_type *(*function_impl_interface_singleton)(void);
 
 /**
  *  @brief
@@ -78,7 +71,7 @@ typedef function_interface (*function_impl_interface_singleton)(void);
  *  @return
  *    Pointer to the newly created function on success, NULL on failure
  */
-REFLECT_API function function_create(const char *name, size_t args_count, function_impl impl, function_impl_interface_singleton singleton);
+REFLECT_API struct function_type *function_create(const char *name, size_t args_count, function_impl impl, function_impl_interface_singleton singleton);
 
 /**
  *  @brief
@@ -90,7 +83,7 @@ REFLECT_API function function_create(const char *name, size_t args_count, functi
  *  @return
  *    Zero on success, different from zero on failure
  */
-REFLECT_API int function_increment_reference(function func);
+REFLECT_API int function_increment_reference(struct function_type *func);
 
 /**
  *  @brief
@@ -102,7 +95,7 @@ REFLECT_API int function_increment_reference(function func);
  *  @return
  *    Zero on success, different from zero on failure
  */
-REFLECT_API int function_decrement_reference(function func);
+REFLECT_API int function_decrement_reference(struct function_type *func);
 
 /**
  *  @brief
@@ -113,7 +106,7 @@ REFLECT_API int function_decrement_reference(function func);
  *  @param[in] async
  *    Async identifier specifying the async behavior
  */
-REFLECT_API void function_async(function func, enum async_id async);
+REFLECT_API void function_async(struct function_type *func, enum async_id async);
 
 /**
  *  @brief
@@ -125,7 +118,7 @@ REFLECT_API void function_async(function func, enum async_id async);
  *  @return
  *    Async identifier of the function
  */
-REFLECT_API enum async_id function_async_id(function func);
+REFLECT_API enum async_id function_async_id(struct function_type *func);
 
 /**
  *  @brief
@@ -136,7 +129,7 @@ REFLECT_API enum async_id function_async_id(function func);
  *  @param[in] data
  *    Opaque pointer to closure data
  */
-REFLECT_API void function_bind(function func, void *data);
+REFLECT_API void function_bind(struct function_type *func, void *data);
 
 /**
  *  @brief
@@ -148,7 +141,7 @@ REFLECT_API void function_bind(function func, void *data);
  *  @return
  *    Opaque pointer to the closure data, or NULL if none is bound
  */
-REFLECT_API void *function_closure(function func);
+REFLECT_API void *function_closure(struct function_type *func);
 
 /**
  *  @brief
@@ -161,7 +154,7 @@ REFLECT_API void *function_closure(function func);
  *    String containing the function name, or NULL if func is NULL
  *    or no name was provided at creation time
  */
-REFLECT_API const char *function_name(function func);
+REFLECT_API const char *function_name(struct function_type *func);
 
 /**
  *  @brief
@@ -173,7 +166,7 @@ REFLECT_API const char *function_name(function func);
  *  @return
  *    Pointer to the function's signature
  */
-REFLECT_API signature function_signature(function func);
+REFLECT_API struct signature_type *function_signature(struct function_type *func);
 
 /**
  *  @brief
@@ -185,7 +178,7 @@ REFLECT_API signature function_signature(function func);
  *  @return
  *    Value containing the metadata map, or NULL on failure
  */
-REFLECT_API value function_metadata(function func);
+REFLECT_API struct value_type *function_metadata(struct function_type *func);
 
 /**
  *  @brief
@@ -201,7 +194,7 @@ REFLECT_API value function_metadata(function func);
  *  @return
  *    Return value of the function call, or NULL on failure
  */
-REFLECT_API function_return function_call(function func, function_args args, size_t size);
+REFLECT_API struct value_type *function_call(struct function_type *func, struct value_type *args[], size_t size);
 
 /**
  *  @brief
@@ -223,7 +216,7 @@ REFLECT_API function_return function_call(function func, function_args args, siz
  *  @return
  *    Return value (typically a future), or NULL on failure
  */
-REFLECT_API function_return function_await(function func, function_args args, size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context);
+REFLECT_API struct value_type *function_await(struct function_type *func, struct value_type *args[], size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context);
 
 /**
  *  @brief
@@ -243,7 +236,7 @@ REFLECT_API void function_stats_debug(void);
  *  @param[in] func
  *    Pointer to the function to destroy
  */
-REFLECT_API void function_destroy(function func);
+REFLECT_API void function_destroy(struct function_type *func);
 
 #ifdef __cplusplus
 }

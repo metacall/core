@@ -16,9 +16,9 @@
 
 /* -- Private Methods -- */
 
-static void metacall_serial_impl_serialize_value(value v, char *dest, size_t size, size_t *length);
+static void metacall_serial_impl_serialize_value(struct value_type *v, char *dest, size_t size, size_t *length);
 
-static value metacall_serial_impl_deserialize_value(const char *buffer, size_t size);
+static struct value_type *metacall_serial_impl_deserialize_value(const char *buffer, size_t size);
 
 /* -- Methods -- */
 
@@ -29,12 +29,12 @@ const char *metacall_serial_impl_extension(void)
 	return extension;
 }
 
-serial_handle metacall_serial_impl_initialize(memory_allocator allocator)
+serial_handle metacall_serial_impl_initialize(struct memory_allocator_type *allocator)
 {
 	return allocator;
 }
 
-void metacall_serial_impl_serialize_value(value v, char *dest, size_t size, size_t *length)
+void metacall_serial_impl_serialize_value(struct value_type *v, char *dest, size_t size, size_t *length)
 {
 	type_id id = value_type_id(v);
 
@@ -45,9 +45,9 @@ void metacall_serial_impl_serialize_value(value v, char *dest, size_t size, size
 	serialize_ptr(v, dest, size, format, length);
 }
 
-char *metacall_serial_impl_serialize(serial_handle handle, value v, size_t *size)
+char *metacall_serial_impl_serialize(serial_handle handle, struct value_type *v, size_t *size)
 {
-	memory_allocator allocator;
+	struct memory_allocator_type *allocator;
 
 	size_t length, buffer_size;
 
@@ -60,7 +60,7 @@ char *metacall_serial_impl_serialize(serial_handle handle, value v, size_t *size
 		return NULL;
 	}
 
-	allocator = (memory_allocator)handle;
+	allocator = (struct memory_allocator_type *)handle;
 
 	metacall_serial_impl_serialize_value(v, NULL, 0, &length);
 
@@ -104,9 +104,9 @@ char *metacall_serial_impl_serialize(serial_handle handle, value v, size_t *size
 	return buffer;
 }
 
-value metacall_serial_impl_deserialize_value(const char *buffer, size_t size)
+struct value_type *metacall_serial_impl_deserialize_value(const char *buffer, size_t size)
 {
-	value v = NULL;
+	struct value_type *v = NULL;
 
 	type_id id;
 
@@ -125,7 +125,7 @@ value metacall_serial_impl_deserialize_value(const char *buffer, size_t size)
 	return NULL;
 }
 
-value metacall_serial_impl_deserialize(serial_handle handle, const char *buffer, size_t size)
+struct value_type *metacall_serial_impl_deserialize(serial_handle handle, const char *buffer, size_t size)
 {
 	if (handle == NULL || buffer == NULL || size == 0)
 	{

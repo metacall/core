@@ -28,23 +28,23 @@
 
 struct method_type
 {
-	klass cls;
+	struct class_type *cls;
 	char *name;
-	signature s;
+	struct signature_type *s;
 	method_impl impl;
 	enum class_visibility_id visibility;
 	enum async_id async;
-	method_interface iface;
+	struct method_interface_type *iface;
 };
 
-static value method_metadata_name(method m);
-static value method_metadata_async(method m);
-static value method_metadata_signature(method m);
-static value method_metadata_visibility(method m);
+static struct value_type *method_metadata_name(struct method_type *m);
+static struct value_type *method_metadata_async(struct method_type *m);
+static struct value_type *method_metadata_signature(struct method_type *m);
+static struct value_type *method_metadata_visibility(struct method_type *m);
 
-method method_create(klass cls, const char *name, size_t args_count, method_impl impl, enum class_visibility_id visibility, enum async_id async, method_impl_interface_singleton singleton)
+struct method_type *method_create(struct class_type *cls, const char *name, size_t args_count, method_impl impl, enum class_visibility_id visibility, enum async_id async, method_impl_interface_singleton singleton)
 {
-	method m = malloc(sizeof(struct method_type));
+	struct method_type *m = malloc(sizeof(struct method_type));
 
 	if (m == NULL)
 	{
@@ -92,43 +92,43 @@ method method_create(klass cls, const char *name, size_t args_count, method_impl
 	return m;
 }
 
-klass method_class(method m)
+struct class_type *method_class(struct method_type *m)
 {
 	return m->cls;
 }
 
-char *method_name(method m)
+char *method_name(struct method_type *m)
 {
 	return m->name;
 }
 
-signature method_signature(method m)
+struct signature_type *method_signature(struct method_type *m)
 {
 	return m->s;
 }
 
-method_impl method_data(method m)
+method_impl method_data(struct method_type *m)
 {
 	return m->impl;
 }
 
-enum class_visibility_id method_visibility(method m)
+enum class_visibility_id method_visibility(struct method_type *m)
 {
 	return m->visibility;
 }
 
-enum async_id method_async(method m)
+enum async_id method_async(struct method_type *m)
 {
 	return m->async;
 }
 
-value method_metadata_name(method m)
+struct value_type *method_metadata_name(struct method_type *m)
 {
 	static const char m_str[] = "name";
 
-	value name = value_create_array(NULL, 2);
+	struct value_type *name = value_create_array(NULL, 2);
 
-	value *name_array;
+	struct value_type **name_array;
 
 	if (name == NULL)
 	{
@@ -158,13 +158,13 @@ value method_metadata_name(method m)
 	return name;
 }
 
-value method_metadata_async(method m)
+struct value_type *method_metadata_async(struct method_type *m)
 {
 	static const char async_str[] = "async";
 
-	value async = value_create_array(NULL, 2);
+	struct value_type *async = value_create_array(NULL, 2);
 
-	value *async_array;
+	struct value_type **async_array;
 
 	if (async == NULL)
 	{
@@ -194,13 +194,13 @@ value method_metadata_async(method m)
 	return async;
 }
 
-value method_metadata_signature(method m)
+struct value_type *method_metadata_signature(struct method_type *m)
 {
 	static const char sig_str[] = "signature";
 
-	value sig = value_create_array(NULL, 2);
+	struct value_type *sig = value_create_array(NULL, 2);
 
-	value *sig_array;
+	struct value_type **sig_array;
 
 	if (sig == NULL)
 	{
@@ -230,15 +230,15 @@ value method_metadata_signature(method m)
 	return sig;
 }
 
-value method_metadata_visibility(method m)
+struct value_type *method_metadata_visibility(struct method_type *m)
 {
 	return class_visibility_value_pair(m->visibility);
 }
 
-value method_metadata(method m)
+struct value_type *method_metadata(struct method_type *m)
 {
-	value name, sig, async, visibility, metatada;
-	value *m_map;
+	struct value_type *name, *sig, *async, *visibility, *metatada;
+	struct value_type **m_map;
 
 	/* Create method name array */
 	name = method_metadata_name(m);
@@ -301,7 +301,7 @@ error_name:
 	return NULL;
 }
 
-void method_destroy(method m)
+void method_destroy(struct method_type *m)
 {
 	if (m)
 	{

@@ -109,7 +109,7 @@ pid_t metacall_fork_hook(void);
 
 /* -- Private Variables -- */
 
-static detour_handle detour_fork_handle = NULL;
+static struct detour_handle_type *detour_fork_handle = NULL;
 
 static metacall_pre_fork_callback_ptr metacall_pre_fork_callback = NULL;
 static metacall_post_fork_callback_ptr metacall_post_fork_callback = NULL;
@@ -125,7 +125,7 @@ typedef RtlCloneUserProcessPtr metacall_fork_trampoline_type;
 static const char metacall_fork_func_name[] = "RtlCloneUserProcess";
 static metacall_fork_trampoline_type metacall_fork_trampoline = NULL;
 
-static detour_handle metacall_fork_handle(detour d)
+static struct detour_handle_type *metacall_fork_handle(struct plugin_type *d)
 {
 	return detour_load_file(d, "ntdll.dll");
 }
@@ -205,7 +205,7 @@ typedef pid_t (*metacall_fork_trampoline_type)(void);
 static const char metacall_fork_func_name[] = "fork";
 static metacall_fork_trampoline_type metacall_fork_trampoline = NULL;
 
-static detour_handle metacall_fork_handle(detour d)
+static struct detour_handle_type *metacall_fork_handle(struct plugin_type *d)
 {
 	return detour_load_file(d, NULL);
 }
@@ -271,7 +271,7 @@ pid_t metacall_fork_hook(void)
 
 int metacall_fork_initialize(void)
 {
-	detour d = detour_create(metacall_detour());
+	struct plugin_type *d = detour_create(metacall_detour());
 
 	if (detour_fork_handle == NULL)
 	{
@@ -316,7 +316,7 @@ void metacall_fork_destroy(void)
 {
 	if (detour_fork_handle != NULL)
 	{
-		detour d = detour_create(metacall_detour());
+		struct plugin_type *d = detour_create(metacall_detour());
 
 		/* TODO: Restore the hook? We need support for this on the detour API */
 

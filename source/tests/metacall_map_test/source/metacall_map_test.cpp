@@ -35,7 +35,7 @@ TEST_F(metacall_map_test, DefaultConstructor)
 
 	ASSERT_EQ((int)0, (int)metacall_initialize());
 
-	struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+	metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 	void *allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 
@@ -50,19 +50,19 @@ TEST_F(metacall_map_test, DefaultConstructor)
 
 		long iterator;
 
-		void *ret = NULL;
+		metacall_value_t *ret = NULL;
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_file("py", py_scripts, sizeof(py_scripts) / sizeof(py_scripts[0]), NULL));
 
 		static const char left[] = "left";
 		static const char right[] = "right";
 
-		void *keys[] = {
+		metacall_value_t *keys[] = {
 			metacall_value_create_string(left, sizeof(left) - 1),
 			metacall_value_create_string(right, sizeof(right) - 1)
 		};
 
-		void *values[] = {
+		metacall_value_t *values[] = {
 			metacall_value_create_long(7),
 			metacall_value_create_long(0)
 		};
@@ -70,7 +70,7 @@ TEST_F(metacall_map_test, DefaultConstructor)
 		static const char args_map[] = "{\"left\":10,\"right\":2}";
 		static const char args_array[] = "[10, 2]";
 
-		void *func = metacall_function("multiply");
+		metacall_function_t *func = metacall_function("multiply");
 
 		ASSERT_NE((void *)NULL, (void *)func);
 
@@ -132,11 +132,11 @@ TEST_F(metacall_map_test, DefaultConstructor)
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_file("node", node_scripts, sizeof(node_scripts) / sizeof(node_scripts[0]), NULL));
 
-		void *func = metacall_function("call_test");
+		metacall_function_t *func = metacall_function("call_test");
 
 		ASSERT_NE((void *)NULL, (void *)func);
 
-		void *ret = metacallt("call_test", double_ids, 10.0, 2.0);
+		metacall_value_t *ret = metacallt("call_test", double_ids, 10.0, 2.0);
 
 		EXPECT_NE((void *)NULL, (void *)ret);
 

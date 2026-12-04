@@ -33,7 +33,7 @@ class detour_test : public testing::Test
 public:
 };
 
-static detour_handle handle = NULL;
+static struct detour_handle_type *handle = NULL;
 static const char *(*trampoline)(void) = NULL;
 
 int check_detour_hook(const char *(*fp)(void))
@@ -107,16 +107,16 @@ TEST_F(detour_test, DefaultConstructor)
 	EXPECT_EQ((int)0, (int)detour_initialize());
 
 	/* Create detour plthook */
-	detour d = detour_create(name);
+	struct plugin_type *d = detour_create(name);
 
-	ASSERT_NE((detour)NULL, (detour)d);
+	ASSERT_NE((struct plugin_type *)NULL, (struct plugin_type *)d);
 
 	EXPECT_STREQ(name, detour_name(d));
 
 	/* Load detour of detour library */
 	handle = detour_load_file(d, NULL);
 
-	ASSERT_NE((detour_handle)NULL, (detour_handle)handle);
+	ASSERT_NE((struct detour_handle_type *)NULL, (struct detour_handle_type *)handle);
 
 	/* Check if it can list exported symbols from executable */
 #ifndef TODO_TEST_EXPORTED_SYMBOLS_FROM_EXECUTABLE

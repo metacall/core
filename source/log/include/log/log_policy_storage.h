@@ -36,10 +36,8 @@ struct log_policy_storage_impl_type;
 
 /* -- Type Definitions -- */
 
-typedef struct log_policy_storage_impl_type *log_policy_storage_impl;
-
-typedef int (*log_policy_storage_append)(log_policy, const log_record);
-typedef int (*log_policy_storage_flush)(log_policy);
+typedef int (*log_policy_storage_append)(struct log_policy_type *, struct log_record_type *const);
+typedef int (*log_policy_storage_flush)(struct log_policy_type *);
 
 /* -- Member Data -- */
 
@@ -51,11 +49,11 @@ struct log_policy_storage_impl_type
 
 /* -- Methods -- */
 
-LOG_API log_policy_interface log_policy_storage(const log_policy_id policy_storage_id);
+LOG_API struct log_policy_interface_type *log_policy_storage(const log_policy_id policy_storage_id);
 
-LOG_API log_policy log_policy_storage_batch(size_t size);
+LOG_API struct log_policy_type *log_policy_storage_batch(size_t size);
 
-LOG_API log_policy log_policy_storage_sequential(void);
+LOG_API struct log_policy_type *log_policy_storage_sequential(void);
 
 #ifdef __cplusplus
 }

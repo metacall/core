@@ -33,25 +33,25 @@
 extern "C" {
 #endif
 
-REFLECT_API constructor constructor_create(size_t count, enum class_visibility_id visibility);
+REFLECT_API struct constructor_type *constructor_create(size_t count, enum class_visibility_id visibility);
 
-REFLECT_API size_t constructor_count(constructor ctor);
+REFLECT_API size_t constructor_count(struct constructor_type *ctor);
 
-REFLECT_API size_t constructor_get_index(constructor ctor, const char *name);
+REFLECT_API size_t constructor_get_index(struct constructor_type *ctor, const char *name);
 
-REFLECT_API const char *constructor_get_name(constructor ctor, size_t index);
+REFLECT_API const char *constructor_get_name(struct constructor_type *ctor, size_t index);
 
-REFLECT_API type constructor_get_type(constructor ctor, size_t index);
+REFLECT_API struct type_type *constructor_get_type(struct constructor_type *ctor, size_t index);
 
-REFLECT_API void constructor_set(constructor ctor, size_t index, const char *name, type t);
+REFLECT_API void constructor_set(struct constructor_type *ctor, size_t index, const char *name, struct type_type *t);
 
-REFLECT_API int constructor_compare(constructor ctor, type_id args[], size_t size);
+REFLECT_API int constructor_compare(struct constructor_type *ctor, type_id args[], size_t size);
 
-REFLECT_API enum class_visibility_id constructor_visibility(constructor ctor);
+REFLECT_API enum class_visibility_id constructor_visibility(struct constructor_type *ctor);
 
-REFLECT_API value constructor_metadata(constructor ctor);
+REFLECT_API struct value_type *constructor_metadata(struct constructor_type *ctor);
 
-REFLECT_API void constructor_destroy(constructor ctor);
+REFLECT_API void constructor_destroy(struct constructor_type *ctor);
 
 #ifdef __cplusplus
 }

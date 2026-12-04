@@ -18,7 +18,7 @@
 
 /* -- Methods -- */
 
-value value_type_cast(value v, type_id id)
+struct value_type *value_type_cast(struct value_type *v, type_id id)
 {
 	type_id src_id = value_type_id(v);
 	size_t src_size, dest_size;
@@ -84,7 +84,7 @@ value value_type_cast(value v, type_id id)
 	/* Cast to null value  */
 	if (type_id_null(id) == 0)
 	{
-		value dest = value_create_null();
+		struct value_type *dest = value_create_null();
 
 		if (dest == NULL)
 		{
@@ -99,7 +99,7 @@ value value_type_cast(value v, type_id id)
 	/* Convert single value to buffer */
 	if (type_id_buffer(id) == 0 && src_id < TYPE_BUFFER)
 	{
-		value dest = value_type_create(value_data(v), value_type_id_size(src_id), TYPE_BUFFER);
+		struct value_type *dest = value_type_create(value_data(v), value_type_id_size(src_id), TYPE_BUFFER);
 
 		if (dest == NULL)
 		{
@@ -118,14 +118,14 @@ value value_type_cast(value v, type_id id)
 	/* Convert single value to array */
 	if (type_id_array(id) == 0 && src_id < TYPE_BUFFER)
 	{
-		value dest, element = value_type_copy(v);
+		struct value_type *dest, *element = value_type_copy(v);
 
 		if (element == NULL)
 		{
 			return NULL;
 		}
 
-		dest = value_type_create(&element, sizeof(value), TYPE_ARRAY);
+		dest = value_type_create(&element, sizeof(struct value_type *), TYPE_ARRAY);
 
 		if (dest == NULL)
 		{
@@ -141,10 +141,10 @@ value value_type_cast(value v, type_id id)
 	/* TODO: Convert array to buffer */
 
 	/* Convert array of size 1 to a single type */
-	if (type_id_array(src_id) == 0 && id < TYPE_BUFFER && value_type_size(v) == sizeof(value))
+	if (type_id_array(src_id) == 0 && id < TYPE_BUFFER && value_type_size(v) == sizeof(struct value_type *))
 	{
-		value *values = value_data(v);
-		value dest = value_type_copy(values[0]);
+		struct value_type **values = value_data(v);
+		struct value_type *dest = value_type_copy(values[0]);
 
 		if (dest == NULL)
 		{
@@ -153,7 +153,7 @@ value value_type_cast(value v, type_id id)
 
 		if (value_type_id(dest) != id && value_type_id(dest) < TYPE_BUFFER)
 		{
-			value cast = value_type_cast(dest, id);
+			struct value_type *cast = value_type_cast(dest, id);
 
 			if (cast == NULL)
 			{
@@ -188,7 +188,7 @@ value value_type_cast(value v, type_id id)
 
 		if (type_id_integer(src_id) == 0 && type_id_decimal(id) == 0)
 		{
-			value dest = NULL;
+			struct value_type *dest = NULL;
 			int64_t data = 0L;
 
 			if (src_id == TYPE_BOOL)
@@ -214,7 +214,7 @@ value value_type_cast(value v, type_id id)
 
 			if (src_size == dest_size)
 			{
-				value_from((value)(((uintptr_t)v) + src_size), &id, sizeof(type_id));
+				value_from((struct value_type *)(((uintptr_t)v) + src_size), &id, sizeof(type_id));
 				dest = v;
 			}
 			else
@@ -266,7 +266,7 @@ value value_type_cast(value v, type_id id)
 
 		if (type_id_decimal(src_id) == 0 && type_id_integer(id) == 0)
 		{
-			value dest = NULL;
+			struct value_type *dest = NULL;
 			int64_t data = 0L;
 
 			if (src_id == TYPE_FLOAT)
@@ -284,7 +284,7 @@ value value_type_cast(value v, type_id id)
 
 			if (src_size == dest_size)
 			{
-				value_from((value)(((uintptr_t)v) + src_size), &id, sizeof(type_id));
+				value_from((struct value_type *)(((uintptr_t)v) + src_size), &id, sizeof(type_id));
 				dest = v;
 			}
 			else

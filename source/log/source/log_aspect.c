@@ -37,22 +37,22 @@
 
 struct log_aspect_type
 {
-	log_impl impl;
+	struct log_impl_type *impl;
 	log_aspect_restrict_cb restrict_cb;
-	log_policy *policies;
+	struct log_policy_type **policies;
 	size_t count;
 	size_t size;
 	log_aspect_data data;
-	log_aspect_interface iface;
+	struct log_aspect_interface_type *iface;
 };
 
 /* -- Methods -- */
 
-log_aspect log_aspect_create(log_impl impl, const log_aspect_interface iface, const log_aspect_ctor ctor)
+struct log_aspect_type *log_aspect_create(struct log_impl_type *impl, struct log_aspect_interface_type *const iface, const log_aspect_ctor ctor)
 {
 	if (iface != NULL)
 	{
-		log_aspect aspect = malloc(sizeof(struct log_aspect_type));
+		struct log_aspect_type *aspect = malloc(sizeof(struct log_aspect_type));
 
 		if (aspect == NULL)
 		{
@@ -90,7 +90,7 @@ log_aspect log_aspect_create(log_impl impl, const log_aspect_interface iface, co
 	return NULL;
 }
 
-int log_aspect_reserve(log_aspect aspect, size_t size)
+int log_aspect_reserve(struct log_aspect_type *aspect, size_t size)
 {
 	size = log_valid_size(size);
 
@@ -104,7 +104,7 @@ int log_aspect_reserve(log_aspect aspect, size_t size)
 		free(aspect->policies);
 	}
 
-	aspect->policies = malloc(sizeof(log_policy) * size);
+	aspect->policies = malloc(sizeof(struct log_policy_type *) * size);
 
 	if (aspect->policies == NULL)
 	{
@@ -117,32 +117,32 @@ int log_aspect_reserve(log_aspect aspect, size_t size)
 	return 0;
 }
 
-void log_aspect_restrict(log_aspect aspect, log_aspect_restrict_cb restrict_cb)
+void log_aspect_restrict(struct log_aspect_type *aspect, log_aspect_restrict_cb restrict_cb)
 {
 	aspect->restrict_cb = restrict_cb;
 }
 
-log_aspect_data log_aspect_instance(log_aspect aspect)
+log_aspect_data log_aspect_instance(struct log_aspect_type *aspect)
 {
 	return aspect->data;
 }
 
-log_aspect_interface log_aspect_behavior(log_aspect aspect)
+struct log_aspect_interface_type *log_aspect_behavior(struct log_aspect_type *aspect)
 {
 	return aspect->iface;
 }
 
-log_impl log_aspect_parent(log_aspect aspect)
+struct log_impl_type *log_aspect_parent(struct log_aspect_type *aspect)
 {
 	return aspect->impl;
 }
 
-log_aspect_impl log_aspect_derived(log_aspect aspect)
+log_aspect_impl log_aspect_derived(struct log_aspect_type *aspect)
 {
 	return aspect->iface->impl;
 }
 
-int log_aspect_attach(log_aspect aspect, log_policy policy)
+int log_aspect_attach(struct log_aspect_type *aspect, struct log_policy_type *policy)
 {
 	if (aspect->restrict_cb != NULL && aspect->restrict_cb(aspect, policy) != 0)
 	{
@@ -167,7 +167,7 @@ int log_aspect_attach(log_aspect aspect, log_policy policy)
 			size = LOG_ASPECT_POLICIES_MAX_SIZE;
 		}
 
-		data = realloc(aspect->policies, sizeof(log_policy) * size);
+		data = realloc(aspect->policies, sizeof(struct log_policy_type *) * size);
 
 		if (data == NULL)
 		{
@@ -188,7 +188,7 @@ int log_aspect_attach(log_aspect aspect, log_policy policy)
 	return 0;
 }
 
-int log_aspect_notify_first(log_aspect aspect, log_aspect_notify_cb notify_cb, log_aspect_notify_data notify_data)
+int log_aspect_notify_first(struct log_aspect_type *aspect, log_aspect_notify_cb notify_cb, log_aspect_notify_data notify_data)
 {
 	size_t iterator;
 
@@ -206,7 +206,7 @@ int log_aspect_notify_first(log_aspect aspect, log_aspect_notify_cb notify_cb, l
 	return 1;
 }
 
-int log_aspect_notify_all(log_aspect aspect, log_aspect_notify_cb notify_cb, log_aspect_notify_data notify_data)
+int log_aspect_notify_all(struct log_aspect_type *aspect, log_aspect_notify_cb notify_cb, log_aspect_notify_data notify_data)
 {
 	int result = 0;
 
@@ -223,7 +223,7 @@ int log_aspect_notify_all(log_aspect aspect, log_aspect_notify_cb notify_cb, log
 	return result;
 }
 
-int log_aspect_detach(log_aspect aspect, log_policy policy)
+int log_aspect_detach(struct log_aspect_type *aspect, struct log_policy_type *policy)
 {
 	size_t iterator;
 
@@ -244,7 +244,7 @@ int log_aspect_detach(log_aspect aspect, log_policy policy)
 	return 1;
 }
 
-int log_aspect_destroy(log_aspect aspect)
+int log_aspect_destroy(struct log_aspect_type *aspect)
 {
 	if (aspect != NULL)
 	{

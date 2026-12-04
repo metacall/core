@@ -42,7 +42,7 @@ struct foreign_object_type
 	long y;
 };
 
-static int foreign_object_interface_create(object obj, object_impl impl)
+static int foreign_object_interface_create(struct object_type *obj, object_impl impl)
 {
 	(void)obj;
 	(void)impl;
@@ -50,7 +50,7 @@ static int foreign_object_interface_create(object obj, object_impl impl)
 	return 0;
 }
 
-static value foreign_object_interface_get(object obj, object_impl impl, struct accessor_type *accessor)
+static struct value_type *foreign_object_interface_get(struct object_type *obj, object_impl impl, struct accessor_type *accessor)
 {
 	(void)obj;
 
@@ -62,7 +62,7 @@ static value foreign_object_interface_get(object obj, object_impl impl, struct a
 	return NULL;
 }
 
-static int foreign_object_interface_set(object obj, object_impl impl, struct accessor_type *accessor, value v)
+static int foreign_object_interface_set(struct object_type *obj, object_impl impl, struct accessor_type *accessor, struct value_type *v)
 {
 	(void)obj;
 
@@ -75,7 +75,7 @@ static int foreign_object_interface_set(object obj, object_impl impl, struct acc
 	return 1;
 }
 
-static value foreign_object_interface_method_invoke(object obj, object_impl impl, method m, object_args args, size_t argc)
+static struct value_type *foreign_object_interface_method_invoke(struct object_type *obj, object_impl impl, struct method_type *m, struct value_type *args[], size_t argc)
 {
 	(void)obj;
 
@@ -87,7 +87,7 @@ static value foreign_object_interface_method_invoke(object obj, object_impl impl
 	return NULL;
 }
 
-static value foreign_object_interface_method_await(object obj, object_impl impl, method m, object_args args, size_t argc, object_resolve_callback resolve, object_reject_callback reject, void *ctx)
+static struct value_type *foreign_object_interface_method_await(struct object_type *obj, object_impl impl, struct method_type *m, struct value_type *args[], size_t argc, object_resolve_callback resolve, object_reject_callback reject, void *ctx)
 {
 	(void)obj;
 	(void)impl;
@@ -101,7 +101,7 @@ static value foreign_object_interface_method_await(object obj, object_impl impl,
 	return NULL;
 }
 
-static int foreign_object_interface_destructor(object obj, object_impl impl)
+static int foreign_object_interface_destructor(struct object_type *obj, object_impl impl)
 {
 	(void)obj;
 	(void)impl;
@@ -109,14 +109,14 @@ static int foreign_object_interface_destructor(object obj, object_impl impl)
 	return 0;
 }
 
-static void foreign_object_interface_destroy(object obj, object_impl impl)
+static void foreign_object_interface_destroy(struct object_type *obj, object_impl impl)
 {
 	(void)obj;
 
 	delete static_cast<foreign_object_type *>(impl);
 }
 
-static object_interface foreign_object_interface_singleton(void)
+static struct object_interface_type *foreign_object_interface_singleton(void)
 {
 	static struct object_interface_type foreign_object_interface = {
 		&foreign_object_interface_create,
@@ -131,7 +131,7 @@ static object_interface foreign_object_interface_singleton(void)
 	return &foreign_object_interface;
 }
 
-static int foreign_class_interface_create(klass cls, class_impl impl)
+static int foreign_class_interface_create(struct class_type *cls, class_impl impl)
 {
 	(void)cls;
 	(void)impl;
@@ -139,7 +139,7 @@ static int foreign_class_interface_create(klass cls, class_impl impl)
 	return 0;
 }
 
-static object foreign_class_interface_constructor(klass cls, class_impl impl, const char *name, constructor ctor, class_args args, size_t argc)
+static struct object_type *foreign_class_interface_constructor(struct class_type *cls, class_impl impl, const char *name, struct constructor_type *ctor, struct value_type *args[], size_t argc)
 {
 	(void)impl;
 	(void)ctor;
@@ -148,7 +148,7 @@ static object foreign_class_interface_constructor(klass cls, class_impl impl, co
 
 	foreign_obj->y = (argc == 1 && value_type_id(args[0]) == TYPE_LONG) ? value_to_long(args[0]) : 0L;
 
-	object obj = object_create(name, ACCESSOR_TYPE_STATIC, foreign_obj, &foreign_object_interface_singleton, cls);
+	struct object_type *obj = object_create(name, ACCESSOR_TYPE_STATIC, foreign_obj, &foreign_object_interface_singleton, cls);
 
 	if (obj == NULL)
 	{
@@ -158,7 +158,7 @@ static object foreign_class_interface_constructor(klass cls, class_impl impl, co
 	return obj;
 }
 
-static value foreign_class_interface_static_get(klass cls, class_impl impl, struct accessor_type *accessor)
+static struct value_type *foreign_class_interface_static_get(struct class_type *cls, class_impl impl, struct accessor_type *accessor)
 {
 	(void)cls;
 
@@ -170,7 +170,7 @@ static value foreign_class_interface_static_get(klass cls, class_impl impl, stru
 	return NULL;
 }
 
-static int foreign_class_interface_static_set(klass cls, class_impl impl, struct accessor_type *accessor, value v)
+static int foreign_class_interface_static_set(struct class_type *cls, class_impl impl, struct accessor_type *accessor, struct value_type *v)
 {
 	(void)cls;
 
@@ -183,7 +183,7 @@ static int foreign_class_interface_static_set(klass cls, class_impl impl, struct
 	return 1;
 }
 
-static value foreign_class_interface_static_invoke(klass cls, class_impl impl, method m, class_args args, size_t argc)
+static struct value_type *foreign_class_interface_static_invoke(struct class_type *cls, class_impl impl, struct method_type *m, struct value_type *args[], size_t argc)
 {
 	(void)cls;
 	(void)impl;
@@ -196,7 +196,7 @@ static value foreign_class_interface_static_invoke(klass cls, class_impl impl, m
 	return NULL;
 }
 
-static value foreign_class_interface_static_await(klass cls, class_impl impl, method m, class_args args, size_t argc, class_resolve_callback resolve, class_reject_callback reject, void *ctx)
+static struct value_type *foreign_class_interface_static_await(struct class_type *cls, class_impl impl, struct method_type *m, struct value_type *args[], size_t argc, class_resolve_callback resolve, class_reject_callback reject, void *ctx)
 {
 	(void)cls;
 	(void)impl;
@@ -210,14 +210,14 @@ static value foreign_class_interface_static_await(klass cls, class_impl impl, me
 	return NULL;
 }
 
-static void foreign_class_interface_destroy(klass cls, class_impl impl)
+static void foreign_class_interface_destroy(struct class_type *cls, class_impl impl)
 {
 	(void)cls;
 
 	delete static_cast<foreign_class_type *>(impl);
 }
 
-static class_interface foreign_class_interface_singleton(void)
+static struct class_interface_type *foreign_class_interface_singleton(void)
 {
 	static struct class_interface_type foreign_class_interface = {
 		&foreign_class_interface_create,
@@ -253,12 +253,12 @@ TEST_F(metacall_python_class_test, DefaultConstructor)
 		EXPECT_EQ((int)0, (int)metacall_load_from_file("py", py_scripts, sizeof(py_scripts) / sizeof(py_scripts[0]), NULL));
 
 		{
-			void *myclass_value = metacall("return_class_function");
+			metacall_value_t *myclass_value = metacall("return_class_function");
 			ASSERT_EQ((enum metacall_value_id)METACALL_CLASS, (enum metacall_value_id)metacall_value_id(myclass_value));
-			void *return_itself_args[] = {
+			metacall_value_t *return_itself_args[] = {
 				myclass_value
 			};
-			void *return_itself = metacallv("return_itself", return_itself_args);
+			metacall_value_t *return_itself = metacallv("return_itself", return_itself_args);
 			ASSERT_EQ((enum metacall_value_id)METACALL_CLASS, (enum metacall_value_id)metacall_value_id(return_itself));
 			metacall_value_destroy(return_itself);
 			metacall_value_destroy(myclass_value);
@@ -310,34 +310,34 @@ TEST_F(metacall_python_class_test, DefaultConstructor)
 			foreign_class_type *foreign_impl = new foreign_class_type();
 			foreign_impl->x = 10L;
 
-			klass foreign_cls = class_create("ForeignClass", ACCESSOR_TYPE_STATIC, foreign_impl, &foreign_class_interface_singleton);
-			ASSERT_NE((klass)NULL, (klass)foreign_cls);
+			struct class_type *foreign_cls = class_create("ForeignClass", ACCESSOR_TYPE_STATIC, foreign_impl, &foreign_class_interface_singleton);
+			ASSERT_NE((struct class_type *)NULL, (struct class_type *)foreign_cls);
 
-			attribute x_attr = attribute_create(foreign_cls, "x", NULL, NULL, VISIBILITY_PUBLIC, NULL);
+			struct attribute_type *x_attr = attribute_create(foreign_cls, "x", NULL, NULL, VISIBILITY_PUBLIC, NULL);
 			ASSERT_EQ((int)0, (int)class_register_static_attribute(foreign_cls, x_attr));
 
-			method twice_method = method_create(foreign_cls, "twice", 1, NULL, VISIBILITY_PUBLIC, SYNCHRONOUS, NULL);
+			struct method_type *twice_method = method_create(foreign_cls, "twice", 1, NULL, VISIBILITY_PUBLIC, SYNCHRONOUS, NULL);
 			ASSERT_EQ((int)0, (int)class_register_static_method(foreign_cls, twice_method));
 
-			constructor ctor = constructor_create(1, VISIBILITY_PUBLIC);
+			struct constructor_type *ctor = constructor_create(1, VISIBILITY_PUBLIC);
 			constructor_set(ctor, 0, "y", NULL);
 			ASSERT_EQ((int)0, (int)class_register_constructor(foreign_cls, ctor));
 
-			attribute y_attr = attribute_create(foreign_cls, "y", NULL, NULL, VISIBILITY_PUBLIC, NULL);
+			struct attribute_type *y_attr = attribute_create(foreign_cls, "y", NULL, NULL, VISIBILITY_PUBLIC, NULL);
 			ASSERT_EQ((int)0, (int)class_register_attribute(foreign_cls, y_attr));
 
-			method add_method = method_create(foreign_cls, "add", 1, NULL, VISIBILITY_PUBLIC, SYNCHRONOUS, NULL);
+			struct method_type *add_method = method_create(foreign_cls, "add", 1, NULL, VISIBILITY_PUBLIC, SYNCHRONOUS, NULL);
 			ASSERT_EQ((int)0, (int)class_register_method(foreign_cls, add_method));
 
-			void *foreign_value = metacall_value_create_class(foreign_cls);
+			metacall_value_t *foreign_value = metacall_value_create_class(foreign_cls);
 
-			void *identity_args[] = { foreign_value };
-			void *ret = metacallv("foreign_identity", identity_args);
+			metacall_value_t *identity_args[] = { foreign_value };
+			metacall_value_t *ret = metacallv("foreign_identity", identity_args);
 			ASSERT_EQ((enum metacall_value_id)METACALL_CLASS, (enum metacall_value_id)metacall_value_id(ret));
 			EXPECT_EQ((void *)foreign_cls, (void *)metacall_value_to_class(ret));
 			metacall_value_destroy(ret);
 
-			void *same_args[] = { foreign_value, foreign_value };
+			metacall_value_t *same_args[] = { foreign_value, foreign_value };
 			ret = metacallv("foreign_same", same_args);
 			ASSERT_EQ((enum metacall_value_id)METACALL_BOOL, (enum metacall_value_id)metacall_value_id(ret));
 			EXPECT_EQ((boolean)1L, (boolean)metacall_value_to_bool(ret));
@@ -353,7 +353,7 @@ TEST_F(metacall_python_class_test, DefaultConstructor)
 			EXPECT_EQ((long)10L, (long)metacall_value_to_long(ret));
 			metacall_value_destroy(ret);
 
-			void *set_args[] = { foreign_value, metacall_value_create_long(33L) };
+			metacall_value_t *set_args[] = { foreign_value, metacall_value_create_long(33L) };
 			ret = metacallv("foreign_static_set", set_args);
 			metacall_value_destroy(set_args[1]);
 			ASSERT_EQ((enum metacall_value_id)METACALL_LONG, (enum metacall_value_id)metacall_value_id(ret));
@@ -361,7 +361,7 @@ TEST_F(metacall_python_class_test, DefaultConstructor)
 			EXPECT_EQ((long)33L, (long)foreign_impl->x);
 			metacall_value_destroy(ret);
 
-			void *call_args[] = { foreign_value, metacall_value_create_long(4L) };
+			metacall_value_t *call_args[] = { foreign_value, metacall_value_create_long(4L) };
 			ret = metacallv("foreign_static_call", call_args);
 			metacall_value_destroy(call_args[1]);
 			ASSERT_EQ((enum metacall_value_id)METACALL_LONG, (enum metacall_value_id)metacall_value_id(ret));
@@ -389,23 +389,23 @@ TEST_F(metacall_python_class_test, DefaultConstructor)
 			metacall_value_destroy(ret);
 
 			/* Object created in Python from a foreign class, it must be the foreign object when it comes back */
-			void *foreign_obj_value = metacallv("foreign_new_object", identity_args);
+			metacall_value_t *foreign_obj_value = metacallv("foreign_new_object", identity_args);
 			ASSERT_EQ((enum metacall_value_id)METACALL_OBJECT, (enum metacall_value_id)metacall_value_id(foreign_obj_value));
-			void *foreign_obj = metacall_value_to_object(foreign_obj_value);
-			EXPECT_EQ((void *)foreign_cls, (void *)object_class_get((object)foreign_obj));
+			metacall_object_t *foreign_obj = metacall_value_to_object(foreign_obj_value);
+			EXPECT_EQ((void *)foreign_cls, (void *)object_class_get((struct object_type *)foreign_obj));
 
 			ret = metacall_object_get(foreign_obj, "y");
 			ASSERT_EQ((enum metacall_value_id)METACALL_LONG, (enum metacall_value_id)metacall_value_id(ret));
 			EXPECT_EQ((long)42L, (long)metacall_value_to_long(ret));
 			metacall_value_destroy(ret);
 
-			void *foreign_obj_args[] = { foreign_obj_value };
+			metacall_value_t *foreign_obj_args[] = { foreign_obj_value };
 			ret = metacallv("foreign_identity", foreign_obj_args);
 			ASSERT_EQ((enum metacall_value_id)METACALL_OBJECT, (enum metacall_value_id)metacall_value_id(ret));
 			EXPECT_EQ((void *)foreign_obj, (void *)metacall_value_to_object(ret));
 			metacall_value_destroy(ret);
 
-			void *foreign_obj_same_args[] = { foreign_obj_value, foreign_obj_value };
+			metacall_value_t *foreign_obj_same_args[] = { foreign_obj_value, foreign_obj_value };
 			ret = metacallv("foreign_same", foreign_obj_same_args);
 			ASSERT_EQ((enum metacall_value_id)METACALL_BOOL, (enum metacall_value_id)metacall_value_id(ret));
 			EXPECT_EQ((boolean)1L, (boolean)metacall_value_to_bool(ret));
@@ -422,46 +422,46 @@ TEST_F(metacall_python_class_test, DefaultConstructor)
 		}
 
 		{
-			void *myobject_value = metacall("return_object_function");
+			metacall_value_t *myobject_value = metacall("return_object_function");
 			ASSERT_EQ((enum metacall_value_id)METACALL_OBJECT, (enum metacall_value_id)metacall_value_id(myobject_value));
-			void *return_itself_args[] = {
+			metacall_value_t *return_itself_args[] = {
 				myobject_value
 			};
-			void *return_itself = metacallv("return_itself", return_itself_args);
+			metacall_value_t *return_itself = metacallv("return_itself", return_itself_args);
 			ASSERT_EQ((enum metacall_value_id)METACALL_OBJECT, (enum metacall_value_id)metacall_value_id(return_itself));
 			metacall_value_destroy(return_itself);
 			metacall_value_destroy(myobject_value);
 		}
 
 		{
-			void *ret = metacall("function_returns_object_new_local_variable");
+			metacall_value_t *ret = metacall("function_returns_object_new_local_variable");
 			ASSERT_EQ((enum metacall_value_id)METACALL_OBJECT, (enum metacall_value_id)metacall_value_id(ret));
 			metacall_value_destroy(ret);
 		}
 
 		{
-			void *myclass_value = metacall("return_class_function");
+			metacall_value_t *myclass_value = metacall("return_class_function");
 			ASSERT_EQ((enum metacall_value_id)METACALL_CLASS, (enum metacall_value_id)metacall_value_id(myclass_value));
-			void *myclass = metacall_value_to_class(myclass_value);
+			metacall_class_t *myclass = metacall_value_to_class(myclass_value);
 
 			static const char john[] = "John Doe";
 
-			void *constructor_params[] = {
+			metacall_value_t *constructor_params[] = {
 				metacall_value_create_string(john, sizeof(john) - 1),
 				metacall_value_create_int(999999)
 			};
-			void *new_object_v = metacall_class_new(myclass, "objectname", constructor_params, sizeof(constructor_params) / sizeof(constructor_params[0]));
+			metacall_value_t *new_object_v = metacall_class_new(myclass, "objectname", constructor_params, sizeof(constructor_params) / sizeof(constructor_params[0]));
 			metacall_value_destroy(constructor_params[0]);
 			metacall_value_destroy(constructor_params[1]);
-			void *new_object = metacall_value_to_object(new_object_v);
+			metacall_object_t *new_object = metacall_value_to_object(new_object_v);
 
-			void *param2 = metacall_object_get(new_object, "b");
+			metacall_value_t *param2 = metacall_object_get(new_object, "b");
 			ASSERT_EQ((enum metacall_value_id)METACALL_LONG, (enum metacall_value_id)metacall_value_id(param2));
 			ASSERT_EQ((long)999999, (long)metacall_value_to_long(param2));
 
 			metacall_value_destroy(param2);
 
-			void *long_value = metacall_value_create_long(124124L);
+			metacall_value_t *long_value = metacall_value_create_long(124124L);
 			int retcode = metacall_object_set(new_object, "b", long_value);
 			metacall_value_destroy(long_value);
 			ASSERT_EQ((int)0, int(retcode));
@@ -477,17 +477,17 @@ TEST_F(metacall_python_class_test, DefaultConstructor)
 		}
 
 		{
-			void *myclass_value = metacall("return_class_function");
+			metacall_value_t *myclass_value = metacall("return_class_function");
 			ASSERT_EQ((enum metacall_value_id)METACALL_CLASS, (enum metacall_value_id)metacall_value_id(myclass_value));
-			void *myclass = metacall_value_to_class(myclass_value);
+			metacall_class_t *myclass = metacall_value_to_class(myclass_value);
 
-			void *param2 = metacall_class_static_get(myclass, "b");
+			metacall_value_t *param2 = metacall_class_static_get(myclass, "b");
 			ASSERT_EQ((enum metacall_value_id)METACALL_LONG, (enum metacall_value_id)metacall_value_id(param2));
 			ASSERT_EQ((long)20L, (long)metacall_value_to_long(param2));
 
 			metacall_value_destroy(param2);
 
-			void *long_value = metacall_value_create_long(44444L);
+			metacall_value_t *long_value = metacall_value_create_long(44444L);
 			int retcode = metacall_class_static_set(myclass, "b", long_value);
 			metacall_value_destroy(long_value);
 			ASSERT_EQ((int)0, int(retcode));
@@ -502,28 +502,28 @@ TEST_F(metacall_python_class_test, DefaultConstructor)
 		}
 
 		{
-			void *myclass = metacall_class("MyClass");
+			metacall_class_t *myclass = metacall_class("MyClass");
 			ASSERT_NE((void *)NULL, (void *)myclass);
 
 			static const char works[] = "It works!";
 
-			void *static_method_args[] = {
+			metacall_value_t *static_method_args[] = {
 				metacall_value_create_string(works, sizeof(works) - 1)
 			};
-			void *ret_value = metacallv_class(myclass, "static", static_method_args, sizeof(static_method_args) / sizeof(static_method_args[0]));
+			metacall_value_t *ret_value = metacallv_class(myclass, "static", static_method_args, sizeof(static_method_args) / sizeof(static_method_args[0]));
 
 			ASSERT_EQ((enum metacall_value_id)METACALL_STRING, (enum metacall_value_id)metacall_value_id(ret_value));
 			metacall_value_destroy(static_method_args[0]);
 			metacall_value_destroy(ret_value);
 
 			// Get and Set
-			void *param2 = metacall_class_static_get(myclass, "b");
+			metacall_value_t *param2 = metacall_class_static_get(myclass, "b");
 			ASSERT_EQ((enum metacall_value_id)METACALL_LONG, (enum metacall_value_id)metacall_value_id(param2));
 			ASSERT_EQ((long)44444L, (long)metacall_value_to_long(param2));
 
 			metacall_value_destroy(param2);
 
-			void *long_value = metacall_value_create_long(5555L);
+			metacall_value_t *long_value = metacall_value_create_long(5555L);
 			int retcode = metacall_class_static_set(myclass, "b", long_value);
 			metacall_value_destroy(long_value);
 			ASSERT_EQ((int)0, int(retcode));
@@ -536,21 +536,21 @@ TEST_F(metacall_python_class_test, DefaultConstructor)
 		}
 
 		{
-			void *obj_value = metacall("return_object_function");
+			metacall_value_t *obj_value = metacall("return_object_function");
 			ASSERT_EQ((enum metacall_value_id)METACALL_OBJECT, (enum metacall_value_id)metacall_value_id(obj_value));
-			void *obj = metacall_value_to_object(obj_value);
+			metacall_object_t *obj = metacall_value_to_object(obj_value);
 
 			static const char john[] = "John Doe";
 
-			void *return_bye_args[] = {
+			metacall_value_t *return_bye_args[] = {
 				metacall_value_create_string(john, sizeof(john) - 1)
 			};
-			void *ret = metacallv_object(obj, "return_bye", return_bye_args, sizeof(return_bye_args) / sizeof(return_bye_args[0]));
+			metacall_value_t *ret = metacallv_object(obj, "return_bye", return_bye_args, sizeof(return_bye_args) / sizeof(return_bye_args[0]));
 			metacall_value_destroy(return_bye_args[0]);
 			ASSERT_EQ((enum metacall_value_id)METACALL_STRING, (enum metacall_value_id)metacall_value_id(ret));
 			metacall_value_destroy(ret);
 
-			void *return_check_args[] = {
+			metacall_value_t *return_check_args[] = {
 				metacall_value_create_long(4L),
 				metacall_value_create_long(7L)
 			};
@@ -570,7 +570,7 @@ TEST_F(metacall_python_class_test, DefaultConstructor)
 	{
 		size_t size = 0;
 
-		struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+		metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 		void *allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 

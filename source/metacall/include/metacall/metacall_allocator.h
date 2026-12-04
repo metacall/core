@@ -48,11 +48,11 @@ struct ngx_pool_s;
 
 /* -- Type Definitions -- */
 
-typedef struct metacall_allocator_std_type *metacall_allocator_std;
+typedef struct metacall_allocator_std_type metacall_allocator_std_t;
 
 typedef struct ngx_pool_s ngx_pool_t;
 
-typedef struct metacall_allocator_nginx_type *metacall_allocator_nginx;
+typedef struct metacall_allocator_nginx_type metacall_allocator_nginx_t;
 
 /* -- Member Data -- */
 

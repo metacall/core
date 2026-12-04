@@ -30,7 +30,7 @@ public:
 
 TEST_F(reflect_value_cast_long_test, long_to_bool_cast)
 {
-	value v = value_create_long(931324L);
+	struct value_type *v = value_create_long(931324L);
 
 	boolean b = 1L; /* Because C compiler cast doesn't convert 931324L to 1L */
 
@@ -43,7 +43,7 @@ TEST_F(reflect_value_cast_long_test, long_to_bool_cast)
 
 TEST_F(reflect_value_cast_long_test, long_to_char_cast)
 {
-	value v = value_create_long(931324L);
+	struct value_type *v = value_create_long(931324L);
 
 	long l = value_to_long(v);
 
@@ -56,7 +56,7 @@ TEST_F(reflect_value_cast_long_test, long_to_char_cast)
 
 TEST_F(reflect_value_cast_long_test, long_to_short_cast)
 {
-	value v = value_create_long(931324L);
+	struct value_type *v = value_create_long(931324L);
 
 	long l = value_to_long(v);
 
@@ -69,7 +69,7 @@ TEST_F(reflect_value_cast_long_test, long_to_short_cast)
 
 TEST_F(reflect_value_cast_long_test, long_to_int_cast)
 {
-	value v = value_create_long(931324L);
+	struct value_type *v = value_create_long(931324L);
 
 	long l = value_to_long(v);
 
@@ -82,7 +82,7 @@ TEST_F(reflect_value_cast_long_test, long_to_int_cast)
 
 TEST_F(reflect_value_cast_long_test, long_to_long_cast)
 {
-	value v = value_create_long(931324L);
+	struct value_type *v = value_create_long(931324L);
 
 	long l = value_to_long(v);
 
@@ -95,7 +95,7 @@ TEST_F(reflect_value_cast_long_test, long_to_long_cast)
 
 TEST_F(reflect_value_cast_long_test, long_to_float_cast)
 {
-	value v = value_create_long(931324L);
+	struct value_type *v = value_create_long(931324L);
 
 	long l = value_to_long(v);
 
@@ -108,7 +108,7 @@ TEST_F(reflect_value_cast_long_test, long_to_float_cast)
 
 TEST_F(reflect_value_cast_long_test, long_to_double_cast)
 {
-	value v = value_create_long(931324L);
+	struct value_type *v = value_create_long(931324L);
 
 	long l = value_to_long(v);
 

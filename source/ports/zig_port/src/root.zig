@@ -32,7 +32,7 @@ pub fn load_from_package(tag: [:0]const u8, path: []const u8) !void {
     }
 }
 
-fn parse_arg(value: anytype) ?*anyopaque {
+fn parse_arg(value: anytype) ?*mb.metacall_value_t {
     return switch (@TypeOf(value)) {
         bool => mb.metacall_value_create_bool(@intCast(@intFromBool(value))),
         u8, i8 => mb.metacall_value_create_char(@intCast(value)),
@@ -46,7 +46,7 @@ fn parse_arg(value: anytype) ?*anyopaque {
         else => mb.metacall_value_create_null(),
     };
 }
-fn parse_ret(comptime R: type, value: ?*anyopaque) ?R {
+fn parse_ret(comptime R: type, value: ?*mb.metacall_value_t) ?R {
     if (value == null) return null;
 
     const val_id = mb.metacall_value_id(value);
@@ -96,7 +96,7 @@ pub fn metacall(comptime R: type, method: [:0]const u8, args: anytype) ?R {
         if (info != .Array)
             @compileError("Arguments should be an array!");
     }
-    var metacall_args: [args.len]?*anyopaque = undefined;
+    var metacall_args: [args.len]?*mb.metacall_value_t = undefined;
 
     for (args, 0..) |arg, idx| {
         metacall_args[idx] = parse_arg(arg);

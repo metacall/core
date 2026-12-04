@@ -23,7 +23,7 @@
 #include <rpc_loader/rpc_loader.h>
 #include <rpc_loader/rpc_loader_impl.h>
 
-loader_impl_interface rpc_loader_impl_interface_singleton(void)
+struct loader_impl_interface_type *rpc_loader_impl_interface_singleton(void)
 {
 	static struct loader_impl_interface_type loader_impl_interface_rpc = {
 		&rpc_loader_impl_initialize,

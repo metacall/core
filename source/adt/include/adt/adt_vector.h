@@ -25,10 +25,6 @@ extern "C" {
 
 struct vector_type;
 
-/* -- Type Definitions -- */
-
-typedef struct vector_type *vector;
-
 /* -- Macros -- */
 
 /**
@@ -292,7 +288,7 @@ typedef struct vector_type *vector;
 *  @return
 *    A pointer to the vector memory block
 */
-ADT_API vector vector_create(size_t type_size);
+ADT_API struct vector_type *vector_create(size_t type_size);
 
 /**
 *  @brief
@@ -307,7 +303,7 @@ ADT_API vector vector_create(size_t type_size);
 *  @return
 *    A pointer to the vector memory block
 */
-ADT_API vector vector_create_reserve(size_t type_size, size_t capacity);
+ADT_API struct vector_type *vector_create_reserve(size_t type_size, size_t capacity);
 
 /**
 *  @brief
@@ -319,7 +315,7 @@ ADT_API vector vector_create_reserve(size_t type_size, size_t capacity);
 *  @return
 *    A pointer to a vector memory block copy
 */
-ADT_API vector vector_copy(vector v);
+ADT_API struct vector_type *vector_copy(struct vector_type *v);
 
 /**
 *  @brief
@@ -334,7 +330,7 @@ ADT_API vector vector_copy(vector v);
 *  @return
 *    Positive number on error, zero on success
 */
-ADT_API int vector_reserve(vector v, size_t capacity);
+ADT_API int vector_reserve(struct vector_type *v, size_t capacity);
 
 /**
 *  @brief
@@ -349,7 +345,7 @@ ADT_API int vector_reserve(vector v, size_t capacity);
 *  @return
 *    Positive number on error, zero on success
 */
-ADT_API int vector_resize(vector v, size_t size);
+ADT_API int vector_resize(struct vector_type *v, size_t size);
 
 /**
 *  @brief
@@ -362,7 +358,7 @@ ADT_API int vector_resize(vector v, size_t size);
 *  @return
 *    Capacity of vector
 */
-ADT_API size_t vector_capacity(vector v);
+ADT_API size_t vector_capacity(struct vector_type *v);
 
 /**
 *  @brief
@@ -374,7 +370,7 @@ ADT_API size_t vector_capacity(vector v);
 *  @return
 *    Current elements in vector
 */
-ADT_API size_t vector_size(vector v);
+ADT_API size_t vector_size(struct vector_type *v);
 
 /**
 *  @brief
@@ -386,7 +382,7 @@ ADT_API size_t vector_size(vector v);
 *  @return
 *    Size of element type
 */
-ADT_API size_t vector_type_size(vector v);
+ADT_API size_t vector_type_size(struct vector_type *v);
 
 /**
 *  @brief
@@ -398,7 +394,7 @@ ADT_API size_t vector_type_size(vector v);
 *  @return
 *    Pointer to the first element
 */
-ADT_API void *vector_front(vector v);
+ADT_API void *vector_front(struct vector_type *v);
 
 /**
 *  @brief
@@ -410,7 +406,7 @@ ADT_API void *vector_front(vector v);
 *  @return
 *    Pointer to the last element
 */
-ADT_API void *vector_back(vector v);
+ADT_API void *vector_back(struct vector_type *v);
 
 /**
 *  @brief
@@ -426,7 +422,7 @@ ADT_API void *vector_back(vector v);
 *  @return
 *    Pointer to the element at @position
 */
-ADT_API void *vector_at(vector v, size_t position);
+ADT_API void *vector_at(struct vector_type *v, size_t position);
 
 /**
 *  @brief
@@ -442,7 +438,7 @@ ADT_API void *vector_at(vector v, size_t position);
 *  @param[in] element
 *    Element to be copied at @position
 */
-ADT_API void vector_set(vector v, size_t position, void *element);
+ADT_API void vector_set(struct vector_type *v, size_t position, void *element);
 
 /**
 *  @brief
@@ -453,7 +449,7 @@ ADT_API void vector_set(vector v, size_t position, void *element);
 *  @param[in] v
 *    Vector pointer
 */
-ADT_API void vector_push_back_empty(vector v);
+ADT_API void vector_push_back_empty(struct vector_type *v);
 
 /**
 *  @brief
@@ -466,7 +462,7 @@ ADT_API void vector_push_back_empty(vector v);
 *  @param[in] element
 *    Element to be inserted
 */
-ADT_API void vector_push_back(vector v, void *element);
+ADT_API void vector_push_back(struct vector_type *v, void *element);
 
 /**
 *  @brief
@@ -476,7 +472,7 @@ ADT_API void vector_push_back(vector v, void *element);
 *  @param[in] v
 *    Vector pointer
 */
-ADT_API void vector_pop_back(vector v);
+ADT_API void vector_pop_back(struct vector_type *v);
 
 /**
 *  @brief
@@ -487,7 +483,7 @@ ADT_API void vector_pop_back(vector v);
 *  @param[in] v
 *    Vector pointer
 */
-ADT_API void vector_push_front_empty(vector v);
+ADT_API void vector_push_front_empty(struct vector_type *v);
 
 /**
 *  @brief
@@ -500,7 +496,7 @@ ADT_API void vector_push_front_empty(vector v);
 *  @param[in] element
 *    Element to be inserted
 */
-ADT_API void vector_push_front(vector v, void *element);
+ADT_API void vector_push_front(struct vector_type *v, void *element);
 
 /**
 *  @brief
@@ -510,7 +506,7 @@ ADT_API void vector_push_front(vector v, void *element);
 *  @param[in] v
 *    Vector pointer
 */
-ADT_API void vector_pop_front(vector v);
+ADT_API void vector_pop_front(struct vector_type *v);
 
 /**
 *  @brief
@@ -527,7 +523,7 @@ ADT_API void vector_pop_front(vector v);
 *  @param[in] position
 *    Position of element to be inserted
 */
-ADT_API void vector_insert_empty(vector v, size_t position);
+ADT_API void vector_insert_empty(struct vector_type *v, size_t position);
 
 /**
 *  @brief
@@ -545,7 +541,7 @@ ADT_API void vector_insert_empty(vector v, size_t position);
 *  @param[in] element
 *    Reference to the element to be inserted
 */
-ADT_API void vector_insert(vector v, size_t position, void *element);
+ADT_API void vector_insert(struct vector_type *v, size_t position, void *element);
 
 /**
 *  @brief
@@ -558,7 +554,7 @@ ADT_API void vector_insert(vector v, size_t position, void *element);
 *  @param[in] position
 *    Position of element to be erased
 */
-ADT_API void vector_erase(vector v, size_t position);
+ADT_API void vector_erase(struct vector_type *v, size_t position);
 
 /**
 *  @brief
@@ -571,7 +567,7 @@ ADT_API void vector_erase(vector v, size_t position);
 *  @return
 *    Positive number on error, zero on success
 */
-ADT_API int vector_clear(vector v);
+ADT_API int vector_clear(struct vector_type *v);
 
 /**
 *  @brief
@@ -581,7 +577,7 @@ ADT_API int vector_clear(vector v);
 *  @param[in] v
 *    Vector pointer
 */
-ADT_API void vector_destroy(vector v);
+ADT_API void vector_destroy(struct vector_type *v);
 
 #ifdef __cplusplus
 }

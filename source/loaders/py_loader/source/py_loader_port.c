@@ -30,7 +30,7 @@
 
 static const loader_tag py_loader_tag = "py";
 
-static PyObject *py_loader_port_load_from_file_impl(PyObject *self, PyObject *args, void **handle)
+static PyObject *py_loader_port_load_from_file_impl(PyObject *self, PyObject *args, struct loader_handle_impl_type **handle)
 {
 	static const char format[] = "OO:metacall_load_from_file";
 	PyObject *tag, *paths, *result = NULL;
@@ -167,9 +167,9 @@ static PyObject *py_loader_port_load_from_file_impl(PyObject *self, PyObject *ar
 	{
 		if (handle != NULL)
 		{
-			loader_impl impl = loader_get_impl(py_loader_tag);
+			struct loader_impl_type *impl = loader_get_impl(py_loader_tag);
 
-			void *exports = metacall_handle_export(*handle);
+			struct value_type *exports = metacall_handle_export(*handle);
 
 			result = py_loader_impl_value_to_capi(impl, value_type_id(exports), exports);
 
@@ -209,11 +209,11 @@ static PyObject *py_loader_port_load_from_file(PyObject *self, PyObject *args)
 
 static PyObject *py_loader_port_load_from_file_export(PyObject *self, PyObject *args)
 {
-	void *handle = NULL;
+	struct loader_handle_impl_type *handle = NULL;
 	return py_loader_port_load_from_file_impl(self, args, &handle);
 }
 
-static PyObject *py_loader_port_load_from_package_impl(PyObject *self, PyObject *args, void **handle)
+static PyObject *py_loader_port_load_from_package_impl(PyObject *self, PyObject *args, struct loader_handle_impl_type **handle)
 {
 	static const char format[] = "OO:metacall_load_from_package";
 	PyObject *tag, *path, *result = NULL;
@@ -310,9 +310,9 @@ static PyObject *py_loader_port_load_from_package_impl(PyObject *self, PyObject 
 	{
 		if (handle != NULL)
 		{
-			loader_impl impl = loader_get_impl(py_loader_tag);
+			struct loader_impl_type *impl = loader_get_impl(py_loader_tag);
 
-			void *exports = metacall_handle_export(*handle);
+			struct value_type *exports = metacall_handle_export(*handle);
 
 			result = py_loader_impl_value_to_capi(impl, value_type_id(exports), exports);
 
@@ -344,7 +344,7 @@ static PyObject *py_loader_port_load_from_package(PyObject *self, PyObject *args
 
 static PyObject *py_loader_port_load_from_package_export(PyObject *self, PyObject *args)
 {
-	void *handle = NULL;
+	struct loader_handle_impl_type *handle = NULL;
 	return py_loader_port_load_from_package_impl(self, args, &handle);
 }
 
@@ -425,10 +425,10 @@ static PyObject *py_loader_port_load_from_package_ex(PyObject *self, PyObject *a
 	}
 
 	/* Convert the options PyObject (dict/map) into a metacall value */
-	loader_impl impl = loader_get_impl(py_loader_tag);
-	void *data = py_loader_impl_capi_to_value(impl, options, py_loader_impl_capi_to_value_type(impl, options));
+	struct loader_impl_type *impl = loader_get_impl(py_loader_tag);
+	struct value_type *data = py_loader_impl_capi_to_value(impl, options, py_loader_impl_capi_to_value_type(impl, options));
 
-	void *handle = NULL;
+	struct loader_handle_impl_type *handle = NULL;
 
 	py_loader_thread_release();
 
@@ -444,7 +444,7 @@ static PyObject *py_loader_port_load_from_package_ex(PyObject *self, PyObject *a
 		return Py_ReturnNone();
 	}
 
-	void *exports = metacall_handle_export(handle);
+	struct value_type *exports = metacall_handle_export(handle);
 
 	result = py_loader_impl_value_to_capi(impl, value_type_id(exports), exports);
 
@@ -557,10 +557,10 @@ static PyObject *py_loader_port_invoke(PyObject *self, PyObject *var_args)
 	PyObject *name, *result = NULL;
 	char *name_str;
 	Py_ssize_t name_length = 0;
-	void **value_args = NULL;
+	struct value_type **value_args = NULL;
 	size_t args_size = 0, args_count;
 	Py_ssize_t var_args_size;
-	loader_impl impl;
+	struct loader_impl_type *impl;
 
 	(void)self;
 
@@ -602,7 +602,7 @@ static PyObject *py_loader_port_invoke(PyObject *self, PyObject *var_args)
 	/* Allocate arguments */
 	if (args_size != 0)
 	{
-		value_args = (void **)malloc(args_size * sizeof(void *));
+		value_args = (struct value_type **)malloc(args_size * sizeof(struct value_type *));
 
 		if (value_args == NULL)
 		{
@@ -621,7 +621,7 @@ static PyObject *py_loader_port_invoke(PyObject *self, PyObject *var_args)
 
 	/* Execute the invocation */
 	{
-		void *ret;
+		struct value_type *ret;
 
 		py_loader_thread_release();
 
@@ -673,10 +673,10 @@ clear:
 	return result;
 }
 
-static void *py_loader_port_await_settle(void *result, void *data, int rejected)
+static struct value_type *py_loader_port_await_settle(struct value_type *result, void *data, int rejected)
 {
-	loader_impl impl = loader_get_impl(py_loader_tag);
-	loader_impl_py py_impl = loader_impl_get(impl);
+	struct loader_impl_type *impl = loader_get_impl(py_loader_tag);
+	struct loader_impl_py_type *py_impl = loader_impl_get(impl);
 	PyObject *loop_future = (PyObject *)data;
 	PyObject *loop, *future, *py_result;
 
@@ -726,12 +726,12 @@ static void *py_loader_port_await_settle(void *result, void *data, int rejected)
 	return NULL;
 }
 
-static void *py_loader_port_await_resolve(void *result, void *data)
+static struct value_type *py_loader_port_await_resolve(struct value_type *result, void *data)
 {
 	return py_loader_port_await_settle(result, data, 0);
 }
 
-static void *py_loader_port_await_reject(void *result, void *data)
+static struct value_type *py_loader_port_await_reject(struct value_type *result, void *data)
 {
 	return py_loader_port_await_settle(result, data, 1);
 }
@@ -741,10 +741,10 @@ static PyObject *py_loader_port_await(PyObject *self, PyObject *var_args)
 	PyObject *name, *result = NULL;
 	char *name_str;
 	Py_ssize_t name_length = 0;
-	void **value_args = NULL;
+	struct value_type **value_args = NULL;
 	size_t args_size = 0, args_count;
 	Py_ssize_t var_args_size;
-	loader_impl impl;
+	struct loader_impl_type *impl;
 
 	(void)self;
 
@@ -786,7 +786,7 @@ static PyObject *py_loader_port_await(PyObject *self, PyObject *var_args)
 	/* Allocate arguments */
 	if (args_size != 0)
 	{
-		value_args = (void **)malloc(args_size * sizeof(void *));
+		value_args = (struct value_type **)malloc(args_size * sizeof(struct value_type *));
 
 		if (value_args == NULL)
 		{
@@ -805,9 +805,9 @@ static PyObject *py_loader_port_await(PyObject *self, PyObject *var_args)
 
 	/* Execute the await */
 	{
-		loader_impl_py py_impl = loader_impl_get(impl);
+		struct loader_impl_py_type *py_impl = loader_impl_get(impl);
 		PyObject *loop, *loop_future;
-		void *ret;
+		struct value_type *ret;
 
 		/* The future is created in the caller loop so it can be awaited from there, it raises if there is no running loop */
 		loop = py_loader_impl_get_running_loop(py_impl);
@@ -881,7 +881,7 @@ static PyObject *py_loader_port_inspect(PyObject *self, PyObject *args)
 	PyObject *result = NULL;
 	size_t size = 0;
 	char *result_str = NULL, *inspect_str = NULL;
-	struct metacall_allocator_std_type std_ctx = { &malloc, &realloc, &free };
+	metacall_allocator_std_t std_ctx = { &malloc, &realloc, &free };
 
 	/* Create the allocator */
 	void *allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
@@ -961,7 +961,7 @@ static const char py_loader_capsule_reference_id[] = "__metacall_capsule_referen
 
 static void py_loader_port_value_reference_destroy(PyObject *capsule)
 {
-	void *v = PyCapsule_GetPointer(capsule, py_loader_capsule_reference_id);
+	struct value_type *v = PyCapsule_GetPointer(capsule, py_loader_capsule_reference_id);
 
 	metacall_value_destroy(v);
 }
@@ -970,8 +970,8 @@ static PyObject *py_loader_port_value_reference(PyObject *self, PyObject *args)
 {
 	static const char format[] = "O:metacall_value_reference";
 	PyObject *obj;
-	loader_impl impl;
-	void *v;
+	struct loader_impl_type *impl;
+	struct value_type *v;
 	PyObject *capsule;
 
 	(void)self;
@@ -1014,8 +1014,8 @@ static PyObject *py_loader_port_value_dereference(PyObject *self, PyObject *args
 	static const char format[] = "O:metacall_value_dereference";
 	PyObject *capsule;
 	const char *name = NULL;
-	void *v;
-	loader_impl impl;
+	struct value_type *v;
+	struct loader_impl_type *impl;
 	PyObject *result;
 
 	(void)self;
@@ -1067,7 +1067,7 @@ static PyObject *py_loader_port_value_dereference(PyObject *self, PyObject *args
 
 static PyObject *py_loader_port_atexit(PyObject *self, PyObject *args)
 {
-	loader_impl impl = loader_get_impl(py_loader_tag);
+	struct loader_impl_type *impl = loader_get_impl(py_loader_tag);
 
 	(void)self;
 	(void)args;
@@ -1083,9 +1083,9 @@ static PyObject *py_loader_port_atexit(PyObject *self, PyObject *args)
 
 static PyObject *py_loader_port_asyncio_initialize(PyObject *self, PyObject *args)
 {
-	loader_impl impl = loader_get_impl(py_loader_tag);
+	struct loader_impl_type *impl = loader_get_impl(py_loader_tag);
 	const int host = loader_impl_get_option_host(impl);
-	loader_impl_py py_impl = loader_impl_get(impl);
+	struct loader_impl_py_type *py_impl = loader_impl_get(impl);
 
 	(void)self;
 	(void)args;

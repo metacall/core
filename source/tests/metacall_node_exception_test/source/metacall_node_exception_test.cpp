@@ -47,9 +47,9 @@ TEST_F(metacall_node_exception_test, DefaultConstructor)
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory("node", buffer, sizeof(buffer), NULL));
 
-		void *ret = metacall("js_return_error");
+		metacall_value_t *ret = metacall("js_return_error");
 
-		struct metacall_exception_type ex;
+		metacall_error_t ex;
 
 		EXPECT_EQ((int)0, (int)metacall_error_from_value(ret, &ex));
 
@@ -67,7 +67,7 @@ TEST_F(metacall_node_exception_test, DefaultConstructor)
 
 		ret = metacall("js_throw_value");
 
-		void *number = metacall_throwable_value(metacall_value_to_throwable(ret));
+		metacall_value_t *number = metacall_throwable_value(metacall_value_to_throwable(ret));
 
 		EXPECT_EQ((double)56.0, (double)metacall_value_to_double(number));
 

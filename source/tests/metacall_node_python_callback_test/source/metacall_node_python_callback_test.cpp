@@ -33,7 +33,7 @@ TEST_F(metacall_node_python_callback_test, DefaultConstructor)
 {
 	metacall_print_info();
 
-	metacall_log_stdio_type log_stdio = { stdout };
+	metacall_log_stdio_t log_stdio = { stdout };
 
 	ASSERT_EQ((int)0, (int)metacall_log(METACALL_LOG_STDIO, (void *)&log_stdio));
 
@@ -46,7 +46,7 @@ TEST_F(metacall_node_python_callback_test, DefaultConstructor)
 			"host.js"
 		};
 
-		void *ret = NULL;
+		metacall_value_t *ret = NULL;
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_file("node", node_scripts, sizeof(node_scripts) / sizeof(node_scripts[0]), NULL));
 
@@ -58,7 +58,7 @@ TEST_F(metacall_node_python_callback_test, DefaultConstructor)
 
 		metacall_value_destroy(ret);
 
-		void *handle = metacall_handle("node", "host.js");
+		metacall_handle_t *handle = metacall_handle("node", "host.js");
 
 		EXPECT_NE((void *)NULL, (void *)handle);
 

@@ -33,7 +33,7 @@ extern "C" {
 
 /* -- Type Definitions -- */
 
-typedef void (*metacall_serialize_impl_ptr)(value, char *, size_t, const char *, size_t *);
+typedef void (*metacall_serialize_impl_ptr)(struct value_type *, char *, size_t, const char *, size_t *);
 
 /* -- Methods -- */
 

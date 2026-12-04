@@ -23,9 +23,9 @@
 
 #include <stdlib.h>
 
-loader_function mock_loader_impl_function_create(loader_impl impl, loader_handle handle);
+loader_function mock_loader_impl_function_create(struct loader_impl_type *impl, loader_handle handle);
 
-int mock_loader_impl_function_destroy(loader_impl impl, loader_handle handle, loader_function func);
+int mock_loader_impl_function_destroy(struct loader_impl_type *impl, loader_handle handle, loader_function func);
 
 loader_impl_function mock_loader_impl_function_singleton(void)
 {
@@ -38,9 +38,9 @@ loader_impl_function mock_loader_impl_function_singleton(void)
 	return &loder_impl_function_mock;
 }
 
-loader_function mock_loader_impl_function_create(loader_impl impl, loader_handle handle)
+loader_function mock_loader_impl_function_create(struct loader_impl_type *impl, loader_handle handle)
 {
-	loader_impl_mock_function mock_function = malloc(sizeof(struct loader_impl_mock_function_type));
+	struct loader_impl_mock_function_type *mock_function = malloc(sizeof(struct loader_impl_mock_function_type));
 
 	(void)impl;
 
@@ -56,9 +56,9 @@ loader_function mock_loader_impl_function_create(loader_impl impl, loader_handle
 	return NULL;
 }
 
-int mock_loader_impl_function_destroy(loader_impl impl, loader_handle handle, loader_function func)
+int mock_loader_impl_function_destroy(struct loader_impl_type *impl, loader_handle handle, loader_function func)
 {
-	loader_impl_mock_function mock_function = (loader_impl_mock_function)func;
+	struct loader_impl_mock_function_type *mock_function = (struct loader_impl_mock_function_type *)func;
 
 	(void)impl;
 	(void)handle;

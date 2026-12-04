@@ -24,23 +24,23 @@
 
 #include <string.h>
 
-int threading_mutex_initialize(threading_mutex m)
+int threading_mutex_initialize(struct threading_mutex_type *m)
 {
-	memset(m, 0, sizeof(os_unfair_lock));
+	memset(&m->impl, 0, sizeof(os_unfair_lock));
 
 	return 0;
 }
 
-int threading_mutex_lock(threading_mutex m)
+int threading_mutex_lock(struct threading_mutex_type *m)
 {
-	os_unfair_lock_lock(m);
+	os_unfair_lock_lock(&m->impl);
 
 	return 0;
 }
 
-int threading_mutex_try_lock(threading_mutex m)
+int threading_mutex_try_lock(struct threading_mutex_type *m)
 {
-	if (os_unfair_lock_trylock(m) == false)
+	if (os_unfair_lock_trylock(&m->impl) == false)
 	{
 		return 1;
 	}
@@ -48,14 +48,14 @@ int threading_mutex_try_lock(threading_mutex m)
 	return 0;
 }
 
-int threading_mutex_unlock(threading_mutex m)
+int threading_mutex_unlock(struct threading_mutex_type *m)
 {
-	os_unfair_lock_unlock(m);
+	os_unfair_lock_unlock(&m->impl);
 
 	return 0;
 }
 
-int threading_mutex_destroy(threading_mutex m)
+int threading_mutex_destroy(struct threading_mutex_type *m)
 {
 	(void)m;
 	return 0;

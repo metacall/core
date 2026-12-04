@@ -16,19 +16,19 @@ import (
 
 type Class struct {
 	reg uint64 // Handle of the value in the registry
-	val unsafe.Pointer
-	ptr unsafe.Pointer
+	val *C.metacall_value_t
+	ptr *C.metacall_class_t
 }
 
-func newClass(value unsafe.Pointer) *Class {
+func newClass(value *C.metacall_value_t) *Class {
 	value = C.metacall_value_copy(value)
 	p := C.metacall_value_to_class(value)
-	cls := &Class{reg: registry.save(value), val: value, ptr: p}
+	cls := &Class{reg: registry.save(unsafe.Pointer(value)), val: value, ptr: p}
 	// Associate a finalizer so when value is not needed anymore GC destroy and free it
 	runtime.SetFinalizer(cls, func(c *Class) {
 		if c.val != nil {
 			if v := registry.delete(c.reg); v != nil {
-				C.metacall_value_destroy(v)
+				C.metacall_value_destroy((*C.metacall_value_t)(v))
 			}
 			c.val = nil
 			c.ptr = nil
@@ -53,7 +53,7 @@ func (c *Class) New(name string, args ...interface{}) (*Object, error) {
 
 		defer func() {
 			for index := range args {
-				argPtr := *(*unsafe.Pointer)(unsafe.Pointer(uintptr(cArgs) + uintptr(index)*PtrSizeInBytes))
+				argPtr := *(**C.metacall_value_t)(unsafe.Pointer(uintptr(cArgs) + uintptr(index)*PtrSizeInBytes))
 
 				if argPtr != nil {
 					C.metacall_value_destroy(argPtr)
@@ -64,10 +64,10 @@ func (c *Class) New(name string, args ...interface{}) (*Object, error) {
 	}
 
 	for idx, arg := range args {
-		goToValue(arg, (*unsafe.Pointer)(unsafe.Pointer(uintptr(cArgs)+uintptr(idx)*PtrSizeInBytes)))
+		goToValue(arg, (**C.metacall_value_t)(unsafe.Pointer(uintptr(cArgs)+uintptr(idx)*PtrSizeInBytes)))
 	}
 
-	cls := C.metacall_class_new(c.ptr, cName, (*unsafe.Pointer)(cArgs), argNum)
+	cls := C.metacall_class_new(c.ptr, cName, (**C.metacall_value_t)(cArgs), argNum)
 
 	// Keep the class alive until the call finishes, otherwise its finalizer can destroy the value meanwhile
 	runtime.KeepAlive(c)
@@ -113,7 +113,7 @@ func (c *Class) StaticSet(key string, val interface{}) error {
 	cKey := C.CString(key)
 	defer C.free(unsafe.Pointer(cKey))
 
-	var p unsafe.Pointer
+	var p *C.metacall_value_t
 	goToValue(val, &p)
 	if p == nil {
 		return errors.New("couldn't identify the value")

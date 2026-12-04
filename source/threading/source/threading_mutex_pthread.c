@@ -22,27 +22,27 @@
 
 #include <threading/threading_mutex.h>
 
-int threading_mutex_initialize(threading_mutex m)
+int threading_mutex_initialize(struct threading_mutex_type *m)
 {
-	return pthread_mutex_init(m, NULL);
+	return pthread_mutex_init(&m->impl, NULL);
 }
 
-int threading_mutex_lock(threading_mutex m)
+int threading_mutex_lock(struct threading_mutex_type *m)
 {
-	return pthread_mutex_lock(m);
+	return pthread_mutex_lock(&m->impl);
 }
 
-int threading_mutex_try_lock(threading_mutex m)
+int threading_mutex_try_lock(struct threading_mutex_type *m)
 {
-	return pthread_mutex_trylock(m);
+	return pthread_mutex_trylock(&m->impl);
 }
 
-int threading_mutex_unlock(threading_mutex m)
+int threading_mutex_unlock(struct threading_mutex_type *m)
 {
-	return pthread_mutex_unlock(m);
+	return pthread_mutex_unlock(&m->impl);
 }
 
-int threading_mutex_destroy(threading_mutex m)
+int threading_mutex_destroy(struct threading_mutex_type *m)
 {
-	return pthread_mutex_destroy(m);
+	return pthread_mutex_destroy(&m->impl);
 }

@@ -43,7 +43,7 @@ TEST_F(metacall_python_open_test, DefaultConstructor)
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_file("py", py_scripts, sizeof(py_scripts) / sizeof(py_scripts[0]), NULL));
 
-		void *ret = metacall("index");
+		metacall_value_t *ret = metacall("index");
 
 		EXPECT_NE((void *)NULL, (void *)ret);
 
@@ -55,7 +55,7 @@ TEST_F(metacall_python_open_test, DefaultConstructor)
 
 		static const char str[] = "Hello World";
 
-		void *args[] = {
+		metacall_value_t *args[] = {
 			metacall_value_create_string(str, sizeof(str) - 1)
 		};
 
@@ -77,7 +77,7 @@ TEST_F(metacall_python_open_test, DefaultConstructor)
 	{
 		size_t size = 0;
 
-		struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+		metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 		void *allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 

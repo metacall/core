@@ -48,7 +48,7 @@ TEST_F(metacall_python_builtins_test, DefaultConstructor)
 			"sys"
 		};
 
-		void *handle = NULL;
+		metacall_handle_t *handle = NULL;
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_file("py", py_scripts_ref, sizeof(py_scripts_ref) / sizeof(py_scripts_ref[0]), &handle));
 
@@ -60,7 +60,7 @@ TEST_F(metacall_python_builtins_test, DefaultConstructor)
 	{
 		size_t size = 0;
 
-		struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+		metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 		void *allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 

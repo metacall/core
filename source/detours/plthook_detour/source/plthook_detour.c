@@ -15,7 +15,7 @@
 
 /* -- Methods -- */
 
-detour_interface plthook_detour_impl_interface_singleton(void)
+struct detour_interface_type *plthook_detour_impl_interface_singleton(void)
 {
 	static struct detour_interface_type interface_instance_plthook = {
 		&plthook_detour_impl_initialize_file,

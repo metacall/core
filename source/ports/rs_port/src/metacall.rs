@@ -1,10 +1,10 @@
+use crate::metacall_value_t;
 use crate::{
     bindings::{metacall_function, metacall_value_destroy, metacallfv_s, metacallhv_s},
     cast, cstring_enum,
     load::Handle,
     types::{MetaCallError, MetaCallNull, MetaCallValue},
 };
-use std::ffi::c_void;
 
 // Used for documentation.
 #[allow(unused_imports)]
@@ -13,7 +13,7 @@ use crate::match_metacall_value;
 fn metacall_inner(
     func: impl ToString,
     args: impl IntoIterator<Item = impl MetaCallValue>,
-) -> Result<*mut c_void, MetaCallError> {
+) -> Result<*mut metacall_value_t, MetaCallError> {
     let c_function = cstring_enum!(func, MetaCallError)?;
     let c_func = unsafe { metacall_function(c_function.as_ptr()) };
 
@@ -37,7 +37,7 @@ fn metacall_inner_handle(
     handle: &Handle,
     func: impl ToString,
     args: impl IntoIterator<Item = impl MetaCallValue>,
-) -> Result<*mut c_void, MetaCallError> {
+) -> Result<*mut metacall_value_t, MetaCallError> {
     let c_function = cstring_enum!(func, MetaCallError)?;
 
     let mut c_args = cast::metacallobj_to_raw_args(args);

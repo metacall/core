@@ -62,10 +62,10 @@ constexpr UINT CP_UTF8 = 65001;
 	} while (0)
 
 template <typename result_type, typename cast_func_type>
-void *extension_function_check_array(const char *error, void *v, std::vector<result_type> &array, cast_func_type &cast_func, enum metacall_value_id id)
+metacall_value_t *extension_function_check_array(const char *error, metacall_value_t *v, std::vector<result_type> &array, cast_func_type &cast_func, enum metacall_value_id id)
 {
 	size_t size = metacall_value_count(v);
-	void **values = metacall_value_to_array(v);
+	metacall_value_t **values = metacall_value_to_array(v);
 
 	array.reserve(size);
 
@@ -107,7 +107,7 @@ static bool loader_tag_is_valid(const char *tag)
 	return std::find(std::begin(loaders), std::end(loaders), tag) != std::end(loaders);
 }
 
-static void *throw_invalid_tag(const char *error, const char *tag)
+static metacall_value_t *throw_invalid_tag(const char *error, const char *tag)
 {
 	static const std::vector<std::string> loaders = loader_tags();
 	auto it = std::begin(loaders);
@@ -123,26 +123,26 @@ static void *throw_invalid_tag(const char *error, const char *tag)
 	EXTENSION_FUNCTION_THROW(ss.str().c_str());
 }
 
-static void value_array_for_each(void *v, const std::function<void(void *)> &lambda)
+static void value_array_for_each(metacall_value_t *v, const std::function<void(metacall_value_t *)> &lambda)
 {
-	void **v_array = static_cast<void **>(metacall_value_to_array(v));
+	metacall_value_t **v_array = metacall_value_to_array(v);
 	size_t count = metacall_value_count(v);
 
 	std::for_each(v_array, v_array + count, lambda);
 }
 
-static void value_map_for_each(void *v, const std::function<void(const char *, void *)> &lambda)
+static void value_map_for_each(metacall_value_t *v, const std::function<void(const char *, metacall_value_t *)> &lambda)
 {
-	void **v_map = static_cast<void **>(metacall_value_to_map(v));
+	metacall_value_t **v_map = metacall_value_to_map(v);
 	size_t count = metacall_value_count(v);
 
-	std::for_each(v_map, v_map + count, [&lambda](void *element) {
-		void **v_element = metacall_value_to_array(element);
+	std::for_each(v_map, v_map + count, [&lambda](metacall_value_t *element) {
+		metacall_value_t **v_element = metacall_value_to_array(element);
 		lambda(metacall_value_to_string(v_element[0]), v_element[1]);
 	});
 }
 
-static void *parse_function_call(const char *error, void *func_str_value, void **func, std::string &func_args)
+static metacall_value_t *parse_function_call(const char *error, metacall_value_t *func_str_value, metacall_function_t **func, std::string &func_args)
 {
 	std::string func_str = metacall_value_to_string(func_str_value);
 
@@ -189,7 +189,7 @@ static void *parse_function_call(const char *error, void *func_str_value, void *
 	return NULL;
 }
 
-void *load(size_t argc, void *args[], void *data)
+metacall_value_t *load(size_t argc, metacall_value_t *args[], void *data)
 {
 	/* Validate function parameters */
 	EXTENSION_FUNCTION_CHECK(LOAD_ERROR, METACALL_STRING, METACALL_ARRAY);
@@ -202,7 +202,7 @@ void *load(size_t argc, void *args[], void *data)
 	}
 
 	std::vector<std::string> scripts;
-	void *error = extension_function_check_array(LOAD_ERROR, args[1], scripts, metacall_value_to_string, METACALL_STRING);
+	metacall_value_t *error = extension_function_check_array(LOAD_ERROR, args[1], scripts, metacall_value_to_string, METACALL_STRING);
 
 	if (error != NULL)
 	{
@@ -223,12 +223,12 @@ void *load(size_t argc, void *args[], void *data)
 	return metacall_value_create_int(ret);
 }
 
-void *inspect(size_t argc, void *args[], void *data)
+metacall_value_t *inspect(size_t argc, metacall_value_t *args[], void *data)
 {
 	/* Validate function parameters */
 	EXTENSION_FUNCTION_CHECK(INSPECT_ERROR);
 
-	void *v = metacall_inspect_value();
+	metacall_value_t *v = metacall_inspect_value();
 
 	if (v == NULL)
 	{
@@ -236,7 +236,7 @@ void *inspect(size_t argc, void *args[], void *data)
 	}
 
 	/* Print run-times */
-	value_map_for_each(v, [](const char *key, void *modules) {
+	value_map_for_each(v, [](const char *key, metacall_value_t *modules) {
 		std::cout << "runtime " << key;
 
 		if (metacall_value_count(modules) == 0)
@@ -248,40 +248,38 @@ void *inspect(size_t argc, void *args[], void *data)
 		std::cout << " {" << std::endl;
 
 		/* Print scripts */
-		value_array_for_each(modules, [](void *module) {
+		value_array_for_each(modules, [](metacall_value_t *module) {
 			/* Get module name */
-			void **v_module_map = static_cast<void **>(metacall_value_to_map(module));
-			void **v_module_name_tuple = metacall_value_to_array(v_module_map[0]);
+			metacall_value_t **v_module_map = metacall_value_to_map(module);
+			metacall_value_t **v_module_name_tuple = metacall_value_to_array(v_module_map[0]);
 			const char *name = metacall_value_to_string(v_module_name_tuple[1]);
 
 			std::cout << "\tmodule " << name << " { " << std::endl;
 
 			/* Get module functions */
-			void **v_module_scope_tuple = metacall_value_to_array(v_module_map[1]);
-			void **v_scope_map = metacall_value_to_map(v_module_scope_tuple[1]);
-			void **v_scope_funcs_tuple = metacall_value_to_array(v_scope_map[1]);
+			metacall_value_t **v_module_scope_tuple = metacall_value_to_array(v_module_map[1]);
+			metacall_value_t **v_scope_map = metacall_value_to_map(v_module_scope_tuple[1]);
+			metacall_value_t **v_scope_funcs_tuple = metacall_value_to_array(v_scope_map[1]);
 
 			if (metacall_value_count(v_scope_funcs_tuple[1]) != 0)
 			{
-				value_array_for_each(v_scope_funcs_tuple[1], [](void *func) {
+				value_array_for_each(v_scope_funcs_tuple[1], [](metacall_value_t *func) {
 					/* Get function name */
-					void **v_func_map = static_cast<void **>(metacall_value_to_map(func));
-					void **v_func_tuple = metacall_value_to_array(v_func_map[0]);
+					metacall_value_t **v_func_map = metacall_value_to_map(func);
+					metacall_value_t **v_func_tuple = metacall_value_to_array(v_func_map[0]);
 					const char *func_name = metacall_value_to_string(v_func_tuple[1]);
 
 					std::cout << "\t\tfunction " << func_name << "(";
 
 					/* Get function signature */
-					void **v_signature_tuple = metacall_value_to_array(v_func_map[1]);
-					void **v_args_map = metacall_value_to_map(v_signature_tuple[1]);
-					void **v_args_tuple = metacall_value_to_array(v_args_map[1]);
-					void **v_args_array = metacall_value_to_array(v_args_tuple[1]);
-
+					metacall_value_t **v_signature_tuple = metacall_value_to_array(v_func_map[1]);
+					metacall_value_t **v_args_map = metacall_value_to_map(v_signature_tuple[1]);
+					metacall_value_t **v_args_tuple = metacall_value_to_array(v_args_map[1]);
 					size_t iterator = 0, count = metacall_value_count(v_args_tuple[1]);
 
-					value_array_for_each(v_args_array, [&iterator, &count](void *arg) {
-						void **v_arg_map = metacall_value_to_map(arg);
-						void **v_arg_name_tupla = metacall_value_to_array(v_arg_map[0]);
+					value_array_for_each(v_args_tuple[1], [&iterator, &count](metacall_value_t *arg) {
+						metacall_value_t **v_arg_map = metacall_value_to_map(arg);
+						metacall_value_t **v_arg_name_tupla = metacall_value_to_array(v_arg_map[0]);
 						std::string parameter_name(metacall_value_to_string(v_arg_name_tupla[1]));
 
 						if (parameter_name.empty())
@@ -315,7 +313,7 @@ void *inspect(size_t argc, void *args[], void *data)
 	return metacall_value_create_int(0);
 }
 
-void *eval(size_t argc, void *args[], void *data)
+metacall_value_t *eval(size_t argc, metacall_value_t *args[], void *data)
 {
 	/* Validate function parameters */
 	EXTENSION_FUNCTION_CHECK(EVAL_ERROR, METACALL_STRING, METACALL_STRING);
@@ -333,47 +331,47 @@ void *eval(size_t argc, void *args[], void *data)
 	return metacall_value_create_int(metacall_load_from_memory(tag, script, size, NULL));
 }
 
-void *call(size_t argc, void *args[], void *data)
+metacall_value_t *call(size_t argc, metacall_value_t *args[], void *data)
 {
 	/* Validate function parameters */
 	EXTENSION_FUNCTION_CHECK(CALL_ERROR, METACALL_STRING);
 
 	/* Parse function call */
-	void *func = NULL;
+	metacall_function_t *func = NULL;
 	std::string func_args;
-	void *error = parse_function_call(CALL_ERROR, args[0], &func, func_args);
+	metacall_value_t *error = parse_function_call(CALL_ERROR, args[0], &func, func_args);
 
 	if (error != NULL)
 	{
 		return error;
 	}
 
-	struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+	metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 	void *allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 
-	void *result = metacallfs(func, func_args.c_str(), func_args.length() + 1, allocator);
+	metacall_value_t *result = metacallfs(func, func_args.c_str(), func_args.length() + 1, allocator);
 
 	metacall_allocator_destroy(allocator);
 
 	return result;
 }
 
-void *await(size_t argc, void *args[], void *data)
+metacall_value_t *await(size_t argc, metacall_value_t *args[], void *data)
 {
 	/* Validate function parameters */
 	EXTENSION_FUNCTION_CHECK(CALL_ERROR, METACALL_STRING);
 
 	/* Parse function call */
-	void *func = NULL;
+	metacall_function_t *func = NULL;
 	std::string func_args;
-	void *error = parse_function_call(AWAIT_ERROR, args[0], &func, func_args);
+	metacall_value_t *error = parse_function_call(AWAIT_ERROR, args[0], &func, func_args);
 
 	if (error != NULL)
 	{
 		return error;
 	}
 
-	struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+	metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 	void *allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 
 	std::mutex await_mutex;				/* Mutex for blocking the process until await is resolved */
@@ -383,16 +381,16 @@ void *await(size_t argc, void *args[], void *data)
 
 	struct await_data_type
 	{
-		void *v;
+		metacall_value_t *v;
 		std::mutex &mutex;
 		std::condition_variable &cond;
 	};
 
 	struct await_data_type fdata = { NULL, await_mutex, await_cond };
 
-	void *future = metacallfs_await(
+	metacall_value_t *future = metacallfs_await(
 		func, func_args.c_str(), func_args.length() + 1, allocator,
-		[](void *result, void *ctx) -> void * {
+		[](metacall_value_t *result, void *ctx) -> metacall_value_t * {
 			struct await_data_type *await_data = static_cast<struct await_data_type *>(ctx);
 			std::unique_lock<std::mutex> lock(await_data->mutex);
 			/* Value must be always copied, it gets deleted after the scope */
@@ -400,7 +398,7 @@ void *await(size_t argc, void *args[], void *data)
 			await_data->cond.notify_one();
 			return NULL;
 		},
-		[](void *result, void *ctx) -> void * {
+		[](metacall_value_t *result, void *ctx) -> metacall_value_t * {
 			struct await_data_type *await_data = static_cast<struct await_data_type *>(ctx);
 			std::unique_lock<std::mutex> lock(await_data->mutex);
 			/* Value must be always copied, it gets deleted after the scope */
@@ -420,7 +418,7 @@ void *await(size_t argc, void *args[], void *data)
 	return fdata.v;
 }
 
-void *clear(size_t argc, void *args[], void *data)
+metacall_value_t *clear(size_t argc, metacall_value_t *args[], void *data)
 {
 	/* Validate function parameters */
 	EXTENSION_FUNCTION_CHECK(CLEAR_ERROR, METACALL_STRING, METACALL_STRING);
@@ -433,7 +431,7 @@ void *clear(size_t argc, void *args[], void *data)
 	}
 
 	char *script = metacall_value_to_string(args[1]);
-	void *handle = metacall_handle(tag, script);
+	metacall_handle_t *handle = metacall_handle(tag, script);
 
 	if (handle == NULL)
 	{
@@ -447,7 +445,7 @@ void *clear(size_t argc, void *args[], void *data)
 	return metacall_value_create_int(metacall_clear(handle));
 }
 
-void *copyright(size_t argc, void *args[], void *data)
+metacall_value_t *copyright(size_t argc, metacall_value_t *args[], void *data)
 {
 	/* Validate function parameters */
 	EXTENSION_FUNCTION_CHECK(COPYRIGHT_ERROR);
@@ -457,7 +455,7 @@ void *copyright(size_t argc, void *args[], void *data)
 	return metacall_value_create_int(0);
 }
 
-void *help(size_t argc, void *args[], void *data)
+metacall_value_t *help(size_t argc, metacall_value_t *args[], void *data)
 {
 	/* Validate function parameters */
 	EXTENSION_FUNCTION_CHECK(HELP_ERROR);
@@ -659,14 +657,14 @@ void *help(size_t argc, void *args[], void *data)
 	return metacall_value_create_int(0);
 }
 
-void *debug(size_t argc, void *args[], void *data)
+metacall_value_t *debug(size_t argc, metacall_value_t *args[], void *data)
 {
 	/* Validate function parameters */
 	EXTENSION_FUNCTION_CHECK(DEBUG_ERROR, METACALL_ARRAY);
 
 	std::vector<std::string> tokens;
 
-	void *error = extension_function_check_array(DEBUG_ERROR, args[0], tokens, metacall_value_to_string, METACALL_STRING);
+	metacall_value_t *error = extension_function_check_array(DEBUG_ERROR, args[0], tokens, metacall_value_to_string, METACALL_STRING);
 
 	if (error != NULL)
 	{
@@ -689,7 +687,7 @@ void *debug(size_t argc, void *args[], void *data)
 	return metacall_value_create_string(result.c_str(), result.length());
 }
 
-int cli_core_plugin(void *loader, void *handle)
+int cli_core_plugin(metacall_loader_t *loader, metacall_handle_t *handle)
 {
 	/* Register functions */
 	EXTENSION_FUNCTION(METACALL_INT, load, METACALL_STRING, METACALL_ARRAY);

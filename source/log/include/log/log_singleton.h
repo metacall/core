@@ -25,25 +25,19 @@ struct log_singleton_map_bucket_type;
 
 struct log_singleton_type;
 
-/* -- Type Definitions -- */
-
-typedef struct log_singleton_map_bucket_type *log_singleton_map_bucket;
-
-typedef struct log_singleton_type *log_singleton;
-
 /* -- Methods -- */
 
-LOG_API log_singleton *log_singleton_instance(void);
+LOG_API struct log_singleton_type **log_singleton_instance(void);
 
-LOG_API void log_singleton_initialize(log_singleton singleton);
+LOG_API void log_singleton_initialize(struct log_singleton_type *singleton);
 
 LOG_API size_t log_singleton_size(void);
 
-LOG_API int log_singleton_insert(const char *name, log_impl impl);
+LOG_API int log_singleton_insert(const char *name, struct log_impl_type *impl);
 
-LOG_API log_impl log_singleton_get(const char *name);
+LOG_API struct log_impl_type *log_singleton_get(const char *name);
 
-LOG_API log_impl log_singleton_remove(const char *name);
+LOG_API struct log_impl_type *log_singleton_remove(const char *name);
 
 LOG_API void log_singleton_clear(void);
 

@@ -22,23 +22,23 @@
 
 #include <threading/threading_mutex.h>
 
-int threading_mutex_initialize(threading_mutex m)
+int threading_mutex_initialize(struct threading_mutex_type *m)
 {
-	InitializeCriticalSection(m);
+	InitializeCriticalSection(&m->impl);
 
 	return 0;
 }
 
-int threading_mutex_lock(threading_mutex m)
+int threading_mutex_lock(struct threading_mutex_type *m)
 {
-	EnterCriticalSection(m);
+	EnterCriticalSection(&m->impl);
 
 	return 0;
 }
 
-int threading_mutex_try_lock(threading_mutex m)
+int threading_mutex_try_lock(struct threading_mutex_type *m)
 {
-	if (TryEnterCriticalSection(m) == 0)
+	if (TryEnterCriticalSection(&m->impl) == 0)
 	{
 		return 1;
 	}
@@ -46,16 +46,16 @@ int threading_mutex_try_lock(threading_mutex m)
 	return 0;
 }
 
-int threading_mutex_unlock(threading_mutex m)
+int threading_mutex_unlock(struct threading_mutex_type *m)
 {
-	LeaveCriticalSection(m);
+	LeaveCriticalSection(&m->impl);
 
 	return 0;
 }
 
-int threading_mutex_destroy(threading_mutex m)
+int threading_mutex_destroy(struct threading_mutex_type *m)
 {
-	DeleteCriticalSection(m);
+	DeleteCriticalSection(&m->impl);
 
 	return 0;
 }

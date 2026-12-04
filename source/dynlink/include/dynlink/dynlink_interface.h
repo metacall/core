@@ -58,9 +58,9 @@ typedef dynlink_symbol_addr *dynlink_symbol_addr_ptr;
 
 typedef const char *(*dynlink_impl_interface_prefix)(void);
 typedef const char *(*dynlink_impl_interface_extension)(void);
-typedef dynlink_impl (*dynlink_impl_interface_load)(dynlink);
-typedef int (*dynlink_impl_interface_symbol)(dynlink, dynlink_impl, const char *, dynlink_symbol_addr_ptr);
-typedef int (*dynlink_impl_interface_unload)(dynlink, dynlink_impl);
+typedef dynlink_impl (*dynlink_impl_interface_load)(struct dynlink_type *);
+typedef int (*dynlink_impl_interface_symbol)(struct dynlink_type *, dynlink_impl, const char *, dynlink_symbol_addr_ptr);
+typedef int (*dynlink_impl_interface_unload)(struct dynlink_type *, dynlink_impl);
 
 struct dynlink_impl_interface_type
 {
@@ -71,7 +71,7 @@ struct dynlink_impl_interface_type
 	dynlink_impl_interface_unload unload;
 };
 
-typedef dynlink_impl_interface (*dynlink_impl_interface_singleton_ptr)(void);
+typedef struct dynlink_impl_interface_type *(*dynlink_impl_interface_singleton_ptr)(void);
 
 /* -- Methods -- */
 

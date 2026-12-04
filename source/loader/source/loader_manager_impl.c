@@ -38,11 +38,11 @@
 
 /* -- Private Methods -- */
 
-static vector loader_manager_impl_script_paths_initialize(void);
+static struct vector_type *loader_manager_impl_script_paths_initialize(void);
 
-static void loader_manager_impl_iface_destroy(plugin_manager manager, void *impl);
+static void loader_manager_impl_iface_destroy(struct plugin_manager_type *manager, void *impl);
 
-static void loader_manager_impl_script_paths_destroy(vector script_paths);
+static void loader_manager_impl_script_paths_destroy(struct vector_type *script_paths);
 
 /* -- Private Data -- */
 
@@ -50,13 +50,13 @@ static void *loader_manager_impl_is_destroyed_ptr = NULL;
 
 /* -- Methods -- */
 
-vector loader_manager_impl_script_paths_initialize(void)
+struct vector_type *loader_manager_impl_script_paths_initialize(void)
 {
 	portability_working_path_str cwd_path_str = { 0 };
 	portability_working_path_length cwd_path_str_length = 0;
 	char *script_path = NULL;
 	size_t script_path_size = 0;
-	vector script_paths = vector_create_type(char *);
+	struct vector_type *script_paths = vector_create_type(char *);
 
 	if (script_paths == NULL)
 	{
@@ -111,7 +111,7 @@ vector loader_manager_impl_script_paths_initialize(void)
 	return script_paths;
 }
 
-void loader_manager_impl_script_paths_destroy(vector script_paths)
+void loader_manager_impl_script_paths_destroy(struct vector_type *script_paths)
 {
 	size_t iterator, size = vector_size(script_paths);
 
@@ -125,9 +125,9 @@ void loader_manager_impl_script_paths_destroy(vector script_paths)
 	vector_destroy(script_paths);
 }
 
-loader_manager_impl loader_manager_impl_initialize(void)
+struct loader_manager_impl_type *loader_manager_impl_initialize(void)
 {
-	loader_manager_impl manager_impl = malloc(sizeof(struct loader_manager_impl_type));
+	struct loader_manager_impl_type *manager_impl = malloc(sizeof(struct loader_manager_impl_type));
 
 	if (manager_impl == NULL)
 	{
@@ -183,7 +183,7 @@ alloc_error:
 	return NULL;
 }
 
-plugin_manager_interface loader_manager_impl_iface(void)
+struct plugin_manager_interface_type *loader_manager_impl_iface(void)
 {
 	static struct plugin_manager_interface_type iface = {
 		NULL,
@@ -193,16 +193,16 @@ plugin_manager_interface loader_manager_impl_iface(void)
 	return &iface;
 }
 
-void loader_manager_impl_iface_destroy(plugin_manager manager, void *impl)
+void loader_manager_impl_iface_destroy(struct plugin_manager_type *manager, void *impl)
 {
-	loader_manager_impl manager_impl = (loader_manager_impl)impl;
+	struct loader_manager_impl_type *manager_impl = (struct loader_manager_impl_type *)impl;
 
 	(void)manager;
 
 	loader_manager_impl_destroy(manager_impl);
 }
 
-void loader_manager_impl_set_destroyed(loader_manager_impl manager_impl, loader_impl impl)
+void loader_manager_impl_set_destroyed(struct loader_manager_impl_type *manager_impl, struct loader_impl_type *impl)
 {
 	/* The loader may be already marked as destroyed (i.e by the loader itself during its destroy) */
 	if (manager_impl != NULL && loader_manager_impl_is_destroyed(manager_impl, impl) != 0)
@@ -214,7 +214,7 @@ void loader_manager_impl_set_destroyed(loader_manager_impl manager_impl, loader_
 	}
 }
 
-int loader_manager_impl_is_destroyed(loader_manager_impl manager_impl, loader_impl impl)
+int loader_manager_impl_is_destroyed(struct loader_manager_impl_type *manager_impl, struct loader_impl_type *impl)
 {
 	if (manager_impl == NULL)
 	{
@@ -224,7 +224,7 @@ int loader_manager_impl_is_destroyed(loader_manager_impl manager_impl, loader_im
 	return set_get(manager_impl->destroy_map, impl) != &loader_manager_impl_is_destroyed_ptr;
 }
 
-void loader_manager_impl_destroy(loader_manager_impl manager_impl)
+void loader_manager_impl_destroy(struct loader_manager_impl_type *manager_impl)
 {
 	if (manager_impl != NULL)
 	{

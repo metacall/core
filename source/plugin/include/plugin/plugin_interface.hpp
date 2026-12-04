@@ -64,8 +64,8 @@
 #define EXTENSION_FUNCTION_THROW(error) \
 	do \
 	{ \
-		exception ex = exception_create_const(error, "PluginException", 0, ""); \
-		throwable th = throwable_create(value_create_exception(ex)); \
+		struct exception_type *ex = exception_create_const(error, "PluginException", 0, ""); \
+		struct throwable_type *th = throwable_create(value_create_exception(ex)); \
 		return value_create_throwable(th); \
 	} while (0)
 

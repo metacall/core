@@ -24,8 +24,8 @@
 #include <cs_loader/defs.h>
 #include <cs_loader/netcore.h>
 
-typedef class host_environment;
-typedef class ICLRRuntimeHost2;
+class host_environment;
+class ICLRRuntimeHost2;
 
 class netcore_win : public netcore
 {

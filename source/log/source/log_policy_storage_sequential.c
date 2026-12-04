@@ -13,17 +13,17 @@
 
 /* -- Private Methods -- */
 
-static int log_policy_storage_sequential_create(log_policy policy, const log_policy_ctor ctor);
+static int log_policy_storage_sequential_create(struct log_policy_type *policy, const log_policy_ctor ctor);
 
-static int log_policy_storage_sequential_append(log_policy policy, const log_record record);
+static int log_policy_storage_sequential_append(struct log_policy_type *policy, struct log_record_type *const record);
 
-static int log_policy_storage_sequential_flush(log_policy policy);
+static int log_policy_storage_sequential_flush(struct log_policy_type *policy);
 
-static int log_policy_storage_sequential_destroy(log_policy policy);
+static int log_policy_storage_sequential_destroy(struct log_policy_type *policy);
 
 /* -- Methods -- */
 
-log_policy_interface log_policy_storage_sequential_interface(void)
+struct log_policy_interface_type *log_policy_storage_sequential_interface(void)
 {
 	static struct log_policy_storage_impl_type log_policy_storage_sequential_impl_obj = {
 		&log_policy_storage_sequential_append,
@@ -39,7 +39,7 @@ log_policy_interface log_policy_storage_sequential_interface(void)
 	return &policy_interface_storage;
 }
 
-static int log_policy_storage_sequential_create(log_policy policy, const log_policy_ctor ctor)
+static int log_policy_storage_sequential_create(struct log_policy_type *policy, const log_policy_ctor ctor)
 {
 	(void)ctor;
 
@@ -48,7 +48,7 @@ static int log_policy_storage_sequential_create(log_policy policy, const log_pol
 	return 0;
 }
 
-static int log_policy_storage_sequential_append(log_policy policy, const log_record record)
+static int log_policy_storage_sequential_append(struct log_policy_type *policy, struct log_record_type *const record)
 {
 	(void)policy;
 	(void)record;
@@ -58,7 +58,7 @@ static int log_policy_storage_sequential_append(log_policy policy, const log_rec
 	return 0;
 }
 
-static int log_policy_storage_sequential_flush(log_policy policy)
+static int log_policy_storage_sequential_flush(struct log_policy_type *policy)
 {
 	(void)policy;
 
@@ -67,7 +67,7 @@ static int log_policy_storage_sequential_flush(log_policy policy)
 	return 0;
 }
 
-static int log_policy_storage_sequential_destroy(log_policy policy)
+static int log_policy_storage_sequential_destroy(struct log_policy_type *policy)
 {
 	(void)policy;
 

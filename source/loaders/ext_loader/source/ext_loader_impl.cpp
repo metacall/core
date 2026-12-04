@@ -53,43 +53,40 @@ namespace fs = std::experimental::filesystem;
 #include <string>
 #include <vector>
 
-typedef struct loader_impl_ext_handle_lib_type
+struct loader_impl_ext_handle_lib_type
 {
 	std::string name;
-	dynlink handle;
+	struct dynlink_type *handle;
 	dynlink_symbol_addr addr;
+};
 
-} *loader_impl_ext_handle_lib;
-
-typedef struct loader_impl_ext_type
+struct loader_impl_ext_type
 {
 	std::set<fs::path> paths;
 	std::map<std::string, loader_impl_ext_handle_lib_type> destroy_list;
+};
 
-} *loader_impl_ext;
-
-typedef struct loader_impl_ext_handle_type
+struct loader_impl_ext_handle_type
 {
 	std::vector<loader_impl_ext_handle_lib_type> extensions;
-
-} *loader_impl_ext_handle;
+};
 
 union loader_impl_function_cast
 {
 	dynlink_symbol_addr ptr;
-	int (*fn)(void *, void *);
+	int (*fn)(struct loader_impl_type *, struct loader_handle_impl_type *);
 };
 
-static dynlink ext_loader_impl_load_from_file_dynlink(const char *path, const char *library_name);
-static dynlink ext_loader_impl_load_from_file_dynlink(loader_impl_ext ext_impl, const loader_path path);
-static int ext_loader_impl_load_from_file_handle(loader_impl_ext ext_impl, loader_impl_ext_handle ext_handle, const loader_path path);
-static void ext_loader_impl_destroy_handle(loader_impl_ext_handle ext_handle);
+static struct dynlink_type *ext_loader_impl_load_from_file_dynlink(const char *path, const char *library_name);
+static struct dynlink_type *ext_loader_impl_load_from_file_dynlink(struct loader_impl_ext_type *ext_impl, const loader_path path);
+static int ext_loader_impl_load_from_file_handle(struct loader_impl_ext_type *ext_impl, struct loader_impl_ext_handle_type *ext_handle, const loader_path path);
+static void ext_loader_impl_destroy_handle(struct loader_impl_ext_handle_type *ext_handle);
 
-int ext_loader_impl_initialize_types(loader_impl impl)
+int ext_loader_impl_initialize_types(struct loader_impl_type *impl)
 {
 	for (type_id index = 0; index < TYPE_SIZE; ++index)
 	{
-		type t = type_create(index, type_id_name(index), NULL, NULL);
+		struct type_type *t = type_create(index, type_id_name(index), NULL, NULL);
 
 		if (t != NULL)
 		{
@@ -104,9 +101,9 @@ int ext_loader_impl_initialize_types(loader_impl impl)
 	return 0;
 }
 
-loader_impl_data ext_loader_impl_initialize(loader_impl impl, configuration config)
+loader_impl_data ext_loader_impl_initialize(struct loader_impl_type *impl, struct configuration_type *config)
 {
-	loader_impl_ext ext_impl = new loader_impl_ext_type();
+	struct loader_impl_ext_type *ext_impl = new loader_impl_ext_type();
 
 	(void)impl;
 	(void)config;
@@ -129,16 +126,16 @@ loader_impl_data ext_loader_impl_initialize(loader_impl impl, configuration conf
 	return static_cast<loader_impl_data>(ext_impl);
 }
 
-int ext_loader_impl_execution_path(loader_impl impl, const loader_path path)
+int ext_loader_impl_execution_path(struct loader_impl_type *impl, const loader_path path)
 {
-	loader_impl_ext ext_impl = static_cast<loader_impl_ext>(loader_impl_get(impl));
+	struct loader_impl_ext_type *ext_impl = static_cast<struct loader_impl_ext_type *>(loader_impl_get(impl));
 
 	ext_impl->paths.insert(fs::path(path));
 
 	return 0;
 }
 
-dynlink ext_loader_impl_load_from_file_dynlink(const char *path, const char *library_name)
+struct dynlink_type *ext_loader_impl_load_from_file_dynlink(const char *path, const char *library_name)
 {
 	/* This function will try to check if the library exists before loading it,
 	so we avoid error messages from dynlink when guessing the file path for relative load from file */
@@ -158,7 +155,7 @@ dynlink ext_loader_impl_load_from_file_dynlink(const char *path, const char *lib
 	return dynlink_load(path, library_name, DYNLINK_FLAGS_BIND_LAZY | DYNLINK_FLAGS_BIND_GLOBAL);
 }
 
-dynlink ext_loader_impl_load_from_file_dynlink(loader_impl_ext ext_impl, const loader_path path)
+struct dynlink_type *ext_loader_impl_load_from_file_dynlink(struct loader_impl_ext_type *ext_impl, const loader_path path)
 {
 	std::string lib_path_str(path);
 
@@ -185,7 +182,7 @@ dynlink ext_loader_impl_load_from_file_dynlink(loader_impl_ext ext_impl, const l
 
 			std::string lib_name = lib_path.filename().string();
 
-			dynlink lib = ext_loader_impl_load_from_file_dynlink(absolute_path.string().c_str(), lib_name.c_str());
+			struct dynlink_type *lib = ext_loader_impl_load_from_file_dynlink(absolute_path.string().c_str(), lib_name.c_str());
 
 			if (lib != NULL)
 			{
@@ -197,7 +194,7 @@ dynlink ext_loader_impl_load_from_file_dynlink(loader_impl_ext ext_impl, const l
 	return NULL;
 }
 
-int ext_loader_impl_load_from_file_handle(loader_impl_ext ext_impl, loader_impl_ext_handle ext_handle, const loader_path path)
+int ext_loader_impl_load_from_file_handle(struct loader_impl_ext_type *ext_impl, struct loader_impl_ext_handle_type *ext_handle, const loader_path path)
 {
 	auto iterator = ext_impl->destroy_list.find(path);
 
@@ -208,7 +205,7 @@ int ext_loader_impl_load_from_file_handle(loader_impl_ext ext_impl, loader_impl_
 		ext_impl->destroy_list.erase(path);
 	}
 
-	dynlink lib = ext_loader_impl_load_from_file_dynlink(ext_impl, path);
+	struct dynlink_type *lib = ext_loader_impl_load_from_file_dynlink(ext_impl, path);
 
 	if (lib == NULL)
 	{
@@ -234,9 +231,9 @@ int ext_loader_impl_load_from_file_handle(loader_impl_ext ext_impl, loader_impl_
 	return 0;
 }
 
-loader_handle ext_loader_impl_load_from_file(loader_impl impl, const loader_path paths[], size_t size, void *data)
+loader_handle ext_loader_impl_load_from_file(struct loader_impl_type *impl, const loader_path paths[], size_t size, struct value_type *data)
 {
-	loader_impl_ext ext_impl = static_cast<loader_impl_ext>(loader_impl_get(impl));
+	struct loader_impl_ext_type *ext_impl = static_cast<struct loader_impl_ext_type *>(loader_impl_get(impl));
 
 	(void)data;
 
@@ -245,7 +242,7 @@ loader_handle ext_loader_impl_load_from_file(loader_impl impl, const loader_path
 		return NULL;
 	}
 
-	loader_impl_ext_handle ext_handle = new loader_impl_ext_handle_type();
+	struct loader_impl_ext_handle_type *ext_handle = new loader_impl_ext_handle_type();
 
 	if (ext_handle == nullptr)
 	{
@@ -263,7 +260,7 @@ loader_handle ext_loader_impl_load_from_file(loader_impl impl, const loader_path
 	return ext_handle;
 }
 
-loader_handle ext_loader_impl_load_from_memory(loader_impl impl, const loader_name name, const char *buffer, size_t size, void *data)
+loader_handle ext_loader_impl_load_from_memory(struct loader_impl_type *impl, const loader_name name, const char *buffer, size_t size, struct value_type *data)
 {
 	(void)impl;
 	(void)name;
@@ -276,9 +273,9 @@ loader_handle ext_loader_impl_load_from_memory(loader_impl impl, const loader_na
 	return NULL;
 }
 
-loader_handle ext_loader_impl_load_from_package(loader_impl impl, const loader_path path, void *data)
+loader_handle ext_loader_impl_load_from_package(struct loader_impl_type *impl, const loader_path path, struct value_type *data)
 {
-	loader_impl_ext ext_impl = static_cast<loader_impl_ext>(loader_impl_get(impl));
+	struct loader_impl_ext_type *ext_impl = static_cast<struct loader_impl_ext_type *>(loader_impl_get(impl));
 
 	(void)data;
 
@@ -287,7 +284,7 @@ loader_handle ext_loader_impl_load_from_package(loader_impl impl, const loader_p
 		return NULL;
 	}
 
-	loader_impl_ext_handle ext_handle = new loader_impl_ext_handle_type();
+	struct loader_impl_ext_handle_type *ext_handle = new loader_impl_ext_handle_type();
 
 	if (ext_handle == nullptr)
 	{
@@ -302,7 +299,7 @@ loader_handle ext_loader_impl_load_from_package(loader_impl impl, const loader_p
 	return ext_handle;
 }
 
-void ext_loader_impl_destroy_handle(loader_impl_ext_handle ext_handle)
+void ext_loader_impl_destroy_handle(struct loader_impl_ext_handle_type *ext_handle)
 {
 	for (auto ext : ext_handle->extensions)
 	{
@@ -315,16 +312,16 @@ void ext_loader_impl_destroy_handle(loader_impl_ext_handle ext_handle)
 	delete ext_handle;
 }
 
-int ext_loader_impl_clear(loader_impl impl, loader_handle handle)
+int ext_loader_impl_clear(struct loader_impl_type *impl, loader_handle handle)
 {
-	loader_impl_ext ext_impl = static_cast<loader_impl_ext>(loader_impl_get(impl));
+	struct loader_impl_ext_type *ext_impl = static_cast<struct loader_impl_ext_type *>(loader_impl_get(impl));
 
 	if (ext_impl == NULL)
 	{
 		return 1;
 	}
 
-	loader_impl_ext_handle ext_handle = static_cast<loader_impl_ext_handle>(handle);
+	struct loader_impl_ext_handle_type *ext_handle = static_cast<struct loader_impl_ext_handle_type *>(handle);
 
 	if (ext_handle != NULL)
 	{
@@ -343,9 +340,9 @@ int ext_loader_impl_clear(loader_impl impl, loader_handle handle)
 	return 1;
 }
 
-int ext_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx)
+int ext_loader_impl_discover(struct loader_impl_type *impl, loader_handle handle, struct context_type *ctx)
 {
-	loader_impl_ext_handle ext_handle = static_cast<loader_impl_ext_handle>(handle);
+	struct loader_impl_ext_handle_type *ext_handle = static_cast<struct loader_impl_ext_handle_type *>(handle);
 
 	(void)ctx; /* We have opted by pass the handle instead of the context of the handle */
 
@@ -364,9 +361,9 @@ int ext_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx
 	return 0;
 }
 
-int ext_loader_impl_destroy(loader_impl impl)
+int ext_loader_impl_destroy(struct loader_impl_type *impl)
 {
-	loader_impl_ext ext_impl = static_cast<loader_impl_ext>(loader_impl_get(impl));
+	struct loader_impl_ext_type *ext_impl = static_cast<struct loader_impl_ext_type *>(loader_impl_get(impl));
 
 	if (ext_impl != NULL)
 	{

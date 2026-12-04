@@ -42,16 +42,16 @@ const char *class_visibility_string(enum class_visibility_id visibility)
 	return visibility_array[visibility].str;
 }
 
-value class_visibility_value(enum class_visibility_id visibility)
+struct value_type *class_visibility_value(enum class_visibility_id visibility)
 {
 	return value_create_string(visibility_array[visibility].str, visibility_array[visibility].length);
 }
 
-value class_visibility_value_pair(enum class_visibility_id visibility)
+struct value_type *class_visibility_value_pair(enum class_visibility_id visibility)
 {
 	static const char visibility_str[] = "visibility";
-	value v = value_create_array(NULL, 2);
-	value *v_array;
+	struct value_type *v = value_create_array(NULL, 2);
+	struct value_type **v_array;
 
 	if (v == NULL)
 	{

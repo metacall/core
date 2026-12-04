@@ -46,49 +46,45 @@ extern "C" {
 
 struct plugin_manager_interface_type;
 
-/* -- Type Definitions -- */
-
-typedef struct plugin_manager_interface_type *plugin_manager_interface;
-
 /* -- Declarations -- */
 
 struct plugin_manager_type
 {
-	char *name;						/* Defines the plugin manager name (a pointer to a static string defining the manager type) */
-	char *library_path;				/* Defines current library path */
-	set_small plugins;				/* Contains the plugins indexed by name */
-	plugin_manager_interface iface; /* Hooks into the plugin manager from the implementation */
-	void *impl;						/* User defined plugin manager data */
-	plugin_loader l;				/* Pointer to the loader, it defines the low level details for loading and unloading libraries */
+	char *name;									 /* Defines the plugin manager name (a pointer to a static string defining the manager type) */
+	char *library_path;							 /* Defines current library path */
+	struct set_small_type *plugins;				 /* Contains the plugins indexed by name */
+	struct plugin_manager_interface_type *iface; /* Hooks into the plugin manager from the implementation */
+	void *impl;									 /* User defined plugin manager data */
+	struct plugin_loader_type *l;				 /* Pointer to the loader, it defines the low level details for loading and unloading libraries */
 };
 
 struct plugin_manager_interface_type
 {
-	void (*clear)(plugin_manager, plugin);	 /* Hook for clearing the plugin implementation */
-	void (*destroy)(plugin_manager, void *); /* Hook for destroying the plugin manager implementation */
+	void (*clear)(struct plugin_manager_type *, struct plugin_type *); /* Hook for clearing the plugin implementation */
+	void (*destroy)(struct plugin_manager_type *, void *);			   /* Hook for destroying the plugin manager implementation */
 };
 
 /* -- Methods  -- */
 
-PLUGIN_API int plugin_manager_initialize(plugin_manager manager, const char *name, const char *environment_library_path, const char *default_library_path, plugin_manager_interface iface, void *impl);
+PLUGIN_API int plugin_manager_initialize(struct plugin_manager_type *manager, const char *name, const char *environment_library_path, const char *default_library_path, struct plugin_manager_interface_type *iface, void *impl);
 
-PLUGIN_API const char *plugin_manager_name(plugin_manager manager);
+PLUGIN_API const char *plugin_manager_name(struct plugin_manager_type *manager);
 
-PLUGIN_API char *plugin_manager_library_path(plugin_manager manager);
+PLUGIN_API char *plugin_manager_library_path(struct plugin_manager_type *manager);
 
-PLUGIN_API void *plugin_manager_impl(plugin_manager manager);
+PLUGIN_API void *plugin_manager_impl(struct plugin_manager_type *manager);
 
-PLUGIN_API size_t plugin_manager_size(plugin_manager manager);
+PLUGIN_API size_t plugin_manager_size(struct plugin_manager_type *manager);
 
-PLUGIN_API int plugin_manager_register(plugin_manager manager, plugin p);
+PLUGIN_API int plugin_manager_register(struct plugin_manager_type *manager, struct plugin_type *p);
 
-PLUGIN_API plugin plugin_manager_create(plugin_manager manager, const char *name, void *impl, void (*dtor)(plugin));
+PLUGIN_API struct plugin_type *plugin_manager_create(struct plugin_manager_type *manager, const char *name, void *impl, void (*dtor)(struct plugin_type *));
 
-PLUGIN_API plugin plugin_manager_get(plugin_manager manager, const char *name);
+PLUGIN_API struct plugin_type *plugin_manager_get(struct plugin_manager_type *manager, const char *name);
 
-PLUGIN_API int plugin_manager_clear(plugin_manager manager, plugin p);
+PLUGIN_API int plugin_manager_clear(struct plugin_manager_type *manager, struct plugin_type *p);
 
-PLUGIN_API void plugin_manager_destroy(plugin_manager manager);
+PLUGIN_API void plugin_manager_destroy(struct plugin_manager_type *manager);
 
 #ifdef __cplusplus
 }

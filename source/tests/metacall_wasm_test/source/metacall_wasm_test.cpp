@@ -27,9 +27,9 @@ class metacall_wasm_test : public testing::Test
 public:
 };
 
-void TestFunction(void *handle, const char *name, const std::vector<enum metacall_value_id> &expected_param_types, enum metacall_value_id expected_return_type)
+void TestFunction(metacall_handle_t *handle, const char *name, const std::vector<enum metacall_value_id> &expected_param_types, enum metacall_value_id expected_return_type)
 {
-	void *func = metacall_handle_function(handle, name);
+	metacall_function_t *func = metacall_handle_function(handle, name);
 
 	ASSERT_NE((void *)NULL, (void *)func);
 	ASSERT_EQ((size_t)expected_param_types.size(), (size_t)metacall_function_size(func));
@@ -90,7 +90,7 @@ TEST_F(metacall_wasm_test, Default)
 	/* DiscoverFunctions & CallFunctions */
 	{
 		const char *functions_module_filename = "functions.wat";
-		void *handle = NULL;
+		metacall_handle_t *handle = NULL;
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_file("wasm", &functions_module_filename, 1, &handle));
 
@@ -103,7 +103,7 @@ TEST_F(metacall_wasm_test, Default)
 		TestFunction(handle, "none_ret_i32_f32_i64_f64", {}, METACALL_ARRAY);
 		TestFunction(handle, "i32_f32_i64_f64_ret_i32_f32_i64_f64", { METACALL_INT, METACALL_FLOAT, METACALL_LONG, METACALL_DOUBLE }, METACALL_ARRAY);
 
-		void *ret = metacallht_s(handle, "none_ret_none", {}, 0);
+		metacall_value_t *ret = metacallht_s(handle, "none_ret_none", {}, 0);
 		ASSERT_NE((void *)NULL, (void *)ret);
 		ASSERT_EQ((enum metacall_value_id)METACALL_NULL, (enum metacall_value_id)metacall_value_id(ret));
 		metacall_value_destroy(ret);
@@ -128,7 +128,7 @@ TEST_F(metacall_wasm_test, Default)
 		ret = metacallht_s(handle, "none_ret_i32_f32_i64_f64", {}, 0);
 		ASSERT_EQ((enum metacall_value_id)METACALL_ARRAY, (enum metacall_value_id)metacall_value_id(ret));
 
-		void **values = metacall_value_to_array(ret);
+		metacall_value_t **values = metacall_value_to_array(ret);
 		ASSERT_EQ((enum metacall_value_id)METACALL_INT, (enum metacall_value_id)metacall_value_id(values[0]));
 		ASSERT_EQ((enum metacall_value_id)METACALL_FLOAT, (enum metacall_value_id)metacall_value_id(values[1]));
 		ASSERT_EQ((enum metacall_value_id)METACALL_LONG, (enum metacall_value_id)metacall_value_id(values[2]));
@@ -170,7 +170,7 @@ TEST_F(metacall_wasm_test, Default)
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_file("wasm", modules, sizeof(modules) / sizeof(modules[0]), NULL));
 
-		void *ret = metacall("duplicate_func_i32");
+		metacall_value_t *ret = metacall("duplicate_func_i32");
 		ASSERT_EQ((enum metacall_value_id)METACALL_INT, (enum metacall_value_id)metacall_value_id(ret));
 		ASSERT_EQ((int)1, (int)metacall_value_to_int(ret));
 		metacall_value_destroy(ret);

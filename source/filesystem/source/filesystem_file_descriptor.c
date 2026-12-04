@@ -34,16 +34,16 @@ typedef char file_descriptor_extension_str[FILE_DESCRIPTOR_EXTENSION_SIZE];
 
 struct file_descriptor_type
 {
-	directory_descriptor owner;				 /**< Directory descriptor which file belongs to */
+	struct directory_descriptor_type *owner; /**< Directory descriptor which file belongs to */
 	file_descriptor_name_str name;			 /**< File name string */
 	file_descriptor_extension_str extension; /**< File extension string */
 };
 
 /* -- Methods -- */
 
-file_descriptor file_descriptor_create(directory_descriptor owner, const char *name)
+struct file_descriptor_type *file_descriptor_create(struct directory_descriptor_type *owner, const char *name)
 {
-	file_descriptor f = malloc(sizeof(struct file_descriptor_type));
+	struct file_descriptor_type *f = malloc(sizeof(struct file_descriptor_type));
 
 	if (f != NULL)
 	{
@@ -59,7 +59,7 @@ file_descriptor file_descriptor_create(directory_descriptor owner, const char *n
 	return NULL;
 }
 
-directory_descriptor file_descriptor_owner(file_descriptor f)
+struct directory_descriptor_type *file_descriptor_owner(struct file_descriptor_type *f)
 {
 	if (f != NULL)
 	{
@@ -69,7 +69,7 @@ directory_descriptor file_descriptor_owner(file_descriptor f)
 	return NULL;
 }
 
-const char *file_descriptor_name(file_descriptor f)
+const char *file_descriptor_name(struct file_descriptor_type *f)
 {
 	if (f != NULL)
 	{
@@ -79,7 +79,7 @@ const char *file_descriptor_name(file_descriptor f)
 	return NULL;
 }
 
-const char *file_descriptor_extension(file_descriptor f)
+const char *file_descriptor_extension(struct file_descriptor_type *f)
 {
 	if (f != NULL)
 	{
@@ -89,7 +89,7 @@ const char *file_descriptor_extension(file_descriptor f)
 	return NULL;
 }
 
-void file_descriptor_destroy(file_descriptor f)
+void file_descriptor_destroy(struct file_descriptor_type *f)
 {
 	if (f != NULL)
 	{

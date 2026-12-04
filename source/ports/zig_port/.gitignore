@@ -1,6 +1,9 @@
 # Zig cache and binary directories
-zig-cache
+.zig-cache
 zig-out
 
 # Python loader cache in testings
 src/tests/__pycache__
+
+# The build file of the port (the root .gitignore ignores build*)
+!build.zig

@@ -39,7 +39,7 @@ TEST_F(metacall_rust_class_test, DefaultConstructor)
 	{
 		size_t size = 0;
 
-		struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+		metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 		void *allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 
@@ -56,37 +56,37 @@ TEST_F(metacall_rust_class_test, DefaultConstructor)
 		metacall_allocator_destroy(allocator);
 	}
 	{
-		void *book_class = metacall_class("Book");
+		metacall_class_t *book_class = metacall_class("Book");
 		ASSERT_NE((void *)NULL, (void *)book_class);
 
-		void *ret_value = metacallv_class(book_class, "get_number", metacall_null_args, 0);
+		metacall_value_t *ret_value = metacallv_class(book_class, "get_number", metacall_null_args, 0);
 
 		ASSERT_EQ((enum metacall_value_id)METACALL_INT, (enum metacall_value_id)metacall_value_id(ret_value));
 		ASSERT_EQ((int)123, (int)metacall_value_to_int(ret_value));
 		metacall_value_destroy(ret_value);
 	}
 	{
-		void *book_class = metacall_class("Book");
+		metacall_class_t *book_class = metacall_class("Book");
 		ASSERT_NE((void *)NULL, (void *)book_class);
 
-		void *constructor_params[] = {
+		metacall_value_t *constructor_params[] = {
 			metacall_value_create_int(111) // param1
 		};
-		void *new_object_v = metacall_class_new(book_class, "book_one", constructor_params, sizeof(constructor_params) / sizeof(constructor_params[0]));
+		metacall_value_t *new_object_v = metacall_class_new(book_class, "book_one", constructor_params, sizeof(constructor_params) / sizeof(constructor_params[0]));
 		metacall_value_destroy(constructor_params[0]);
-		void *new_object = metacall_value_to_object(new_object_v);
+		metacall_object_t *new_object = metacall_value_to_object(new_object_v);
 
-		void *ret = metacallv_object(new_object, "get_price", metacall_null_args, 0);
+		metacall_value_t *ret = metacallv_object(new_object, "get_price", metacall_null_args, 0);
 		ASSERT_EQ((enum metacall_value_id)METACALL_INT, (enum metacall_value_id)metacall_value_id(ret));
 		ASSERT_EQ((int)111, (int)metacall_value_to_int(ret));
 
-		void *param2 = metacall_object_get(new_object, "price");
+		metacall_value_t *param2 = metacall_object_get(new_object, "price");
 		ASSERT_EQ((enum metacall_value_id)METACALL_INT, (enum metacall_value_id)metacall_value_id(param2));
 		ASSERT_EQ((int)111, (int)metacall_value_to_int(param2));
 
 		metacall_value_destroy(param2);
 
-		void *int_value = metacall_value_create_int(100);
+		metacall_value_t *int_value = metacall_value_create_int(100);
 		int retcode = metacall_object_set(new_object, "price", int_value);
 		metacall_value_destroy(int_value);
 		ASSERT_EQ((int)0, int(retcode));
@@ -129,18 +129,18 @@ TEST_F(metacall_rust_class_test, ObjectAttribute)
 
 	ASSERT_EQ((int)0, (int)metacall_load_from_memory("rs", script, sizeof(script) - 1, NULL));
 
-	void *outer_class = metacall_class("Outer");
+	metacall_class_t *outer_class = metacall_class("Outer");
 	ASSERT_NE((void *)NULL, (void *)outer_class);
 
-	void *inner_class = metacall_class("Inner");
+	metacall_class_t *inner_class = metacall_class("Inner");
 	ASSERT_NE((void *)NULL, (void *)inner_class);
 
-	void *outer_args[] = {
+	metacall_value_t *outer_args[] = {
 		metacall_value_create_int(1),
 		metacall_value_create_int(5)
 	};
 
-	void *outer_v = metacall_class_new(outer_class, "outer", outer_args, sizeof(outer_args) / sizeof(outer_args[0]));
+	metacall_value_t *outer_v = metacall_class_new(outer_class, "outer", outer_args, sizeof(outer_args) / sizeof(outer_args[0]));
 
 	metacall_value_destroy(outer_args[0]);
 	metacall_value_destroy(outer_args[1]);
@@ -148,16 +148,16 @@ TEST_F(metacall_rust_class_test, ObjectAttribute)
 	ASSERT_NE((void *)NULL, (void *)outer_v);
 	ASSERT_EQ((enum metacall_value_id)METACALL_OBJECT, (enum metacall_value_id)metacall_value_id(outer_v));
 
-	void *outer = metacall_value_to_object(outer_v);
+	metacall_object_t *outer = metacall_value_to_object(outer_v);
 
 	/* The field is an object of its class */
-	void *inner_v = metacall_object_get(outer, "inner");
+	metacall_value_t *inner_v = metacall_object_get(outer, "inner");
 	ASSERT_NE((void *)NULL, (void *)inner_v);
 	ASSERT_EQ((enum metacall_value_id)METACALL_OBJECT, (enum metacall_value_id)metacall_value_id(inner_v));
 
-	void *inner = metacall_value_to_object(inner_v);
+	metacall_object_t *inner = metacall_value_to_object(inner_v);
 
-	void *ret = metacall_object_get(inner, "value");
+	metacall_value_t *ret = metacall_object_get(inner, "value");
 	ASSERT_EQ((enum metacall_value_id)METACALL_INT, (enum metacall_value_id)metacall_value_id(ret));
 	EXPECT_EQ((int)5, (int)metacall_value_to_int(ret));
 	metacall_value_destroy(ret);
@@ -168,12 +168,12 @@ TEST_F(metacall_rust_class_test, ObjectAttribute)
 	metacall_value_destroy(ret);
 
 	/* The child object is the same each time */
-	void *inner_again_v = metacall_object_get(outer, "inner");
+	metacall_value_t *inner_again_v = metacall_object_get(outer, "inner");
 	EXPECT_EQ((void *)inner, (void *)metacall_value_to_object(inner_again_v));
 	metacall_value_destroy(inner_again_v);
 
 	/* The child object views the field, setting it modifies the parent */
-	void *int_value = metacall_value_create_int(7);
+	metacall_value_t *int_value = metacall_value_create_int(7);
 	EXPECT_EQ((int)0, (int)metacall_object_set(inner, "value", int_value));
 	metacall_value_destroy(int_value);
 
@@ -182,10 +182,10 @@ TEST_F(metacall_rust_class_test, ObjectAttribute)
 	metacall_value_destroy(ret);
 
 	/* Nested child objects (outer.inner.leaf) */
-	void *leaf_v = metacall_object_get(inner, "leaf");
+	metacall_value_t *leaf_v = metacall_object_get(inner, "leaf");
 	ASSERT_EQ((enum metacall_value_id)METACALL_OBJECT, (enum metacall_value_id)metacall_value_id(leaf_v));
 
-	void *leaf = metacall_value_to_object(leaf_v);
+	metacall_object_t *leaf = metacall_value_to_object(leaf_v);
 
 	ret = metacall_object_get(leaf, "x");
 	EXPECT_EQ((int)5, (int)metacall_value_to_int(ret));
@@ -202,11 +202,11 @@ TEST_F(metacall_rust_class_test, ObjectAttribute)
 	metacall_value_destroy(leaf_v);
 
 	/* Setting the field with an object clones its value into the field */
-	void *new_inner_args[] = {
+	metacall_value_t *new_inner_args[] = {
 		metacall_value_create_int(9)
 	};
 
-	void *new_inner_v = metacall_class_new(inner_class, "new_inner", new_inner_args, sizeof(new_inner_args) / sizeof(new_inner_args[0]));
+	metacall_value_t *new_inner_v = metacall_class_new(inner_class, "new_inner", new_inner_args, sizeof(new_inner_args) / sizeof(new_inner_args[0]));
 
 	metacall_value_destroy(new_inner_args[0]);
 
@@ -279,23 +279,23 @@ TEST_F(metacall_rust_class_test, ObjectReturn)
 	ASSERT_EQ((int)0, (int)metacall_load_from_memory("rs", script, sizeof(script) - 1, NULL));
 
 	/* Function returning a struct */
-	void *args[] = {
+	metacall_value_t *args[] = {
 		metacall_value_create_int(3)
 	};
 
-	void *inner_v = metacallv_s("make_inner", args, 1);
+	metacall_value_t *inner_v = metacallv_s("make_inner", args, 1);
 
 	ASSERT_NE((void *)NULL, (void *)inner_v);
 	ASSERT_EQ((enum metacall_value_id)METACALL_OBJECT, (enum metacall_value_id)metacall_value_id(inner_v));
 
-	void *inner = metacall_value_to_object(inner_v);
+	metacall_object_t *inner = metacall_value_to_object(inner_v);
 
-	void *ret = metacall_object_get(inner, "value");
+	metacall_value_t *ret = metacall_object_get(inner, "value");
 	EXPECT_EQ((int)3, (int)metacall_value_to_int(ret));
 	metacall_value_destroy(ret);
 
 	/* Method returning a struct */
-	void *doubled_v = metacallv_object(inner, "doubled", metacall_null_args, 0);
+	metacall_value_t *doubled_v = metacallv_object(inner, "doubled", metacall_null_args, 0);
 	ASSERT_NE((void *)NULL, (void *)doubled_v);
 	ASSERT_EQ((enum metacall_value_id)METACALL_OBJECT, (enum metacall_value_id)metacall_value_id(doubled_v));
 
@@ -312,16 +312,16 @@ TEST_F(metacall_rust_class_test, ObjectReturn)
 	metacall_value_destroy(inner_v);
 
 	/* Static method returning a struct */
-	void *inner_class = metacall_class("Inner");
+	metacall_class_t *inner_class = metacall_class("Inner");
 	ASSERT_NE((void *)NULL, (void *)inner_class);
 
-	void *made_v = metacallv_class(inner_class, "make", args, 1);
+	metacall_value_t *made_v = metacallv_class(inner_class, "make", args, 1);
 	ASSERT_NE((void *)NULL, (void *)made_v);
 	ASSERT_EQ((enum metacall_value_id)METACALL_OBJECT, (enum metacall_value_id)metacall_value_id(made_v));
 
 	ret = metacallv_object(metacall_value_to_object(made_v), "doubled", metacall_null_args, 0);
 	ASSERT_EQ((enum metacall_value_id)METACALL_OBJECT, (enum metacall_value_id)metacall_value_id(ret));
-	void *value = metacall_object_get(metacall_value_to_object(ret), "value");
+	metacall_value_t *value = metacall_object_get(metacall_value_to_object(ret), "value");
 	EXPECT_EQ((int)6, (int)metacall_value_to_int(value));
 	metacall_value_destroy(value);
 	metacall_value_destroy(ret);
@@ -329,16 +329,16 @@ TEST_F(metacall_rust_class_test, ObjectReturn)
 	metacall_value_destroy(made_v);
 
 	/* The returned object has the child objects of its fields */
-	void *outer_v = metacallv_s("make_outer", args, 1);
+	metacall_value_t *outer_v = metacallv_s("make_outer", args, 1);
 	ASSERT_NE((void *)NULL, (void *)outer_v);
 	ASSERT_EQ((enum metacall_value_id)METACALL_OBJECT, (enum metacall_value_id)metacall_value_id(outer_v));
 
-	void *outer = metacall_value_to_object(outer_v);
+	metacall_object_t *outer = metacall_value_to_object(outer_v);
 
-	void *child_v = metacall_object_get(outer, "inner");
+	metacall_value_t *child_v = metacall_object_get(outer, "inner");
 	ASSERT_EQ((enum metacall_value_id)METACALL_OBJECT, (enum metacall_value_id)metacall_value_id(child_v));
 
-	void *int_value = metacall_value_create_int(5);
+	metacall_value_t *int_value = metacall_value_create_int(5);
 	EXPECT_EQ((int)0, (int)metacall_object_set(metacall_value_to_object(child_v), "value", int_value));
 	metacall_value_destroy(int_value);
 
@@ -347,7 +347,7 @@ TEST_F(metacall_rust_class_test, ObjectReturn)
 	metacall_value_destroy(ret);
 
 	/* A method returning a field returns a copy of it, not the child object */
-	void *copy_v = metacallv_object(outer, "get_inner", metacall_null_args, 0);
+	metacall_value_t *copy_v = metacallv_object(outer, "get_inner", metacall_null_args, 0);
 	ASSERT_EQ((enum metacall_value_id)METACALL_OBJECT, (enum metacall_value_id)metacall_value_id(copy_v));
 	EXPECT_NE((void *)metacall_value_to_object(child_v), (void *)metacall_value_to_object(copy_v));
 
@@ -395,30 +395,30 @@ TEST_F(metacall_rust_class_test, ObjectArgument)
 
 	ASSERT_EQ((int)0, (int)metacall_load_from_memory("rs", script, sizeof(script) - 1, NULL));
 
-	void *inner_class = metacall_class("Inner");
+	metacall_class_t *inner_class = metacall_class("Inner");
 	ASSERT_NE((void *)NULL, (void *)inner_class);
 
-	void *outer_class = metacall_class("Outer");
+	metacall_class_t *outer_class = metacall_class("Outer");
 	ASSERT_NE((void *)NULL, (void *)outer_class);
 
-	void *inner_args[] = {
+	metacall_value_t *inner_args[] = {
 		metacall_value_create_int(3)
 	};
 
-	void *inner_v = metacall_class_new(inner_class, "inner", inner_args, 1);
+	metacall_value_t *inner_v = metacall_class_new(inner_class, "inner", inner_args, 1);
 	metacall_value_destroy(inner_args[0]);
 	ASSERT_NE((void *)NULL, (void *)inner_v);
 
-	void *inner = metacall_value_to_object(inner_v);
+	metacall_object_t *inner = metacall_value_to_object(inner_v);
 
 	/* By value the value is cloned, the object of the caller is not modified */
-	void *args[] = { inner_v };
-	void *ret = metacallv_s("bump", args, 1);
+	metacall_value_t *args[] = { inner_v };
+	metacall_value_t *ret = metacallv_s("bump", args, 1);
 	ASSERT_NE((void *)NULL, (void *)ret);
 	EXPECT_EQ((int)4, (int)metacall_value_to_int(ret));
 	metacall_value_destroy(ret);
 
-	void *value = metacall_object_get(inner, "value");
+	metacall_value_t *value = metacall_object_get(inner, "value");
 	EXPECT_EQ((int)3, (int)metacall_value_to_int(value));
 	metacall_value_destroy(value);
 
@@ -429,7 +429,7 @@ TEST_F(metacall_rust_class_test, ObjectArgument)
 	metacall_value_destroy(ret);
 
 	/* By mutable reference the object of the caller is modified */
-	void *increment_args[] = { inner_v, metacall_value_create_int(5) };
+	metacall_value_t *increment_args[] = { inner_v, metacall_value_create_int(5) };
 	ret = metacallv_s("increment", increment_args, 2);
 	ASSERT_NE((void *)NULL, (void *)ret);
 	EXPECT_EQ((int)8, (int)metacall_value_to_int(ret));
@@ -441,7 +441,7 @@ TEST_F(metacall_rust_class_test, ObjectArgument)
 	metacall_value_destroy(value);
 
 	/* Static method with two references to the same object */
-	void *sum_args[] = { inner_v, inner_v };
+	metacall_value_t *sum_args[] = { inner_v, inner_v };
 	ret = metacallv_class(inner_class, "sum", sum_args, 2);
 	ASSERT_NE((void *)NULL, (void *)ret);
 	EXPECT_EQ((int)16, (int)metacall_value_to_int(ret));
@@ -449,7 +449,7 @@ TEST_F(metacall_rust_class_test, ObjectArgument)
 
 	/* The same object borrowed mutably and immutably in the same call is a borrow conflict, in both
 	 * orders of the arguments, it fails without modifying it */
-	void *alias_args[] = { inner_v, inner_v };
+	metacall_value_t *alias_args[] = { inner_v, inner_v };
 	EXPECT_EQ((void *)NULL, (void *)metacallv_s("assign", alias_args, 2));
 	EXPECT_EQ((void *)NULL, (void *)metacallv_s("assign_from", alias_args, 2));
 
@@ -458,15 +458,15 @@ TEST_F(metacall_rust_class_test, ObjectArgument)
 	metacall_value_destroy(value);
 
 	/* With different objects the borrows do not conflict */
-	void *source_args[] = {
+	metacall_value_t *source_args[] = {
 		metacall_value_create_int(20)
 	};
 
-	void *source_v = metacall_class_new(inner_class, "source", source_args, 1);
+	metacall_value_t *source_v = metacall_class_new(inner_class, "source", source_args, 1);
 	metacall_value_destroy(source_args[0]);
 	ASSERT_NE((void *)NULL, (void *)source_v);
 
-	void *assign_args[] = { source_v, inner_v };
+	metacall_value_t *assign_args[] = { source_v, inner_v };
 	ret = metacallv_s("assign", assign_args, 2);
 	ASSERT_NE((void *)NULL, (void *)ret);
 	EXPECT_EQ((int)8, (int)metacall_value_to_int(ret));
@@ -478,10 +478,10 @@ TEST_F(metacall_rust_class_test, ObjectArgument)
 	metacall_value_destroy(source_v);
 
 	/* Constructor taking a struct by value, the field has a copy */
-	void *outer_v = metacall_class_new(outer_class, "outer", args, 1);
+	metacall_value_t *outer_v = metacall_class_new(outer_class, "outer", args, 1);
 	ASSERT_NE((void *)NULL, (void *)outer_v);
 
-	void *outer = metacall_value_to_object(outer_v);
+	metacall_object_t *outer = metacall_value_to_object(outer_v);
 
 	increment_args[1] = metacall_value_create_int(1);
 	ret = metacallv_s("increment", increment_args, 2);
@@ -500,10 +500,10 @@ TEST_F(metacall_rust_class_test, ObjectArgument)
 	metacall_value_destroy(ret);
 
 	/* A child object passed by mutable reference modifies its parent */
-	void *child_v = metacall_object_get(outer, "inner");
+	metacall_value_t *child_v = metacall_object_get(outer, "inner");
 	ASSERT_EQ((enum metacall_value_id)METACALL_OBJECT, (enum metacall_value_id)metacall_value_id(child_v));
 
-	void *child_args[] = { child_v, metacall_value_create_int(2) };
+	metacall_value_t *child_args[] = { child_v, metacall_value_create_int(2) };
 	ret = metacallv_s("increment", child_args, 2);
 	EXPECT_EQ((int)10, (int)metacall_value_to_int(ret));
 	metacall_value_destroy(ret);
@@ -514,7 +514,7 @@ TEST_F(metacall_rust_class_test, ObjectArgument)
 	metacall_value_destroy(ret);
 
 	/* A method borrowing its own child mutably is a borrow conflict (the receiver is borrowed), it fails without modifying it */
-	void *touch_args[] = { child_v };
+	metacall_value_t *touch_args[] = { child_v };
 	ret = metacallv_object(outer, "touch", touch_args, 1);
 	EXPECT_EQ((void *)NULL, (void *)ret);
 
@@ -525,7 +525,7 @@ TEST_F(metacall_rust_class_test, ObjectArgument)
 	metacall_value_destroy(child_v);
 
 	/* An object of another class or a value which is not an object fails */
-	void *wrong_args[] = { outer_v };
+	metacall_value_t *wrong_args[] = { outer_v };
 	EXPECT_EQ((void *)NULL, (void *)metacallv_s("read", wrong_args, 1));
 
 	wrong_args[0] = metacall_value_create_int(1);
@@ -562,42 +562,42 @@ TEST_F(metacall_rust_class_test, ObjectArgumentNotClone)
 	 * that Handle does not implement Clone, once the errors are MetaCall exceptions (throwables) */
 	EXPECT_EQ((void *)NULL, (void *)metacall_function("close"));
 
-	void *handle_class = metacall_class("Handle");
+	metacall_class_t *handle_class = metacall_class("Handle");
 	ASSERT_NE((void *)NULL, (void *)handle_class);
 
-	void *handle_args[] = {
+	metacall_value_t *handle_args[] = {
 		metacall_value_create_int(7)
 	};
 
-	void *handle_v = metacall_class_new(handle_class, "handle", handle_args, 1);
+	metacall_value_t *handle_v = metacall_class_new(handle_class, "handle", handle_args, 1);
 	metacall_value_destroy(handle_args[0]);
 	ASSERT_NE((void *)NULL, (void *)handle_v);
 
 	/* By reference it does not need Clone */
-	void *args[] = { handle_v };
-	void *ret = metacallv_s("read_fd", args, 1);
+	metacall_value_t *args[] = { handle_v };
+	metacall_value_t *ret = metacallv_s("read_fd", args, 1);
 	ASSERT_NE((void *)NULL, (void *)ret);
 	EXPECT_EQ((int)7, (int)metacall_value_to_int(ret));
 	metacall_value_destroy(ret);
 
 	/* A field which does not implement Clone can be used but it cannot be set */
-	void *socket_class = metacall_class("Socket");
+	metacall_class_t *socket_class = metacall_class("Socket");
 	ASSERT_NE((void *)NULL, (void *)socket_class);
 
-	void *socket_args[] = {
+	metacall_value_t *socket_args[] = {
 		metacall_value_create_int(9)
 	};
 
-	void *socket_v = metacall_class_new(socket_class, "socket", socket_args, 1);
+	metacall_value_t *socket_v = metacall_class_new(socket_class, "socket", socket_args, 1);
 	metacall_value_destroy(socket_args[0]);
 	ASSERT_NE((void *)NULL, (void *)socket_v);
 
-	void *socket = metacall_value_to_object(socket_v);
+	metacall_object_t *socket = metacall_value_to_object(socket_v);
 
-	void *child_v = metacall_object_get(socket, "handle");
+	metacall_value_t *child_v = metacall_object_get(socket, "handle");
 	ASSERT_EQ((enum metacall_value_id)METACALL_OBJECT, (enum metacall_value_id)metacall_value_id(child_v));
 
-	void *child_args[] = { child_v };
+	metacall_value_t *child_args[] = { child_v };
 	ret = metacallv_s("read_fd", child_args, 1);
 	ASSERT_NE((void *)NULL, (void *)ret);
 	EXPECT_EQ((int)9, (int)metacall_value_to_int(ret));
@@ -639,15 +639,15 @@ TEST_F(metacall_rust_class_test, ObjectInContainer)
 	EXPECT_EQ((void *)NULL, (void *)metacall_function("count"));
 	EXPECT_NE((void *)NULL, (void *)metacall_function("item_id"));
 
-	void *bag_class = metacall_class("Bag");
+	metacall_class_t *bag_class = metacall_class("Bag");
 	ASSERT_NE((void *)NULL, (void *)bag_class);
 
-	void *bag_v = metacall_class_new(bag_class, "bag", metacall_null_args, 0);
+	metacall_value_t *bag_v = metacall_class_new(bag_class, "bag", metacall_null_args, 0);
 	ASSERT_NE((void *)NULL, (void *)bag_v);
 
-	void *bag = metacall_value_to_object(bag_v);
+	metacall_object_t *bag = metacall_value_to_object(bag_v);
 
-	void *count = metacall_object_get(bag, "count");
+	metacall_value_t *count = metacall_object_get(bag, "count");
 	ASSERT_NE((void *)NULL, (void *)count);
 	EXPECT_EQ((int)0, (int)metacall_value_to_int(count));
 	metacall_value_destroy(count);

@@ -12,7 +12,7 @@ pub fn instantiations_from_data(data: *mut c_void) -> Result<Vec<TemplateInstant
     }
 
     // The data is owned by the caller, so it is converted without destroying it
-    let data = <Box<dyn MetaCallValue>>::from_metacall_raw_leak(data)
+    let data = <Box<dyn MetaCallValue>>::from_metacall_raw_leak(data.cast())
         .map_err(|_| "Rust loader received invalid load data.".to_owned())?;
     let data = data
         .as_map()

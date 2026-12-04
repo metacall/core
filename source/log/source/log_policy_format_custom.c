@@ -15,10 +15,6 @@
 
 struct log_policy_format_custom_data_type;
 
-/* -- Type Definitions -- */
-
-typedef struct log_policy_format_custom_data_type *log_policy_format_custom_data;
-
 /* -- Member Data -- */
 
 struct log_policy_format_custom_data_type
@@ -31,19 +27,19 @@ struct log_policy_format_custom_data_type
 
 /* -- Private Methods -- */
 
-static int log_policy_format_custom_create(log_policy policy, const log_policy_ctor ctor);
+static int log_policy_format_custom_create(struct log_policy_type *policy, const log_policy_ctor ctor);
 
-static size_t log_policy_format_custom_size(log_policy policy, const log_record record);
+static size_t log_policy_format_custom_size(struct log_policy_type *policy, struct log_record_type *const record);
 
-static size_t log_policy_format_custom_serialize(log_policy policy, const log_record record, void *buffer, const size_t size);
+static size_t log_policy_format_custom_serialize(struct log_policy_type *policy, struct log_record_type *const record, void *buffer, const size_t size);
 
-static size_t log_policy_format_custom_deserialize(log_policy policy, log_record record, const void *buffer, const size_t size);
+static size_t log_policy_format_custom_deserialize(struct log_policy_type *policy, struct log_record_type *record, const void *buffer, const size_t size);
 
-static int log_policy_format_custom_destroy(log_policy policy);
+static int log_policy_format_custom_destroy(struct log_policy_type *policy);
 
 /* -- Methods -- */
 
-log_policy_interface log_policy_format_custom_interface(void)
+struct log_policy_interface_type *log_policy_format_custom_interface(void)
 {
 	static struct log_policy_format_impl_type log_policy_format_custom_impl_obj = {
 		&log_policy_format_custom_size,
@@ -60,11 +56,11 @@ log_policy_interface log_policy_format_custom_interface(void)
 	return &policy_interface_format;
 }
 
-static int log_policy_format_custom_create(log_policy policy, const log_policy_ctor ctor)
+static int log_policy_format_custom_create(struct log_policy_type *policy, const log_policy_ctor ctor)
 {
-	log_policy_format_custom_data custom_data = NULL;
+	struct log_policy_format_custom_data_type *custom_data = NULL;
 
-	const log_policy_format_custom_ctor custom_ctor = ctor;
+	struct log_policy_format_custom_ctor_type *const custom_ctor = ctor;
 
 	if (custom_ctor->format_size == NULL || custom_ctor->format_serialize == NULL || custom_ctor->format_deserialize == NULL)
 	{
@@ -88,9 +84,9 @@ static int log_policy_format_custom_create(log_policy policy, const log_policy_c
 	return 0;
 }
 
-static size_t log_policy_format_custom_size(log_policy policy, const log_record record)
+static size_t log_policy_format_custom_size(struct log_policy_type *policy, struct log_record_type *const record)
 {
-	log_policy_format_custom_data custom_data = log_policy_instance(policy);
+	struct log_policy_format_custom_data_type *custom_data = log_policy_instance(policy);
 
 	return custom_data->format_size(custom_data->context,
 		ctime(log_record_time(record)),
@@ -100,12 +96,12 @@ static size_t log_policy_format_custom_size(log_policy policy, const log_record 
 		log_record_file(record),
 		log_level_to_string(log_record_level(record)),
 		log_record_message(record),
-		(log_policy_format_custom_va_list)log_record_variable_args(record));
+		(struct log_policy_format_custom_va_list_type *)log_record_variable_args(record));
 }
 
-static size_t log_policy_format_custom_serialize(log_policy policy, const log_record record, void *buffer, const size_t size)
+static size_t log_policy_format_custom_serialize(struct log_policy_type *policy, struct log_record_type *const record, void *buffer, const size_t size)
 {
-	log_policy_format_custom_data custom_data = log_policy_instance(policy);
+	struct log_policy_format_custom_data_type *custom_data = log_policy_instance(policy);
 
 	return custom_data->format_serialize(custom_data->context, buffer, size,
 		ctime(log_record_time(record)),
@@ -115,12 +111,12 @@ static size_t log_policy_format_custom_serialize(log_policy policy, const log_re
 		log_record_file(record),
 		log_level_to_string(log_record_level(record)),
 		log_record_message(record),
-		(log_policy_format_custom_va_list)log_record_variable_args(record));
+		(struct log_policy_format_custom_va_list_type *)log_record_variable_args(record));
 }
 
-static size_t log_policy_format_custom_deserialize(log_policy policy, log_record record, const void *buffer, const size_t size)
+static size_t log_policy_format_custom_deserialize(struct log_policy_type *policy, struct log_record_type *record, const void *buffer, const size_t size)
 {
-	log_policy_format_custom_data custom_data = log_policy_instance(policy);
+	struct log_policy_format_custom_data_type *custom_data = log_policy_instance(policy);
 
 	return custom_data->format_deserialize(custom_data->context, buffer, size,
 		ctime(log_record_time(record)),
@@ -130,12 +126,12 @@ static size_t log_policy_format_custom_deserialize(log_policy policy, log_record
 		log_record_file(record),
 		log_level_to_string(log_record_level(record)),
 		log_record_message(record),
-		(log_policy_format_custom_va_list)log_record_variable_args(record));
+		(struct log_policy_format_custom_va_list_type *)log_record_variable_args(record));
 }
 
-static int log_policy_format_custom_destroy(log_policy policy)
+static int log_policy_format_custom_destroy(struct log_policy_type *policy)
 {
-	log_policy_format_custom_data custom_data = log_policy_instance(policy);
+	struct log_policy_format_custom_data_type *custom_data = log_policy_instance(policy);
 
 	if (custom_data != NULL)
 	{

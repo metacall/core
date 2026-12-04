@@ -36,18 +36,13 @@ extern "C" {
 struct plugin_manager_type;
 struct plugin_loader_type;
 
-/* -- Type Declarations  -- */
-
-typedef struct plugin_manager_type *plugin_manager;
-typedef struct plugin_loader_type *plugin_loader;
-
 /* -- Methods  -- */
 
-PLUGIN_API plugin_loader plugin_loader_create(plugin_manager manager);
+PLUGIN_API struct plugin_loader_type *plugin_loader_create(struct plugin_manager_type *manager);
 
-PLUGIN_API plugin plugin_loader_load(plugin_loader l, const char *name, void *impl, void (*dtor)(plugin));
+PLUGIN_API struct plugin_type *plugin_loader_load(struct plugin_loader_type *l, const char *name, void *impl, void (*dtor)(struct plugin_type *));
 
-PLUGIN_API void plugin_loader_destroy(plugin_loader l);
+PLUGIN_API void plugin_loader_destroy(struct plugin_loader_type *l);
 
 #ifdef __cplusplus
 }

@@ -43,7 +43,7 @@ TEST_F(metacall_cs_test, SayAny)
 
 TEST_F(metacall_cs_test, Jump)
 {
-	void *ret = NULL;
+	metacall_value_t *ret = NULL;
 
 	ASSERT_NE((void *)NULL, (void *)metacall_function("SuperJump"));
 
@@ -58,7 +58,7 @@ TEST_F(metacall_cs_test, Jump)
 
 TEST_F(metacall_cs_test, Sum)
 {
-	void *ret = NULL;
+	metacall_value_t *ret = NULL;
 
 	ASSERT_NE((void *)NULL, (void *)metacall_function("Sum"));
 
@@ -73,7 +73,7 @@ TEST_F(metacall_cs_test, Sum)
 
 TEST_F(metacall_cs_test, Concat)
 {
-	void *ret = NULL;
+	metacall_value_t *ret = NULL;
 
 	ASSERT_NE((void *)NULL, (void *)metacall_function("Concat"));
 

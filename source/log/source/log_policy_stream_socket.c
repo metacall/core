@@ -15,10 +15,6 @@
 
 struct log_policy_stream_socket_data_type;
 
-/* -- Type Definitions -- */
-
-typedef struct log_policy_stream_socket_data_type *log_policy_stream_socket_data;
-
 /* -- Member Data -- */
 
 struct log_policy_stream_socket_data_type
@@ -29,17 +25,17 @@ struct log_policy_stream_socket_data_type
 
 /* -- Private Methods -- */
 
-static int log_policy_stream_socket_create(log_policy policy, const log_policy_ctor ctor);
+static int log_policy_stream_socket_create(struct log_policy_type *policy, const log_policy_ctor ctor);
 
-static int log_policy_stream_socket_write(log_policy policy, const void *buffer, const size_t size);
+static int log_policy_stream_socket_write(struct log_policy_type *policy, const void *buffer, const size_t size);
 
-static int log_policy_stream_socket_flush(log_policy policy);
+static int log_policy_stream_socket_flush(struct log_policy_type *policy);
 
-static int log_policy_stream_socket_destroy(log_policy policy);
+static int log_policy_stream_socket_destroy(struct log_policy_type *policy);
 
 /* -- Methods -- */
 
-log_policy_interface log_policy_stream_socket_interface(void)
+struct log_policy_interface_type *log_policy_stream_socket_interface(void)
 {
 	static struct log_policy_stream_impl_type log_policy_stream_socket_impl_obj = {
 		&log_policy_stream_socket_write,
@@ -55,11 +51,11 @@ log_policy_interface log_policy_stream_socket_interface(void)
 	return &policy_interface_stream;
 }
 
-static int log_policy_stream_socket_create(log_policy policy, const log_policy_ctor ctor)
+static int log_policy_stream_socket_create(struct log_policy_type *policy, const log_policy_ctor ctor)
 {
-	log_policy_stream_socket_data socket_data = malloc(sizeof(struct log_policy_stream_socket_data_type));
+	struct log_policy_stream_socket_data_type *socket_data = malloc(sizeof(struct log_policy_stream_socket_data_type));
 
-	const log_policy_stream_socket_ctor socket_ctor = ctor;
+	struct log_policy_stream_socket_ctor_type *const socket_ctor = ctor;
 
 	if (socket_data == NULL)
 	{
@@ -76,9 +72,9 @@ static int log_policy_stream_socket_create(log_policy policy, const log_policy_c
 	return 0;
 }
 
-static int log_policy_stream_socket_write(log_policy policy, const void *buffer, const size_t size)
+static int log_policy_stream_socket_write(struct log_policy_type *policy, const void *buffer, const size_t size)
 {
-	log_policy_stream_socket_data socket_data = log_policy_instance(policy);
+	struct log_policy_stream_socket_data_type *socket_data = log_policy_instance(policy);
 
 	/* TODO: write to socket */
 	(void)socket_data;
@@ -88,9 +84,9 @@ static int log_policy_stream_socket_write(log_policy policy, const void *buffer,
 	return 0;
 }
 
-static int log_policy_stream_socket_flush(log_policy policy)
+static int log_policy_stream_socket_flush(struct log_policy_type *policy)
 {
-	log_policy_stream_socket_data socket_data = log_policy_instance(policy);
+	struct log_policy_stream_socket_data_type *socket_data = log_policy_instance(policy);
 
 	/* TODO: flush socket */
 	(void)socket_data;
@@ -98,9 +94,9 @@ static int log_policy_stream_socket_flush(log_policy policy)
 	return 0;
 }
 
-static int log_policy_stream_socket_destroy(log_policy policy)
+static int log_policy_stream_socket_destroy(struct log_policy_type *policy)
 {
-	log_policy_stream_socket_data socket_data = log_policy_instance(policy);
+	struct log_policy_stream_socket_data_type *socket_data = log_policy_instance(policy);
 
 	if (socket_data != NULL)
 	{

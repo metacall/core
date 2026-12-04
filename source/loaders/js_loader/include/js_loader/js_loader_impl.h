@@ -30,21 +30,21 @@
 extern "C" {
 #endif
 
-JS_LOADER_API loader_impl_data js_loader_impl_initialize(loader_impl impl, configuration config);
+JS_LOADER_API loader_impl_data js_loader_impl_initialize(struct loader_impl_type *impl, struct configuration_type *config);
 
-JS_LOADER_API int js_loader_impl_execution_path(loader_impl impl, const loader_path path);
+JS_LOADER_API int js_loader_impl_execution_path(struct loader_impl_type *impl, const loader_path path);
 
-JS_LOADER_API loader_handle js_loader_impl_load_from_file(loader_impl impl, const loader_path paths[], size_t size, void *data);
+JS_LOADER_API loader_handle js_loader_impl_load_from_file(struct loader_impl_type *impl, const loader_path paths[], size_t size, struct value_type *data);
 
-JS_LOADER_API loader_handle js_loader_impl_load_from_memory(loader_impl impl, const loader_name name, const char *buffer, size_t size, void *data);
+JS_LOADER_API loader_handle js_loader_impl_load_from_memory(struct loader_impl_type *impl, const loader_name name, const char *buffer, size_t size, struct value_type *data);
 
-JS_LOADER_API loader_handle js_loader_impl_load_from_package(loader_impl impl, const loader_path path, void *data);
+JS_LOADER_API loader_handle js_loader_impl_load_from_package(struct loader_impl_type *impl, const loader_path path, struct value_type *data);
 
-JS_LOADER_API int js_loader_impl_clear(loader_impl impl, loader_handle handle);
+JS_LOADER_API int js_loader_impl_clear(struct loader_impl_type *impl, loader_handle handle);
 
-JS_LOADER_API int js_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx);
+JS_LOADER_API int js_loader_impl_discover(struct loader_impl_type *impl, loader_handle handle, struct context_type *ctx);
 
-JS_LOADER_API int js_loader_impl_destroy(loader_impl impl);
+JS_LOADER_API int js_loader_impl_destroy(struct loader_impl_type *impl);
 
 #ifdef __cplusplus
 }

@@ -41,7 +41,7 @@ extern "C" {
 *    Returns pointer to interface to be used by implementation
 *
 */
-SIMD_JSON_SERIAL_API serial_interface simd_json_serial_impl_interface_singleton(void);
+SIMD_JSON_SERIAL_API struct serial_interface_type *simd_json_serial_impl_interface_singleton(void);
 
 /**
 *  @brief

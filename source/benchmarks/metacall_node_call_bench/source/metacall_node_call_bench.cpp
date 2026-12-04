@@ -47,7 +47,7 @@ BENCHMARK_DEFINE_F(metacall_node_call_bench, call_va_args)
 		{
 			for (int64_t it = 0; it < call_count; ++it)
 			{
-				void *ret = metacallt("int_mem_type", int_mem_type_ids, 0.0, 0.0);
+				metacall_value_t *ret = metacallt("int_mem_type", int_mem_type_ids, 0.0, 0.0);
 
 				state.PauseTiming();
 
@@ -95,7 +95,7 @@ BENCHMARK_DEFINE_F(metacall_node_call_bench, call_array_args)
 		{
 			state.PauseTiming();
 
-			void *args[2] = {
+			metacall_value_t *args[2] = {
 				metacall_value_create_double(0.0),
 				metacall_value_create_double(0.0)
 			};
@@ -104,7 +104,7 @@ BENCHMARK_DEFINE_F(metacall_node_call_bench, call_array_args)
 
 			for (int64_t it = 0; it < call_count; ++it)
 			{
-				void *ret = metacallv("int_mem_type", args);
+				metacall_value_t *ret = metacallv("int_mem_type", args);
 
 				state.PauseTiming();
 
@@ -161,7 +161,7 @@ BENCHMARK_DEFINE_F(metacall_node_call_bench, call_async)
 		{
 			state.PauseTiming();
 
-			void *args[2] = {
+			metacall_value_t *args[2] = {
 				metacall_value_create_double(0.0),
 				metacall_value_create_double(0.0)
 			};
@@ -170,8 +170,8 @@ BENCHMARK_DEFINE_F(metacall_node_call_bench, call_async)
 
 			for (int64_t it = 0; it < call_count; ++it)
 			{
-				void *ret = metacall_await(
-					"int_mem_async_type", args, [](void *result, void *data) -> void * {
+				metacall_value_t *ret = metacall_await(
+					"int_mem_async_type", args, [](metacall_value_t *result, void *data) -> metacall_value_t * {
 						benchmark::State *state = static_cast<benchmark::State *>(data);
 
 						if (metacall_value_to_double(result) != 0.0)

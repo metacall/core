@@ -15,10 +15,6 @@
 
 struct log_aspect_schedule_notify_data_type;
 
-/* -- Type Definitions -- */
-
-typedef struct log_aspect_schedule_notify_data_type *log_aspect_schedule_notify_data;
-
 /* -- Member Data -- */
 
 struct log_aspect_schedule_notify_data_type
@@ -29,17 +25,17 @@ struct log_aspect_schedule_notify_data_type
 
 /* -- Private Methods -- */
 
-static log_aspect_data log_aspect_schedule_create(log_aspect aspect, const log_aspect_ctor ctor);
+static log_aspect_data log_aspect_schedule_create(struct log_aspect_type *aspect, const log_aspect_ctor ctor);
 
-static int log_aspect_schedule_impl_execute_cb(log_aspect aspect, log_policy policy, log_aspect_notify_data notify_data);
+static int log_aspect_schedule_impl_execute_cb(struct log_aspect_type *aspect, struct log_policy_type *policy, log_aspect_notify_data notify_data);
 
-static int log_aspect_schedule_impl_execute(log_aspect aspect, log_aspect_schedule_execute_cb callback, log_aspect_schedule_data data);
+static int log_aspect_schedule_impl_execute(struct log_aspect_type *aspect, log_aspect_schedule_execute_cb callback, log_aspect_schedule_data data);
 
-static int log_aspect_schedule_destroy(log_aspect aspect);
+static int log_aspect_schedule_destroy(struct log_aspect_type *aspect);
 
 /* -- Methods -- */
 
-log_aspect_interface log_aspect_schedule_interface(void)
+struct log_aspect_interface_type *log_aspect_schedule_interface(void)
 {
 	static struct log_aspect_schedule_impl_type log_aspect_schedule_impl_obj = {
 		&log_aspect_schedule_impl_execute
@@ -54,7 +50,7 @@ log_aspect_interface log_aspect_schedule_interface(void)
 	return &aspect_interface_schedule;
 }
 
-static log_aspect_data log_aspect_schedule_create(log_aspect aspect, const log_aspect_ctor ctor)
+static log_aspect_data log_aspect_schedule_create(struct log_aspect_type *aspect, const log_aspect_ctor ctor)
 {
 	/* TODO */
 	(void)aspect;
@@ -63,18 +59,18 @@ static log_aspect_data log_aspect_schedule_create(log_aspect aspect, const log_a
 	return NULL;
 }
 
-static int log_aspect_schedule_impl_execute_cb(log_aspect aspect, log_policy policy, log_aspect_notify_data notify_data)
+static int log_aspect_schedule_impl_execute_cb(struct log_aspect_type *aspect, struct log_policy_type *policy, log_aspect_notify_data notify_data)
 {
-	log_aspect_schedule_notify_data args = notify_data;
+	struct log_aspect_schedule_notify_data_type *args = notify_data;
 
-	log_policy_schedule_impl schedule_impl = log_policy_derived(policy);
+	struct log_policy_schedule_impl_type *schedule_impl = log_policy_derived(policy);
 
 	(void)aspect;
 
 	return schedule_impl->execute(policy, args->callback, args->data);
 }
 
-static int log_aspect_schedule_impl_execute(log_aspect aspect, log_aspect_schedule_execute_cb callback, log_aspect_schedule_data data)
+static int log_aspect_schedule_impl_execute(struct log_aspect_type *aspect, log_aspect_schedule_execute_cb callback, log_aspect_schedule_data data)
 {
 	struct log_aspect_schedule_notify_data_type notify_data;
 
@@ -84,7 +80,7 @@ static int log_aspect_schedule_impl_execute(log_aspect aspect, log_aspect_schedu
 	return log_aspect_notify_first(aspect, &log_aspect_schedule_impl_execute_cb, &notify_data);
 }
 
-static int log_aspect_schedule_destroy(log_aspect aspect)
+static int log_aspect_schedule_destroy(struct log_aspect_type *aspect)
 {
 	/* TODO */
 	(void)aspect;

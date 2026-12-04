@@ -40,10 +40,6 @@ extern "C" {
 
 struct file_descriptor_type;
 
-/* -- Type Definitions -- */
-
-typedef struct file_descriptor_type *file_descriptor;
-
 /* -- Methods -- */
 
 /**
@@ -59,7 +55,7 @@ typedef struct file_descriptor_type *file_descriptor;
 *  @return
 *    A pointer to the file descriptor if success, null pointer otherwhise
 */
-FILESYSTEM_API file_descriptor file_descriptor_create(directory_descriptor owner, const char *name);
+FILESYSTEM_API struct file_descriptor_type *file_descriptor_create(struct directory_descriptor_type *owner, const char *name);
 
 /**
 *  @brief
@@ -71,7 +67,7 @@ FILESYSTEM_API file_descriptor file_descriptor_create(directory_descriptor owner
 *  @return
 *    A pointer to directory descriptor which owns the file
 */
-FILESYSTEM_API directory_descriptor file_descriptor_owner(file_descriptor f);
+FILESYSTEM_API struct directory_descriptor_type *file_descriptor_owner(struct file_descriptor_type *f);
 
 /**
 *  @brief
@@ -83,7 +79,7 @@ FILESYSTEM_API directory_descriptor file_descriptor_owner(file_descriptor f);
 *  @return
 *    A constant string pointer to the name of @f
 */
-FILESYSTEM_API const char *file_descriptor_name(file_descriptor f);
+FILESYSTEM_API const char *file_descriptor_name(struct file_descriptor_type *f);
 
 /**
 *  @brief
@@ -95,7 +91,7 @@ FILESYSTEM_API const char *file_descriptor_name(file_descriptor f);
 *  @return
 *    A constant string pointer to the extension of @f
 */
-FILESYSTEM_API const char *file_descriptor_extension(file_descriptor f);
+FILESYSTEM_API const char *file_descriptor_extension(struct file_descriptor_type *f);
 
 /**
 *  @brief
@@ -104,7 +100,7 @@ FILESYSTEM_API const char *file_descriptor_extension(file_descriptor f);
 *  @param[in] f
 *    File descriptor pointer
 */
-FILESYSTEM_API void file_descriptor_destroy(file_descriptor f);
+FILESYSTEM_API void file_descriptor_destroy(struct file_descriptor_type *f);
 
 #ifdef __cplusplus
 }

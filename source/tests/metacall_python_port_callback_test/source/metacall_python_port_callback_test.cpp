@@ -59,7 +59,7 @@ TEST_F(metacall_python_port_callback_test, DefaultConstructor)
 
 	ASSERT_EQ((int)0, (int)metacall_load_from_memory("py", buffer, sizeof(buffer), NULL));
 
-	void *ret = metacall("test");
+	metacall_value_t *ret = metacall("test");
 
 	ASSERT_EQ((enum metacall_value_id)METACALL_LONG, (enum metacall_value_id)metacall_value_id(ret));
 

@@ -47,7 +47,7 @@ TEST_F(metacall_rust_conversion_test, DefaultConstructor)
 
 	ASSERT_EQ((int)0, (int)metacall_load_from_memory("rs", identity_script, sizeof(identity_script) - 1, NULL));
 
-	void *identity_tpl = metacall_template("identity");
+	metacall_template_t *identity_tpl = metacall_template("identity");
 
 	ASSERT_NE(identity_tpl, nullptr);
 
@@ -69,7 +69,7 @@ TEST_F(metacall_rust_conversion_test, DefaultConstructor)
 			{ METACALL_TEMPLATE_ARGUMENT_TYPE, types[i].t }
 		};
 
-		void *fn_val = metacall_template_instantiate(identity_tpl, args, sizeof(args) / sizeof(args[0]));
+		metacall_value_t *fn_val = metacall_template_instantiate(identity_tpl, args, sizeof(args) / sizeof(args[0]));
 
 		if (fn_val == nullptr || metacall_value_id(fn_val) != METACALL_FUNCTION)
 		{
@@ -77,9 +77,9 @@ TEST_F(metacall_rust_conversion_test, DefaultConstructor)
 			continue;
 		}
 
-		void *f = metacall_value_to_function(fn_val);
-		void *call_args[1] = { metacall_value_create(types[i].id) };
-		void *ret = metacallfv_s(f, call_args, 1);
+		metacall_function_t *f = metacall_value_to_function(fn_val);
+		metacall_value_t *call_args[1] = { metacall_value_create(types[i].id) };
+		metacall_value_t *ret = metacallfv_s(f, call_args, 1);
 
 		/* metacallfv_s may replace the slot with a cast value, so always release call_args[0] itself */
 		metacall_value_destroy(call_args[0]);

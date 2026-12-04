@@ -32,7 +32,7 @@
 
 #include <ruby/vm.h>
 
-static loader_impl rb_loader_impl = NULL;
+static struct loader_impl_type *rb_loader_impl = NULL;
 
 static VALUE rb_loader_port_load_from_file(VALUE self, VALUE tag_value, VALUE paths_value)
 {
@@ -147,7 +147,7 @@ static VALUE rb_loader_port_metacall(int argc, VALUE *argv, VALUE self)
 {
 	const char *function_name;
 	size_t args_size, iterator;
-	value *args, result;
+	struct value_type **args, *result;
 	VALUE rb_result;
 
 	(void)self;
@@ -170,7 +170,7 @@ static VALUE rb_loader_port_metacall(int argc, VALUE *argv, VALUE self)
 	/* Allocate arguments */
 	args_size = argc - 1;
 
-	args = args_size > 0 ? (value *)malloc(sizeof(value) * args_size) : metacall_null_args;
+	args = args_size > 0 ? (struct value_type **)malloc(sizeof(struct value_type *) * args_size) : metacall_null_args;
 
 	if (args_size > 0 && args == NULL)
 	{
@@ -210,7 +210,7 @@ static VALUE rb_loader_port_inspect(VALUE self)
 	VALUE result;
 	size_t size = 0;
 	char *result_str = NULL, *inspect_str = NULL;
-	struct metacall_allocator_std_type std_ctx = { &malloc, &realloc, &free };
+	metacall_allocator_std_t std_ctx = { &malloc, &realloc, &free };
 
 	/* Create the allocator */
 	void *allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
@@ -265,7 +265,7 @@ static void rb_loader_port_vm_at_exit(ruby_vm_t *vm)
 	loader_set_destroyed(rb_loader_impl);
 }
 
-int rb_loader_port_initialize(loader_impl impl)
+int rb_loader_port_initialize(struct loader_impl_type *impl)
 {
 	VALUE rb_loader_port;
 

@@ -24,6 +24,7 @@
 /* -- Headers -- */
 
 #include <metacall/metacall_api.h>
+#include <metacall/metacall_decl.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -92,7 +93,7 @@ METACALL_API int metacall_link_register(const char *tag, const char *library, co
 *  @return
 *    Zero if success, different from zero otherwise
 */
-METACALL_API int metacall_link_register_loader(void *loader, const char *library, const char *symbol, void (*fn)(void));
+METACALL_API int metacall_link_register_loader(metacall_loader_t *loader, const char *library, const char *symbol, void (*fn)(void));
 
 /**
 *  @brief

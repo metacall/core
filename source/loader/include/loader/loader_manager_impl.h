@@ -42,37 +42,31 @@ extern "C" {
 struct loader_initialization_order_type
 {
 	uint64_t id;
-	plugin p;
+	struct plugin_type *p;
 	int being_deleted;
 };
 
 struct loader_manager_impl_type
 {
-	plugin host;				 /* Points to the internal host loader (it stores functions registered by the user) */
-	vector initialization_order; /* Stores the loader implementations by order of initialization (used for destruction) */
-	uint64_t init_thread_id;	 /* Stores the thread id of the thread that initialized metacall */
-	vector script_paths;		 /* Vector of search path for the scripts */
-	set destroy_map;			 /* Tracks the list of destroyed runtimes during destruction of the manager (loader_impl -> NULL) */
-	detour d;					 /* Stores the detour manager that is being used for hooking */
+	struct plugin_type *host;				  /* Points to the internal host loader (it stores functions registered by the user) */
+	struct vector_type *initialization_order; /* Stores the loader implementations by order of initialization (used for destruction) */
+	uint64_t init_thread_id;				  /* Stores the thread id of the thread that initialized metacall */
+	struct vector_type *script_paths;		  /* Vector of search path for the scripts */
+	struct set_type *destroy_map;			  /* Tracks the list of destroyed runtimes during destruction of the manager (loader_impl -> NULL) */
+	struct plugin_type *d;					  /* Stores the detour manager that is being used for hooking */
 };
-
-/* -- Type Definitions -- */
-
-typedef struct loader_initialization_order_type *loader_initialization_order;
-
-typedef struct loader_manager_impl_type *loader_manager_impl;
 
 /* -- Methods  -- */
 
-LOADER_API loader_manager_impl loader_manager_impl_initialize(void);
+LOADER_API struct loader_manager_impl_type *loader_manager_impl_initialize(void);
 
-LOADER_API plugin_manager_interface loader_manager_impl_iface(void);
+LOADER_API struct plugin_manager_interface_type *loader_manager_impl_iface(void);
 
-LOADER_API void loader_manager_impl_set_destroyed(loader_manager_impl manager_impl, loader_impl impl);
+LOADER_API void loader_manager_impl_set_destroyed(struct loader_manager_impl_type *manager_impl, struct loader_impl_type *impl);
 
-LOADER_API int loader_manager_impl_is_destroyed(loader_manager_impl manager_impl, loader_impl impl);
+LOADER_API int loader_manager_impl_is_destroyed(struct loader_manager_impl_type *manager_impl, struct loader_impl_type *impl);
 
-LOADER_API void loader_manager_impl_destroy(loader_manager_impl manager_impl);
+LOADER_API void loader_manager_impl_destroy(struct loader_manager_impl_type *manager_impl);
 
 #ifdef __cplusplus
 }

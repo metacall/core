@@ -26,44 +26,38 @@ struct log_aspect_stream_execute_cb_data_type;
 
 struct log_aspect_stream_write_cb_data_type;
 
-/* -- Type Definitions -- */
-
-typedef struct log_aspect_stream_execute_cb_data_type *log_aspect_stream_execute_cb_data;
-
-typedef struct log_aspect_stream_write_cb_data_type *log_aspect_stream_write_cb_data;
-
 /* -- Member Data -- */
 
 struct log_aspect_stream_write_cb_data_type
 {
-	log_impl impl;
-	log_record record;
+	struct log_impl_type *impl;
+	struct log_record_type *record;
 };
 
 struct log_aspect_stream_execute_cb_data_type
 {
-	log_impl impl;
-	log_aspect aspect;
-	log_record_ctor record_ctor;
+	struct log_impl_type *impl;
+	struct log_aspect_type *aspect;
+	struct log_record_ctor_type *record_ctor;
 };
 
 /* -- Private Methods -- */
 
-static log_aspect_data log_aspect_stream_create(log_aspect aspect, const log_aspect_ctor ctor);
+static log_aspect_data log_aspect_stream_create(struct log_aspect_type *aspect, const log_aspect_ctor ctor);
 
-static int log_aspect_stream_impl_write_cb(log_aspect aspect, log_policy policy, log_aspect_notify_data notify_data);
+static int log_aspect_stream_impl_write_cb(struct log_aspect_type *aspect, struct log_policy_type *policy, log_aspect_notify_data notify_data);
 
-static int log_aspect_stream_impl_write(log_aspect aspect, const log_record_ctor record_ctor);
+static int log_aspect_stream_impl_write(struct log_aspect_type *aspect, struct log_record_ctor_type *const record_ctor);
 
-static int log_aspect_stream_impl_flush_cb(log_aspect aspect, log_policy policy, log_aspect_notify_data notify_data);
+static int log_aspect_stream_impl_flush_cb(struct log_aspect_type *aspect, struct log_policy_type *policy, log_aspect_notify_data notify_data);
 
-static int log_aspect_stream_impl_flush(log_aspect aspect);
+static int log_aspect_stream_impl_flush(struct log_aspect_type *aspect);
 
-static int log_aspect_stream_destroy(log_aspect aspect);
+static int log_aspect_stream_destroy(struct log_aspect_type *aspect);
 
 /* -- Methods -- */
 
-log_aspect_interface log_aspect_stream_interface(void)
+struct log_aspect_interface_type *log_aspect_stream_interface(void)
 {
 	static struct log_aspect_stream_impl_type log_aspect_stream_impl_obj = {
 		&log_aspect_stream_impl_write,
@@ -79,7 +73,7 @@ log_aspect_interface log_aspect_stream_interface(void)
 	return &aspect_interface_stream;
 }
 
-static log_aspect_data log_aspect_stream_create(log_aspect aspect, const log_aspect_ctor ctor)
+static log_aspect_data log_aspect_stream_create(struct log_aspect_type *aspect, const log_aspect_ctor ctor)
 {
 	/* TODO */
 	(void)aspect;
@@ -88,15 +82,15 @@ static log_aspect_data log_aspect_stream_create(log_aspect aspect, const log_asp
 	return NULL;
 }
 
-static int log_aspect_stream_impl_write_cb(log_aspect aspect, log_policy policy, log_aspect_notify_data notify_data)
+static int log_aspect_stream_impl_write_cb(struct log_aspect_type *aspect, struct log_policy_type *policy, log_aspect_notify_data notify_data)
 {
-	log_aspect_stream_write_cb_data write_args = notify_data;
+	struct log_aspect_stream_write_cb_data_type *write_args = notify_data;
 
-	log_policy_stream_impl stream_impl = log_policy_derived(policy);
+	struct log_policy_stream_impl_type *stream_impl = log_policy_derived(policy);
 
-	log_aspect format = log_impl_aspect(write_args->impl, LOG_ASPECT_FORMAT);
+	struct log_aspect_type *format = log_impl_aspect(write_args->impl, LOG_ASPECT_FORMAT);
 
-	log_aspect_format_impl format_impl = log_aspect_derived(format);
+	struct log_aspect_format_impl_type *format_impl = log_aspect_derived(format);
 
 	size_t size = format_impl->size(format, write_args->record);
 
@@ -136,15 +130,15 @@ static int log_aspect_stream_impl_write_cb(log_aspect aspect, log_policy policy,
 	}
 }
 
-static int log_aspect_stream_impl_write_execute_cb(log_policy policy, log_aspect_schedule_data data)
+static int log_aspect_stream_impl_write_execute_cb(struct log_policy_type *policy, log_aspect_schedule_data data)
 {
-	log_aspect_stream_execute_cb_data execute_data = data;
+	struct log_aspect_stream_execute_cb_data_type *execute_data = data;
 
-	log_policy_schedule_impl schedule_impl = log_policy_derived(policy);
+	struct log_policy_schedule_impl_type *schedule_impl = log_policy_derived(policy);
 
-	log_handle handle = log_impl_handle(execute_data->impl);
+	struct log_handle_type *handle = log_impl_handle(execute_data->impl);
 
-	log_record record;
+	struct log_record_type *record;
 
 	int result;
 
@@ -187,13 +181,13 @@ static int log_aspect_stream_impl_write_execute_cb(log_policy policy, log_aspect
 	return result;
 }
 
-static int log_aspect_stream_impl_write(log_aspect aspect, const log_record_ctor record_ctor)
+static int log_aspect_stream_impl_write(struct log_aspect_type *aspect, struct log_record_ctor_type *const record_ctor)
 {
-	log_impl impl = log_aspect_parent(aspect);
+	struct log_impl_type *impl = log_aspect_parent(aspect);
 
-	log_aspect schedule = log_impl_aspect(impl, LOG_ASPECT_SCHEDULE);
+	struct log_aspect_type *schedule = log_impl_aspect(impl, LOG_ASPECT_SCHEDULE);
 
-	log_aspect_schedule_impl schedule_impl = log_aspect_derived(schedule);
+	struct log_aspect_schedule_impl_type *schedule_impl = log_aspect_derived(schedule);
 
 	struct log_aspect_stream_execute_cb_data_type data;
 
@@ -204,9 +198,9 @@ static int log_aspect_stream_impl_write(log_aspect aspect, const log_record_ctor
 	return schedule_impl->execute(schedule, &log_aspect_stream_impl_write_execute_cb, (log_aspect_schedule_data)&data);
 }
 
-static int log_aspect_stream_impl_flush_cb(log_aspect aspect, log_policy policy, log_aspect_notify_data notify_data)
+static int log_aspect_stream_impl_flush_cb(struct log_aspect_type *aspect, struct log_policy_type *policy, log_aspect_notify_data notify_data)
 {
-	log_policy_stream_impl stream_impl = log_policy_derived(policy);
+	struct log_policy_stream_impl_type *stream_impl = log_policy_derived(policy);
 
 	(void)aspect;
 	(void)notify_data;
@@ -214,12 +208,12 @@ static int log_aspect_stream_impl_flush_cb(log_aspect aspect, log_policy policy,
 	return stream_impl->flush(policy);
 }
 
-static int log_aspect_stream_impl_flush(log_aspect aspect)
+static int log_aspect_stream_impl_flush(struct log_aspect_type *aspect)
 {
 	return log_aspect_notify_all(aspect, &log_aspect_stream_impl_flush_cb, NULL);
 }
 
-static int log_aspect_stream_destroy(log_aspect aspect)
+static int log_aspect_stream_destroy(struct log_aspect_type *aspect)
 {
 	/* TODO */
 	(void)aspect;

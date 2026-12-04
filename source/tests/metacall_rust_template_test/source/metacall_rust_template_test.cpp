@@ -32,7 +32,7 @@ using namespace metacall;
 using template_map = metacall::map_typed<std::string, metacall::array>;
 
 /* The instance is a value owned by the template, so it is only unwrapped (not destroyed) */
-static void *metacall_rust_template_function(void *v)
+static metacall_function_t *metacall_rust_template_function(metacall_value_t *v)
 {
 	if (v == NULL)
 	{
@@ -95,7 +95,7 @@ TEST_F(metacall_rust_template_test, DefaultConstructor)
 
 	ASSERT_EQ(0, result);
 
-	void *identity = metacall_function("identity::<f64>");
+	metacall_function_t *identity = metacall_function("identity::<f64>");
 	void *pair = metacall_function("pair::<i32, f64>");
 
 	std::cout << "identity::<f64>: " << identity << std::endl;
@@ -104,19 +104,19 @@ TEST_F(metacall_rust_template_test, DefaultConstructor)
 	ASSERT_NE(identity, nullptr);
 	ASSERT_NE(pair, nullptr);
 
-	void *identity_ret = metacall::metacall("identity::<f64>", 42.5);
+	metacall_value_t *identity_ret = metacall::metacall("identity::<f64>", 42.5);
 
 	ASSERT_NE(identity_ret, nullptr);
 	EXPECT_EQ((double)metacall_value_to_double(identity_ret), 42.5);
 
-	void *pair_ret = metacall::metacall("pair::<i32, f64>", 123, 3.14);
+	metacall_value_t *pair_ret = metacall::metacall("pair::<i32, f64>", 123, 3.14);
 
 	ASSERT_NE(pair_ret, nullptr);
 	EXPECT_EQ((double)metacall_value_to_double(pair_ret), 3.14);
 
 	/* Templates in the global scope */
-	void *identity_tpl = metacall_template("identity");
-	void *pair_tpl = metacall_template("pair");
+	metacall_template_t *identity_tpl = metacall_template("identity");
+	metacall_template_t *pair_tpl = metacall_template("pair");
 
 	ASSERT_NE(identity_tpl, nullptr);
 	ASSERT_NE(pair_tpl, nullptr);
@@ -161,11 +161,11 @@ TEST_F(metacall_rust_template_test, DefaultConstructor)
 	EXPECT_EQ(pair, metacall_rust_template_function(metacall_template_instantiate(pair_tpl, pair_args, sizeof(pair_args) / sizeof(pair_args[0]))));
 
 	{
-		void *args[] = {
+		metacall_value_t *args[] = {
 			metacall_value_create_double(7.5)
 		};
 
-		void *ret = metacallfv_s(metacall_rust_template_function(metacall_template_instantiate(identity_tpl, identity_args, sizeof(identity_args) / sizeof(identity_args[0]))), args, sizeof(args) / sizeof(args[0]));
+		metacall_value_t *ret = metacallfv_s(metacall_rust_template_function(metacall_template_instantiate(identity_tpl, identity_args, sizeof(identity_args) / sizeof(identity_args[0]))), args, sizeof(args) / sizeof(args[0]));
 
 		ASSERT_NE(ret, nullptr);
 		EXPECT_EQ((double)metacall_value_to_double(ret), 7.5);
@@ -179,7 +179,7 @@ TEST_F(metacall_rust_template_test, DefaultConstructor)
 		{ METACALL_TEMPLATE_ARGUMENT_TYPE, f32_type.t }
 	};
 
-	void *identity_f32 = metacall_rust_template_function(metacall_template_instantiate(identity_tpl, f32_args, sizeof(f32_args) / sizeof(f32_args[0])));
+	metacall_function_t *identity_f32 = metacall_rust_template_function(metacall_template_instantiate(identity_tpl, f32_args, sizeof(f32_args) / sizeof(f32_args[0])));
 
 	ASSERT_NE(identity_f32, nullptr);
 
@@ -187,11 +187,11 @@ TEST_F(metacall_rust_template_test, DefaultConstructor)
 	EXPECT_EQ(identity_f32, metacall_rust_template_function(metacall_template_instantiate(identity_tpl, f32_args, sizeof(f32_args) / sizeof(f32_args[0]))));
 
 	{
-		void *args[] = {
+		metacall_value_t *args[] = {
 			metacall_value_create_float(2.5f)
 		};
 
-		void *ret = metacallfv_s(identity_f32, args, sizeof(args) / sizeof(args[0]));
+		metacall_value_t *ret = metacallfv_s(identity_f32, args, sizeof(args) / sizeof(args[0]));
 
 		ASSERT_NE(ret, nullptr);
 		EXPECT_EQ((float)metacall_value_to_float(ret), 2.5f);
@@ -201,7 +201,7 @@ TEST_F(metacall_rust_template_test, DefaultConstructor)
 	}
 
 	/* Templates with trait bounds */
-	void *add_tpl = metacall_template("add");
+	metacall_template_t *add_tpl = metacall_template("add");
 
 	ASSERT_NE(add_tpl, nullptr);
 
@@ -209,17 +209,17 @@ TEST_F(metacall_rust_template_test, DefaultConstructor)
 		{ METACALL_TEMPLATE_ARGUMENT_TYPE, i32_type.t }
 	};
 
-	void *add_i32 = metacall_rust_template_function(metacall_template_instantiate(add_tpl, add_i32_args, sizeof(add_i32_args) / sizeof(add_i32_args[0])));
+	metacall_function_t *add_i32 = metacall_rust_template_function(metacall_template_instantiate(add_tpl, add_i32_args, sizeof(add_i32_args) / sizeof(add_i32_args[0])));
 
 	ASSERT_NE(add_i32, nullptr);
 
 	{
-		void *args[] = {
+		metacall_value_t *args[] = {
 			metacall_value_create_int(3),
 			metacall_value_create_int(4)
 		};
 
-		void *ret = metacallfv_s(add_i32, args, sizeof(args) / sizeof(args[0]));
+		metacall_value_t *ret = metacallfv_s(add_i32, args, sizeof(args) / sizeof(args[0]));
 
 		ASSERT_NE(ret, nullptr);
 		EXPECT_EQ((int)metacall_value_to_int(ret), 7);
@@ -254,13 +254,13 @@ TEST_F(metacall_rust_template_test, DefaultConstructor)
 		"    x"
 		"}";
 
-	void *handle = NULL;
+	metacall_handle_t *handle = NULL;
 
 	ASSERT_EQ(0, metacall_load_from_memory_ex("rs", handle_script, sizeof(handle_script) - 1, &handle, NULL));
 
 	ASSERT_NE(handle, nullptr);
 
-	void *wrap_tpl = metacall_handle_template(handle, "wrap");
+	metacall_template_t *wrap_tpl = metacall_handle_template(handle, "wrap");
 
 	ASSERT_NE(wrap_tpl, nullptr);
 
@@ -276,16 +276,16 @@ TEST_F(metacall_rust_template_test, DefaultConstructor)
 		{ METACALL_TEMPLATE_ARGUMENT_TYPE, i64_type.t }
 	};
 
-	void *wrap_i64 = metacall_rust_template_function(metacall_template_instantiate(wrap_tpl, wrap_args, sizeof(wrap_args) / sizeof(wrap_args[0])));
+	metacall_function_t *wrap_i64 = metacall_rust_template_function(metacall_template_instantiate(wrap_tpl, wrap_args, sizeof(wrap_args) / sizeof(wrap_args[0])));
 
 	ASSERT_NE(wrap_i64, nullptr);
 
 	{
-		void *args[] = {
+		metacall_value_t *args[] = {
 			metacall_value_create_long(1234567890123L)
 		};
 
-		void *ret = metacallfv_s(wrap_i64, args, sizeof(args) / sizeof(args[0]));
+		metacall_value_t *ret = metacallfv_s(wrap_i64, args, sizeof(args) / sizeof(args[0]));
 
 		ASSERT_NE(ret, nullptr);
 		EXPECT_EQ((long)metacall_value_to_long(ret), 1234567890123L);
@@ -310,8 +310,8 @@ TEST_F(metacall_rust_template_test, MemoryLoadData)
 		"pub fn pair<T, U>(_a: T, b: U) -> U { b }";
 
 	/* A successful load is cleared, so the same script can be loaded again */
-	auto load = [&script](void *data) {
-		void *handle = NULL;
+	auto load = [&script](metacall_value_t *data) {
+		metacall_handle_t *handle = NULL;
 		int result = metacall_load_from_memory_ex("rs", script, sizeof(script) - 1, &handle, data);
 
 		if (result == 0)
@@ -355,7 +355,7 @@ TEST_F(metacall_rust_template_test, MemoryLoadData)
 	/* Without templates in the load data nothing is instantiated */
 	{
 		metacall::map_typed<std::string, std::string> data{ { "other", "value" } };
-		void *handle = NULL;
+		metacall_handle_t *handle = NULL;
 
 		ASSERT_EQ(0, metacall_load_from_memory_ex("rs", script, sizeof(script) - 1, &handle, data.to_raw()));
 
@@ -378,7 +378,7 @@ TEST_F(metacall_rust_template_test, FileTemplateInOneFile)
 	for (auto &scripts : orders)
 	{
 		template_map data{ { "templates", metacall::array(template_map{ { "identity", metacall::array("i64") } }) } };
-		void *handle = NULL;
+		metacall_handle_t *handle = NULL;
 
 		ASSERT_EQ(0, metacall_load_from_file_ex("rs", scripts, 2, &handle, data.to_raw()));
 
@@ -412,7 +412,7 @@ TEST_F(metacall_rust_template_test, FileTemplateNotFound)
 {
 	const char *scripts[] = { "template_twice.rs", "template_triple.rs" };
 	template_map data{ { "templates", metacall::array(template_map{ { "identity", metacall::array("i64") } }) } };
-	void *handle = NULL;
+	metacall_handle_t *handle = NULL;
 
 	EXPECT_NE(0, metacall_load_from_file_ex("rs", scripts, sizeof(scripts) / sizeof(scripts[0]), &handle, data.to_raw()));
 }
@@ -422,7 +422,7 @@ TEST_F(metacall_rust_template_test, FileTemplateInMoreThanOneFile)
 {
 	const char *scripts[] = { "template_identity.rs", "template_identity_other.rs" };
 	template_map data{ { "templates", metacall::array(template_map{ { "identity", metacall::array("i64") } }) } };
-	void *handle = NULL;
+	metacall_handle_t *handle = NULL;
 
 	EXPECT_NE(0, metacall_load_from_file_ex("rs", scripts, sizeof(scripts) / sizeof(scripts[0]), &handle, data.to_raw()));
 }
@@ -432,7 +432,7 @@ TEST_F(metacall_rust_template_test, FileTemplateInMoreThanOneFile)
 TEST_F(metacall_rust_template_test, FileWithoutLoadData)
 {
 	const char *scripts[] = { "template_quadruple.rs", "template_twice.rs" };
-	void *handle = NULL;
+	metacall_handle_t *handle = NULL;
 
 	ASSERT_EQ(0, metacall_load_from_file_ex("rs", scripts, sizeof(scripts) / sizeof(scripts[0]), &handle, NULL));
 
@@ -457,7 +457,7 @@ TEST_F(metacall_rust_template_test, ContainerSignatures)
 		"pub fn nested(v: Vec<Vec<f64>>) -> Vec<Vec<f64>> { v }\n"
 		"pub fn count(m: HashMap<String, i32>) -> i64 { m.len() as i64 }\n";
 
-	void *handle = NULL;
+	metacall_handle_t *handle = NULL;
 
 	ASSERT_EQ(0, metacall_load_from_memory_ex("rs", script, sizeof(script) - 1, &handle, NULL));
 
@@ -493,17 +493,17 @@ TEST_F(metacall_rust_template_test, ContainerSignatures)
 
 	/* The values are converted as before */
 	{
-		void *values[] = {
+		metacall_value_t *values[] = {
 			metacall_value_create_int(1),
 			metacall_value_create_int(2),
 			metacall_value_create_int(3)
 		};
 
-		void *args[] = {
-			metacall_value_create_array((const void **)values, sizeof(values) / sizeof(values[0]))
+		metacall_value_t *args[] = {
+			metacall_value_create_array(values, sizeof(values) / sizeof(values[0]))
 		};
 
-		void *ret = metacallhv_s(handle, "sum", args, sizeof(args) / sizeof(args[0]));
+		metacall_value_t *ret = metacallhv_s(handle, "sum", args, sizeof(args) / sizeof(args[0]));
 
 		ASSERT_NE(ret, nullptr);
 		EXPECT_EQ(6, metacall_value_to_int(ret));
@@ -524,7 +524,7 @@ TEST_F(metacall_rust_template_test, ContainerInstantiation)
 		"pub fn first<T: Clone>(v: Vec<T>) -> T { v[0].clone() }\n"
 		"pub fn wrap<T>(x: T) -> Vec<T> { vec![x] }\n";
 
-	void *handle = NULL;
+	metacall_handle_t *handle = NULL;
 
 	ASSERT_EQ(0, metacall_load_from_memory_ex("rs", script, sizeof(script) - 1, &handle, NULL));
 
@@ -538,7 +538,7 @@ TEST_F(metacall_rust_template_test, ContainerInstantiation)
 
 	enum metacall_value_id id;
 
-	void *first = metacall_rust_template_function(metacall_template_instantiate(metacall_handle_template(handle, "first"), i32_args, sizeof(i32_args) / sizeof(i32_args[0])));
+	metacall_function_t *first = metacall_rust_template_function(metacall_template_instantiate(metacall_handle_template(handle, "first"), i32_args, sizeof(i32_args) / sizeof(i32_args[0])));
 
 	ASSERT_NE(first, nullptr);
 
@@ -548,7 +548,7 @@ TEST_F(metacall_rust_template_test, ContainerInstantiation)
 	ASSERT_EQ(0, metacall_function_return_type(first, &id));
 	EXPECT_EQ(METACALL_INT, id);
 
-	void *wrap = metacall_rust_template_function(metacall_template_instantiate(metacall_handle_template(handle, "wrap"), i32_args, sizeof(i32_args) / sizeof(i32_args[0])));
+	metacall_function_t *wrap = metacall_rust_template_function(metacall_template_instantiate(metacall_handle_template(handle, "wrap"), i32_args, sizeof(i32_args) / sizeof(i32_args[0])));
 
 	ASSERT_NE(wrap, nullptr);
 
@@ -559,17 +559,17 @@ TEST_F(metacall_rust_template_test, ContainerInstantiation)
 	EXPECT_EQ(METACALL_ARRAY, id);
 
 	{
-		void *values[] = {
+		metacall_value_t *values[] = {
 			metacall_value_create_int(7),
 			metacall_value_create_int(8),
 			metacall_value_create_int(9)
 		};
 
-		void *args[] = {
-			metacall_value_create_array((const void **)values, sizeof(values) / sizeof(values[0]))
+		metacall_value_t *args[] = {
+			metacall_value_create_array(values, sizeof(values) / sizeof(values[0]))
 		};
 
-		void *ret = metacallfv_s(first, args, sizeof(args) / sizeof(args[0]));
+		metacall_value_t *ret = metacallfv_s(first, args, sizeof(args) / sizeof(args[0]));
 
 		ASSERT_NE(ret, nullptr);
 		EXPECT_EQ(7, metacall_value_to_int(ret));
@@ -587,7 +587,7 @@ TEST_F(metacall_rust_template_test, ContainerInstantiation)
 		{ METACALL_TEMPLATE_ARGUMENT_TYPE, vec_type.t }
 	};
 
-	void *identity = metacall_rust_template_function(metacall_template_instantiate(metacall_handle_template(handle, "identity"), vec_args, sizeof(vec_args) / sizeof(vec_args[0])));
+	metacall_function_t *identity = metacall_rust_template_function(metacall_template_instantiate(metacall_handle_template(handle, "identity"), vec_args, sizeof(vec_args) / sizeof(vec_args[0])));
 
 	ASSERT_NE(identity, nullptr);
 
@@ -595,22 +595,22 @@ TEST_F(metacall_rust_template_test, ContainerInstantiation)
 	EXPECT_EQ(METACALL_ARRAY, id);
 
 	{
-		void *values[] = {
+		metacall_value_t *values[] = {
 			metacall_value_create_int(4),
 			metacall_value_create_int(5)
 		};
 
-		void *args[] = {
-			metacall_value_create_array((const void **)values, sizeof(values) / sizeof(values[0]))
+		metacall_value_t *args[] = {
+			metacall_value_create_array(values, sizeof(values) / sizeof(values[0]))
 		};
 
-		void *ret = metacallfv_s(identity, args, sizeof(args) / sizeof(args[0]));
+		metacall_value_t *ret = metacallfv_s(identity, args, sizeof(args) / sizeof(args[0]));
 
 		ASSERT_NE(ret, nullptr);
 		ASSERT_EQ(METACALL_ARRAY, metacall_value_id(ret));
 		ASSERT_EQ((size_t)2, metacall_value_count(ret));
 
-		void **array = metacall_value_to_array(ret);
+		metacall_value_t **array = metacall_value_to_array(ret);
 
 		EXPECT_EQ(4, metacall_value_to_int(array[0]));
 		EXPECT_EQ(5, metacall_value_to_int(array[1]));
@@ -630,11 +630,11 @@ TEST_F(metacall_rust_template_test, ContainerLoadData)
 
 	template_map data{ { "templates", metacall::array(template_map{ { "identity", metacall::array("std::vec::Vec<i32>") } }) } };
 
-	void *handle = NULL;
+	metacall_handle_t *handle = NULL;
 
 	ASSERT_EQ(0, metacall_load_from_memory_ex("rs", script, sizeof(script) - 1, &handle, data.to_raw()));
 
-	void *loaded = metacall_handle_function(handle, "identity::<std::vec::Vec<i32>>");
+	metacall_function_t *loaded = metacall_handle_function(handle, "identity::<std::vec::Vec<i32>>");
 
 	ASSERT_NE(loaded, nullptr);
 
@@ -664,7 +664,7 @@ TEST_F(metacall_rust_template_test, OptionType)
 		"pub fn or_default(x: Option<i32>) -> i32 { x.unwrap_or(-1) }\n"
 		"pub fn identity<T>(x: T) -> T { x }\n";
 
-	void *handle = NULL;
+	metacall_handle_t *handle = NULL;
 
 	ASSERT_EQ(0, metacall_load_from_memory_ex("rs", script, sizeof(script) - 1, &handle, NULL));
 
@@ -686,8 +686,8 @@ TEST_F(metacall_rust_template_test, OptionType)
 
 	/* Some is the value and None is the null value */
 	{
-		void *args[] = { metacall_value_create_int(1) };
-		void *ret = metacallhv_s(handle, "find", args, sizeof(args) / sizeof(args[0]));
+		metacall_value_t *args[] = { metacall_value_create_int(1) };
+		metacall_value_t *ret = metacallhv_s(handle, "find", args, sizeof(args) / sizeof(args[0]));
 
 		ASSERT_NE(ret, nullptr);
 		ASSERT_EQ(METACALL_STRING, metacall_value_id(ret));
@@ -698,8 +698,8 @@ TEST_F(metacall_rust_template_test, OptionType)
 	}
 
 	{
-		void *args[] = { metacall_value_create_int(2) };
-		void *ret = metacallhv_s(handle, "find", args, sizeof(args) / sizeof(args[0]));
+		metacall_value_t *args[] = { metacall_value_create_int(2) };
+		metacall_value_t *ret = metacallhv_s(handle, "find", args, sizeof(args) / sizeof(args[0]));
 
 		ASSERT_NE(ret, nullptr);
 		EXPECT_EQ(METACALL_NULL, metacall_value_id(ret));
@@ -709,8 +709,8 @@ TEST_F(metacall_rust_template_test, OptionType)
 	}
 
 	{
-		void *args[] = { metacall_value_create_null() };
-		void *ret = metacallhv_s(handle, "or_default", args, sizeof(args) / sizeof(args[0]));
+		metacall_value_t *args[] = { metacall_value_create_null() };
+		metacall_value_t *ret = metacallhv_s(handle, "or_default", args, sizeof(args) / sizeof(args[0]));
 
 		ASSERT_NE(ret, nullptr);
 		EXPECT_EQ(-1, metacall_value_to_int(ret));
@@ -720,8 +720,8 @@ TEST_F(metacall_rust_template_test, OptionType)
 	}
 
 	{
-		void *args[] = { metacall_value_create_int(5) };
-		void *ret = metacallhv_s(handle, "or_default", args, sizeof(args) / sizeof(args[0]));
+		metacall_value_t *args[] = { metacall_value_create_int(5) };
+		metacall_value_t *ret = metacallhv_s(handle, "or_default", args, sizeof(args) / sizeof(args[0]));
 
 		ASSERT_NE(ret, nullptr);
 		EXPECT_EQ(5, metacall_value_to_int(ret));
@@ -735,13 +735,13 @@ TEST_F(metacall_rust_template_test, OptionType)
 		{ METACALL_TEMPLATE_ARGUMENT_TYPE, option_type.t }
 	};
 
-	void *identity = metacall_rust_template_function(metacall_template_instantiate(metacall_handle_template(handle, "identity"), option_args, sizeof(option_args) / sizeof(option_args[0])));
+	metacall_function_t *identity = metacall_rust_template_function(metacall_template_instantiate(metacall_handle_template(handle, "identity"), option_args, sizeof(option_args) / sizeof(option_args[0])));
 
 	ASSERT_NE(identity, nullptr);
 
 	{
-		void *args[] = { metacall_value_create_null() };
-		void *ret = metacallfv_s(identity, args, sizeof(args) / sizeof(args[0]));
+		metacall_value_t *args[] = { metacall_value_create_null() };
+		metacall_value_t *ret = metacallfv_s(identity, args, sizeof(args) / sizeof(args[0]));
 
 		ASSERT_NE(ret, nullptr);
 		EXPECT_EQ(METACALL_NULL, metacall_value_id(ret));
@@ -751,8 +751,8 @@ TEST_F(metacall_rust_template_test, OptionType)
 	}
 
 	{
-		void *args[] = { metacall_value_create_int(3) };
-		void *ret = metacallfv_s(identity, args, sizeof(args) / sizeof(args[0]));
+		metacall_value_t *args[] = { metacall_value_create_int(3) };
+		metacall_value_t *ret = metacallfv_s(identity, args, sizeof(args) / sizeof(args[0]));
 
 		ASSERT_NE(ret, nullptr);
 		EXPECT_EQ(3, metacall_value_to_int(ret));
@@ -773,7 +773,7 @@ TEST_F(metacall_rust_template_test, PointerType)
 		"pub fn opaque(x: *mut std::ffi::c_void) -> *mut std::ffi::c_void { x }\n"
 		"pub fn identity<T>(x: T) -> T { x }\n";
 
-	void *handle = NULL;
+	metacall_handle_t *handle = NULL;
 
 	ASSERT_EQ(0, metacall_load_from_memory_ex("rs", script, sizeof(script) - 1, &handle, NULL));
 
@@ -803,8 +803,8 @@ TEST_F(metacall_rust_template_test, PointerType)
 	int value = 42;
 
 	{
-		void *args[] = { metacall_value_create_ptr(&value) };
-		void *ret = metacallhv_s(handle, "read", args, sizeof(args) / sizeof(args[0]));
+		metacall_value_t *args[] = { metacall_value_create_ptr(&value) };
+		metacall_value_t *ret = metacallhv_s(handle, "read", args, sizeof(args) / sizeof(args[0]));
 
 		ASSERT_NE(ret, nullptr);
 		EXPECT_EQ(42, metacall_value_to_int(ret));
@@ -814,8 +814,8 @@ TEST_F(metacall_rust_template_test, PointerType)
 	}
 
 	{
-		void *args[] = { metacall_value_create_ptr(&value) };
-		void *ret = metacallhv_s(handle, "address", args, sizeof(args) / sizeof(args[0]));
+		metacall_value_t *args[] = { metacall_value_create_ptr(&value) };
+		metacall_value_t *ret = metacallhv_s(handle, "address", args, sizeof(args) / sizeof(args[0]));
 
 		ASSERT_NE(ret, nullptr);
 		ASSERT_EQ(METACALL_PTR, metacall_value_id(ret));
@@ -830,7 +830,7 @@ TEST_F(metacall_rust_template_test, PointerType)
 		{ METACALL_TEMPLATE_ARGUMENT_TYPE, pointer_type.t }
 	};
 
-	void *identity = metacall_rust_template_function(metacall_template_instantiate(metacall_handle_template(handle, "identity"), pointer_args, sizeof(pointer_args) / sizeof(pointer_args[0])));
+	metacall_function_t *identity = metacall_rust_template_function(metacall_template_instantiate(metacall_handle_template(handle, "identity"), pointer_args, sizeof(pointer_args) / sizeof(pointer_args[0])));
 
 	ASSERT_NE(identity, nullptr);
 
@@ -838,8 +838,8 @@ TEST_F(metacall_rust_template_test, PointerType)
 	EXPECT_EQ(METACALL_PTR, id);
 
 	{
-		void *args[] = { metacall_value_create_ptr(&value) };
-		void *ret = metacallfv_s(identity, args, sizeof(args) / sizeof(args[0]));
+		metacall_value_t *args[] = { metacall_value_create_ptr(&value) };
+		metacall_value_t *ret = metacallfv_s(identity, args, sizeof(args) / sizeof(args[0]));
 
 		ASSERT_NE(ret, nullptr);
 		EXPECT_EQ((void *)&value, metacall_value_to_ptr(ret));
@@ -864,18 +864,18 @@ TEST_F(metacall_rust_template_test, ClassTemplate)
 		"}\n"
 		"pub struct Pair<T, U> { pub first: T, pub second: U }\n";
 
-	void *handle = NULL;
+	metacall_handle_t *handle = NULL;
 
 	ASSERT_EQ(0, metacall_load_from_memory_ex("rs", script, sizeof(script) - 1, &handle, NULL));
 
-	void *point_tpl = metacall_handle_template(handle, "Point");
+	metacall_template_t *point_tpl = metacall_handle_template(handle, "Point");
 
 	ASSERT_NE(point_tpl, nullptr);
 
 	EXPECT_EQ((size_t)1, metacall_template_size(point_tpl));
 	EXPECT_STREQ("T", metacall_template_parameter(point_tpl, 0));
 
-	void *pair_tpl = metacall_handle_template(handle, "Pair");
+	metacall_template_t *pair_tpl = metacall_handle_template(handle, "Pair");
 
 	ASSERT_NE(pair_tpl, nullptr);
 
@@ -892,7 +892,7 @@ TEST_F(metacall_rust_template_test, ClassTemplate)
 		{ METACALL_TEMPLATE_ARGUMENT_TYPE, i32_type.t }
 	};
 
-	void *point_v = metacall_template_instantiate(point_tpl, args, sizeof(args) / sizeof(args[0]));
+	metacall_value_t *point_v = metacall_template_instantiate(point_tpl, args, sizeof(args) / sizeof(args[0]));
 
 	ASSERT_NE(point_v, nullptr);
 	ASSERT_EQ(METACALL_CLASS, metacall_value_id(point_v));
@@ -900,15 +900,15 @@ TEST_F(metacall_rust_template_test, ClassTemplate)
 	/* The instantiation is cached in the template, it is not compiled again */
 	EXPECT_EQ(point_v, metacall_template_instantiate(point_tpl, args, sizeof(args) / sizeof(args[0])));
 
-	void *point = metacall_value_to_class(point_v);
+	metacall_class_t *point = metacall_value_to_class(point_v);
 
 	/* The object is created with the constructor (new) */
-	void *constructor_args[] = {
+	metacall_value_t *constructor_args[] = {
 		metacall_value_create_int(3),
 		metacall_value_create_int(4)
 	};
 
-	void *object_v = metacall_class_new(point, "point", constructor_args, sizeof(constructor_args) / sizeof(constructor_args[0]));
+	metacall_value_t *object_v = metacall_class_new(point, "point", constructor_args, sizeof(constructor_args) / sizeof(constructor_args[0]));
 
 	metacall_value_destroy(constructor_args[0]);
 	metacall_value_destroy(constructor_args[1]);
@@ -916,11 +916,11 @@ TEST_F(metacall_rust_template_test, ClassTemplate)
 	ASSERT_NE(object_v, nullptr);
 	ASSERT_EQ(METACALL_OBJECT, metacall_value_id(object_v));
 
-	void *object = metacall_value_to_object(object_v);
+	metacall_object_t *object = metacall_value_to_object(object_v);
 
 	/* Get and set the fields */
 	{
-		void *x = metacall_object_get(object, "x");
+		metacall_value_t *x = metacall_object_get(object, "x");
 
 		ASSERT_NE(x, nullptr);
 		ASSERT_EQ(METACALL_INT, metacall_value_id(x));
@@ -928,7 +928,7 @@ TEST_F(metacall_rust_template_test, ClassTemplate)
 
 		metacall_value_destroy(x);
 
-		void *value = metacall_value_create_int(10);
+		metacall_value_t *value = metacall_value_create_int(10);
 
 		EXPECT_EQ(0, metacall_object_set(object, "x", value));
 
@@ -944,7 +944,7 @@ TEST_F(metacall_rust_template_test, ClassTemplate)
 
 	/* Call a method */
 	{
-		void *ret = metacallv_object(object, "sum", metacall_null_args, 0);
+		metacall_value_t *ret = metacallv_object(object, "sum", metacall_null_args, 0);
 
 		ASSERT_NE(ret, nullptr);
 		ASSERT_EQ(METACALL_INT, metacall_value_id(ret));
@@ -955,8 +955,8 @@ TEST_F(metacall_rust_template_test, ClassTemplate)
 
 	/* Call a static method */
 	{
-		void *static_args[] = { metacall_value_create_int(5) };
-		void *ret = metacallv_class(point, "twice", static_args, sizeof(static_args) / sizeof(static_args[0]));
+		metacall_value_t *static_args[] = { metacall_value_create_int(5) };
+		metacall_value_t *ret = metacallv_class(point, "twice", static_args, sizeof(static_args) / sizeof(static_args[0]));
 
 		ASSERT_NE(ret, nullptr);
 		ASSERT_EQ(METACALL_INT, metacall_value_id(ret));
@@ -987,17 +987,17 @@ TEST_F(metacall_rust_template_test, ClassTemplateLoadData)
 
 	ASSERT_EQ(0, metacall_load_from_memory_ex("rs", script, sizeof(script) - 1, NULL, data.to_raw()));
 
-	void *vector = metacall_class("Vector<i32>");
+	metacall_class_t *vector = metacall_class("Vector<i32>");
 
 	ASSERT_NE(vector, nullptr);
 
 	/* The object is created with the constructor (new) */
-	void *constructor_args[] = {
+	metacall_value_t *constructor_args[] = {
 		metacall_value_create_int(1),
 		metacall_value_create_int(2)
 	};
 
-	void *object_v = metacall_class_new(vector, "vector", constructor_args, sizeof(constructor_args) / sizeof(constructor_args[0]));
+	metacall_value_t *object_v = metacall_class_new(vector, "vector", constructor_args, sizeof(constructor_args) / sizeof(constructor_args[0]));
 
 	metacall_value_destroy(constructor_args[0]);
 	metacall_value_destroy(constructor_args[1]);
@@ -1005,11 +1005,11 @@ TEST_F(metacall_rust_template_test, ClassTemplateLoadData)
 	ASSERT_NE(object_v, nullptr);
 	ASSERT_EQ(METACALL_OBJECT, metacall_value_id(object_v));
 
-	void *object = metacall_value_to_object(object_v);
+	metacall_object_t *object = metacall_value_to_object(object_v);
 
 	/* Get and set the fields */
 	{
-		void *y = metacall_object_get(object, "y");
+		metacall_value_t *y = metacall_object_get(object, "y");
 
 		ASSERT_NE(y, nullptr);
 		ASSERT_EQ(METACALL_INT, metacall_value_id(y));
@@ -1017,7 +1017,7 @@ TEST_F(metacall_rust_template_test, ClassTemplateLoadData)
 
 		metacall_value_destroy(y);
 
-		void *value = metacall_value_create_int(5);
+		metacall_value_t *value = metacall_value_create_int(5);
 
 		EXPECT_EQ(0, metacall_object_set(object, "y", value));
 
@@ -1033,7 +1033,7 @@ TEST_F(metacall_rust_template_test, ClassTemplateLoadData)
 
 	/* Call a method */
 	{
-		void *ret = metacallv_object(object, "sum", metacall_null_args, 0);
+		metacall_value_t *ret = metacallv_object(object, "sum", metacall_null_args, 0);
 
 		ASSERT_NE(ret, nullptr);
 		ASSERT_EQ(METACALL_INT, metacall_value_id(ret));
@@ -1044,8 +1044,8 @@ TEST_F(metacall_rust_template_test, ClassTemplateLoadData)
 
 	/* Call a static method */
 	{
-		void *static_args[] = { metacall_value_create_int(4) };
-		void *ret = metacallv_class(vector, "twice", static_args, sizeof(static_args) / sizeof(static_args[0]));
+		metacall_value_t *static_args[] = { metacall_value_create_int(4) };
+		metacall_value_t *ret = metacallv_class(vector, "twice", static_args, sizeof(static_args) / sizeof(static_args[0]));
 
 		ASSERT_NE(ret, nullptr);
 		ASSERT_EQ(METACALL_INT, metacall_value_id(ret));
@@ -1066,7 +1066,7 @@ TEST_F(metacall_rust_template_test, ClassTemplateLoadData)
 		{ METACALL_TEMPLATE_ARGUMENT_TYPE, i32_type.t }
 	};
 
-	void *vector_v = metacall_template_instantiate(metacall_template("Vector"), args, sizeof(args) / sizeof(args[0]));
+	metacall_value_t *vector_v = metacall_template_instantiate(metacall_template("Vector"), args, sizeof(args) / sizeof(args[0]));
 
 	ASSERT_NE(vector_v, nullptr);
 	ASSERT_EQ(METACALL_CLASS, metacall_value_id(vector_v));
@@ -1099,39 +1099,39 @@ TEST_F(metacall_rust_template_test, ClassTemplateField)
 	/* The class Cell<i32> is instantiated at load time */
 	template_map data{ { "templates", metacall::array(template_map{ { "Cell", metacall::array("i32") } }) } };
 
-	void *handle = NULL;
+	metacall_handle_t *handle = NULL;
 
 	ASSERT_EQ(0, metacall_load_from_memory_ex("rs", script, sizeof(script) - 1, &handle, data.to_raw()));
 
-	void *holder_class = metacall_handle_class(handle, "Holder");
+	metacall_class_t *holder_class = metacall_handle_class(handle, "Holder");
 	ASSERT_NE(holder_class, nullptr);
 
-	void *holder_args[] = {
+	metacall_value_t *holder_args[] = {
 		metacall_value_create_int(5)
 	};
 
-	void *holder_v = metacall_class_new(holder_class, "holder", holder_args, 1);
+	metacall_value_t *holder_v = metacall_class_new(holder_class, "holder", holder_args, 1);
 	metacall_value_destroy(holder_args[0]);
 	ASSERT_NE(holder_v, nullptr);
 
-	void *holder = metacall_value_to_object(holder_v);
+	metacall_object_t *holder = metacall_value_to_object(holder_v);
 
 	/* The field is an object of Cell<i32> */
-	void *cell_v = metacall_object_get(holder, "cell");
+	metacall_value_t *cell_v = metacall_object_get(holder, "cell");
 	ASSERT_NE(cell_v, nullptr);
 	ASSERT_EQ(METACALL_OBJECT, metacall_value_id(cell_v));
 
-	void *ret = metacallv_object(metacall_value_to_object(cell_v), "get", metacall_null_args, 0);
+	metacall_value_t *ret = metacallv_object(metacall_value_to_object(cell_v), "get", metacall_null_args, 0);
 	ASSERT_NE(ret, nullptr);
 	EXPECT_EQ(5, metacall_value_to_int(ret));
 	metacall_value_destroy(ret);
 
 	/* Static method returning a Cell<i32> and taking a &Cell<i32> */
-	void *make_args[] = {
+	metacall_value_t *make_args[] = {
 		metacall_value_create_int(7)
 	};
 
-	void *made_v = metacallv_class(holder_class, "make", make_args, 1);
+	metacall_value_t *made_v = metacallv_class(holder_class, "make", make_args, 1);
 	metacall_value_destroy(make_args[0]);
 	ASSERT_NE(made_v, nullptr);
 	ASSERT_EQ(METACALL_OBJECT, metacall_value_id(made_v));
@@ -1141,7 +1141,7 @@ TEST_F(metacall_rust_template_test, ClassTemplateField)
 	metacall_value_destroy(ret);
 	metacall_value_destroy(made_v);
 
-	void *read_args[] = { cell_v };
+	metacall_value_t *read_args[] = { cell_v };
 	ret = metacallv_class(holder_class, "read", read_args, 1);
 	ASSERT_NE(ret, nullptr);
 	EXPECT_EQ(5, metacall_value_to_int(ret));
@@ -1159,27 +1159,27 @@ TEST_F(metacall_rust_template_test, ClassTemplateField)
 		{ METACALL_TEMPLATE_ARGUMENT_TYPE, i64_type.t }
 	};
 
-	void *cell_tpl = metacall_handle_template(handle, "Cell");
+	metacall_template_t *cell_tpl = metacall_handle_template(handle, "Cell");
 	ASSERT_NE(cell_tpl, nullptr);
 
 	ASSERT_NE(nullptr, metacall_template_instantiate(cell_tpl, args, 1));
 
-	void *duo_tpl = metacall_handle_template(handle, "Duo");
+	metacall_template_t *duo_tpl = metacall_handle_template(handle, "Duo");
 	ASSERT_NE(duo_tpl, nullptr);
 
-	void *duo_class_v = metacall_template_instantiate(duo_tpl, args, 1);
+	metacall_value_t *duo_class_v = metacall_template_instantiate(duo_tpl, args, 1);
 	ASSERT_NE(duo_class_v, nullptr);
 	ASSERT_EQ(METACALL_CLASS, metacall_value_id(duo_class_v));
 
-	void *duo_args[] = {
+	metacall_value_t *duo_args[] = {
 		metacall_value_create_long(9)
 	};
 
-	void *duo_v = metacall_class_new(metacall_value_to_class(duo_class_v), "duo", duo_args, 1);
+	metacall_value_t *duo_v = metacall_class_new(metacall_value_to_class(duo_class_v), "duo", duo_args, 1);
 	metacall_value_destroy(duo_args[0]);
 	ASSERT_NE(duo_v, nullptr);
 
-	void *left_v = metacall_object_get(metacall_value_to_object(duo_v), "left");
+	metacall_value_t *left_v = metacall_object_get(metacall_value_to_object(duo_v), "left");
 	ASSERT_NE(left_v, nullptr);
 	ASSERT_EQ(METACALL_OBJECT, metacall_value_id(left_v));
 
@@ -1216,18 +1216,18 @@ TEST_F(metacall_rust_template_test, ClassArgument)
 		"pub fn identity<T>(x: T) -> T { x }\n"
 		"pub fn peek<T: Clone>(x: &T) -> T { x.clone() }\n";
 
-	void *handle = NULL;
+	metacall_handle_t *handle = NULL;
 
 	ASSERT_EQ(0, metacall_load_from_memory_ex("rs", script, sizeof(script) - 1, &handle, NULL));
 
-	void *inner_class = metacall_handle_class(handle, "Inner");
+	metacall_class_t *inner_class = metacall_handle_class(handle, "Inner");
 	ASSERT_NE(inner_class, nullptr);
 
-	void *inner_args[] = {
+	metacall_value_t *inner_args[] = {
 		metacall_value_create_long(3)
 	};
 
-	void *inner_v = metacall_class_new(inner_class, "inner", inner_args, 1);
+	metacall_value_t *inner_v = metacall_class_new(inner_class, "inner", inner_args, 1);
 	metacall_value_destroy(inner_args[0]);
 	ASSERT_NE(inner_v, nullptr);
 
@@ -1236,28 +1236,28 @@ TEST_F(metacall_rust_template_test, ClassArgument)
 	};
 
 	/* Function templates, the object is cloned by value and borrowed by reference */
-	void *identity_tpl = metacall_handle_template(handle, "identity");
+	metacall_template_t *identity_tpl = metacall_handle_template(handle, "identity");
 	ASSERT_NE(identity_tpl, nullptr);
 
-	void *identity_v = metacall_template_instantiate(identity_tpl, inner_arg, 1);
+	metacall_value_t *identity_v = metacall_template_instantiate(identity_tpl, inner_arg, 1);
 	ASSERT_NE(identity_v, nullptr);
 	ASSERT_EQ(METACALL_FUNCTION, metacall_value_id(identity_v));
 
-	void *call_args[] = { inner_v };
-	void *ret = metacallfv_s(metacall_value_to_function(identity_v), call_args, 1);
+	metacall_value_t *call_args[] = { inner_v };
+	metacall_value_t *ret = metacallfv_s(metacall_value_to_function(identity_v), call_args, 1);
 	ASSERT_NE(ret, nullptr);
 	ASSERT_EQ(METACALL_OBJECT, metacall_value_id(ret));
 
-	void *value = metacallv_object(metacall_value_to_object(ret), "get", metacall_null_args, 0);
+	metacall_value_t *value = metacallv_object(metacall_value_to_object(ret), "get", metacall_null_args, 0);
 	ASSERT_NE(value, nullptr);
 	EXPECT_EQ(3, metacall_value_to_long(value));
 	metacall_value_destroy(value);
 	metacall_value_destroy(ret);
 
-	void *peek_tpl = metacall_handle_template(handle, "peek");
+	metacall_template_t *peek_tpl = metacall_handle_template(handle, "peek");
 	ASSERT_NE(peek_tpl, nullptr);
 
-	void *peek_v = metacall_template_instantiate(peek_tpl, inner_arg, 1);
+	metacall_value_t *peek_v = metacall_template_instantiate(peek_tpl, inner_arg, 1);
 	ASSERT_NE(peek_v, nullptr);
 
 	ret = metacallfv_s(metacall_value_to_function(peek_v), call_args, 1);
@@ -1270,20 +1270,20 @@ TEST_F(metacall_rust_template_test, ClassArgument)
 	metacall_value_destroy(ret);
 
 	/* Class templates, the field value of Cell<Inner> is an Inner object */
-	void *cell_tpl = metacall_handle_template(handle, "Cell");
+	metacall_template_t *cell_tpl = metacall_handle_template(handle, "Cell");
 	ASSERT_NE(cell_tpl, nullptr);
 
-	void *cell_class_v = metacall_template_instantiate(cell_tpl, inner_arg, 1);
+	metacall_value_t *cell_class_v = metacall_template_instantiate(cell_tpl, inner_arg, 1);
 	ASSERT_NE(cell_class_v, nullptr);
 	ASSERT_EQ(METACALL_CLASS, metacall_value_id(cell_class_v));
 
-	void *cell_class = metacall_value_to_class(cell_class_v);
+	metacall_class_t *cell_class = metacall_value_to_class(cell_class_v);
 
-	void *cell_args[] = { inner_v };
-	void *cell_v = metacall_class_new(cell_class, "cell", cell_args, 1);
+	metacall_value_t *cell_args[] = { inner_v };
+	metacall_value_t *cell_v = metacall_class_new(cell_class, "cell", cell_args, 1);
 	ASSERT_NE(cell_v, nullptr);
 
-	void *field_v = metacall_object_get(metacall_value_to_object(cell_v), "value");
+	metacall_value_t *field_v = metacall_object_get(metacall_value_to_object(cell_v), "value");
 	ASSERT_NE(field_v, nullptr);
 	ASSERT_EQ(METACALL_OBJECT, metacall_value_id(field_v));
 
@@ -1306,18 +1306,18 @@ TEST_F(metacall_rust_template_test, ClassArgument)
 		{ METACALL_TEMPLATE_ARGUMENT_CLASS, cell_class }
 	};
 
-	void *nested_class_v = metacall_template_instantiate(cell_tpl, cell_arg, 1);
+	metacall_value_t *nested_class_v = metacall_template_instantiate(cell_tpl, cell_arg, 1);
 	ASSERT_NE(nested_class_v, nullptr);
 
-	void *nested_args[] = { cell_v };
-	void *nested_v = metacall_class_new(metacall_value_to_class(nested_class_v), "nested", nested_args, 1);
+	metacall_value_t *nested_args[] = { cell_v };
+	metacall_value_t *nested_v = metacall_class_new(metacall_value_to_class(nested_class_v), "nested", nested_args, 1);
 	ASSERT_NE(nested_v, nullptr);
 
 	field_v = metacall_object_get(metacall_value_to_object(nested_v), "value");
 	ASSERT_NE(field_v, nullptr);
 	ASSERT_EQ(METACALL_OBJECT, metacall_value_id(field_v));
 
-	void *inner_field_v = metacall_object_get(metacall_value_to_object(field_v), "value");
+	metacall_value_t *inner_field_v = metacall_object_get(metacall_value_to_object(field_v), "value");
 	ASSERT_NE(inner_field_v, nullptr);
 	ASSERT_EQ(METACALL_OBJECT, metacall_value_id(inner_field_v));
 
@@ -1367,13 +1367,13 @@ TEST_F(metacall_rust_template_test, ClassArgumentOtherHandle)
 		"    pub fn new(value: i64) -> Self { Other { value } }\n"
 		"}\n";
 
-	void *template_handle = NULL;
-	void *class_handle = NULL;
+	metacall_handle_t *template_handle = NULL;
+	metacall_handle_t *class_handle = NULL;
 
 	ASSERT_EQ(0, metacall_load_from_memory_ex("rs", template_script, sizeof(template_script) - 1, &template_handle, NULL));
 	ASSERT_EQ(0, metacall_load_from_memory_ex("rs", class_script, sizeof(class_script) - 1, &class_handle, NULL));
 
-	void *identity_tpl = metacall_handle_template(template_handle, "identity");
+	metacall_template_t *identity_tpl = metacall_handle_template(template_handle, "identity");
 	ASSERT_NE(identity_tpl, nullptr);
 
 	void *other_class = metacall_handle_class(class_handle, "Other");
@@ -1415,7 +1415,7 @@ TEST_F(metacall_rust_template_test, Recursive)
 										  template_map{ { "Recursive", metacall::array("i32", template_map{ { "Inner", metacall::array("i64", "i64") } }) } },
 										  template_map{ { "identity", metacall::array(template_map{ { "Inner", metacall::array("i64", "i64") } }) } }) } };
 
-	void *handle = NULL;
+	metacall_handle_t *handle = NULL;
 
 	ASSERT_EQ(0, metacall_load_from_memory_ex("rs", script, sizeof(script) - 1, &handle, data.to_raw()));
 
@@ -1426,55 +1426,55 @@ TEST_F(metacall_rust_template_test, Recursive)
 	EXPECT_NE(nullptr, metacall_handle_template(handle, "Inner"));
 
 	/* The instantiations are registered in the handle by name */
-	void *inner_class = metacall_handle_class(handle, "Inner<i64, i64>");
+	metacall_class_t *inner_class = metacall_handle_class(handle, "Inner<i64, i64>");
 	ASSERT_NE(inner_class, nullptr);
 
-	void *recursive_class = metacall_handle_class(handle, "Recursive<i32, Inner<i64, i64>>");
+	metacall_class_t *recursive_class = metacall_handle_class(handle, "Recursive<i32, Inner<i64, i64>>");
 	ASSERT_NE(recursive_class, nullptr);
 
-	void *identity_inner = metacall_handle_function(handle, "identity::<Inner<i64, i64>>");
+	metacall_function_t *identity_inner = metacall_handle_function(handle, "identity::<Inner<i64, i64>>");
 	ASSERT_NE(identity_inner, nullptr);
 
 	/* Objects of the instantiations */
-	void *inner_args[] = {
+	metacall_value_t *inner_args[] = {
 		metacall_value_create_long(1),
 		metacall_value_create_long(2)
 	};
 
-	void *inner_v = metacall_class_new(inner_class, "inner", inner_args, 2);
+	metacall_value_t *inner_v = metacall_class_new(inner_class, "inner", inner_args, 2);
 	metacall_value_destroy(inner_args[0]);
 	metacall_value_destroy(inner_args[1]);
 	ASSERT_NE(inner_v, nullptr);
 
-	void *recursive_args[] = {
+	metacall_value_t *recursive_args[] = {
 		metacall_value_create_int(7),
 		inner_v
 	};
 
-	void *recursive_v = metacall_class_new(recursive_class, "recursive", recursive_args, 2);
+	metacall_value_t *recursive_v = metacall_class_new(recursive_class, "recursive", recursive_args, 2);
 	metacall_value_destroy(recursive_args[0]);
 	ASSERT_NE(recursive_v, nullptr);
 
-	void *recursive = metacall_value_to_object(recursive_v);
+	metacall_object_t *recursive = metacall_value_to_object(recursive_v);
 
-	void *value_v = metacall_object_get(recursive, "value");
+	metacall_value_t *value_v = metacall_object_get(recursive, "value");
 	ASSERT_NE(value_v, nullptr);
 	EXPECT_EQ(7, metacall_value_to_int(value_v));
 	metacall_value_destroy(value_v);
 
 	/* The field inner is an object of Inner<i64, i64> */
-	void *field_v = metacall_object_get(recursive, "inner");
+	metacall_value_t *field_v = metacall_object_get(recursive, "inner");
 	ASSERT_NE(field_v, nullptr);
 	ASSERT_EQ(METACALL_OBJECT, metacall_value_id(field_v));
 
-	void *ret = metacallv_object(metacall_value_to_object(field_v), "get_first", metacall_null_args, 0);
+	metacall_value_t *ret = metacallv_object(metacall_value_to_object(field_v), "get_first", metacall_null_args, 0);
 	ASSERT_NE(ret, nullptr);
 	EXPECT_EQ(1, metacall_value_to_long(ret));
 	metacall_value_destroy(ret);
 	metacall_value_destroy(field_v);
 
 	/* The method returns an object of Inner<i64, i64> */
-	void *got_v = metacallv_object(recursive, "get_inner", metacall_null_args, 0);
+	metacall_value_t *got_v = metacallv_object(recursive, "get_inner", metacall_null_args, 0);
 	ASSERT_NE(got_v, nullptr);
 	ASSERT_EQ(METACALL_OBJECT, metacall_value_id(got_v));
 
@@ -1484,12 +1484,12 @@ TEST_F(metacall_rust_template_test, Recursive)
 	metacall_value_destroy(got_v);
 
 	/* The field can be set, Inner<i64, i64> implements Clone */
-	void *other_args[] = {
+	metacall_value_t *other_args[] = {
 		metacall_value_create_long(5),
 		metacall_value_create_long(6)
 	};
 
-	void *other_v = metacall_class_new(inner_class, "other", other_args, 2);
+	metacall_value_t *other_v = metacall_class_new(inner_class, "other", other_args, 2);
 	metacall_value_destroy(other_args[0]);
 	metacall_value_destroy(other_args[1]);
 	ASSERT_NE(other_v, nullptr);
@@ -1506,12 +1506,12 @@ TEST_F(metacall_rust_template_test, Recursive)
 	metacall_value_destroy(field_v);
 
 	/* Function template instantiated with a class at load time */
-	void *call_args[] = { inner_v };
+	metacall_value_t *call_args[] = { inner_v };
 	ret = metacallfv_s(identity_inner, call_args, 1);
 	ASSERT_NE(ret, nullptr);
 	ASSERT_EQ(METACALL_OBJECT, metacall_value_id(ret));
 
-	void *first = metacallv_object(metacall_value_to_object(ret), "get_first", metacall_null_args, 0);
+	metacall_value_t *first = metacallv_object(metacall_value_to_object(ret), "get_first", metacall_null_args, 0);
 	EXPECT_EQ(1, metacall_value_to_long(first));
 	metacall_value_destroy(first);
 	metacall_value_destroy(ret);
@@ -1527,7 +1527,7 @@ TEST_F(metacall_rust_template_test, Recursive)
 		{ METACALL_TEMPLATE_ARGUMENT_TYPE, i64_type.t }
 	};
 
-	void *inner_class_v = metacall_template_instantiate(metacall_handle_template(handle, "Inner"), inner_types, 2);
+	metacall_value_t *inner_class_v = metacall_template_instantiate(metacall_handle_template(handle, "Inner"), inner_types, 2);
 	ASSERT_NE(inner_class_v, nullptr);
 	EXPECT_EQ(inner_class, metacall_value_to_class(inner_class_v));
 
@@ -1536,7 +1536,7 @@ TEST_F(metacall_rust_template_test, Recursive)
 		{ METACALL_TEMPLATE_ARGUMENT_CLASS, inner_class }
 	};
 
-	void *recursive_class_v = metacall_template_instantiate(metacall_handle_template(handle, "Recursive"), recursive_types, 2);
+	metacall_value_t *recursive_class_v = metacall_template_instantiate(metacall_handle_template(handle, "Recursive"), recursive_types, 2);
 	ASSERT_NE(recursive_class_v, nullptr);
 	EXPECT_EQ(recursive_class, metacall_value_to_class(recursive_class_v));
 
@@ -1557,7 +1557,7 @@ TEST_F(metacall_rust_template_test, StringNames)
 
 	template_map data{ { "templates", metacall::array(template_map{ { "identity", metacall::array("String") } }) } };
 
-	void *handle = NULL;
+	metacall_handle_t *handle = NULL;
 
 	ASSERT_EQ(0, metacall_load_from_memory_ex("rs", script, sizeof(script) - 1, &handle, data.to_raw()));
 
@@ -1568,14 +1568,14 @@ TEST_F(metacall_rust_template_test, StringNames)
 
 	EXPECT_EQ(nullptr, metacall_handle_function(handle, "identity::<String>"));
 
-	void *identity = metacall_handle_function(handle, "identity::<std::string::String>");
+	metacall_function_t *identity = metacall_handle_function(handle, "identity::<std::string::String>");
 	ASSERT_NE(identity, nullptr);
 
-	void *args[] = {
+	metacall_value_t *args[] = {
 		metacall_value_create_string("hello", sizeof("hello") - 1)
 	};
 
-	void *ret = metacallfv_s(identity, args, 1);
+	metacall_value_t *ret = metacallfv_s(identity, args, 1);
 	metacall_value_destroy(args[0]);
 	ASSERT_NE(ret, nullptr);
 	EXPECT_STREQ("hello", metacall_value_to_string(ret));

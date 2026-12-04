@@ -112,9 +112,9 @@ size_t bucket_capacity(size_t prime)
 	return 0;
 }
 
-bucket bucket_create(size_t size)
+struct bucket_type *bucket_create(size_t size)
 {
-	bucket buckets = NULL;
+	struct bucket_type *buckets = NULL;
 	size_t iterator = 0;
 
 	if (size == 0)
@@ -141,7 +141,7 @@ bucket bucket_create(size_t size)
 	return buckets;
 }
 
-int bucket_alloc_pairs(bucket b, size_t capacity)
+int bucket_alloc_pairs(struct bucket_type *b, size_t capacity)
 {
 	if (b == NULL)
 	{
@@ -169,9 +169,9 @@ int bucket_alloc_pairs(bucket b, size_t capacity)
 	return 0;
 }
 
-int bucket_realloc_pairs(bucket b, size_t new_capacity)
+int bucket_realloc_pairs(struct bucket_type *b, size_t new_capacity)
 {
-	pair pairs = realloc(b->pairs, sizeof(struct pair_type) * new_capacity);
+	struct pair_type *pairs = realloc(b->pairs, sizeof(struct pair_type) * new_capacity);
 
 	if (pairs == NULL)
 	{
@@ -185,7 +185,7 @@ int bucket_realloc_pairs(bucket b, size_t new_capacity)
 	return 0;
 }
 
-pair bucket_get_pair(bucket b, comparable_callback compare_cb, void *key)
+struct pair_type *bucket_get_pair(struct bucket_type *b, comparable_callback compare_cb, void *key)
 {
 	size_t iterator = 0;
 
@@ -196,7 +196,7 @@ pair bucket_get_pair(bucket b, comparable_callback compare_cb, void *key)
 
 	for (iterator = 0; iterator < b->count; ++iterator)
 	{
-		pair p = &b->pairs[iterator];
+		struct pair_type *p = &b->pairs[iterator];
 
 		if (compare_cb(key, p->key) == 0)
 		{
@@ -207,10 +207,10 @@ pair bucket_get_pair(bucket b, comparable_callback compare_cb, void *key)
 	return NULL;
 }
 
-vector bucket_get_pairs_value(bucket b, comparable_callback compare_cb, void *key)
+struct vector_type *bucket_get_pairs_value(struct bucket_type *b, comparable_callback compare_cb, void *key)
 {
 	size_t iterator = 0;
-	vector v = NULL;
+	struct vector_type *v = NULL;
 
 	if (b->pairs == NULL)
 	{
@@ -221,7 +221,7 @@ vector bucket_get_pairs_value(bucket b, comparable_callback compare_cb, void *ke
 
 	for (iterator = 0; iterator < b->count; ++iterator)
 	{
-		pair p = &b->pairs[iterator];
+		struct pair_type *p = &b->pairs[iterator];
 
 		if (compare_cb(key, p->key) == 0)
 		{
@@ -232,9 +232,9 @@ vector bucket_get_pairs_value(bucket b, comparable_callback compare_cb, void *ke
 	return v;
 }
 
-int bucket_insert(bucket b, void *key, void *value)
+int bucket_insert(struct bucket_type *b, void *key, void *value)
 {
-	pair p = NULL;
+	struct pair_type *p = NULL;
 
 	if (b == NULL || key == NULL || value == NULL)
 	{
@@ -267,7 +267,7 @@ int bucket_insert(bucket b, void *key, void *value)
 	return 0;
 }
 
-int bucket_remove(bucket b, comparable_callback compare_cb, void *key, void **value)
+int bucket_remove(struct bucket_type *b, comparable_callback compare_cb, void *key, void **value)
 {
 	size_t iterator = 0;
 
@@ -285,7 +285,7 @@ int bucket_remove(bucket b, comparable_callback compare_cb, void *key, void **va
 
 	for (iterator = 0; iterator < b->count; ++iterator)
 	{
-		pair p = &b->pairs[iterator];
+		struct pair_type *p = &b->pairs[iterator];
 
 		if (compare_cb(key, p->key) == 0)
 		{

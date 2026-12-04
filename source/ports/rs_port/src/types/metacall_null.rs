@@ -1,8 +1,6 @@
 use crate::bindings::metacall_value_create_null;
-use std::{
-    ffi::c_void,
-    fmt::{self, Debug, Formatter},
-};
+use crate::metacall_value_t;
+use std::fmt::{self, Debug, Formatter};
 
 #[derive(Clone)]
 /// Represents NULL.
@@ -19,7 +17,7 @@ impl Debug for MetaCallNull {
 
 impl MetaCallNull {
     #[doc(hidden)]
-    pub fn into_raw(self) -> *mut c_void {
+    pub fn into_raw(self) -> *mut metacall_value_t {
         unsafe { metacall_value_create_null() }
     }
 }

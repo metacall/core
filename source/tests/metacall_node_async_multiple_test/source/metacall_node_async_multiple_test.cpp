@@ -72,13 +72,13 @@ TEST_F(metacall_node_async_multiple_test, DefaultConstructor)
 
 		for (size_t i = 0; i < iteration_size; ++i)
 		{
-			void *args[] = {
+			metacall_value_t *args[] = {
 				metacall_value_create_double(10.0)
 			};
 
 			/* Test resolve */
-			void *future = metacall_await(
-				"f", args, [](void *result, void *data) -> void * {
+			metacall_value_t *future = metacall_await(
+				"f", args, [](metacall_value_t *result, void *data) -> metacall_value_t * {
 				EXPECT_NE((void *) NULL, (void *) result);
 
 				EXPECT_EQ((enum metacall_value_id) metacall_value_id(result), (enum metacall_value_id) METACALL_DOUBLE);
@@ -93,7 +93,7 @@ TEST_F(metacall_node_async_multiple_test, DefaultConstructor)
 
 				printf("Resolve C Callback\n");
 
-				return metacall_value_create_double(15.0); }, [](void *, void *) -> void * {
+				return metacall_value_create_double(15.0); }, [](metacall_value_t *, void *) -> metacall_value_t * {
 				int this_should_never_be_executed = 0;
 
 				EXPECT_EQ((int) 1, (int) this_should_never_be_executed);
@@ -110,14 +110,14 @@ TEST_F(metacall_node_async_multiple_test, DefaultConstructor)
 
 			/* Test reject */
 			future = metacall_await(
-				"g", args, [](void *, void *) -> void * {
+				"g", args, [](metacall_value_t *, void *) -> metacall_value_t * {
 				int this_should_never_be_executed = 0;
 
 				EXPECT_EQ((int) 1, (int) this_should_never_be_executed);
 
 				printf("Resolve C Callback\n");
 
-				return NULL; }, [](void *result, void *data) -> void * {
+				return NULL; }, [](metacall_value_t *result, void *data) -> metacall_value_t * {
 				EXPECT_NE((void *) NULL, (void *) result);
 
 				EXPECT_EQ((enum metacall_value_id) metacall_value_id(result), (enum metacall_value_id) METACALL_DOUBLE);
@@ -151,8 +151,8 @@ TEST_F(metacall_node_async_multiple_test, DefaultConstructor)
 
 			EXPECT_EQ((enum metacall_value_id)metacall_value_id(future), (enum metacall_value_id)METACALL_FUTURE);
 
-			void *ret = metacall_await_future(
-				metacall_value_to_future(future), [](void *result, void *) -> void * {
+			metacall_value_t *ret = metacall_await_future(
+				metacall_value_to_future(future), [](metacall_value_t *result, void *) -> metacall_value_t * {
 				EXPECT_NE((void *) NULL, (void *) result);
 
 				EXPECT_EQ((enum metacall_value_id) metacall_value_id(result), (enum metacall_value_id) METACALL_DOUBLE);
@@ -161,7 +161,7 @@ TEST_F(metacall_node_async_multiple_test, DefaultConstructor)
 
 				++success_callbacks;
 
-				return metacall_value_create_double(155.0); }, [](void *, void *) -> void * {
+				return metacall_value_create_double(155.0); }, [](metacall_value_t *, void *) -> metacall_value_t * {
 				int this_should_never_be_executed = 0;
 
 				EXPECT_EQ((int) 1, (int) this_should_never_be_executed);
@@ -174,8 +174,8 @@ TEST_F(metacall_node_async_multiple_test, DefaultConstructor)
 
 			EXPECT_EQ((enum metacall_value_id)metacall_value_id(ret), (enum metacall_value_id)METACALL_FUTURE);
 
-			void *last = metacall_await_future(
-				metacall_value_to_future(ret), [](void *result, void *) -> void * {
+			metacall_value_t *last = metacall_await_future(
+				metacall_value_to_future(ret), [](metacall_value_t *result, void *) -> metacall_value_t * {
 				EXPECT_NE((void *) NULL, (void *) result);
 
 				EXPECT_EQ((enum metacall_value_id) metacall_value_id(result), (enum metacall_value_id) METACALL_DOUBLE);
@@ -184,7 +184,7 @@ TEST_F(metacall_node_async_multiple_test, DefaultConstructor)
 
 				++success_callbacks;
 
-				return NULL; }, [](void *, void *) -> void * {
+				return NULL; }, [](metacall_value_t *, void *) -> metacall_value_t * {
 				int this_should_never_be_executed = 0;
 
 				EXPECT_EQ((int) 1, (int) this_should_never_be_executed);

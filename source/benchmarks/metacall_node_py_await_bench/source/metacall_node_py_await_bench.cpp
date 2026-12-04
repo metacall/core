@@ -40,7 +40,7 @@ struct metacall_node_py_await_bench_wait
 	bool error = false;
 };
 
-static void *metacall_node_py_await_bench_finish(void *result, void *data, bool error)
+static metacall_value_t *metacall_node_py_await_bench_finish(metacall_value_t *result, void *data, bool error)
 {
 	metacall_node_py_await_bench_wait *wait = static_cast<metacall_node_py_await_bench_wait *>(data);
 
@@ -60,12 +60,12 @@ static void *metacall_node_py_await_bench_finish(void *result, void *data, bool 
 	return NULL;
 }
 
-static void *metacall_node_py_await_bench_resolve(void *result, void *data)
+static metacall_value_t *metacall_node_py_await_bench_resolve(metacall_value_t *result, void *data)
 {
 	return metacall_node_py_await_bench_finish(result, data, false);
 }
 
-static void *metacall_node_py_await_bench_reject(void *result, void *data)
+static metacall_value_t *metacall_node_py_await_bench_reject(metacall_value_t *result, void *data)
 {
 	return metacall_node_py_await_bench_finish(result, data, true);
 }
@@ -83,11 +83,11 @@ BENCHMARK_DEFINE_F(metacall_node_py_await_bench, node_py_await_stress)
 		{
 			metacall_node_py_await_bench_wait wait;
 
-			void *args[] = {
+			metacall_value_t *args[] = {
 				metacall_value_create_double(static_cast<double>(size))
 			};
 
-			void *ret = metacall_await("node_py_await_stress", args, &metacall_node_py_await_bench_resolve, &metacall_node_py_await_bench_reject, static_cast<void *>(&wait));
+			metacall_value_t *ret = metacall_await("node_py_await_stress", args, &metacall_node_py_await_bench_resolve, &metacall_node_py_await_bench_reject, static_cast<void *>(&wait));
 
 			if (ret == NULL || metacall_value_id(ret) != METACALL_FUTURE)
 			{

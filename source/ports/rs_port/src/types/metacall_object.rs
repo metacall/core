@@ -2,6 +2,7 @@ use super::{
     MetaCallError, MetaCallGetAttributeError, MetaCallNull, MetaCallSetAttributeError,
     MetaCallValue,
 };
+use crate::metacall_value_t;
 use crate::{
     bindings::{
         metacall_object_get, metacall_object_set, metacall_value_destroy, metacall_value_to_object,
@@ -9,10 +10,7 @@ use crate::{
     },
     cast, cstring_enum,
 };
-use std::{
-    ffi::c_void,
-    fmt::{self, Debug, Formatter},
-};
+use std::fmt::{self, Debug, Formatter};
 
 // Used for documentation.
 #[allow(unused_imports)]
@@ -21,7 +19,7 @@ use super::MetaCallClass;
 /// Represents MetaCall Object. You can get this type when returned by a function or create one from
 /// a class with [create_object](MetaCallClass#method.create_object).
 pub struct MetaCallObject {
-    value: *mut c_void,
+    value: *mut metacall_value_t,
     leak: bool,
 }
 unsafe impl Send for MetaCallObject {}
@@ -42,19 +40,19 @@ impl Debug for MetaCallObject {
 
 impl MetaCallObject {
     #[doc(hidden)]
-    pub fn new_raw(value: *mut c_void) -> Self {
+    pub fn new_raw(value: *mut metacall_value_t) -> Self {
         Self { value, leak: false }
     }
 
     #[doc(hidden)]
-    pub fn new_raw_leak(value: *mut c_void) -> Self {
+    pub fn new_raw_leak(value: *mut metacall_value_t) -> Self {
         Self { value, leak: true }
     }
 
     fn get_attribute_inner(
         &self,
         name: impl ToString,
-    ) -> Result<*mut c_void, MetaCallGetAttributeError> {
+    ) -> Result<*mut metacall_value_t, MetaCallGetAttributeError> {
         let c_name = cstring_enum!(name, MetaCallGetAttributeError)?;
 
         Ok(unsafe { metacall_object_get(metacall_value_to_object(self.value), c_name.as_ptr()) })
@@ -103,7 +101,7 @@ impl MetaCallObject {
         &self,
         key: impl ToString,
         args: impl IntoIterator<Item = T>,
-    ) -> Result<*mut c_void, MetaCallError> {
+    ) -> Result<*mut metacall_value_t, MetaCallError> {
         let c_key = cstring_enum!(key, MetaCallError)?;
         let mut c_args = cast::metacallobj_to_raw_args(args);
         let ret = unsafe {
@@ -161,7 +159,7 @@ impl MetaCallObject {
     }
 
     #[doc(hidden)]
-    pub fn into_raw(mut self) -> *mut c_void {
+    pub fn into_raw(mut self) -> *mut metacall_value_t {
         self.leak = true;
 
         self.value

@@ -39,13 +39,13 @@
 #include <string>
 #include <vector>
 
-typedef struct ts_loader_impl_function_type
+struct ts_loader_impl_function_type
 {
 	std::string name;
-	std::map<std::string, void *> data;
-} *ts_loader_impl_function;
+	std::map<std::string, struct value_type *> data;
+};
 
-int function_ts_interface_create(function func, function_impl impl)
+int function_ts_interface_create(struct function_type *func, function_impl impl)
 {
 	(void)func;
 	(void)impl;
@@ -53,32 +53,32 @@ int function_ts_interface_create(function func, function_impl impl)
 	return 0;
 }
 
-function_return function_ts_interface_invoke(function func, function_impl impl, function_args args, size_t size)
+struct value_type *function_ts_interface_invoke(struct function_type *func, function_impl impl, struct value_type *args[], size_t size)
 {
-	function f = static_cast<function>(metacall_value_to_function(impl));
+	struct function_type *f = metacall_value_to_function(static_cast<struct value_type *>(impl));
 
 	(void)func;
 
 	return function_call(f, args, size);
 }
 
-function_return function_ts_interface_await(function func, function_impl impl, function_args args, size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *ctx)
+struct value_type *function_ts_interface_await(struct function_type *func, function_impl impl, struct value_type *args[], size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *ctx)
 {
-	function f = static_cast<function>(metacall_value_to_function(impl));
+	struct function_type *f = metacall_value_to_function(static_cast<struct value_type *>(impl));
 
 	(void)func;
 
 	return function_await(f, args, size, resolve_callback, reject_callback, ctx);
 }
 
-void function_ts_interface_destroy(function func, function_impl impl)
+void function_ts_interface_destroy(struct function_type *func, function_impl impl)
 {
 	(void)func;
 
-	metacall_value_destroy(impl);
+	metacall_value_destroy(static_cast<struct value_type *>(impl));
 }
 
-function_interface function_ts_singleton(void)
+struct function_interface_type *function_ts_singleton(void)
 {
 	static struct function_interface_type ts_function_interface = {
 		&function_ts_interface_create,
@@ -90,7 +90,7 @@ function_interface function_ts_singleton(void)
 	return &ts_function_interface;
 }
 
-int ts_loader_impl_initialize_types(loader_impl impl)
+int ts_loader_impl_initialize_types(struct loader_impl_type *impl)
 {
 	static struct
 	{
@@ -111,7 +111,7 @@ int ts_loader_impl_initialize_types(loader_impl impl)
 
 	for (index = 0; index < size; ++index)
 	{
-		type t = type_create(type_id_name_pair[index].id, type_id_name_pair[index].name, NULL, NULL);
+		struct type_type *t = type_create(type_id_name_pair[index].id, type_id_name_pair[index].name, NULL, NULL);
 
 		if (t != NULL)
 		{
@@ -126,7 +126,7 @@ int ts_loader_impl_initialize_types(loader_impl impl)
 	return 0;
 }
 
-static void *ts_loader_impl_initialize_register_cb(size_t size, void *args[], void *data)
+static struct value_type *ts_loader_impl_initialize_register_cb(size_t size, struct value_type *args[], void *data)
 {
 	(void)data;
 
@@ -137,19 +137,19 @@ static void *ts_loader_impl_initialize_register_cb(size_t size, void *args[], vo
 	}
 	else
 	{
-		loader_impl impl = static_cast<loader_impl>(metacall_value_to_ptr(args[0]));
+		struct loader_impl_type *impl = static_cast<struct loader_impl_type *>(metacall_value_to_ptr(args[0]));
 		loader_initialization_register(impl);
 		return metacall_value_create_bool(1L);
 	}
 }
 
-loader_impl_data ts_loader_impl_initialize(loader_impl impl, configuration config)
+loader_impl_data ts_loader_impl_initialize(struct loader_impl_type *impl, struct configuration_type *config)
 {
 	static const char bootstrap_file_str[] = "bootstrap.ts";
 	loader_path bootstrap_path_str = { 0 };
 	size_t bootstrap_path_str_size = 0;
 	const char *paths[1];
-	void *ts_impl = NULL;
+	struct loader_handle_impl_type *ts_impl = NULL;
 
 	/* Get the boostrap path */
 	if (node_loader_impl_bootstrap_path(bootstrap_file_str, sizeof(bootstrap_file_str) - 1, config, bootstrap_path_str, &bootstrap_path_str_size) != 0)
@@ -175,7 +175,7 @@ loader_impl_data ts_loader_impl_initialize(loader_impl impl, configuration confi
 	}
 
 	/* Create an invokable function to initialization register */
-	void *func_register_cb_value = NULL;
+	struct value_type *func_register_cb_value = NULL;
 	enum metacall_value_id arg_types[] = { METACALL_PTR };
 
 	if (metacall_registerv(NULL, &ts_loader_impl_initialize_register_cb, &func_register_cb_value, METACALL_BOOL, 1, arg_types) != 0 || func_register_cb_value == NULL)
@@ -185,12 +185,12 @@ loader_impl_data ts_loader_impl_initialize(loader_impl impl, configuration confi
 	}
 
 	/* Initialize bootstrap */
-	void *args[2] = {
+	struct value_type *args[2] = {
 		func_register_cb_value,
 		metacall_value_create_ptr(impl)
 	};
 
-	void *ret = metacallhv_s(ts_impl, "initialize", args, 2);
+	struct value_type *ret = metacallhv_s(ts_impl, "initialize", args, 2);
 
 	metacall_value_destroy(args[0]);
 	metacall_value_destroy(args[1]);
@@ -202,17 +202,17 @@ loader_impl_data ts_loader_impl_initialize(loader_impl impl, configuration confi
 	return (loader_impl_data)ts_impl;
 }
 
-int ts_loader_impl_execution_path(loader_impl impl, const loader_path path)
+int ts_loader_impl_execution_path(struct loader_impl_type *impl, const loader_path path)
 {
 	(void)impl;
 
 	return metacall_execution_path("node", path);
 }
 
-loader_handle ts_loader_impl_load_from_file(loader_impl impl, const loader_path paths[], size_t size, void *data)
+loader_handle ts_loader_impl_load_from_file(struct loader_impl_type *impl, const loader_path paths[], size_t size, struct value_type *data)
 {
-	void *ts_impl = (void *)loader_impl_get(impl);
-	void *args[1] = { metacall_value_create_array(NULL, size) };
+	struct loader_handle_impl_type *ts_impl = static_cast<struct loader_handle_impl_type *>(loader_impl_get(impl));
+	struct value_type *args[1] = { metacall_value_create_array(NULL, size) };
 	size_t iterator;
 
 	(void)data;
@@ -223,14 +223,14 @@ loader_handle ts_loader_impl_load_from_file(loader_impl impl, const loader_path 
 		return NULL;
 	}
 
-	void **args_array = metacall_value_to_array(args[0]);
+	struct value_type **args_array = metacall_value_to_array(args[0]);
 
 	for (iterator = 0; iterator < size; ++iterator)
 	{
 		args_array[iterator] = metacall_value_create_string(paths[iterator], strlen(paths[iterator]));
 	}
 
-	void *ret = metacallhv_s(ts_impl, "load_from_file", args, 1);
+	struct value_type *ret = metacallhv_s(ts_impl, "load_from_file", args, 1);
 
 	metacall_value_destroy(args[0]);
 
@@ -244,17 +244,17 @@ loader_handle ts_loader_impl_load_from_file(loader_impl impl, const loader_path 
 	return (loader_handle)ret;
 }
 
-loader_handle ts_loader_impl_load_from_memory(loader_impl impl, const loader_name name, const char *buffer, size_t size, void *data)
+loader_handle ts_loader_impl_load_from_memory(struct loader_impl_type *impl, const loader_name name, const char *buffer, size_t size, struct value_type *data)
 {
-	void *ts_impl = (void *)loader_impl_get(impl);
-	void *args[2] = {
+	struct loader_handle_impl_type *ts_impl = static_cast<struct loader_handle_impl_type *>(loader_impl_get(impl));
+	struct value_type *args[2] = {
 		metacall_value_create_string(name, strlen(name)),
 		metacall_value_create_string(buffer, size - 1)
 	};
 
 	(void)data;
 
-	void *ret = metacallhv_s(ts_impl, "load_from_memory", args, 2);
+	struct value_type *ret = metacallhv_s(ts_impl, "load_from_memory", args, 2);
 
 	metacall_value_destroy(args[0]);
 
@@ -268,14 +268,14 @@ loader_handle ts_loader_impl_load_from_memory(loader_impl impl, const loader_nam
 	return (loader_handle)ret;
 }
 
-loader_handle ts_loader_impl_load_from_package(loader_impl impl, const loader_path path, void *data)
+loader_handle ts_loader_impl_load_from_package(struct loader_impl_type *impl, const loader_path path, struct value_type *data)
 {
-	void *ts_impl = (void *)loader_impl_get(impl);
-	void *args[1] = { metacall_value_create_string(path, strlen(path)) };
+	struct loader_handle_impl_type *ts_impl = static_cast<struct loader_handle_impl_type *>(loader_impl_get(impl));
+	struct value_type *args[1] = { metacall_value_create_string(path, strlen(path)) };
 
 	(void)data;
 
-	void *ret = metacallhv_s(ts_impl, "load_from_package", args, 1);
+	struct value_type *ret = metacallhv_s(ts_impl, "load_from_package", args, 1);
 
 	metacall_value_destroy(args[0]);
 
@@ -289,49 +289,49 @@ loader_handle ts_loader_impl_load_from_package(loader_impl impl, const loader_pa
 	return (loader_handle)ret;
 }
 
-int ts_loader_impl_clear(loader_impl impl, loader_handle handle)
+int ts_loader_impl_clear(struct loader_impl_type *impl, loader_handle handle)
 {
-	void *ts_impl = (void *)loader_impl_get(impl);
+	struct loader_handle_impl_type *ts_impl = static_cast<struct loader_handle_impl_type *>(loader_impl_get(impl));
 
-	void *args[1] = { static_cast<void *>(handle) };
+	struct value_type *args[1] = { static_cast<struct value_type *>(handle) };
 
-	void *ret = metacallhv_s(ts_impl, "clear", args, 1);
+	struct value_type *ret = metacallhv_s(ts_impl, "clear", args, 1);
 
 	// TODO: Do something with the value like error handling?
 
 	metacall_value_destroy(ret);
 
-	metacall_value_destroy((void *)handle);
+	metacall_value_destroy(static_cast<struct value_type *>(handle));
 
 	return 0;
 }
 
-void ts_loader_impl_discover_function(const char *func_name, void *discover_data, ts_loader_impl_function_type &ts_func)
+void ts_loader_impl_discover_function(const char *func_name, struct value_type *discover_data, ts_loader_impl_function_type &ts_func)
 {
 	size_t size = metacall_value_count(discover_data);
-	void **discover_data_map = metacall_value_to_map(discover_data);
+	struct value_type **discover_data_map = metacall_value_to_map(discover_data);
 
 	ts_func.name = func_name;
 
 	// TODO: Move this to the C++ Port
 	for (size_t iterator = 0; iterator < size; ++iterator)
 	{
-		void **map_pair = metacall_value_to_array(discover_data_map[iterator]);
+		struct value_type **map_pair = metacall_value_to_array(discover_data_map[iterator]);
 		const char *key = metacall_value_to_string(map_pair[0]);
 
 		ts_func.data[key] = map_pair[1];
 	}
 }
 
-int ts_loader_impl_discover_value(loader_impl impl, context ctx, void *discover)
+int ts_loader_impl_discover_value(struct loader_impl_type *impl, struct context_type *ctx, struct value_type *discover)
 {
-	void **discover_map = metacall_value_to_map(discover);
+	struct value_type **discover_map = metacall_value_to_map(discover);
 	size_t size = metacall_value_count(discover);
 	std::vector<ts_loader_impl_function_type> discover_vec;
 
 	for (size_t iterator = 0; iterator < size; ++iterator)
 	{
-		void **map_pair = metacall_value_to_array(discover_map[iterator]);
+		struct value_type **map_pair = metacall_value_to_array(discover_map[iterator]);
 		ts_loader_impl_function_type ts_func;
 
 		ts_loader_impl_discover_function(metacall_value_to_string(map_pair[0]), map_pair[1], ts_func);
@@ -342,22 +342,22 @@ int ts_loader_impl_discover_value(loader_impl impl, context ctx, void *discover)
 	for (auto &ts_func : discover_vec)
 	{
 		const char *func_name = ts_func.name.c_str();
-		void *node_func = metacall_value_copy(ts_func.data["ptr"]);
-		void *signature_data = ts_func.data["signature"];
-		void **signature_array = metacall_value_to_array(signature_data);
+		struct value_type *node_func = metacall_value_copy(ts_func.data["ptr"]);
+		struct value_type *signature_data = ts_func.data["signature"];
+		struct value_type **signature_array = metacall_value_to_array(signature_data);
 		size_t args_count = metacall_value_count(signature_data);
-		void *types_data = ts_func.data["types"];
-		void **types_array = metacall_value_to_array(types_data);
+		struct value_type *types_data = ts_func.data["types"];
+		struct value_type **types_array = metacall_value_to_array(types_data);
 		boolean is_async = metacall_value_to_bool(ts_func.data["async"]);
 
-		function f = function_create(func_name, args_count, node_func, &function_ts_singleton);
-		signature s = function_signature(f);
+		struct function_type *f = function_create(func_name, args_count, node_func, &function_ts_singleton);
+		struct signature_type *s = function_signature(f);
 
 		for (size_t iterator = 0; iterator < args_count; ++iterator)
 		{
 			const char *type_name = metacall_value_to_string(types_array[iterator]);
 			const char *parameter_name = metacall_value_to_string(signature_array[iterator]);
-			type t = loader_impl_type(impl, type_name);
+			struct type_type *t = loader_impl_type(impl, type_name);
 			signature_set(s, iterator, parameter_name, t);
 		}
 
@@ -365,9 +365,9 @@ int ts_loader_impl_discover_value(loader_impl impl, context ctx, void *discover)
 
 		function_async(f, is_async == 1L ? ASYNCHRONOUS : SYNCHRONOUS);
 
-		scope sp = context_scope(ctx);
+		struct scope_type *sp = context_scope(ctx);
 
-		value v = value_create_function(f);
+		struct value_type *v = value_create_function(f);
 
 		if (scope_define(sp, function_name(f), v) != 0)
 		{
@@ -379,13 +379,13 @@ int ts_loader_impl_discover_value(loader_impl impl, context ctx, void *discover)
 	return 0;
 }
 
-int ts_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx)
+int ts_loader_impl_discover(struct loader_impl_type *impl, loader_handle handle, struct context_type *ctx)
 {
-	void *ts_impl = (void *)loader_impl_get(impl);
+	struct loader_handle_impl_type *ts_impl = static_cast<struct loader_handle_impl_type *>(loader_impl_get(impl));
 
-	void *args[1] = { (void *)handle };
+	struct value_type *args[1] = { static_cast<struct value_type *>(handle) };
 
-	void *ret = metacallhv_s(ts_impl, "discover", args, 1);
+	struct value_type *ret = metacallhv_s(ts_impl, "discover", args, 1);
 
 	int result = ts_loader_impl_discover_value(impl, ctx, ret);
 
@@ -394,7 +394,7 @@ int ts_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx)
 	return result;
 }
 
-static void *ts_loader_impl_destroy_unload_children_cb(size_t size, void *args[], void *data)
+static struct value_type *ts_loader_impl_destroy_unload_children_cb(size_t size, struct value_type *args[], void *data)
 {
 	(void)data;
 
@@ -405,7 +405,7 @@ static void *ts_loader_impl_destroy_unload_children_cb(size_t size, void *args[]
 	}
 	else
 	{
-		loader_impl impl = static_cast<loader_impl>(metacall_value_to_ptr(args[0]));
+		struct loader_impl_type *impl = static_cast<struct loader_impl_type *>(metacall_value_to_ptr(args[0]));
 
 		loader_unload_children(impl);
 
@@ -413,9 +413,9 @@ static void *ts_loader_impl_destroy_unload_children_cb(size_t size, void *args[]
 	}
 }
 
-int ts_loader_impl_destroy(loader_impl impl)
+int ts_loader_impl_destroy(struct loader_impl_type *impl)
 {
-	void *ts_impl = static_cast<void *>(loader_impl_get(impl));
+	struct loader_handle_impl_type *ts_impl = static_cast<struct loader_handle_impl_type *>(loader_impl_get(impl));
 
 	if (ts_impl == NULL)
 	{
@@ -423,7 +423,7 @@ int ts_loader_impl_destroy(loader_impl impl)
 	}
 
 	/* Create an invokable function to destroy unload children */
-	void *func_unload_children_cb_value = NULL;
+	struct value_type *func_unload_children_cb_value = NULL;
 	enum metacall_value_id arg_types[] = { METACALL_PTR };
 
 	if (metacall_registerv(NULL, &ts_loader_impl_destroy_unload_children_cb, &func_unload_children_cb_value, METACALL_BOOL, 1, arg_types) != 0 || func_unload_children_cb_value == NULL)
@@ -433,12 +433,12 @@ int ts_loader_impl_destroy(loader_impl impl)
 	}
 
 	/* Destroy bootstrap */
-	void *args[2] = {
+	struct value_type *args[2] = {
 		func_unload_children_cb_value,
 		metacall_value_create_ptr(impl)
 	};
 
-	void *ret = metacallhv_s(ts_impl, "destroy", args, 2);
+	struct value_type *ret = metacallhv_s(ts_impl, "destroy", args, 2);
 
 	metacall_value_destroy(args[0]);
 	metacall_value_destroy(args[1]);

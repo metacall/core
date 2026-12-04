@@ -23,7 +23,7 @@
 #include <ext_loader/ext_loader.h>
 #include <ext_loader/ext_loader_impl.h>
 
-loader_impl_interface ext_loader_impl_interface_singleton(void)
+struct loader_impl_interface_type *ext_loader_impl_interface_singleton(void)
 {
 	static struct loader_impl_interface_type loader_impl_interface_ext = {
 		&ext_loader_impl_initialize,

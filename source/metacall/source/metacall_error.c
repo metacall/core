@@ -28,13 +28,18 @@
 
 /* -- Methods -- */
 
-void *metacall_error_throw(const char *label, int64_t code, const char *stacktrace, const char *message, ...)
+metacall_exception_t *metacall_error_exception(const char *message, const char *label, int64_t code, const char *stacktrace)
+{
+	return exception_create_const(message, label, code, stacktrace);
+}
+
+metacall_value_t *metacall_error_throw(const char *label, int64_t code, const char *stacktrace, const char *message, ...)
 {
 	va_list args, args_copy;
 	int length;
 	char *buffer;
-	exception ex;
-	throwable th;
+	struct exception_type *ex;
+	struct throwable_type *th;
 
 	va_start(args, message);
 	va_copy(args_copy, args);
@@ -63,7 +68,7 @@ void *metacall_error_throw(const char *label, int64_t code, const char *stacktra
 	return value_create_throwable(th);
 }
 
-int metacall_error_from_value(void *v, metacall_exception ex)
+int metacall_error_from_value(metacall_value_t *v, metacall_error_t *ex)
 {
 	if (v == NULL || ex == NULL)
 	{
@@ -90,7 +95,7 @@ int metacall_error_from_value(void *v, metacall_exception ex)
 	return 0;
 }
 
-int metacall_error_last(metacall_exception ex)
+int metacall_error_last(metacall_error_t *ex)
 {
 	// TODO
 	(void)ex;

@@ -39,14 +39,14 @@ TEST_F(metacall_node_conversion_test, DefaultConstructor)
 
 	{
 		static const char script[] = "module.exports = { identity: x => x }";
-		void *handle = NULL;
+		metacall_handle_t *handle = NULL;
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory("node", script, sizeof(script), &handle));
 
 		{
-			void *args[1] = { metacall_value_create(METACALL_INT) };
+			metacall_value_t *args[1] = { metacall_value_create(METACALL_INT) };
 
-			void *ret = metacallhv(handle, "identity", args);
+			metacall_value_t *ret = metacallhv(handle, "identity", args);
 
 			EXPECT_NE((void *)NULL, (void *)ret);
 
@@ -59,9 +59,9 @@ TEST_F(metacall_node_conversion_test, DefaultConstructor)
 		// TODO: We need to implement assertions
 		for (size_t id = 0; id < METACALL_SIZE; ++id)
 		{
-			void *args[1] = { metacall_value_create((enum metacall_value_id)id) };
+			metacall_value_t *args[1] = { metacall_value_create((enum metacall_value_id)id) };
 
-			void *ret = metacallhv(handle, "identity", args);
+			metacall_value_t *ret = metacallhv(handle, "identity", args);
 
 			EXPECT_NE((void *)NULL, (void *)ret);
 

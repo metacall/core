@@ -42,7 +42,7 @@ TEST_F(metacall_rpc_test, DefaultConstructor)
 			"remote.json"
 		};
 
-		void *handle = NULL;
+		metacall_handle_t *handle = NULL;
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_file("rpc", rpc_scripts, sizeof(rpc_scripts) / sizeof(rpc_scripts[0]), &handle));
 
@@ -50,7 +50,7 @@ TEST_F(metacall_rpc_test, DefaultConstructor)
 		{
 			size_t size = 0;
 
-			struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+			metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 			void *allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 
@@ -71,7 +71,7 @@ TEST_F(metacall_rpc_test, DefaultConstructor)
 			METACALL_FLOAT, METACALL_FLOAT
 		};
 
-		void *ret = metacallht_s(handle, "divide", divide_ids, 2, 50.0f, 10.0f);
+		metacall_value_t *ret = metacallht_s(handle, "divide", divide_ids, 2, 50.0f, 10.0f);
 
 		EXPECT_NE((void *)NULL, (void *)ret);
 
@@ -92,7 +92,7 @@ TEST_F(metacall_rpc_test, DefaultConstructor)
 			"	\"retry\": 10\n"
 			"}\n";
 
-		void *memory_handle = NULL;
+		metacall_handle_t *memory_handle = NULL;
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory("rpc", buffer, sizeof(buffer), &memory_handle));
 		ASSERT_NE(memory_handle, nullptr);
@@ -131,7 +131,7 @@ static bool wait_for_count(std::atomic<int> &counter, int target, int timeout_ms
 	return counter.load() >= target;
 }
 
-static double extract_numeric(void *value)
+static double extract_numeric(metacall_value_t *value)
 {
 	int type_id = metacall_value_id(value);
 
@@ -153,7 +153,7 @@ static double extract_numeric(void *value)
 	}
 }
 
-static void *on_resolve(void *result, void * /*data*/)
+static metacall_value_t *on_resolve(metacall_value_t *result, void * /*data*/)
 {
 	if (result != NULL)
 	{
@@ -170,7 +170,7 @@ static void *on_resolve(void *result, void * /*data*/)
 	return NULL;
 }
 
-static void *on_resolve_verified(void *result, void *data)
+static metacall_value_t *on_resolve_verified(metacall_value_t *result, void *data)
 {
 	call_context *ctx = static_cast<call_context *>(data);
 
@@ -199,7 +199,7 @@ static void *on_resolve_verified(void *result, void *data)
 	return NULL;
 }
 
-static void *on_reject(void * /* error */, void * /* data */)
+static metacall_value_t *on_reject(metacall_value_t * /* error */, void * /* data */)
 {
 	g_rejected.fetch_add(1);
 	return NULL;
@@ -211,7 +211,7 @@ TEST_F(metacall_rpc_test, AsyncSingleCall)
 
 #if defined(OPTION_BUILD_LOADERS_RPC)
 	{
-		void *handle = NULL;
+		metacall_handle_t *handle = NULL;
 		const char *rpc_scripts[] = { "remote.json" };
 		ASSERT_EQ((int)0, (int)metacall_load_from_file("rpc", rpc_scripts, 1, &handle));
 
@@ -219,7 +219,7 @@ TEST_F(metacall_rpc_test, AsyncSingleCall)
 		g_rejected.store(0);
 		g_last_result = -1;
 
-		void *args[] = {
+		metacall_value_t *args[] = {
 			metacall_value_create_float(50.0f),
 			metacall_value_create_float(10.0f)
 		};
@@ -251,7 +251,7 @@ TEST_F(metacall_rpc_test, AsyncRapidFire)
 
 #if defined(OPTION_BUILD_LOADERS_RPC)
 	{
-		void *handle = NULL;
+		metacall_handle_t *handle = NULL;
 		const char *rpc_scripts[] = { "remote.json" };
 		ASSERT_EQ((int)0, (int)metacall_load_from_file("rpc", rpc_scripts, 1, &handle));
 		auto async_divide = metacall_handle_function(handle, "async_divide");
@@ -270,7 +270,7 @@ TEST_F(metacall_rpc_test, AsyncRapidFire)
 			contexts[i].call_id = i;
 			contexts[i].expected = static_cast<double>(a / b);
 
-			void *args[] = {
+			metacall_value_t *args[] = {
 				metacall_value_create_float(a),
 				metacall_value_create_float(b)
 			};
@@ -309,7 +309,7 @@ TEST_F(metacall_rpc_test, SyncConcurrentProducers)
 
 #if defined(OPTION_BUILD_LOADERS_RPC)
 	{
-		void *handle = NULL;
+		metacall_handle_t *handle = NULL;
 		const char *rpc_scripts[] = { "remote.json" };
 		ASSERT_EQ((int)0, (int)metacall_load_from_file("rpc", rpc_scripts, 1, &handle));
 
@@ -332,7 +332,7 @@ TEST_F(metacall_rpc_test, SyncConcurrentProducers)
 						METACALL_FLOAT, METACALL_FLOAT
 					};
 
-					void *ret = metacallht_s(handle, "divide", divide_ids, 2, a, b);
+					metacall_value_t *ret = metacallht_s(handle, "divide", divide_ids, 2, a, b);
 
 					if (ret == NULL)
 					{
@@ -388,7 +388,7 @@ TEST_F(metacall_rpc_test, AsyncConcurrentProducers)
 
 #if defined(OPTION_BUILD_LOADERS_RPC)
 	{
-		void *handle = NULL;
+		metacall_handle_t *handle = NULL;
 		const char *rpc_scripts[] = { "remote.json" };
 		ASSERT_EQ((int)0, (int)metacall_load_from_file("rpc", rpc_scripts, 1, &handle));
 		auto async_divide = metacall_handle_function(handle, "async_divide");
@@ -412,7 +412,7 @@ TEST_F(metacall_rpc_test, AsyncConcurrentProducers)
 					all_contexts[idx].call_id = idx;
 					all_contexts[idx].expected = static_cast<double>(a / b);
 
-					void *args[] = {
+					metacall_value_t *args[] = {
 						metacall_value_create_float(a),
 						metacall_value_create_float(b)
 					};
@@ -456,7 +456,7 @@ TEST_F(metacall_rpc_test, AsyncMixedSyncAsync)
 
 #if defined(OPTION_BUILD_LOADERS_RPC)
 	{
-		void *handle = NULL;
+		metacall_handle_t *handle = NULL;
 		const char *rpc_scripts[] = { "remote.json" };
 		ASSERT_EQ((int)0, (int)metacall_load_from_file("rpc", rpc_scripts, 1, &handle));
 		auto async_divide = metacall_handle_function(handle, "async_divide");
@@ -465,7 +465,7 @@ TEST_F(metacall_rpc_test, AsyncMixedSyncAsync)
 		g_rejected.store(0);
 		g_last_result = -1;
 
-		void *async_args[] = {
+		metacall_value_t *async_args[] = {
 			metacall_value_create_float(100.0f),
 			metacall_value_create_float(4.0f)
 		};
@@ -476,7 +476,7 @@ TEST_F(metacall_rpc_test, AsyncMixedSyncAsync)
 		metacall_value_destroy(async_args[1]);
 
 		const enum metacall_value_id divide_ids[] = { METACALL_DOUBLE, METACALL_DOUBLE };
-		void *sync_ret = metacallht_s(handle, "divide", divide_ids, 2, 50.0, 10.0);
+		metacall_value_t *sync_ret = metacallht_s(handle, "divide", divide_ids, 2, 50.0, 10.0);
 
 		EXPECT_NE((void *)NULL, (void *)sync_ret);
 		EXPECT_NEAR(extract_numeric(sync_ret), 5.0, 0.01) << "Sync divide(50, 10) == 5";
@@ -498,7 +498,7 @@ TEST_F(metacall_rpc_test, ShutdownMidTransfer)
 
 #if defined(OPTION_BUILD_LOADERS_RPC)
 	{
-		void *handle = NULL;
+		metacall_handle_t *handle = NULL;
 		const char *rpc_scripts[] = { "remote.json" };
 		ASSERT_EQ((int)0, (int)metacall_load_from_file("rpc", rpc_scripts, 1, &handle));
 		auto async_divide = metacall_handle_function(handle, "async_divide");
@@ -506,7 +506,7 @@ TEST_F(metacall_rpc_test, ShutdownMidTransfer)
 		/* Fire several async calls, don't wait for any of them */
 		for (int i = 0; i < 10; i++)
 		{
-			void *args[] = {
+			metacall_value_t *args[] = {
 				metacall_value_create_float(static_cast<float>(i + 1)),
 				metacall_value_create_float(1.0f)
 			};
@@ -529,7 +529,7 @@ TEST_F(metacall_rpc_test, EmptyShutdown)
 
 #if defined(OPTION_BUILD_LOADERS_RPC)
 	{
-		void *handle = NULL;
+		metacall_handle_t *handle = NULL;
 		const char *rpc_scripts[] = { "remote.json" };
 		ASSERT_EQ((int)0, (int)metacall_load_from_file("rpc", rpc_scripts, 1, &handle));
 
@@ -556,7 +556,7 @@ TEST_F(metacall_rpc_test, TimeoutFail)
 			"	\"retry\": 5\n"
 			"}\n";
 
-		void *memory_handle = NULL;
+		metacall_handle_t *memory_handle = NULL;
 
 		ASSERT_NE((int)0, (int)metacall_load_from_memory("rpc", buffer, sizeof(buffer), &memory_handle));
 		ASSERT_EQ(memory_handle, nullptr);
@@ -581,7 +581,7 @@ TEST_F(metacall_rpc_test, TimeoutFailSome)
 			"	\"retry\": 10\n"
 			"}\n";
 
-		void *memory_handle = NULL;
+		metacall_handle_t *memory_handle = NULL;
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory("rpc", buffer, sizeof(buffer), &memory_handle));
 		ASSERT_NE(memory_handle, nullptr);

@@ -41,9 +41,11 @@ extern "C" {
 
 /* -- Type Definitions -- */
 
-typedef void *value;
+/* A value points to its payload, the header of the value is placed before it (see
+reflect_value.c), so the struct is never defined, it is only an opaque type */
+struct value_type;
 
-typedef void (*value_finalizer_cb)(value, void *);
+typedef void (*value_finalizer_cb)(struct value_type *, void *);
 
 /* -- Methods -- */
 
@@ -57,7 +59,7 @@ typedef void (*value_finalizer_cb)(value, void *);
 *  @return
 *    Pointer to uninitialized value if success, null otherwise
 */
-REFLECT_API value value_alloc(size_t bytes);
+REFLECT_API struct value_type *value_alloc(size_t bytes);
 
 /**
 *  @brief
@@ -72,7 +74,7 @@ REFLECT_API value value_alloc(size_t bytes);
 *  @return
 *    Pointer to value if success, null otherwhise
 */
-REFLECT_API value value_create(const void *data, size_t bytes);
+REFLECT_API struct value_type *value_create(const void *data, size_t bytes);
 
 /**
 *  @brief
@@ -84,7 +86,7 @@ REFLECT_API value value_create(const void *data, size_t bytes);
 *  @return
 *    Zero if the value is valid, null otherwise
 */
-REFLECT_API int value_validate(value v);
+REFLECT_API int value_validate(struct value_type *v);
 
 /**
 *  @brief
@@ -96,7 +98,7 @@ REFLECT_API int value_validate(value v);
 *  @return
 *    Reference to new value copied from @v
 */
-REFLECT_API value value_copy(value v);
+REFLECT_API struct value_type *value_copy(struct value_type *v);
 
 /**
 *  @brief
@@ -109,7 +111,7 @@ REFLECT_API value value_copy(value v);
 *  @param[in] dst
 *    Destination value which will recieve the ownership
 */
-REFLECT_API void value_move(value src, value dst);
+REFLECT_API void value_move(struct value_type *src, struct value_type *dst);
 
 /**
 *  @brief
@@ -121,7 +123,7 @@ REFLECT_API void value_move(value src, value dst);
 *  @return
 *    Size in bytes of the value
 */
-REFLECT_API size_t value_size(value v);
+REFLECT_API size_t value_size(struct value_type *v);
 
 /**
 *  @brief
@@ -130,7 +132,7 @@ REFLECT_API size_t value_size(value v);
 *  @param[in] v
 *    Reference to the value
 */
-REFLECT_API void value_ref_inc(value v);
+REFLECT_API void value_ref_inc(struct value_type *v);
 
 /**
 *  @brief
@@ -139,7 +141,7 @@ REFLECT_API void value_ref_inc(value v);
 *  @param[in] v
 *    Reference to the value
 */
-REFLECT_API void value_ref_dec(value v);
+REFLECT_API void value_ref_dec(struct value_type *v);
 
 /**
 *  @brief
@@ -155,7 +157,7 @@ REFLECT_API void value_ref_dec(value v);
 *  @param[in] finalizer_data
 *    Reference to additional data to be passed when the finalizer is called
 */
-REFLECT_API void value_finalizer(value v, value_finalizer_cb finalizer, void *finalizer_data);
+REFLECT_API void value_finalizer(struct value_type *v, value_finalizer_cb finalizer, void *finalizer_data);
 
 /**
 *  @brief
@@ -167,7 +169,7 @@ REFLECT_API void value_finalizer(value v, value_finalizer_cb finalizer, void *fi
 *  @return
 *    Pointer to writeable memory block of value @v
 */
-REFLECT_API void *value_data(value v);
+REFLECT_API void *value_data(struct value_type *v);
 
 /**
 *  @brief
@@ -179,7 +181,7 @@ REFLECT_API void *value_data(value v);
 *  @return
 *    Pointer to the container of the data @data
 */
-REFLECT_API value value_container(void *data);
+REFLECT_API struct value_type *value_container(void *data);
 
 /**
 *  @brief
@@ -194,7 +196,7 @@ REFLECT_API value value_container(void *data);
 *  @param[in] bytes
 *    Size in bytes of the memory block @data
 */
-REFLECT_API void value_to(value v, void *data, size_t bytes);
+REFLECT_API void value_to(struct value_type *v, void *data, size_t bytes);
 
 /**
 *  @brief
@@ -212,7 +214,7 @@ REFLECT_API void value_to(value v, void *data, size_t bytes);
 *  @return
 *    Value with @data of size @bytes assigned to it
 */
-REFLECT_API value value_from(value v, const void *data, size_t bytes);
+REFLECT_API struct value_type *value_from(struct value_type *v, const void *data, size_t bytes);
 
 /**
 *  @brief
@@ -221,7 +223,7 @@ REFLECT_API value value_from(value v, const void *data, size_t bytes);
 *  @param[in] v
 *    Reference to the value
 */
-REFLECT_API void value_destroy(value v);
+REFLECT_API void value_destroy(struct value_type *v);
 
 #ifdef __cplusplus
 }

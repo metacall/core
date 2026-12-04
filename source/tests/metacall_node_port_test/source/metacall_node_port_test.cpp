@@ -55,7 +55,7 @@ TEST_F(metacall_node_port_test, DefaultConstructor)
 
 		std::unique_lock<std::mutex> lock(await_data.m);
 
-		auto accept = [](void *v, void *data) -> void * {
+		auto accept = [](metacall_value_t *v, void *data) -> metacall_value_t * {
 			struct await_data_type *await_data = static_cast<struct await_data_type *>(data);
 			std::unique_lock<std::mutex> lock(await_data->m);
 			const char *str = metacall_value_to_string(v);
@@ -64,7 +64,7 @@ TEST_F(metacall_node_port_test, DefaultConstructor)
 			return NULL;
 		};
 
-		auto reject = [](void *, void *data) -> void * {
+		auto reject = [](metacall_value_t *, void *data) -> metacall_value_t * {
 			static const int promise_rejected = 0;
 			struct await_data_type *await_data = static_cast<struct await_data_type *>(data);
 			std::unique_lock<std::mutex> lock(await_data->m);
@@ -73,7 +73,7 @@ TEST_F(metacall_node_port_test, DefaultConstructor)
 			return NULL;
 		};
 
-		void *future = metacall_await("main", metacall_null_args, accept, reject, static_cast<void *>(&await_data));
+		metacall_value_t *future = metacall_await("main", metacall_null_args, accept, reject, static_cast<void *>(&await_data));
 
 		ASSERT_NE((void *)NULL, (void *)future);
 

@@ -22,18 +22,18 @@
 
 struct filesystem_type
 {
-	filesystem_flags flags; /**< File system configuration flags */
-	const char *root;		/**< Root path where file system will be mounted */
-	trie storage;			/**< Trie containing whole file system directories and files */
+	enum filesystem_flags_id flags; /**< File system configuration flags */
+	const char *root;				/**< Root path where file system will be mounted */
+	struct trie_type *storage;		/**< Trie containing whole file system directories and files */
 };
 
 /* -- Methods -- */
 
-filesystem filesystem_create(const char *root, filesystem_flags flags)
+struct filesystem_type *filesystem_create(const char *root, enum filesystem_flags_id flags)
 {
 	if (root != NULL)
 	{
-		filesystem fs = malloc(sizeof(struct filesystem_type));
+		struct filesystem_type *fs = malloc(sizeof(struct filesystem_type));
 
 		if (fs == NULL)
 		{
@@ -63,7 +63,7 @@ filesystem filesystem_create(const char *root, filesystem_flags flags)
 	return NULL;
 }
 
-int filesystem_add_file(filesystem fs, const char *file_path)
+int filesystem_add_file(struct filesystem_type *fs, const char *file_path)
 {
 	(void)fs;
 	(void)file_path;
@@ -71,7 +71,7 @@ int filesystem_add_file(filesystem fs, const char *file_path)
 	return 1;
 }
 
-int filesystem_add_directory(filesystem fs, const char *directory_path)
+int filesystem_add_directory(struct filesystem_type *fs, const char *directory_path)
 {
 	(void)fs;
 	(void)directory_path;
@@ -79,7 +79,7 @@ int filesystem_add_directory(filesystem fs, const char *directory_path)
 	return 1;
 }
 
-int filesystem_remove_file(filesystem fs, const char *file_path)
+int filesystem_remove_file(struct filesystem_type *fs, const char *file_path)
 {
 	(void)fs;
 	(void)file_path;
@@ -87,7 +87,7 @@ int filesystem_remove_file(filesystem fs, const char *file_path)
 	return 1;
 }
 
-int filesystem_remove_directory(filesystem fs, const char *directory_path)
+int filesystem_remove_directory(struct filesystem_type *fs, const char *directory_path)
 {
 	(void)fs;
 	(void)directory_path;
@@ -95,7 +95,7 @@ int filesystem_remove_directory(filesystem fs, const char *directory_path)
 	return 1;
 }
 
-int filesystem_list_files(filesystem fs, vector files)
+int filesystem_list_files(struct filesystem_type *fs, struct vector_type *files)
 {
 	(void)fs;
 	(void)files;
@@ -103,7 +103,7 @@ int filesystem_list_files(filesystem fs, vector files)
 	return 1;
 }
 
-int filesystem_list_files_by_extension(filesystem fs, set files)
+int filesystem_list_files_by_extension(struct filesystem_type *fs, struct set_type *files)
 {
 	(void)fs;
 	(void)files;
@@ -111,7 +111,7 @@ int filesystem_list_files_by_extension(filesystem fs, set files)
 	return 1;
 }
 
-int filesystem_list_directories(filesystem fs, vector directories)
+int filesystem_list_directories(struct filesystem_type *fs, struct vector_type *directories)
 {
 	(void)fs;
 	(void)directories;
@@ -119,7 +119,7 @@ int filesystem_list_directories(filesystem fs, vector directories)
 	return 1;
 }
 
-int filesystem_cannonical_path_from_file(filesystem fs, file f, vector path)
+int filesystem_cannonical_path_from_file(struct filesystem_type *fs, struct file_type *f, struct vector_type *path)
 {
 	(void)fs;
 	(void)f;
@@ -128,7 +128,7 @@ int filesystem_cannonical_path_from_file(filesystem fs, file f, vector path)
 	return 1;
 }
 
-int filesystem_cannonical_path_from_directory(filesystem fs, directory d, vector path)
+int filesystem_cannonical_path_from_directory(struct filesystem_type *fs, struct directory_type *d, struct vector_type *path)
 {
 	(void)fs;
 	(void)d;
@@ -137,7 +137,7 @@ int filesystem_cannonical_path_from_directory(filesystem fs, directory d, vector
 	return 1;
 }
 
-void filesystem_destroy(filesystem fs)
+void filesystem_destroy(struct filesystem_type *fs)
 {
 	if (fs != NULL)
 	{

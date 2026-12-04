@@ -14,7 +14,7 @@
 #include <loader/loader_impl.h>
 #include <loader/loader_impl_interface.h>
 
-loader_impl_interface cs_loader_impl_interface_singleton(void)
+struct loader_impl_interface_type *cs_loader_impl_interface_singleton(void)
 {
 	static struct loader_impl_interface_type loader_impl_interface_cs = {
 		&cs_loader_impl_initialize,

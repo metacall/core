@@ -35,6 +35,7 @@ include(FindPackageHandleStandardArgs)
 
 find_package_handle_standard_args(Zig
 	FOUND_VAR Zig_FOUND
+	REQUIRED_VARS Zig_COMPILER_EXECUTABLE
 )
 
 mark_as_advanced(

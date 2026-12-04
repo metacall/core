@@ -40,10 +40,10 @@ void test_await(void)
 {
 	for (int i = 0; i < call_size; ++i)
 	{
-		void *future = metacall_await(
+		metacall_value_t *future = metacall_await(
 			"f",
 			metacall_null_args,
-			[](void *result, void *data) -> void * {
+			[](metacall_value_t *result, void *data) -> metacall_value_t * {
 				EXPECT_NE((void *)NULL, (void *)result);
 
 				EXPECT_EQ((enum metacall_value_id)metacall_value_id(result), (enum metacall_value_id)METACALL_DOUBLE);
@@ -56,7 +56,7 @@ void test_await(void)
 
 				return metacall_value_create_double(15.0);
 			},
-			[](void *, void *) -> void * {
+			[](metacall_value_t *, void *) -> metacall_value_t * {
 				int this_should_never_be_executed = 0;
 
 				EXPECT_EQ((int)1, (int)this_should_never_be_executed);
@@ -77,7 +77,7 @@ void test_call(void)
 {
 	for (int i = 0; i < call_size; ++i)
 	{
-		void *result = metacallv_s("g", metacall_null_args, 0);
+		metacall_value_t *result = metacallv_s("g", metacall_null_args, 0);
 
 		EXPECT_NE((void *)NULL, (void *)result);
 

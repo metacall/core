@@ -33,12 +33,12 @@ public:
  * destroying it here leaves the array holding a dangling pointer. */
 TEST_F(reflect_value_cast_array_test, single_to_array_cast)
 {
-	value v = value_create_int(42);
-	value arr = value_type_cast(v, TYPE_ARRAY);
+	struct value_type *v = value_create_int(42);
+	struct value_type *arr = value_type_cast(v, TYPE_ARRAY);
 
-	ASSERT_NE((value)NULL, arr);
+	ASSERT_NE((struct value_type *)NULL, arr);
 
-	value *elements = value_to_array(arr);
+	struct value_type **elements = value_to_array(arr);
 
 	EXPECT_EQ((int)42, (int)value_to_int(elements[0]));
 
@@ -51,12 +51,12 @@ TEST_F(reflect_value_cast_array_test, single_to_array_cast)
  * free the element being handed back to the caller. */
 TEST_F(reflect_value_cast_array_test, array_to_single_same_type_cast)
 {
-	value inner = value_create_int(7);
-	value arr = value_type_create(&inner, sizeof(value), TYPE_ARRAY);
+	struct value_type *inner = value_create_int(7);
+	struct value_type *arr = value_type_create(&inner, sizeof(struct value_type *), TYPE_ARRAY);
 
-	ASSERT_NE((value)NULL, arr);
+	ASSERT_NE((struct value_type *)NULL, arr);
 
-	value dest = value_type_cast(arr, TYPE_INT);
+	struct value_type *dest = value_type_cast(arr, TYPE_INT);
 
 	EXPECT_EQ((int)7, (int)value_to_int(dest));
 
@@ -69,12 +69,12 @@ TEST_F(reflect_value_cast_array_test, array_to_single_same_type_cast)
  * it again. */
 TEST_F(reflect_value_cast_array_test, array_to_single_promoted_type_cast)
 {
-	value inner = value_create_int(7);
-	value arr = value_type_create(&inner, sizeof(value), TYPE_ARRAY);
+	struct value_type *inner = value_create_int(7);
+	struct value_type *arr = value_type_create(&inner, sizeof(struct value_type *), TYPE_ARRAY);
 
-	ASSERT_NE((value)NULL, arr);
+	ASSERT_NE((struct value_type *)NULL, arr);
 
-	value dest = value_type_cast(arr, TYPE_LONG);
+	struct value_type *dest = value_type_cast(arr, TYPE_LONG);
 
 	EXPECT_EQ((long)7, (long)value_to_long(dest));
 

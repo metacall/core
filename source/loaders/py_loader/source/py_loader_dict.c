@@ -58,7 +58,7 @@
 struct py_loader_impl_dict_obj
 {
 	PyDictObject dict;
-	void *v;
+	struct value_type *v;
 	PyObject *parent;
 };
 
@@ -198,7 +198,7 @@ int py_loader_impl_dict_type_init(void)
 	return PyType_Ready(&py_loader_impl_dict_type);
 }
 
-PyObject *py_loader_impl_finalizer_wrap_dict(PyObject *obj, void *v)
+PyObject *py_loader_impl_finalizer_wrap_dict(PyObject *obj, struct value_type *v)
 {
 	union py_loader_impl_dict_cast dict_cast = { &py_loader_impl_dict_type };
 	PyObject *args, *wrapper;

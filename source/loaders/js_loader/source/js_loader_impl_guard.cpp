@@ -20,7 +20,7 @@
 
 #include <js_loader/js_loader_impl_guard.hpp>
 
-enum js_parser_state
+enum js_parser_state_id
 {
 	Function,
 	FunctionName,
@@ -29,7 +29,7 @@ enum js_parser_state
 	Reset
 };
 
-enum js_parser_comment_state
+enum js_parser_comment_state_id
 {
 	None,
 	Slash,
@@ -47,9 +47,9 @@ std::string &function_name()
 
 bool js_loader_impl_guard_parse(std::string &source, std::map<std::string, js_function *> &result, std::string &output)
 {
-	js_parser_state state = js_parser_state::Function;
+	enum js_parser_state_id state = js_parser_state_id::Function;
 
-	js_parser_comment_state comment = js_parser_comment_state::None;
+	enum js_parser_comment_state_id comment = js_parser_comment_state_id::None;
 
 	size_t function_index = 0;
 
@@ -82,7 +82,7 @@ bool js_loader_impl_guard_parse(std::string &source, std::map<std::string, js_fu
 			case None: {
 				if (iterator == '/')
 				{
-					comment = js_parser_comment_state::Slash;
+					comment = js_parser_comment_state_id::Slash;
 				}
 
 				break;
@@ -91,15 +91,15 @@ bool js_loader_impl_guard_parse(std::string &source, std::map<std::string, js_fu
 			case Slash: {
 				if (iterator == '/')
 				{
-					comment = js_parser_comment_state::Line;
+					comment = js_parser_comment_state_id::Line;
 				}
 				else if (iterator == '*')
 				{
-					comment = js_parser_comment_state::MultiLine;
+					comment = js_parser_comment_state_id::MultiLine;
 				}
 				else
 				{
-					comment = js_parser_comment_state::None;
+					comment = js_parser_comment_state_id::None;
 				}
 
 				break;
@@ -108,7 +108,7 @@ bool js_loader_impl_guard_parse(std::string &source, std::map<std::string, js_fu
 			case Line: {
 				if (iterator == '\n')
 				{
-					comment = js_parser_comment_state::None;
+					comment = js_parser_comment_state_id::None;
 				}
 
 				break;
@@ -117,7 +117,7 @@ bool js_loader_impl_guard_parse(std::string &source, std::map<std::string, js_fu
 			case MultiLine: {
 				if (iterator == '*')
 				{
-					comment = js_parser_comment_state::MultiLineSlash;
+					comment = js_parser_comment_state_id::MultiLineSlash;
 				}
 
 				break;
@@ -126,13 +126,13 @@ bool js_loader_impl_guard_parse(std::string &source, std::map<std::string, js_fu
 			case MultiLineSlash: {
 				if (iterator == '/')
 				{
-					comment = js_parser_comment_state::None;
+					comment = js_parser_comment_state_id::None;
 				}
 				else
 				{
 					if (iterator != '*')
 					{
-						comment = js_parser_comment_state::MultiLine;
+						comment = js_parser_comment_state_id::MultiLine;
 					}
 				}
 
@@ -140,7 +140,7 @@ bool js_loader_impl_guard_parse(std::string &source, std::map<std::string, js_fu
 			}
 		}
 
-		if (comment == js_parser_comment_state::None &&
+		if (comment == js_parser_comment_state_id::None &&
 			(iterator != ' ') && (iterator != '\t') && (iterator != '\n') && (iterator != '\r'))
 		{
 			switch (state)
@@ -156,7 +156,7 @@ bool js_loader_impl_guard_parse(std::string &source, std::map<std::string, js_fu
 						{
 							function_index = 0;
 
-							state = js_parser_state::FunctionName;
+							state = js_parser_state_id::FunctionName;
 
 							name.clear();
 						}
@@ -174,13 +174,13 @@ bool js_loader_impl_guard_parse(std::string &source, std::map<std::string, js_fu
 					{
 						if (name.empty())
 						{
-							state = js_parser_state::Function;
+							state = js_parser_state_id::Function;
 
 							function_index = 0;
 						}
 						else
 						{
-							state = js_parser_state::Params;
+							state = js_parser_state_id::Params;
 
 							reading_type = false;
 
@@ -214,7 +214,7 @@ bool js_loader_impl_guard_parse(std::string &source, std::map<std::string, js_fu
 						}
 						*/
 
-						state = js_parser_state::Return;
+						state = js_parser_state_id::Return;
 
 						return_type.clear();
 
@@ -264,7 +264,7 @@ bool js_loader_impl_guard_parse(std::string &source, std::map<std::string, js_fu
 					{
 						reading_type = false;
 
-						state = js_parser_state::Function;
+						state = js_parser_state_id::Function;
 
 						current_function = new js_function;
 
@@ -284,7 +284,7 @@ bool js_loader_impl_guard_parse(std::string &source, std::map<std::string, js_fu
 
 						parameters = parameter_list();
 
-						state = js_parser_state::Reset;
+						state = js_parser_state_id::Reset;
 
 						depth = 1;
 					}
@@ -314,7 +314,7 @@ bool js_loader_impl_guard_parse(std::string &source, std::map<std::string, js_fu
 
 					if (depth == 0)
 					{
-						state = js_parser_state::Function;
+						state = js_parser_state_id::Function;
 					}
 
 					break;

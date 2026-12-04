@@ -57,31 +57,25 @@ struct log_impl_type;
 
 /* -- Type Definitions -- */
 
-typedef struct log_policy_type *log_policy;
-
 typedef void *log_aspect_impl;
 
 typedef void *log_aspect_data;
 
 typedef void *log_aspect_ctor;
 
-typedef struct log_aspect_type *log_aspect;
-
 typedef void *log_aspect_notify_data;
 
-typedef struct log_impl_type *log_impl;
+struct log_aspect_interface_type;
 
-typedef struct log_aspect_interface_type *log_aspect_interface;
+typedef int (*log_aspect_restrict_cb)(struct log_aspect_type *, struct log_policy_type *);
 
-typedef int (*log_aspect_restrict_cb)(log_aspect, log_policy);
+typedef int (*log_aspect_notify_cb)(struct log_aspect_type *, struct log_policy_type *, log_aspect_notify_data);
 
-typedef int (*log_aspect_notify_cb)(log_aspect, log_policy, log_aspect_notify_data);
+typedef log_aspect_data (*log_aspect_impl_create)(struct log_aspect_type *, const log_aspect_ctor);
 
-typedef log_aspect_data (*log_aspect_impl_create)(log_aspect, const log_aspect_ctor);
+typedef int (*log_aspect_impl_destroy)(struct log_aspect_type *);
 
-typedef int (*log_aspect_impl_destroy)(log_aspect);
-
-typedef log_aspect_interface (*log_aspect_singleton)(void);
+typedef struct log_aspect_interface_type *(*log_aspect_singleton)(void);
 
 /* -- Member Data -- */
 
@@ -94,29 +88,29 @@ struct log_aspect_interface_type
 
 /* -- Methods -- */
 
-LOG_API log_aspect log_aspect_create(log_impl impl, const log_aspect_interface iface, const log_aspect_ctor ctor);
+LOG_API struct log_aspect_type *log_aspect_create(struct log_impl_type *impl, struct log_aspect_interface_type *const iface, const log_aspect_ctor ctor);
 
-LOG_API int log_aspect_reserve(log_aspect aspect, size_t size);
+LOG_API int log_aspect_reserve(struct log_aspect_type *aspect, size_t size);
 
-LOG_API void log_aspect_restrict(log_aspect aspect, log_aspect_restrict_cb restrict_cb);
+LOG_API void log_aspect_restrict(struct log_aspect_type *aspect, log_aspect_restrict_cb restrict_cb);
 
-LOG_API log_aspect_data log_aspect_instance(log_aspect aspect);
+LOG_API log_aspect_data log_aspect_instance(struct log_aspect_type *aspect);
 
-LOG_API log_aspect_interface log_aspect_behavior(log_aspect aspect);
+LOG_API struct log_aspect_interface_type *log_aspect_behavior(struct log_aspect_type *aspect);
 
-LOG_API log_impl log_aspect_parent(log_aspect aspect);
+LOG_API struct log_impl_type *log_aspect_parent(struct log_aspect_type *aspect);
 
-LOG_API log_aspect_impl log_aspect_derived(log_aspect aspect);
+LOG_API log_aspect_impl log_aspect_derived(struct log_aspect_type *aspect);
 
-LOG_API int log_aspect_attach(log_aspect aspect, log_policy policy);
+LOG_API int log_aspect_attach(struct log_aspect_type *aspect, struct log_policy_type *policy);
 
-LOG_API int log_aspect_notify_first(log_aspect aspect, log_aspect_notify_cb notify_cb, log_aspect_notify_data notify_data);
+LOG_API int log_aspect_notify_first(struct log_aspect_type *aspect, log_aspect_notify_cb notify_cb, log_aspect_notify_data notify_data);
 
-LOG_API int log_aspect_notify_all(log_aspect aspect, log_aspect_notify_cb notify_cb, log_aspect_notify_data notify_data);
+LOG_API int log_aspect_notify_all(struct log_aspect_type *aspect, log_aspect_notify_cb notify_cb, log_aspect_notify_data notify_data);
 
-LOG_API int log_aspect_detach(log_aspect aspect, log_policy policy);
+LOG_API int log_aspect_detach(struct log_aspect_type *aspect, struct log_policy_type *policy);
 
-LOG_API int log_aspect_destroy(log_aspect aspect);
+LOG_API int log_aspect_destroy(struct log_aspect_type *aspect);
 
 #ifdef __cplusplus
 }

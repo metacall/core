@@ -29,7 +29,7 @@
 extern "C" {
 #endif
 
-JL_LOADER_API loader_impl_interface jl_loader_impl_interface_singleton(void);
+JL_LOADER_API struct loader_impl_interface_type *jl_loader_impl_interface_singleton(void);
 
 JL_LOADER_API const char *jl_loader_print_info(void);
 

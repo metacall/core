@@ -29,7 +29,7 @@
 extern "C" {
 #endif
 
-RPC_LOADER_API loader_impl_interface rpc_loader_impl_interface_singleton(void);
+RPC_LOADER_API struct loader_impl_interface_type *rpc_loader_impl_interface_singleton(void);
 
 RPC_LOADER_API const char *rpc_loader_print_info(void);
 

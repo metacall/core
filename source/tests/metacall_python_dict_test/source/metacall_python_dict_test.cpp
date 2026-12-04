@@ -43,16 +43,16 @@ TEST_F(metacall_python_dict_test, DefaultConstructor)
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_file("py", py_scripts, sizeof(py_scripts) / sizeof(py_scripts[0]), NULL));
 
-		void *ret = metacall("nice_dict");
+		metacall_value_t *ret = metacall("nice_dict");
 
 		EXPECT_NE((void *)NULL, (void *)ret);
 
-		void **dict = metacall_value_to_map(ret);
+		metacall_value_t **dict = metacall_value_to_map(ret);
 		size_t size = metacall_value_count(ret);
 
 		for (size_t iterator = 0; iterator < size; ++iterator)
 		{
-			void **array = metacall_value_to_array(dict[iterator]);
+			metacall_value_t **array = metacall_value_to_array(dict[iterator]);
 			char *key = metacall_value_to_string(array[0]);
 
 			if (strcmp(key, "asd") == 0)
@@ -84,7 +84,7 @@ TEST_F(metacall_python_dict_test, DefaultConstructor)
 
 		for (size_t iterator = 0; iterator < size; ++iterator)
 		{
-			void **array = metacall_value_to_array(dict[iterator]);
+			metacall_value_t **array = metacall_value_to_array(dict[iterator]);
 			char *key = metacall_value_to_string(array[0]);
 
 			if (strcmp(key, "asd") == 0)
@@ -99,17 +99,17 @@ TEST_F(metacall_python_dict_test, DefaultConstructor)
 
 		metacall_value_destroy(ret);
 
-		void *args[] = {
+		metacall_value_t *args[] = {
 			// "old" -> 5
 			// "whatever" -> 7
 			metacall_value_create_map(NULL, 2)
 		};
 
-		void **map_value = metacall_value_to_map(args[0]);
+		metacall_value_t **map_value = metacall_value_to_map(args[0]);
 
 		map_value[0] = metacall_value_create_array(NULL, 2);
 
-		void **tupla0 = metacall_value_to_array(map_value[0]);
+		metacall_value_t **tupla0 = metacall_value_to_array(map_value[0]);
 
 		static const char key0[] = "old";
 
@@ -118,7 +118,7 @@ TEST_F(metacall_python_dict_test, DefaultConstructor)
 
 		map_value[1] = metacall_value_create_array(NULL, 2);
 
-		void **tupla1 = metacall_value_to_array(map_value[1]);
+		metacall_value_t **tupla1 = metacall_value_to_array(map_value[1]);
 
 		static const char key1[] = "whatever";
 
@@ -129,15 +129,15 @@ TEST_F(metacall_python_dict_test, DefaultConstructor)
 
 		metacall_value_destroy(args[0]);
 
-		void **ret_map = metacall_value_to_map(ret);
-		void **ret_pair0 = metacall_value_to_array(ret_map[0]);
+		metacall_value_t **ret_map = metacall_value_to_map(ret);
+		metacall_value_t **ret_pair0 = metacall_value_to_array(ret_map[0]);
 		char *ret_key0 = metacall_value_to_string(ret_pair0[0]);
 		long ret_value0 = metacall_value_to_long(ret_pair0[1]);
 
 		EXPECT_STREQ(ret_key0, "new");
 		EXPECT_EQ((long)5, (long)ret_value0);
 
-		void **ret_pair1 = metacall_value_to_array(ret_map[1]);
+		metacall_value_t **ret_pair1 = metacall_value_to_array(ret_map[1]);
 		char *ret_key1 = metacall_value_to_string(ret_pair1[0]);
 		long ret_value1 = metacall_value_to_long(ret_pair1[1]);
 
@@ -152,7 +152,7 @@ TEST_F(metacall_python_dict_test, DefaultConstructor)
 	{
 		size_t size = 0;
 
-		struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+		metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 		void *allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 
