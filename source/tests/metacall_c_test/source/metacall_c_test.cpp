@@ -47,12 +47,12 @@ metacall_value_t *test_string_reference(size_t argc, metacall_value_t *args[], v
 	(void)data;
 
 	/* Get string from pointer */
-	printf("ptr %p\n", args[0]);
+	printf("ptr %p\n", (void *)args[0]);
 	fflush(stdout);
 
 	metacall_value_t *string_value = static_cast<metacall_value_t *>(metacall_value_to_ptr(args[0]));
 
-	printf("string ptr %p\n", string_value);
+	printf("string ptr %p\n", (void *)string_value);
 	printf("type id %s\n", metacall_value_type_name(string_value));
 	fflush(stdout);
 
@@ -305,8 +305,8 @@ TEST_F(metacall_c_test, DefaultConstructor)
 		metacall_value_t *str_value = metacall_value_create_string(str, sizeof(str) - 1);
 		metacall_value_t *str_value_ref = metacall_value_reference(str_value);
 
-		printf("ptr %p\n", str_value_ref);
-		printf("string %p\n", str_value);
+		printf("ptr %p\n", (void *)str_value_ref);
+		printf("string %p\n", (void *)str_value);
 		printf("string str %s\n", metacall_value_to_string(str_value));
 		fflush(stdout);
 
@@ -355,8 +355,8 @@ TEST_F(metacall_c_test, DefaultConstructor)
 		metacall_value_t *str_value_ref = metacall_value_reference(str_value);
 		metacall_value_t *str_value_ref_ref = metacall_value_reference(str_value_ref);
 
-		printf("(R) ptr %p\n", str_value_ref);
-		printf("(R) string ptr %p\n", str_value);
+		printf("(R) ptr %p\n", (void *)str_value_ref);
+		printf("(R) string ptr %p\n", (void *)str_value);
 		printf("(R) string str %s\n", metacall_value_to_string(str_value));
 		fflush(stdout);
 
@@ -372,7 +372,7 @@ TEST_F(metacall_c_test, DefaultConstructor)
 
 		metacall_value_destroy(ret);
 
-		char *str_value_deref = metacall_value_to_string(metacall_value_dereference(str_value_ref));
+		char *str_value_deref = static_cast<char *>(metacall_value_to_ptr(str_value_ref));
 
 		EXPECT_STREQ(str_value_deref, "yeet");
 
@@ -386,8 +386,8 @@ TEST_F(metacall_c_test, DefaultConstructor)
 		metacall_value_t *int_value = metacall_value_create_long(324444L);
 		metacall_value_t *int_value_ref = metacall_value_reference(int_value);
 
-		printf("(R) ptr %p\n", int_value_ref);
-		printf("(R) int ptr %p\n", int_value);
+		printf("(R) ptr %p\n", (void *)int_value_ref);
+		printf("(R) int ptr %p\n", (void *)int_value);
 		printf("(R) int value %ld\n", metacall_value_to_long(int_value));
 		fflush(stdout);
 

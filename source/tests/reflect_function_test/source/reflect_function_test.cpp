@@ -157,7 +157,7 @@ TEST_F(reflect_function_test, DefaultConstructor)
 				struct example_arg_type e = { 5, 3.3f, "ABCDEFGHI" };
 
 				/* Each value points to its body, so the addresses of the bodies are passed as values */
-				struct value_type *args[] = { (struct value_type *)&c, (struct value_type *)&i, (struct value_type *)&e };
+				struct value_type *args[] = { (struct value_type *)(void *)&c, (struct value_type *)(void *)&i, (struct value_type *)(void *)&e };
 
 				function_call(f, args, sizeof(args) / sizeof(args[0]));
 			}

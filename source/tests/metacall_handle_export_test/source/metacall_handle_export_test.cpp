@@ -121,7 +121,7 @@ TEST_F(metacall_handle_export_test, DefaultConstructor)
 			char padding[600];
 		} broken_handle = { 0, 0, 0, 0, { 0 } };
 
-		EXPECT_EQ((void *)NULL, (void *)metacall_handle_export((metacall_handle_t *)&broken_handle));
+		EXPECT_EQ((void *)NULL, (void *)metacall_handle_export((metacall_handle_t *)(void *)&broken_handle));
 	}
 
 	/* Print inspect information */

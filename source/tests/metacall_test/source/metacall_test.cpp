@@ -291,8 +291,8 @@ TEST_F(metacall_test, DefaultConstructor)
 		} corrupted_value = { 0, 0, 0, { 0 } };
 
 		metacall_value_t *corrupted_args[] = {
-			(metacall_value_t *)&corrupted_value,
-			(metacall_value_t *)&corrupted_value
+			(metacall_value_t *)(void *)&corrupted_value,
+			(metacall_value_t *)(void *)&corrupted_value
 		};
 
 		EXPECT_EQ((void *)NULL, (void *)metacallfv_s(metacall_function("multiply"), corrupted_args, 2));
