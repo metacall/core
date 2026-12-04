@@ -38,14 +38,14 @@
 struct log_impl_type
 {
 	const char *name;
-	log_handle handle;
-	log_aspect aspects[LOG_ASPECT_SIZE];
+	struct log_handle_type *handle;
+	struct log_aspect_type *aspects[LOG_ASPECT_SIZE];
 	enum log_level_id level;
 };
 
 /* -- Methods -- */
 
-log_aspect_interface log_impl_aspect_interface(enum log_aspect_id aspect_id)
+struct log_aspect_interface_type *log_impl_aspect_interface(enum log_aspect_id aspect_id)
 {
 	static log_aspect_singleton aspect_impl[LOG_ASPECT_SIZE] = {
 		&log_aspect_format_interface,
@@ -57,9 +57,9 @@ log_aspect_interface log_impl_aspect_interface(enum log_aspect_id aspect_id)
 	return aspect_impl[aspect_id]();
 }
 
-log_impl log_impl_create(const char *name)
+struct log_impl_type *log_impl_create(const char *name)
 {
-	log_impl impl = malloc(sizeof(struct log_impl_type));
+	struct log_impl_type *impl = malloc(sizeof(struct log_impl_type));
 
 	if (impl != NULL)
 	{
@@ -83,22 +83,22 @@ log_impl log_impl_create(const char *name)
 	return impl;
 }
 
-void log_impl_define(log_impl impl, log_aspect aspect, enum log_aspect_id aspect_id)
+void log_impl_define(struct log_impl_type *impl, struct log_aspect_type *aspect, enum log_aspect_id aspect_id)
 {
 	impl->aspects[aspect_id] = aspect;
 }
 
-const char *log_impl_name(log_impl impl)
+const char *log_impl_name(struct log_impl_type *impl)
 {
 	return impl->name;
 }
 
-log_handle log_impl_handle(log_impl impl)
+struct log_handle_type *log_impl_handle(struct log_impl_type *impl)
 {
 	return impl->handle;
 }
 
-log_aspect log_impl_aspect(log_impl impl, enum log_aspect_id aspect_id)
+struct log_aspect_type *log_impl_aspect(struct log_impl_type *impl, enum log_aspect_id aspect_id)
 {
 	if (aspect_id == LOG_ASPECT_SIZE)
 	{
@@ -108,21 +108,21 @@ log_aspect log_impl_aspect(log_impl impl, enum log_aspect_id aspect_id)
 	return impl->aspects[aspect_id];
 }
 
-enum log_level_id log_impl_level(log_impl impl)
+enum log_level_id log_impl_level(struct log_impl_type *impl)
 {
 	return impl->level;
 }
 
-void log_impl_verbosity(log_impl impl, enum log_level_id level)
+void log_impl_verbosity(struct log_impl_type *impl, enum log_level_id level)
 {
 	impl->level = level;
 }
 
-int log_impl_write(log_impl impl, const log_record_ctor record_ctor)
+int log_impl_write(struct log_impl_type *impl, struct log_record_ctor_type *const record_ctor)
 {
-	log_aspect stream = log_impl_aspect(impl, LOG_ASPECT_STREAM);
+	struct log_aspect_type *stream = log_impl_aspect(impl, LOG_ASPECT_STREAM);
 
-	log_aspect_stream_impl stream_impl = log_aspect_derived(stream);
+	struct log_aspect_stream_impl_type *stream_impl = log_aspect_derived(stream);
 
 	int result = stream_impl->write(stream, record_ctor);
 
@@ -141,14 +141,14 @@ int log_impl_write(log_impl impl, const log_record_ctor record_ctor)
 	return 0;
 }
 
-int log_impl_clear(log_impl impl)
+int log_impl_clear(struct log_impl_type *impl)
 {
 	/* TODO: remove all tags associated to records */
 
 	return log_handle_clear(impl->handle);
 }
 
-int log_impl_destroy(log_impl impl)
+int log_impl_destroy(struct log_impl_type *impl)
 {
 	if (impl != NULL)
 	{

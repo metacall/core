@@ -106,7 +106,7 @@ TEST_F(metacall_c_conversion_test, DefaultConstructor)
 	{
 		size_t size = 0;
 
-		struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+		metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 		void *allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 

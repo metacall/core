@@ -23,11 +23,13 @@
 
 #include <sum_extension/sum_extension_api.h>
 
+#include <metacall/metacall_decl.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-SUM_EXTENSION_API int sum_extension(void *loader, void *handle);
+SUM_EXTENSION_API int sum_extension(metacall_loader_t *loader, metacall_handle_t *handle);
 
 #ifdef __cplusplus
 }

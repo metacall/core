@@ -29,31 +29,31 @@
 
 /* -- Private Methods -- */
 
-static int metacall_serial_impl_deserialize_bool(value *v, const char *src, size_t length);
+static int metacall_serial_impl_deserialize_bool(struct value_type **v, const char *src, size_t length);
 
-static int metacall_serial_impl_deserialize_char(value *v, const char *src, size_t length);
+static int metacall_serial_impl_deserialize_char(struct value_type **v, const char *src, size_t length);
 
-static int metacall_serial_impl_deserialize_short(value *v, const char *src, size_t length);
+static int metacall_serial_impl_deserialize_short(struct value_type **v, const char *src, size_t length);
 
-static int metacall_serial_impl_deserialize_int(value *v, const char *src, size_t length);
+static int metacall_serial_impl_deserialize_int(struct value_type **v, const char *src, size_t length);
 
-static int metacall_serial_impl_deserialize_long(value *v, const char *src, size_t length);
+static int metacall_serial_impl_deserialize_long(struct value_type **v, const char *src, size_t length);
 
-static int metacall_serial_impl_deserialize_float(value *v, const char *src, size_t length);
+static int metacall_serial_impl_deserialize_float(struct value_type **v, const char *src, size_t length);
 
-static int metacall_serial_impl_deserialize_double(value *v, const char *src, size_t length);
+static int metacall_serial_impl_deserialize_double(struct value_type **v, const char *src, size_t length);
 
-static int metacall_serial_impl_deserialize_string(value *v, const char *src, size_t length);
+static int metacall_serial_impl_deserialize_string(struct value_type **v, const char *src, size_t length);
 
-static int metacall_serial_impl_deserialize_buffer(value *v, const char *src, size_t length);
+static int metacall_serial_impl_deserialize_buffer(struct value_type **v, const char *src, size_t length);
 
-static int metacall_serial_impl_deserialize_array(value *v, const char *src, size_t length);
+static int metacall_serial_impl_deserialize_array(struct value_type **v, const char *src, size_t length);
 
-static int metacall_serial_impl_deserialize_map(value *v, const char *src, size_t length);
+static int metacall_serial_impl_deserialize_map(struct value_type **v, const char *src, size_t length);
 
-static int metacall_serial_impl_deserialize_ptr(value *v, const char *src, size_t length);
+static int metacall_serial_impl_deserialize_ptr(struct value_type **v, const char *src, size_t length);
 
-static int metacall_serial_impl_deserialize_null(value *v, const char *src, size_t length);
+static int metacall_serial_impl_deserialize_null(struct value_type **v, const char *src, size_t length);
 
 /* -- Methods -- */
 
@@ -78,7 +78,7 @@ metacall_deserialize_impl_ptr metacall_serial_impl_deserialize_func(type_id id)
 	return deserialize_func[id];
 }
 
-int metacall_serial_impl_deserialize_bool(value *v, const char *src, size_t length)
+int metacall_serial_impl_deserialize_bool(struct value_type **v, const char *src, size_t length)
 {
 	static const char true_str[] = "true";
 
@@ -101,7 +101,7 @@ int metacall_serial_impl_deserialize_bool(value *v, const char *src, size_t leng
 	return 1;
 }
 
-int metacall_serial_impl_deserialize_char(value *v, const char *src, size_t length)
+int metacall_serial_impl_deserialize_char(struct value_type **v, const char *src, size_t length)
 {
 	long l = 0;
 
@@ -124,7 +124,7 @@ int metacall_serial_impl_deserialize_char(value *v, const char *src, size_t leng
 	return (*v == NULL);
 }
 
-int metacall_serial_impl_deserialize_short(value *v, const char *src, size_t length)
+int metacall_serial_impl_deserialize_short(struct value_type **v, const char *src, size_t length)
 {
 	/* TODO */
 	(void)v;
@@ -134,7 +134,7 @@ int metacall_serial_impl_deserialize_short(value *v, const char *src, size_t len
 	return 1;
 }
 
-int metacall_serial_impl_deserialize_int(value *v, const char *src, size_t length)
+int metacall_serial_impl_deserialize_int(struct value_type **v, const char *src, size_t length)
 {
 	size_t iterator;
 
@@ -156,7 +156,7 @@ int metacall_serial_impl_deserialize_int(value *v, const char *src, size_t lengt
 	return (*v == NULL);
 }
 
-int metacall_serial_impl_deserialize_long(value *v, const char *src, size_t length)
+int metacall_serial_impl_deserialize_long(struct value_type **v, const char *src, size_t length)
 {
 	char buffer[24];
 
@@ -193,7 +193,7 @@ int metacall_serial_impl_deserialize_long(value *v, const char *src, size_t leng
 	return (*v == NULL);
 }
 
-int metacall_serial_impl_deserialize_float(value *v, const char *src, size_t length)
+int metacall_serial_impl_deserialize_float(struct value_type **v, const char *src, size_t length)
 {
 	size_t iterator, is_digit;
 
@@ -227,7 +227,7 @@ int metacall_serial_impl_deserialize_float(value *v, const char *src, size_t len
 	return (*v == NULL);
 }
 
-int metacall_serial_impl_deserialize_double(value *v, const char *src, size_t length)
+int metacall_serial_impl_deserialize_double(struct value_type **v, const char *src, size_t length)
 {
 	size_t iterator, is_digit;
 
@@ -259,7 +259,7 @@ int metacall_serial_impl_deserialize_double(value *v, const char *src, size_t le
 	return (*v == NULL);
 }
 
-int metacall_serial_impl_deserialize_string(value *v, const char *src, size_t length)
+int metacall_serial_impl_deserialize_string(struct value_type **v, const char *src, size_t length)
 {
 	size_t iterator;
 
@@ -276,7 +276,7 @@ int metacall_serial_impl_deserialize_string(value *v, const char *src, size_t le
 	return (*v == NULL);
 }
 
-int metacall_serial_impl_deserialize_buffer(value *v, const char *src, size_t length)
+int metacall_serial_impl_deserialize_buffer(struct value_type **v, const char *src, size_t length)
 {
 	/* TODO */
 	(void)v;
@@ -286,7 +286,7 @@ int metacall_serial_impl_deserialize_buffer(value *v, const char *src, size_t le
 	return 1;
 }
 
-int metacall_serial_impl_deserialize_array(value *v, const char *src, size_t length)
+int metacall_serial_impl_deserialize_array(struct value_type **v, const char *src, size_t length)
 {
 	/* TODO */
 	(void)v;
@@ -296,7 +296,7 @@ int metacall_serial_impl_deserialize_array(value *v, const char *src, size_t len
 	return 1;
 }
 
-int metacall_serial_impl_deserialize_map(value *v, const char *src, size_t length)
+int metacall_serial_impl_deserialize_map(struct value_type **v, const char *src, size_t length)
 {
 	/* TODO */
 	(void)v;
@@ -306,7 +306,7 @@ int metacall_serial_impl_deserialize_map(value *v, const char *src, size_t lengt
 	return 1;
 }
 
-int metacall_serial_impl_deserialize_ptr(value *v, const char *src, size_t length)
+int metacall_serial_impl_deserialize_ptr(struct value_type **v, const char *src, size_t length)
 {
 	/* TODO */
 	(void)v;
@@ -316,7 +316,7 @@ int metacall_serial_impl_deserialize_ptr(value *v, const char *src, size_t lengt
 	return 1;
 }
 
-int metacall_serial_impl_deserialize_null(value *v, const char *src, size_t length)
+int metacall_serial_impl_deserialize_null(struct value_type **v, const char *src, size_t length)
 {
 	static const char null_str[] = "(null)";
 

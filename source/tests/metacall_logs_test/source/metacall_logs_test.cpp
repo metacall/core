@@ -29,7 +29,7 @@ public:
 
 TEST_F(metacall_logs_test, DefaultConstructor)
 {
-	metacall_log_stdio_type log_stdio = { stdout };
+	metacall_log_stdio_t log_stdio = { stdout };
 
 	metacall_print_info();
 

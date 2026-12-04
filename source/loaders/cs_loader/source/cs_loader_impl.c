@@ -37,13 +37,13 @@
 
 // TODO: This design has to change, it needs an AppDomain per list of functions (https://github.com/metacall/core/issues/123)
 
-typedef struct
+struct cs_function_type
 {
-	netcore_handle handle;
-	reflect_function *func;
-} cs_function;
+	struct netcore_handle_type *handle;
+	struct reflect_function_type *func;
+};
 
-int function_cs_interface_create(function func, function_impl impl)
+int function_cs_interface_create(struct function_type *func, function_impl impl)
 {
 	(void)func;
 	(void)impl;
@@ -51,13 +51,13 @@ int function_cs_interface_create(function func, function_impl impl)
 	return 0;
 }
 
-function_return function_cs_interface_invoke(function func, function_impl impl, function_args args, size_t size)
+struct value_type *function_cs_interface_invoke(struct function_type *func, function_impl impl, struct value_type *args[], size_t size)
 {
 	(void)func;
 	(void)size; /* TODO: Assert size and param_count are equal, varidic not allowed in C# yet */
 
-	cs_function *cs_f = (cs_function *)impl;
-	execution_result *result;
+	struct cs_function_type *cs_f = (struct cs_function_type *)impl;
+	struct execution_result_type *result;
 
 	if (cs_f->func->param_count == 0)
 	{
@@ -66,7 +66,7 @@ function_return function_cs_interface_invoke(function func, function_impl impl, 
 	else
 	{
 		// TODO: Do not hardcode this, take the information from the function and (probably) preload the list of arguments
-		parameters params[10];
+		struct parameters_type params[10];
 
 		for (int i = 0; i < cs_f->func->param_count; ++i)
 		{
@@ -77,7 +77,7 @@ function_return function_cs_interface_invoke(function func, function_impl impl, 
 		result = simple_netcore_invoke_with_params(cs_f->handle, cs_f->func->name, params);
 	}
 
-	value v = NULL;
+	struct value_type *v = NULL;
 
 	if (result->ptr != NULL)
 	{
@@ -130,7 +130,7 @@ function_return function_cs_interface_invoke(function func, function_impl impl, 
 	return v;
 }
 
-function_return function_cs_interface_await(function func, function_impl impl, function_args args, size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context)
+struct value_type *function_cs_interface_await(struct function_type *func, function_impl impl, struct value_type *args[], size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context)
 {
 	/* TODO */
 
@@ -145,16 +145,16 @@ function_return function_cs_interface_await(function func, function_impl impl, f
 	return NULL;
 }
 
-void function_cs_interface_destroy(function func, function_impl impl)
+void function_cs_interface_destroy(struct function_type *func, function_impl impl)
 {
-	cs_function *cs_f = (cs_function *)impl;
+	struct cs_function_type *cs_f = (struct cs_function_type *)impl;
 
 	(void)func;
 
 	free(cs_f);
 }
 
-function_interface function_cs_singleton(void)
+struct function_interface_type *function_cs_singleton(void)
 {
 	static struct function_interface_type cs_interface = {
 		&function_cs_interface_create,
@@ -166,7 +166,7 @@ function_interface function_cs_singleton(void)
 	return &cs_interface;
 }
 
-int cs_loader_impl_initialize_types(loader_impl impl)
+int cs_loader_impl_initialize_types(struct loader_impl_type *impl)
 {
 	/* TODO: move this to loader_impl by passing the structure and loader_impl_derived callback */
 
@@ -189,7 +189,7 @@ int cs_loader_impl_initialize_types(loader_impl impl)
 
 	for (index = 0; index < size; ++index)
 	{
-		type t = type_create(type_id_name_pair[index].id, type_id_name_pair[index].name, NULL, NULL);
+		struct type_type *t = type_create(type_id_name_pair[index].id, type_id_name_pair[index].name, NULL, NULL);
 
 		if (t != NULL)
 		{
@@ -204,13 +204,13 @@ int cs_loader_impl_initialize_types(loader_impl impl)
 	return 0;
 }
 
-loader_impl_data cs_loader_impl_initialize(loader_impl impl, configuration config)
+loader_impl_data cs_loader_impl_initialize(struct loader_impl_type *impl, struct configuration_type *config)
 {
 	char *dotnet_root = NULL;
 	char *dotnet_loader_assembly_path = NULL;
-	value dotnet_root_value = NULL;
-	value dotnet_loader_assembly_path_value = NULL;
-	netcore_handle nhandle = NULL;
+	struct value_type *dotnet_root_value = NULL;
+	struct value_type *dotnet_loader_assembly_path_value = NULL;
+	struct netcore_handle_type *nhandle = NULL;
 
 	if (cs_loader_impl_initialize_types(impl) != 0)
 	{
@@ -243,16 +243,16 @@ loader_impl_data cs_loader_impl_initialize(loader_impl impl, configuration confi
 	return (loader_impl_data)nhandle;
 }
 
-int cs_loader_impl_execution_path(loader_impl impl, const loader_path path)
+int cs_loader_impl_execution_path(struct loader_impl_type *impl, const loader_path path)
 {
-	netcore_handle nhandle = (netcore_handle)loader_impl_get(impl);
+	struct netcore_handle_type *nhandle = (struct netcore_handle_type *)loader_impl_get(impl);
 
 	return simple_netcore_execution_path(nhandle, (char *)path);
 }
 
-loader_handle cs_loader_impl_load_from_file(loader_impl impl, const loader_path paths[], size_t size, void *data)
+loader_handle cs_loader_impl_load_from_file(struct loader_impl_type *impl, const loader_path paths[], size_t size, struct value_type *data)
 {
-	netcore_handle nhandle = (netcore_handle)loader_impl_get(impl);
+	struct netcore_handle_type *nhandle = (struct netcore_handle_type *)loader_impl_get(impl);
 	char *files[MAX_FILES];
 	size_t i;
 
@@ -271,9 +271,9 @@ loader_handle cs_loader_impl_load_from_file(loader_impl impl, const loader_path 
 	return (loader_handle)impl;
 }
 
-loader_handle cs_loader_impl_load_from_package(loader_impl impl, const loader_path path, void *data)
+loader_handle cs_loader_impl_load_from_package(struct loader_impl_type *impl, const loader_path path, struct value_type *data)
 {
-	netcore_handle nhandle = (netcore_handle)loader_impl_get(impl);
+	struct netcore_handle_type *nhandle = (struct netcore_handle_type *)loader_impl_get(impl);
 
 	(void)data;
 
@@ -285,9 +285,9 @@ loader_handle cs_loader_impl_load_from_package(loader_impl impl, const loader_pa
 	return (loader_handle)impl;
 }
 
-loader_handle cs_loader_impl_load_from_memory(loader_impl impl, const loader_name name, const char *buffer, size_t size, void *data)
+loader_handle cs_loader_impl_load_from_memory(struct loader_impl_type *impl, const loader_name name, const char *buffer, size_t size, struct value_type *data)
 {
-	netcore_handle nhandle = (netcore_handle)loader_impl_get(impl);
+	struct netcore_handle_type *nhandle = (struct netcore_handle_type *)loader_impl_get(impl);
 
 	(void)name;
 	(void)data;
@@ -300,7 +300,7 @@ loader_handle cs_loader_impl_load_from_memory(loader_impl impl, const loader_nam
 	return (loader_handle)impl;
 }
 
-int cs_loader_impl_clear(loader_impl impl, loader_handle handle)
+int cs_loader_impl_clear(struct loader_impl_type *impl, loader_handle handle)
 {
 	/* TODO: Clear a script (defined by handle) */
 
@@ -348,7 +348,7 @@ static const char *cs_loader_impl_discover_type(short id)
 	return "(NULL)";
 }
 
-int cs_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx)
+int cs_loader_impl_discover(struct loader_impl_type *impl, loader_handle handle, struct context_type *ctx)
 {
 	/* TODO: Discover handle (script) and insert metadata information of the script into context */
 
@@ -356,20 +356,20 @@ int cs_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx)
 	(void)handle;
 	(void)ctx;
 
-	netcore_handle nhandle = (netcore_handle)loader_impl_get(impl);
+	struct netcore_handle_type *nhandle = (struct netcore_handle_type *)loader_impl_get(impl);
 
-	scope sp = context_scope(ctx);
+	struct scope_type *sp = context_scope(ctx);
 
 	int function_count = 0;
-	reflect_function *functions;
+	struct reflect_function_type *functions;
 
 	functions = simple_netcore_get_functions(nhandle, &function_count);
 
-	function f = NULL;
+	struct function_type *f = NULL;
 
 	for (int i = 0; i < function_count; ++i)
 	{
-		cs_function *cs_f = (cs_function *)malloc(sizeof(cs_function));
+		struct cs_function_type *cs_f = (struct cs_function_type *)malloc(sizeof(struct cs_function_type));
 
 		cs_f->func = &functions[i];
 		cs_f->handle = nhandle;
@@ -378,19 +378,19 @@ int cs_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx)
 
 		if (f != NULL)
 		{
-			signature s = function_signature(f);
+			struct signature_type *s = function_signature(f);
 
 			signature_set_return(s, loader_impl_type(impl, cs_loader_impl_discover_type(functions[i].return_type)));
 
 			for (int j = 0; j < functions[i].param_count; ++j)
 			{
-				type t = loader_impl_type(impl, cs_loader_impl_discover_type(functions[i].pars[j].type));
+				struct type_type *t = loader_impl_type(impl, cs_loader_impl_discover_type(functions[i].pars[j].type));
 
 				signature_set(s, j, functions[i].pars[j].name, t);
 			}
 		}
 
-		value v = value_create_function(f);
+		struct value_type *v = value_create_function(f);
 
 		if (scope_define(sp, function_name(f), v) != 0)
 		{
@@ -402,9 +402,9 @@ int cs_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx)
 	return 0;
 }
 
-int cs_loader_impl_destroy(loader_impl impl)
+int cs_loader_impl_destroy(struct loader_impl_type *impl)
 {
-	netcore_handle nhandle = (netcore_handle)loader_impl_get(impl);
+	struct netcore_handle_type *nhandle = (struct netcore_handle_type *)loader_impl_get(impl);
 
 	/* Destroy children loaders */
 	loader_unload_children(impl);

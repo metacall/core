@@ -29,7 +29,7 @@
 extern "C" {
 #endif
 
-LLVM_LOADER_API loader_impl_interface llvm_loader_impl_interface_singleton(void);
+LLVM_LOADER_API struct loader_impl_interface_type *llvm_loader_impl_interface_singleton(void);
 
 LLVM_LOADER_API const char *llvm_loader_print_info(void);
 

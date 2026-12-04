@@ -49,9 +49,9 @@ TEST_F(metacall_java_test, DefaultConstructor)
 		}
 
 		{ /* TEST STATIC GET, SET AND INVOKE */
-			void *myclass = metacall_class("Test");
+			metacall_class_t *myclass = metacall_class("Test");
 
-			void *constructor_params[] = {
+			metacall_value_t *constructor_params[] = {
 				metacall_value_create_bool(false),
 				metacall_value_create_char('H'),
 				metacall_value_create_short(200),
@@ -62,13 +62,13 @@ TEST_F(metacall_java_test, DefaultConstructor)
 				metacall_value_create_string("Test String", 11)
 			};
 
-			void *new_object_v = metacall_class_new(myclass, "Test", constructor_params, sizeof(constructor_params) / sizeof(constructor_params[0]));
+			metacall_value_t *new_object_v = metacall_class_new(myclass, "Test", constructor_params, sizeof(constructor_params) / sizeof(constructor_params[0]));
 			ASSERT_NE((void *)NULL, (void *)new_object_v);
 
 			metacall_value_destroy(new_object_v);
 
 			{ //GET AND SET
-				void *param1 = metacall_class_static_get(myclass, "LONG_TEST");
+				metacall_value_t *param1 = metacall_class_static_get(myclass, "LONG_TEST");
 				ASSERT_EQ((long)20000007, (long)metacall_value_to_long(param1));
 				metacall_value_destroy(param1);
 
@@ -81,7 +81,7 @@ TEST_F(metacall_java_test, DefaultConstructor)
 			}
 
 			{ //GET AND SET
-				void *param1 = metacall_class_static_get(myclass, "STRING_TEST");
+				metacall_value_t *param1 = metacall_class_static_get(myclass, "STRING_TEST");
 				ASSERT_EQ((std::string) "Test String", (std::string)metacall_value_to_string(param1));
 				metacall_value_destroy(param1);
 
@@ -94,30 +94,30 @@ TEST_F(metacall_java_test, DefaultConstructor)
 			}
 
 			{ //GET CLASS
-				void *class_test = metacall_class_static_get(myclass, "CLASS_TEST");
+				metacall_value_t *class_test = metacall_class_static_get(myclass, "CLASS_TEST");
 				ASSERT_EQ((void *)metacall_class("Test"), (void *)metacall_value_to_class(class_test));
 				metacall_value_destroy(class_test);
 			}
 
 			{ //GET ARRAYS
-				void *str_test = metacall_class_static_get(myclass, "STRING_TEST_Arr");
-				void **str_test_arr = metacall_value_to_array(str_test);
+				metacall_value_t *str_test = metacall_class_static_get(myclass, "STRING_TEST_Arr");
+				metacall_value_t **str_test_arr = metacall_value_to_array(str_test);
 				ASSERT_STREQ(metacall_value_to_string(str_test_arr[0]), "Hello");
 				ASSERT_STREQ(metacall_value_to_string(str_test_arr[1]), "world");
 				metacall_value_destroy(str_test);
 
-				void *class_test = metacall_class_static_get(myclass, "CLASS_TEST_Arr");
-				void **class_test_arr = metacall_value_to_array(class_test);
+				metacall_value_t *class_test = metacall_class_static_get(myclass, "CLASS_TEST_Arr");
+				metacall_value_t **class_test_arr = metacall_value_to_array(class_test);
 				ASSERT_EQ((void *)metacall_class("Test"), (void *)metacall_value_to_class(class_test_arr[0]));
 				metacall_value_destroy(class_test);
 			}
 
 			{ //Invoke
-				void *args[] = {
+				metacall_value_t *args[] = {
 					metacall_value_create_string("Metacall", 8),
 					metacall_value_create_int(8)
 				};
-				void *ret = metacallt_class(myclass, "testFunct", METACALL_INT, args, 2);
+				metacall_value_t *ret = metacallt_class(myclass, "testFunct", METACALL_INT, args, 2);
 				ASSERT_EQ((int)10, (int)metacall_value_to_int(ret));
 
 				metacall_value_destroy(ret);
@@ -125,18 +125,18 @@ TEST_F(metacall_java_test, DefaultConstructor)
 		}
 
 		{ /* TEST NON STATIC GET, SET and INVOKE FROM CLASS OBJECT */
-			void *myclass = metacall_class("Test");
+			metacall_class_t *myclass = metacall_class("Test");
 
-			void *constructor_params[] = {
+			metacall_value_t *constructor_params[] = {
 				metacall_value_create_int(10),
 				metacall_value_create_int(20)
 			};
 
-			void *new_object_v = metacall_class_new(myclass, "Test", constructor_params, sizeof(constructor_params) / sizeof(constructor_params[0]));
-			void *new_object = metacall_value_to_object(new_object_v);
+			metacall_value_t *new_object_v = metacall_class_new(myclass, "Test", constructor_params, sizeof(constructor_params) / sizeof(constructor_params[0]));
+			metacall_object_t *new_object = metacall_value_to_object(new_object_v);
 
 			{
-				void *param1 = metacall_object_get(new_object, "INT_NS");
+				metacall_value_t *param1 = metacall_object_get(new_object, "INT_NS");
 				ASSERT_EQ((int)231, (int)metacall_value_to_int(param1));
 				metacall_value_destroy(param1);
 
@@ -149,7 +149,7 @@ TEST_F(metacall_java_test, DefaultConstructor)
 			}
 
 			{
-				void *param1 = metacall_object_get(new_object, "CHAR_NS");
+				metacall_value_t *param1 = metacall_object_get(new_object, "CHAR_NS");
 				ASSERT_EQ((char)'Z', (char)metacall_value_to_char(param1));
 				metacall_value_destroy(param1);
 
@@ -162,7 +162,7 @@ TEST_F(metacall_java_test, DefaultConstructor)
 			}
 
 			{
-				void *param1 = metacall_object_get(new_object, "STRING_NS");
+				metacall_value_t *param1 = metacall_object_get(new_object, "STRING_NS");
 				ASSERT_EQ((std::string) "NS string", (std::string)metacall_value_to_string(param1));
 				metacall_value_destroy(param1);
 
@@ -175,10 +175,10 @@ TEST_F(metacall_java_test, DefaultConstructor)
 			}
 
 			{ //Non Static function Invoke
-				void *args[] = {
+				metacall_value_t *args[] = {
 					metacall_value_create_int(8)
 				};
-				void *ret = metacallt_object(new_object, "TestNonStaticInt", METACALL_INT, args, 1);
+				metacall_value_t *ret = metacallt_object(new_object, "TestNonStaticInt", METACALL_INT, args, 1);
 				ASSERT_EQ((int)80, (int)metacall_value_to_int(ret));
 
 				metacall_value_destroy(ret);
@@ -188,33 +188,33 @@ TEST_F(metacall_java_test, DefaultConstructor)
 		}
 
 		{ /* TEST String Array Constructor, GET, SET and Invoke for STATIC  */
-			void *myclass = metacall_class("Test");
+			metacall_class_t *myclass = metacall_class("Test");
 
-			const void *constructor_params12[] = {
+			metacall_value_t *constructor_params12[] = {
 				metacall_value_create_string("Constructor", 11),
 				metacall_value_create_string("Called", 6)
 			};
-			void *val = metacall_value_create_array(constructor_params12, 2);
-			void *constructor_params[] = { val };
+			metacall_value_t *val = metacall_value_create_array(constructor_params12, 2);
+			metacall_value_t *constructor_params[] = { val };
 
-			void *new_object_v = metacall_class_new(myclass, "Test", constructor_params, sizeof(constructor_params) / sizeof(constructor_params[0]));
+			metacall_value_t *new_object_v = metacall_class_new(myclass, "Test", constructor_params, sizeof(constructor_params) / sizeof(constructor_params[0]));
 			ASSERT_NE((void *)NULL, (void *)new_object_v);
 
 			metacall_value_destroy(new_object_v);
 
 			{
-				void *param1 = metacall_class_static_get(myclass, "INT_TEST_Arr");
-				void **array = metacall_value_to_array(param1);
+				metacall_value_t *param1 = metacall_class_static_get(myclass, "INT_TEST_Arr");
+				metacall_value_t **array = metacall_value_to_array(param1);
 				EXPECT_EQ((int)30, (int)metacall_value_to_int(array[0]));
 				EXPECT_EQ((int)12, (int)metacall_value_to_int(array[1]));
 				metacall_value_destroy(param1);
 
-				const void *Array_test_array[] = {
+				metacall_value_t *Array_test_array[] = {
 					metacall_value_create_int(10),
 					metacall_value_create_int(20),
 					metacall_value_create_int(30)
 				};
-				void *val = metacall_value_create_array(Array_test_array, 3);
+				metacall_value_t *val = metacall_value_create_array(Array_test_array, 3);
 
 				int intArrTest = metacall_class_static_set(myclass, "INT_TEST_Arr", val);
 				ASSERT_EQ((int)0, int(intArrTest));
@@ -228,16 +228,16 @@ TEST_F(metacall_java_test, DefaultConstructor)
 			}
 
 			{
-				void *param1 = metacall_class_static_get(myclass, "CHAR_TEST_Arr");
-				void **array = metacall_value_to_array(param1);
+				metacall_value_t *param1 = metacall_class_static_get(myclass, "CHAR_TEST_Arr");
+				metacall_value_t **array = metacall_value_to_array(param1);
 				EXPECT_EQ((char)'G', (char)metacall_value_to_char(array[1]));
 				metacall_value_destroy(param1);
 
-				const void *Array_test_char[] = {
+				metacall_value_t *Array_test_char[] = {
 					metacall_value_create_bool('G'),
 					metacall_value_create_bool('K')
 				};
-				void *val = metacall_value_create_array(Array_test_char, 2);
+				metacall_value_t *val = metacall_value_create_array(Array_test_char, 2);
 
 				int boolset = metacall_class_static_set(myclass, "CHAR_TEST_Arr", val);
 				ASSERT_EQ((int)0, int(boolset));
@@ -250,18 +250,18 @@ TEST_F(metacall_java_test, DefaultConstructor)
 			}
 
 			{
-				void *param1 = metacall_class_static_get(myclass, "STRING_TEST_Arr");
-				void **array = metacall_value_to_array(param1);
+				metacall_value_t *param1 = metacall_class_static_get(myclass, "STRING_TEST_Arr");
+				metacall_value_t **array = metacall_value_to_array(param1);
 				EXPECT_EQ((std::string) "Hello", (std::string)metacall_value_to_string(array[0]));
 				EXPECT_EQ((std::string) "world", (std::string)metacall_value_to_string(array[1]));
 				metacall_value_destroy(param1);
 
-				const void *Array_test_string[] = {
+				metacall_value_t *Array_test_string[] = {
 					metacall_value_create_string("abc", 3),
 					metacall_value_create_string("def", 3),
 					metacall_value_create_string("ghi", 3)
 				};
-				void *val = metacall_value_create_array(Array_test_string, 3);
+				metacall_value_t *val = metacall_value_create_array(Array_test_string, 3);
 
 				int boolset = metacall_class_static_set(myclass, "STRING_TEST_Arr", val);
 				ASSERT_EQ((int)0, int(boolset));
@@ -276,26 +276,26 @@ TEST_F(metacall_java_test, DefaultConstructor)
 			}
 
 			{ // Testing MAIN function call
-				void *args[] = {
+				metacall_value_t *args[] = {
 					metacall_value_create_array({}, 0)
 				};
 
-				void *ret = metacallv_class(myclass, "main", args, 1);
+				metacall_value_t *ret = metacallv_class(myclass, "main", args, 1);
 				metacall_value_destroy(ret);
 			}
 
 			{
-				const void *Array_test_int[] = {
+				metacall_value_t *Array_test_int[] = {
 					metacall_value_create_int(2),
 					metacall_value_create_int(3),
 					metacall_value_create_int(5)
 				};
 
-				void *args[] = {
+				metacall_value_t *args[] = {
 					metacall_value_create_array(Array_test_int, 3)
 				};
 
-				void *ret = metacallt_class(myclass, "testIntArrayAdd", METACALL_INT, args, 1);
+				metacall_value_t *ret = metacallt_class(myclass, "testIntArrayAdd", METACALL_INT, args, 1);
 				EXPECT_EQ((int)10, (int)metacall_value_to_int(ret));
 			}
 
@@ -310,38 +310,38 @@ TEST_F(metacall_java_test, DefaultConstructor)
 			// 	};
 
 			// 	void *ret = metacallt_class(myclass, "testStringArrayFunction", METACALL_ARRAY, args, 1);
-			// 	void **array = metacall_value_to_array(ret);
+			// 	metacall_value_t **array = metacall_value_to_array(ret);
 			// 	EXPECT_EQ((std::string) "test", (std::string)metacall_value_to_string(array[0]));
 			// 	EXPECT_EQ((std::string) "worked", (std::string)metacall_value_to_string(array[1]));
 			// }
 		}
 
 		{ /* TEST Array GET, SET and Invoke for NON STATIC  */
-			void *myclass = metacall_class("Test");
+			metacall_class_t *myclass = metacall_class("Test");
 
-			const void *constructor_params12[] = {
+			metacall_value_t *constructor_params12[] = {
 				metacall_value_create_string("Constructor", 11),
 				metacall_value_create_string("Called", 6)
 			};
-			void *val = metacall_value_create_array(constructor_params12, 2);
-			void *constructor_params[] = { val };
+			metacall_value_t *val = metacall_value_create_array(constructor_params12, 2);
+			metacall_value_t *constructor_params[] = { val };
 
-			void *new_object_v = metacall_class_new(myclass, "Test", constructor_params, sizeof(constructor_params) / sizeof(constructor_params[0]));
-			void *new_object = metacall_value_to_object(new_object_v);
+			metacall_value_t *new_object_v = metacall_class_new(myclass, "Test", constructor_params, sizeof(constructor_params) / sizeof(constructor_params[0]));
+			metacall_object_t *new_object = metacall_value_to_object(new_object_v);
 
 			{
-				void *param1 = metacall_object_get(new_object, "INT_TEST_Arr_NS");
-				void **array = metacall_value_to_array(param1);
+				metacall_value_t *param1 = metacall_object_get(new_object, "INT_TEST_Arr_NS");
+				metacall_value_t **array = metacall_value_to_array(param1);
 				EXPECT_EQ((int)50, (int)metacall_value_to_int(array[0]));
 				EXPECT_EQ((int)100, (int)metacall_value_to_int(array[1]));
 				metacall_value_destroy(param1);
 
-				const void *Array_test_array[] = {
+				metacall_value_t *Array_test_array[] = {
 					metacall_value_create_int(10),
 					metacall_value_create_int(20),
 					metacall_value_create_int(30)
 				};
-				void *val = metacall_value_create_array(Array_test_array, 3);
+				metacall_value_t *val = metacall_value_create_array(Array_test_array, 3);
 
 				int intArrTest = metacall_object_set(new_object, "INT_TEST_Arr_NS", val);
 				ASSERT_EQ((int)0, int(intArrTest));
@@ -360,12 +360,12 @@ TEST_F(metacall_java_test, DefaultConstructor)
 		{ /* TEST LOAD FROM PACKAGE get, set and invoke for Static and Non Static */
 			ASSERT_EQ((int)0, (int)metacall_load_from_package("java", "JarTest.jar", NULL));
 
-			void *myclass = metacall_class("src.JarTest.TestJar");
+			metacall_class_t *myclass = metacall_class("src.JarTest.TestJar");
 
-			void *new_object_v = metacall_class_new(myclass, "src.JarTest.TestJar", {}, 0);
+			metacall_value_t *new_object_v = metacall_class_new(myclass, "src.JarTest.TestJar", {}, 0);
 
 			{
-				void *param = metacall_class_static_get(myclass, "jarTestString");
+				metacall_value_t *param = metacall_class_static_get(myclass, "jarTestString");
 				ASSERT_EQ((std::string) "This is a static Jar String", (std::string)metacall_value_to_string(param));
 				metacall_value_destroy(param);
 
@@ -395,7 +395,7 @@ TEST_F(metacall_java_test, DefaultConstructor)
 	{
 		size_t size = 0;
 
-		struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+		metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 		void *allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 

@@ -6,8 +6,8 @@ package metacall
 
 #include <metacall/metacall.h>
 
-extern void *resolveCgo(void *, void *);
-extern void *rejectCgo(void *, void *);
+extern metacall_value_t *resolveCgo(metacall_value_t *, void *);
+extern metacall_value_t *rejectCgo(metacall_value_t *, void *);
 */
 import "C"
 
@@ -19,8 +19,8 @@ import (
 
 type Future struct {
 	reg uint64 // Handle of the value in the registry
-	val unsafe.Pointer
-	ptr unsafe.Pointer
+	val *C.metacall_value_t
+	ptr *C.metacall_future_t
 }
 
 type awaitFutureSafeWork struct {
@@ -39,14 +39,14 @@ func (w *awaitFutureSafeWork) cancel(err error) {
 	w.ret <- callReturnSafeWork{nil, err}
 }
 
-func newFuture(value unsafe.Pointer) *Future {
+func newFuture(value *C.metacall_value_t) *Future {
 	value = C.metacall_value_copy(value)
 	p := C.metacall_value_to_future(value)
-	fut := &Future{reg: registry.save(value), val: value, ptr: p}
+	fut := &Future{reg: registry.save(unsafe.Pointer(value)), val: value, ptr: p}
 	runtime.SetFinalizer(fut, func(f *Future) {
 		if f.val != nil {
 			if v := registry.delete(f.reg); v != nil {
-				C.metacall_value_destroy(v)
+				C.metacall_value_destroy((*C.metacall_value_t)(v))
 			}
 			f.ptr = nil
 			f.val = nil

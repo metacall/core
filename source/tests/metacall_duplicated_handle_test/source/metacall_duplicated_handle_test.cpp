@@ -65,7 +65,7 @@ TEST_F(metacall_duplicated_handle_test, DefaultConstructor)
 		/* First script */
 		ASSERT_EQ((int)0, (int)metacall_load_from_file("node", node_scripts_0, sizeof(node_scripts_0) / sizeof(node_scripts_0[0]), NULL));
 
-		void *ret = metacallt("three_times", double_id, 3.0);
+		metacall_value_t *ret = metacallt("three_times", double_id, 3.0);
 
 		EXPECT_NE((void *)NULL, (void *)ret);
 
@@ -85,7 +85,7 @@ TEST_F(metacall_duplicated_handle_test, DefaultConstructor)
 		metacall_value_destroy(ret);
 
 		/* Script with config */
-		struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+		metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 		void *config_allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 

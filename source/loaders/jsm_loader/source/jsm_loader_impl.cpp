@@ -46,20 +46,18 @@
 
 /*using namespace JS;*/
 
-typedef struct loader_impl_jsm_type
+struct loader_impl_jsm_type
 {
 	JSRuntime *runtime;
 	JSContext *cx;
+};
 
-} *loader_impl_jsm;
-
-typedef struct loader_impl_jsm_handle_type
+struct loader_impl_jsm_handle_type
 {
 	void *todo;
+};
 
-} *loader_impl_jsm_handle;
-
-int function_jsm_interface_create(function func, function_impl impl)
+int function_jsm_interface_create(struct function_type *func, function_impl impl)
 {
 	(void)func;
 	(void)impl;
@@ -67,7 +65,7 @@ int function_jsm_interface_create(function func, function_impl impl)
 	return 0;
 }
 
-function_return function_jsm_interface_invoke(function func, function_impl impl, function_args args, size_t size)
+struct value_type *function_jsm_interface_invoke(struct function_type *func, function_impl impl, struct value_type *args[], size_t size)
 {
 	/* TODO */
 
@@ -79,7 +77,7 @@ function_return function_jsm_interface_invoke(function func, function_impl impl,
 	return NULL;
 }
 
-function_return function_jsm_interface_await(function func, function_impl impl, function_args args, size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context)
+struct value_type *function_jsm_interface_await(struct function_type *func, function_impl impl, struct value_type *args[], size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context)
 {
 	/* TODO */
 
@@ -94,13 +92,13 @@ function_return function_jsm_interface_await(function func, function_impl impl, 
 	return NULL;
 }
 
-void function_jsm_interface_destroy(function func, function_impl impl)
+void function_jsm_interface_destroy(struct function_type *func, function_impl impl)
 {
 	(void)func;
 	(void)impl;
 }
 
-function_interface function_jsm_singleton()
+struct function_interface_type *function_jsm_singleton()
 {
 	static struct function_interface_type jsm_interface = {
 		&function_jsm_interface_create,
@@ -134,14 +132,14 @@ void jsm_report_error(JSContext *cx, const char *msg, JSErrorReport *report)
 	log_write("metacall", LOG_LEVEL_ERROR, "%s:%u:\n%s", file_name, (unsigned int)report->lineno, msg);
 }
 
-loader_impl_data jsm_loader_impl_initialize(loader_impl impl, configuration config)
+loader_impl_data jsm_loader_impl_initialize(struct loader_impl_type *impl, struct configuration_type *config)
 {
 	(void)impl;
 	(void)config;
 
 	if (JS_Init() == true)
 	{
-		loader_impl_jsm jsm_impl = static_cast<loader_impl_jsm>(malloc(sizeof(struct loader_impl_jsm_type)));
+		struct loader_impl_jsm_type *jsm_impl = static_cast<struct loader_impl_jsm_type *>(malloc(sizeof(struct loader_impl_jsm_type)));
 
 		if (jsm_impl != NULL)
 		{
@@ -177,7 +175,7 @@ loader_impl_data jsm_loader_impl_initialize(loader_impl impl, configuration conf
 	return NULL;
 }
 
-int jsm_loader_impl_execution_path(loader_impl impl, const loader_path path)
+int jsm_loader_impl_execution_path(struct loader_impl_type *impl, const loader_path path)
 {
 	(void)impl;
 	(void)path;
@@ -185,9 +183,9 @@ int jsm_loader_impl_execution_path(loader_impl impl, const loader_path path)
 	return 0;
 }
 
-loader_handle jsm_loader_impl_load(loader_impl impl, const loader_path path, loader_name name)
+loader_handle jsm_loader_impl_load(struct loader_impl_type *impl, const loader_path path, loader_name name)
 {
-	loader_impl_jsm_handle jsm_handle = static_cast<loader_impl_jsm_handle>(malloc(sizeof(struct loader_impl_jsm_handle_type)));
+	struct loader_impl_jsm_handle_type *jsm_handle = static_cast<struct loader_impl_jsm_handle_type *>(malloc(sizeof(struct loader_impl_jsm_handle_type)));
 
 	(void)impl;
 	(void)path;
@@ -201,9 +199,9 @@ loader_handle jsm_loader_impl_load(loader_impl impl, const loader_path path, loa
 	return NULL;
 }
 
-int jsm_loader_impl_clear(loader_impl impl, loader_handle handle)
+int jsm_loader_impl_clear(struct loader_impl_type *impl, loader_handle handle)
 {
-	loader_impl_jsm_handle jsm_handle = (loader_impl_jsm_handle)handle;
+	struct loader_impl_jsm_handle_type *jsm_handle = (struct loader_impl_jsm_handle_type *)handle;
 
 	(void)impl;
 
@@ -217,9 +215,9 @@ int jsm_loader_impl_clear(loader_impl impl, loader_handle handle)
 	return 1;
 }
 
-int jsm_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx)
+int jsm_loader_impl_discover(struct loader_impl_type *impl, loader_handle handle, struct context_type *ctx)
 {
-	/* loader_impl_jsm_handle jsm_handle = (loader_impl_jsm_handle)handle; */
+	/* struct loader_impl_jsm_handle_type *jsm_handle = (struct loader_impl_jsm_handle_type *)handle; */
 
 	(void)impl;
 	(void)handle;
@@ -228,9 +226,9 @@ int jsm_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx
 	return 0;
 }
 
-int jsm_loader_impl_destroy(loader_impl impl)
+int jsm_loader_impl_destroy(struct loader_impl_type *impl)
 {
-	loader_impl_jsm jsm_impl = (loader_impl_jsm)loader_impl_get(impl);
+	struct loader_impl_jsm_type *jsm_impl = (struct loader_impl_jsm_type *)loader_impl_get(impl);
 
 	if (jsm_impl != NULL)
 	{

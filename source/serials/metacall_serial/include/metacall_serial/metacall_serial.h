@@ -41,7 +41,7 @@ extern "C" {
 *    Returns pointer to interface to be used by implementation
 *
 */
-METACALL_SERIAL_API serial_interface metacall_serial_impl_interface_singleton(void);
+METACALL_SERIAL_API struct serial_interface_type *metacall_serial_impl_interface_singleton(void);
 
 /**
 *  @brief

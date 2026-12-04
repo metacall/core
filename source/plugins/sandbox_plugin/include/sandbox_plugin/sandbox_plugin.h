@@ -23,11 +23,13 @@
 
 #include <sandbox_plugin/sandbox_plugin_api.h>
 
+#include <metacall/metacall_decl.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-SANDBOX_PLUGIN_API int sandbox_plugin(void *loader, void *handle);
+SANDBOX_PLUGIN_API int sandbox_plugin(metacall_loader_t *loader, metacall_handle_t *handle);
 
 #ifdef __cplusplus
 }

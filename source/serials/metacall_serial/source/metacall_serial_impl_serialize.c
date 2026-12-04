@@ -40,45 +40,45 @@
 
 /* -- Private Methods -- */
 
-static void metacall_serial_impl_serialize_bool(value v, char *dest, size_t size, const char *format, size_t *length);
+static void metacall_serial_impl_serialize_bool(struct value_type *v, char *dest, size_t size, const char *format, size_t *length);
 
-static void metacall_serial_impl_serialize_char(value v, char *dest, size_t size, const char *format, size_t *length);
+static void metacall_serial_impl_serialize_char(struct value_type *v, char *dest, size_t size, const char *format, size_t *length);
 
-static void metacall_serial_impl_serialize_short(value v, char *dest, size_t size, const char *format, size_t *length);
+static void metacall_serial_impl_serialize_short(struct value_type *v, char *dest, size_t size, const char *format, size_t *length);
 
-static void metacall_serial_impl_serialize_int(value v, char *dest, size_t size, const char *format, size_t *length);
+static void metacall_serial_impl_serialize_int(struct value_type *v, char *dest, size_t size, const char *format, size_t *length);
 
-static void metacall_serial_impl_serialize_long(value v, char *dest, size_t size, const char *format, size_t *length);
+static void metacall_serial_impl_serialize_long(struct value_type *v, char *dest, size_t size, const char *format, size_t *length);
 
-static void metacall_serial_impl_serialize_float(value v, char *dest, size_t size, const char *format, size_t *length);
+static void metacall_serial_impl_serialize_float(struct value_type *v, char *dest, size_t size, const char *format, size_t *length);
 
-static void metacall_serial_impl_serialize_double(value v, char *dest, size_t size, const char *format, size_t *length);
+static void metacall_serial_impl_serialize_double(struct value_type *v, char *dest, size_t size, const char *format, size_t *length);
 
-static void metacall_serial_impl_serialize_string(value v, char *dest, size_t size, const char *format, size_t *length);
+static void metacall_serial_impl_serialize_string(struct value_type *v, char *dest, size_t size, const char *format, size_t *length);
 
-static void metacall_serial_impl_serialize_buffer(value v, char *dest, size_t size, const char *format, size_t *length);
+static void metacall_serial_impl_serialize_buffer(struct value_type *v, char *dest, size_t size, const char *format, size_t *length);
 
-static void metacall_serial_impl_serialize_array(value v, char *dest, size_t size, const char *format, size_t *length);
+static void metacall_serial_impl_serialize_array(struct value_type *v, char *dest, size_t size, const char *format, size_t *length);
 
-static void metacall_serial_impl_serialize_map(value v, char *dest, size_t size, const char *format, size_t *length);
+static void metacall_serial_impl_serialize_map(struct value_type *v, char *dest, size_t size, const char *format, size_t *length);
 
-static void metacall_serial_impl_serialize_ptr(value v, char *dest, size_t size, const char *format, size_t *length);
+static void metacall_serial_impl_serialize_ptr(struct value_type *v, char *dest, size_t size, const char *format, size_t *length);
 
-static void metacall_serial_impl_serialize_future(value v, char *dest, size_t size, const char *format, size_t *length);
+static void metacall_serial_impl_serialize_future(struct value_type *v, char *dest, size_t size, const char *format, size_t *length);
 
-static void metacall_serial_impl_serialize_function(value v, char *dest, size_t size, const char *format, size_t *length);
+static void metacall_serial_impl_serialize_function(struct value_type *v, char *dest, size_t size, const char *format, size_t *length);
 
-static void metacall_serial_impl_serialize_null(value v, char *dest, size_t size, const char *format, size_t *length);
+static void metacall_serial_impl_serialize_null(struct value_type *v, char *dest, size_t size, const char *format, size_t *length);
 
-static void metacall_serial_impl_serialize_class(value v, char *dest, size_t size, const char *format, size_t *length);
+static void metacall_serial_impl_serialize_class(struct value_type *v, char *dest, size_t size, const char *format, size_t *length);
 
-static void metacall_serial_impl_serialize_object(value v, char *dest, size_t size, const char *format, size_t *length);
+static void metacall_serial_impl_serialize_object(struct value_type *v, char *dest, size_t size, const char *format, size_t *length);
 
-static void metacall_serial_impl_serialize_exception(value v, char *dest, size_t size, const char *format, size_t *length);
+static void metacall_serial_impl_serialize_exception(struct value_type *v, char *dest, size_t size, const char *format, size_t *length);
 
-static void metacall_serial_impl_serialize_throwable(value v, char *dest, size_t size, const char *format, size_t *length);
+static void metacall_serial_impl_serialize_throwable(struct value_type *v, char *dest, size_t size, const char *format, size_t *length);
 
-static void metacall_serial_impl_serialize_template(value v, char *dest, size_t size, const char *format, size_t *length);
+static void metacall_serial_impl_serialize_template(struct value_type *v, char *dest, size_t size, const char *format, size_t *length);
 
 /* -- Definitions -- */
 
@@ -146,7 +146,7 @@ metacall_serialize_impl_ptr metacall_serial_impl_serialize_func(type_id id)
 	return serialize_func[id];
 }
 
-void metacall_serial_impl_serialize_bool(value v, char *dest, size_t size, const char *format, size_t *length)
+void metacall_serial_impl_serialize_bool(struct value_type *v, char *dest, size_t size, const char *format, size_t *length)
 {
 	static const char value_boolean_str[] = "false\0true";
 
@@ -160,42 +160,42 @@ void metacall_serial_impl_serialize_bool(value v, char *dest, size_t size, const
 	*length = snprintf(dest, size, format, (const char *)(&value_boolean_str[offset]));
 }
 
-void metacall_serial_impl_serialize_char(value v, char *dest, size_t size, const char *format, size_t *length)
+void metacall_serial_impl_serialize_char(struct value_type *v, char *dest, size_t size, const char *format, size_t *length)
 {
 	*length = snprintf(dest, size, format, value_to_char(v));
 }
 
-void metacall_serial_impl_serialize_short(value v, char *dest, size_t size, const char *format, size_t *length)
+void metacall_serial_impl_serialize_short(struct value_type *v, char *dest, size_t size, const char *format, size_t *length)
 {
 	*length = snprintf(dest, size, format, value_to_short(v));
 }
 
-void metacall_serial_impl_serialize_int(value v, char *dest, size_t size, const char *format, size_t *length)
+void metacall_serial_impl_serialize_int(struct value_type *v, char *dest, size_t size, const char *format, size_t *length)
 {
 	*length = snprintf(dest, size, format, value_to_int(v));
 }
 
-void metacall_serial_impl_serialize_long(value v, char *dest, size_t size, const char *format, size_t *length)
+void metacall_serial_impl_serialize_long(struct value_type *v, char *dest, size_t size, const char *format, size_t *length)
 {
 	*length = snprintf(dest, size, format, value_to_long(v));
 }
 
-void metacall_serial_impl_serialize_float(value v, char *dest, size_t size, const char *format, size_t *length)
+void metacall_serial_impl_serialize_float(struct value_type *v, char *dest, size_t size, const char *format, size_t *length)
 {
 	*length = snprintf(dest, size, format, value_to_float(v));
 }
 
-void metacall_serial_impl_serialize_double(value v, char *dest, size_t size, const char *format, size_t *length)
+void metacall_serial_impl_serialize_double(struct value_type *v, char *dest, size_t size, const char *format, size_t *length)
 {
 	*length = snprintf(dest, size, format, value_to_double(v));
 }
 
-void metacall_serial_impl_serialize_string(value v, char *dest, size_t size, const char *format, size_t *length)
+void metacall_serial_impl_serialize_string(struct value_type *v, char *dest, size_t size, const char *format, size_t *length)
 {
 	*length = snprintf(dest, size, format, value_to_string(v));
 }
 
-void metacall_serial_impl_serialize_buffer(value v, char *dest, size_t size, const char *format, size_t *length)
+void metacall_serial_impl_serialize_buffer(struct value_type *v, char *dest, size_t size, const char *format, size_t *length)
 {
 	if (dest == NULL && size == 0)
 	{
@@ -217,18 +217,18 @@ void metacall_serial_impl_serialize_buffer(value v, char *dest, size_t size, con
 	}
 }
 
-void metacall_serial_impl_serialize_array(value v, char *dest, size_t size, const char *format, size_t *length)
+void metacall_serial_impl_serialize_array(struct value_type *v, char *dest, size_t size, const char *format, size_t *length)
 {
 	size_t iterator, array_value_length = 0, array_size = value_type_count(v);
 
-	value *array_value = value_to_array(v);
+	struct value_type **array_value = value_to_array(v);
 
 	(void)format;
 
 	/* Calculate sum of all array values length */
 	for (iterator = 0; iterator < array_size; ++iterator)
 	{
-		value current_value = array_value[iterator];
+		struct value_type *current_value = array_value[iterator];
 
 		type_id id = value_type_id(current_value);
 
@@ -269,7 +269,7 @@ void metacall_serial_impl_serialize_array(value v, char *dest, size_t size, cons
 
 		for (iterator = 0; iterator < array_size; ++iterator)
 		{
-			value current_value = array_value[iterator];
+			struct value_type *current_value = array_value[iterator];
 
 			type_id id = value_type_id(current_value);
 
@@ -302,19 +302,19 @@ void metacall_serial_impl_serialize_array(value v, char *dest, size_t size, cons
 	}
 }
 
-void metacall_serial_impl_serialize_map(value v, char *dest, size_t size, const char *format, size_t *length)
+void metacall_serial_impl_serialize_map(struct value_type *v, char *dest, size_t size, const char *format, size_t *length)
 {
 	/* TODO: Implement map iteration like array stringify */
 
 	*length = snprintf(dest, size, format, value_to_map(v));
 }
 
-void metacall_serial_impl_serialize_ptr(value v, char *dest, size_t size, const char *format, size_t *length)
+void metacall_serial_impl_serialize_ptr(struct value_type *v, char *dest, size_t size, const char *format, size_t *length)
 {
 	*length = snprintf(dest, size, format, value_to_ptr(v));
 }
 
-void metacall_serial_impl_serialize_future(value v, char *dest, size_t size, const char *format, size_t *length)
+void metacall_serial_impl_serialize_future(struct value_type *v, char *dest, size_t size, const char *format, size_t *length)
 {
 	/* TODO: Implement future serialization */
 	(void)v;
@@ -325,7 +325,7 @@ void metacall_serial_impl_serialize_future(value v, char *dest, size_t size, con
 	*length = 0;
 }
 
-void metacall_serial_impl_serialize_function(value v, char *dest, size_t size, const char *format, size_t *length)
+void metacall_serial_impl_serialize_function(struct value_type *v, char *dest, size_t size, const char *format, size_t *length)
 {
 	/* TODO: Implement function serialization */
 	(void)v;
@@ -336,7 +336,7 @@ void metacall_serial_impl_serialize_function(value v, char *dest, size_t size, c
 	*length = 0;
 }
 
-void metacall_serial_impl_serialize_null(value v, char *dest, size_t size, const char *format, size_t *length)
+void metacall_serial_impl_serialize_null(struct value_type *v, char *dest, size_t size, const char *format, size_t *length)
 {
 	static const char value_null_str[] = "(null)";
 
@@ -345,7 +345,7 @@ void metacall_serial_impl_serialize_null(value v, char *dest, size_t size, const
 	*length = snprintf(dest, size, format, value_null_str);
 }
 
-void metacall_serial_impl_serialize_class(value v, char *dest, size_t size, const char *format, size_t *length)
+void metacall_serial_impl_serialize_class(struct value_type *v, char *dest, size_t size, const char *format, size_t *length)
 {
 	/* TODO: Implement class serialization */
 	(void)v;
@@ -356,7 +356,7 @@ void metacall_serial_impl_serialize_class(value v, char *dest, size_t size, cons
 	*length = 0;
 }
 
-void metacall_serial_impl_serialize_object(value v, char *dest, size_t size, const char *format, size_t *length)
+void metacall_serial_impl_serialize_object(struct value_type *v, char *dest, size_t size, const char *format, size_t *length)
 {
 	/* TODO: Implement object serialization */
 	(void)v;
@@ -367,7 +367,7 @@ void metacall_serial_impl_serialize_object(value v, char *dest, size_t size, con
 	*length = 0;
 }
 
-void metacall_serial_impl_serialize_exception(value v, char *dest, size_t size, const char *format, size_t *length)
+void metacall_serial_impl_serialize_exception(struct value_type *v, char *dest, size_t size, const char *format, size_t *length)
 {
 	/* TODO: Implement exception serialization */
 	(void)v;
@@ -378,7 +378,7 @@ void metacall_serial_impl_serialize_exception(value v, char *dest, size_t size, 
 	*length = 0;
 }
 
-void metacall_serial_impl_serialize_throwable(value v, char *dest, size_t size, const char *format, size_t *length)
+void metacall_serial_impl_serialize_throwable(struct value_type *v, char *dest, size_t size, const char *format, size_t *length)
 {
 	/* TODO: Implement throwable serialization */
 	(void)v;
@@ -389,7 +389,7 @@ void metacall_serial_impl_serialize_throwable(value v, char *dest, size_t size, 
 	*length = 0;
 }
 
-void metacall_serial_impl_serialize_template(value v, char *dest, size_t size, const char *format, size_t *length)
+void metacall_serial_impl_serialize_template(struct value_type *v, char *dest, size_t size, const char *format, size_t *length)
 {
 	/* TODO: Implement template serialization */
 	(void)v;

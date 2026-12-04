@@ -15,16 +15,16 @@ struct loader_impl_wasm_module_type
 
 struct loader_impl_wasm_handle_type
 {
-	vector modules;
+	struct vector_type *modules;
 };
 
-static int discover_module(loader_impl impl, scope scp, const loader_impl_wasm_module *module);
-static int initialize_module_imports(loader_impl_wasm_handle handle, loader_impl_wasm_module *module);
-static void delete_module(loader_impl_wasm_module *module);
+static int discover_module(struct loader_impl_type *impl, struct scope_type *scp, const struct loader_impl_wasm_module_type *module);
+static int initialize_module_imports(struct loader_impl_wasm_handle_type *handle, struct loader_impl_wasm_module_type *module);
+static void delete_module(struct loader_impl_wasm_module_type *module);
 
-loader_impl_wasm_handle wasm_loader_handle_create(size_t num_modules)
+struct loader_impl_wasm_handle_type *wasm_loader_handle_create(size_t num_modules)
 {
-	loader_impl_wasm_handle handle = malloc(sizeof(struct loader_impl_wasm_handle_type));
+	struct loader_impl_wasm_handle_type *handle = malloc(sizeof(struct loader_impl_wasm_handle_type));
 
 	if (handle == NULL)
 	{
@@ -32,7 +32,7 @@ loader_impl_wasm_handle wasm_loader_handle_create(size_t num_modules)
 		goto error_handle_alloc;
 	}
 
-	handle->modules = vector_create_reserve_type(loader_impl_wasm_module, num_modules);
+	handle->modules = vector_create_reserve_type(struct loader_impl_wasm_module_type, num_modules);
 
 	if (handle->modules == NULL)
 	{
@@ -48,11 +48,11 @@ error_handle_alloc:
 	return NULL;
 }
 
-void wasm_loader_handle_destroy(loader_impl_wasm_handle handle)
+void wasm_loader_handle_destroy(struct loader_impl_wasm_handle_type *handle)
 {
 	for (size_t idx = 0; idx < vector_size(handle->modules); idx++)
 	{
-		loader_impl_wasm_module *module = vector_at(handle->modules, idx);
+		struct loader_impl_wasm_module_type *module = vector_at(handle->modules, idx);
 		delete_module(module);
 	}
 
@@ -60,9 +60,9 @@ void wasm_loader_handle_destroy(loader_impl_wasm_handle handle)
 	free(handle);
 }
 
-int wasm_loader_handle_add_module(loader_impl_wasm_handle handle, const loader_name name, wasm_store_t *store, const wasm_byte_vec_t *binary)
+int wasm_loader_handle_add_module(struct loader_impl_wasm_handle_type *handle, const loader_name name, wasm_store_t *store, const wasm_byte_vec_t *binary)
 {
-	loader_impl_wasm_module module;
+	struct loader_impl_wasm_module_type module;
 	module.module = wasm_module_new(store, binary);
 
 	if (module.module == NULL)
@@ -96,7 +96,7 @@ error_module_new:
 	return 1;
 }
 
-int wasm_loader_handle_discover(loader_impl impl, loader_impl_wasm_handle handle, scope scp)
+int wasm_loader_handle_discover(struct loader_impl_type *impl, struct loader_impl_wasm_handle_type *handle, struct scope_type *scp)
 {
 	for (size_t idx = 0; idx < vector_size(handle->modules); idx++)
 	{
@@ -133,7 +133,7 @@ static bool is_same_valtype_vec(const wasm_valtype_vec_t *a, const wasm_valtype_
 	return true;
 }
 
-static type valkind_to_type(loader_impl impl, wasm_valkind_t kind)
+static struct type_type *valkind_to_type(struct loader_impl_type *impl, wasm_valkind_t kind)
 {
 	switch (kind)
 	{
@@ -167,7 +167,7 @@ static char *get_export_type_name(const wasm_exporttype_t *export_type)
 	return null_terminated_name;
 }
 
-static int discover_function(loader_impl impl, scope scp, const wasm_externtype_t *extern_type, const char *name, const wasm_extern_t *extern_val)
+static int discover_function(struct loader_impl_type *impl, struct scope_type *scp, const wasm_externtype_t *extern_type, const char *name, const wasm_extern_t *extern_val)
 {
 	if (scope_get(scp, name) != NULL)
 	{
@@ -179,19 +179,19 @@ static int discover_function(loader_impl impl, scope scp, const wasm_externtype_
 	const wasm_valtype_vec_t *params = wasm_functype_params(func_type);
 	const wasm_valtype_vec_t *results = wasm_functype_results(func_type);
 
-	loader_impl_wasm_function func_impl = loader_impl_wasm_function_create(wasm_extern_as_func_const(extern_val), params->size);
+	struct loader_impl_wasm_function_type *func_impl = loader_impl_wasm_function_create(wasm_extern_as_func_const(extern_val), params->size);
 
 	if (func_impl == NULL)
 	{
 		return 1;
 	}
 
-	function func = function_create(name, params->size, func_impl, &function_wasm_singleton);
-	signature sig = function_signature(func);
+	struct function_type *func = function_create(name, params->size, func_impl, &function_wasm_singleton);
+	struct signature_type *sig = function_signature(func);
 
 	if (results->size > 0)
 	{
-		type ret_type = results->size == 1 ? valkind_to_type(impl, wasm_valtype_kind(results->data[0])) : loader_impl_type(impl, "array");
+		struct type_type *ret_type = results->size == 1 ? valkind_to_type(impl, wasm_valtype_kind(results->data[0])) : loader_impl_type(impl, "array");
 		signature_set_return(sig, ret_type);
 	}
 
@@ -200,7 +200,7 @@ static int discover_function(loader_impl impl, scope scp, const wasm_externtype_
 		signature_set(sig, param_idx, "unnamed", valkind_to_type(impl, wasm_valtype_kind(params->data[param_idx])));
 	}
 
-	value v = value_create_function(func);
+	struct value_type *v = value_create_function(func);
 
 	if (scope_define(scp, function_name(func), v) != 0)
 	{
@@ -211,7 +211,7 @@ static int discover_function(loader_impl impl, scope scp, const wasm_externtype_
 	return 0;
 }
 
-static int discover_export(loader_impl impl, scope scp, const wasm_exporttype_t *export_type, const wasm_extern_t *export)
+static int discover_export(struct loader_impl_type *impl, struct scope_type *scp, const wasm_exporttype_t *export_type, const wasm_extern_t *export)
 {
 	int ret = 1;
 
@@ -242,7 +242,7 @@ error_export_name_alloc:
 	return ret;
 }
 
-static int discover_module(loader_impl impl, scope scp, const loader_impl_wasm_module *module)
+static int discover_module(struct loader_impl_type *impl, struct scope_type *scp, const struct loader_impl_wasm_module_type *module)
 {
 	for (size_t i = 0; i < module->export_types.size; i++)
 	{
@@ -318,7 +318,7 @@ static bool matches_import(const wasm_externtype_t *import, const wasm_externtyp
 	}
 }
 
-static const wasm_extern_t *find_export(loader_impl_wasm_handle handle, const wasm_importtype_t *import_type)
+static const wasm_extern_t *find_export(struct loader_impl_wasm_handle_type *handle, const wasm_importtype_t *import_type)
 {
 	const wasm_name_t *module_name = wasm_importtype_module(import_type);
 	const wasm_name_t *name = wasm_importtype_name(import_type);
@@ -326,7 +326,7 @@ static const wasm_extern_t *find_export(loader_impl_wasm_handle handle, const wa
 
 	for (size_t module_idx = 0; module_idx < vector_size(handle->modules); module_idx++)
 	{
-		loader_impl_wasm_module *module = vector_at(handle->modules, module_idx);
+		struct loader_impl_wasm_module_type *module = vector_at(handle->modules, module_idx);
 
 		// module->name is null-terminated, so no need to compare sizes first
 		if (strncmp(module->name, module_name->data, module_name->size) != 0)
@@ -353,7 +353,7 @@ static const wasm_extern_t *find_export(loader_impl_wasm_handle handle, const wa
 	return NULL;
 }
 
-static int initialize_module_imports(loader_impl_wasm_handle handle, loader_impl_wasm_module *module)
+static int initialize_module_imports(struct loader_impl_wasm_handle_type *handle, struct loader_impl_wasm_module_type *module)
 {
 	wasm_importtype_vec_t import_types;
 	wasm_module_imports(module->module, &import_types);
@@ -380,7 +380,7 @@ error_find_import:
 	return 1;
 }
 
-static void delete_module(loader_impl_wasm_module *module)
+static void delete_module(struct loader_impl_wasm_module_type *module)
 {
 	wasm_exporttype_vec_delete(&module->export_types);
 	wasm_extern_vec_delete(&module->exports);

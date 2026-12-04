@@ -54,7 +54,7 @@ MaybeLocal<String> js_loader_impl_read_script(Isolate *isolate, const char *buff
 
 void js_loader_impl_obj_to_string(Handle<Value> object, std::string &str);
 
-function_interface function_js_singleton();
+struct function_interface_type *function_js_singleton();
 
 class ArrayBufferAllocator : public v8::ArrayBuffer::Allocator
 {
@@ -82,26 +82,25 @@ public:
 	}
 };
 
-typedef struct loader_impl_js_type
+struct loader_impl_js_type
 {
 	Platform *platform;
 	Isolate *isolate;
 	Isolate::CreateParams isolate_create_params;
 	Isolate::Scope *isolate_scope;
 	ArrayBufferAllocator allocator;
+};
 
-} *loader_impl_js;
-
-typedef class loader_impl_js_function_type
+class loader_impl_js_function_type
 {
 public:
-	loader_impl_js_function_type(loader_impl_js js_impl, Local<Context> &ctx_impl,
+	loader_impl_js_function_type(struct loader_impl_js_type *js_impl, Local<Context> &ctx_impl,
 		Isolate *isolate, Local<Function> func) :
 		js_impl(js_impl), ctx_impl(ctx_impl), isolate_ref(isolate), p_func(isolate, func)
 	{
 	}
 
-	loader_impl_js get_js_impl()
+	struct loader_impl_js_type *get_js_impl()
 	{
 		return js_impl;
 	}
@@ -127,17 +126,16 @@ public:
 	}
 
 private:
-	loader_impl_js js_impl;
+	struct loader_impl_js_type *js_impl;
 	Local<Context> &ctx_impl;
 	Isolate *isolate_ref;
 	Persistent<Function> p_func;
+};
 
-} *loader_impl_js_function;
-
-typedef class loader_impl_js_handle_type
+class loader_impl_js_handle_type
 {
 public:
-	loader_impl_js_handle_type(loader_impl impl, loader_impl_js js_impl,
+	loader_impl_js_handle_type(struct loader_impl_type *impl, struct loader_impl_js_type *js_impl,
 		const loader_path paths[], size_t size) :
 		impl(impl),
 		handle_scope(js_impl->isolate),
@@ -158,7 +156,7 @@ public:
 		}
 	}
 
-	loader_impl_js_handle_type(loader_impl impl, loader_impl_js js_impl,
+	loader_impl_js_handle_type(struct loader_impl_type *impl, struct loader_impl_js_type *js_impl,
 		const char *buffer, size_t size) :
 		impl(impl),
 		handle_scope(js_impl->isolate),
@@ -176,7 +174,7 @@ public:
 		log_write("metacall", LOG_LEVEL_DEBUG, "JS load from file result: %s", *utf8);
 	}
 
-	int discover(loader_impl_js js_impl, context ctx)
+	int discover(struct loader_impl_js_type *js_impl, struct context_type *ctx)
 	{
 		Local<Object> global = ctx_impl->Global();
 
@@ -185,7 +183,7 @@ public:
 		return discover_functions(js_impl, ctx, prop_array);
 	}
 
-	int discover_functions(loader_impl_js js_impl, context ctx, Local<Array> func_array)
+	int discover_functions(struct loader_impl_js_type *js_impl, struct context_type *ctx, Local<Array> func_array)
 	{
 		int length = func_array->Length();
 
@@ -200,7 +198,7 @@ public:
 			{
 				Local<Function> func = Local<Function>::Cast(func_val);
 
-				loader_impl_js_function js_func = new loader_impl_js_function_type(js_impl, ctx_impl, js_impl->isolate, func);
+				struct loader_impl_js_function_type *js_func = new loader_impl_js_function_type(js_impl, ctx_impl, js_impl->isolate, func);
 
 				int arg_count = discover_function_args_count(js_impl, func);
 
@@ -216,7 +214,7 @@ public:
 						"Function (%d) { %s, %d-arity } => %s",
 						i, func_name.c_str(), func_obj_name.c_str());
 
-					function f = function_create(func_name.c_str(),
+					struct function_type *f = function_create(func_name.c_str(),
 						arg_count,
 						static_cast<void *>(js_func),
 						&function_js_singleton);
@@ -225,8 +223,8 @@ public:
 					{
 						if (discover_function_signature(f) == 0)
 						{
-							scope sp = context_scope(ctx);
-							value v = value_create_function(f);
+							struct scope_type *sp = context_scope(ctx);
+							struct value_type *v = value_create_function(f);
 
 							if (scope_define(sp, function_name(f), v) != 0)
 							{
@@ -242,9 +240,9 @@ public:
 		return 0;
 	}
 
-	int discover_function_signature(function f)
+	int discover_function_signature(struct function_type *f)
 	{
-		signature s = function_signature(f);
+		struct signature_type *s = function_signature(f);
 
 		std::map<std::string, js_function *>::iterator func_it;
 
@@ -256,14 +254,14 @@ public:
 
 			parameter_list::iterator param_it;
 
-			type ret_type = loader_impl_type(impl, js_f->return_type.c_str());
+			struct type_type *ret_type = loader_impl_type(impl, js_f->return_type.c_str());
 
 			signature_set_return(s, ret_type);
 
 			for (param_it = js_f->parameters.begin();
 				param_it != js_f->parameters.end(); ++param_it)
 			{
-				type t = loader_impl_type(impl, param_it->type.c_str());
+				struct type_type *t = loader_impl_type(impl, param_it->type.c_str());
 
 				signature_set(s, param_it->index, param_it->name.c_str(), t);
 			}
@@ -274,7 +272,7 @@ public:
 		return 1;
 	}
 
-	int discover_function_args_count(loader_impl_js js_impl, Local<Function> func)
+	int discover_function_args_count(struct loader_impl_js_type *js_impl, Local<Function> func)
 	{
 		Local<String> length_name = String::NewFromUtf8(js_impl->isolate,
 			"length", NewStringType::kNormal)
@@ -303,16 +301,15 @@ public:
 	}
 
 private:
-	loader_impl impl;
+	struct loader_impl_type *impl;
 	std::map<std::string, js_function *> functions;
 	HandleScope handle_scope;
 	Local<Context> ctx_impl;
 	Context::Scope ctx_scope;
 	Local<Script> script;
+};
 
-} *loader_impl_js_handle;
-
-int function_js_interface_create(function func, function_impl impl)
+int function_js_interface_create(struct function_type *func, function_impl impl)
 {
 	(void)func;
 	(void)impl;
@@ -320,13 +317,13 @@ int function_js_interface_create(function func, function_impl impl)
 	return 0;
 }
 
-function_return function_js_interface_invoke(function func, function_impl impl, function_args args, size_t size)
+struct value_type *function_js_interface_invoke(struct function_type *func, function_impl impl, struct value_type *args[], size_t size)
 {
-	loader_impl_js_function js_func = static_cast<loader_impl_js_function>(impl);
+	struct loader_impl_js_function_type *js_func = static_cast<struct loader_impl_js_function_type *>(impl);
 
 	Local<Function> func_impl_local = js_func->materialize_handle();
 
-	signature s = function_signature(func);
+	struct signature_type *s = function_signature(func);
 
 	Local<Value> result;
 
@@ -338,13 +335,13 @@ function_return function_js_interface_invoke(function func, function_impl impl, 
 
 		for (args_count = 0; args_count < size; ++args_count)
 		{
-			type t = signature_get_type(s, args_count);
+			struct type_type *t = signature_get_type(s, args_count);
 
 			type_id id = TYPE_INVALID;
 
 			if (t == NULL)
 			{
-				id = value_type_id((value)args[args_count]);
+				id = value_type_id((struct value_type *)args[args_count]);
 			}
 			else
 			{
@@ -420,7 +417,7 @@ function_return function_js_interface_invoke(function func, function_impl impl, 
 
 	if (!result->IsUndefined())
 	{
-		type ret_type = signature_get_return(s);
+		struct type_type *ret_type = signature_get_return(s);
 
 		type_id id = TYPE_INVALID;
 
@@ -531,7 +528,7 @@ function_return function_js_interface_invoke(function func, function_impl impl, 
 	return NULL;
 }
 
-function_return function_js_interface_await(function func, function_impl impl, function_args args, size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context)
+struct value_type *function_js_interface_await(struct function_type *func, function_impl impl, struct value_type *args[], size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context)
 {
 	/* TODO */
 
@@ -546,16 +543,16 @@ function_return function_js_interface_await(function func, function_impl impl, f
 	return NULL;
 }
 
-void function_js_interface_destroy(function func, function_impl impl)
+void function_js_interface_destroy(struct function_type *func, function_impl impl)
 {
-	loader_impl_js_function js_func = static_cast<loader_impl_js_function>(impl);
+	struct loader_impl_js_function_type *js_func = static_cast<struct loader_impl_js_function_type *>(impl);
 
 	(void)func;
 
 	delete js_func;
 }
 
-function_interface function_js_singleton(void)
+struct function_interface_type *function_js_singleton(void)
 {
 	static struct function_interface_type js_interface = {
 		&function_js_interface_create,
@@ -643,11 +640,11 @@ void js_loader_impl_obj_to_string(Handle<Value> object, std::string &str)
 	str = *utf8_value;
 }
 
-int js_loader_impl_get_builtin_type(loader_impl impl, loader_impl_js js_impl, type_id id, const char *name)
+int js_loader_impl_get_builtin_type(struct loader_impl_type *impl, struct loader_impl_js_type *js_impl, type_id id, const char *name)
 {
 	/* TODO: add type table implementation? */
 
-	type builtin_type = type_create(id, name, NULL, NULL);
+	struct type_type *builtin_type = type_create(id, name, NULL, NULL);
 
 	(void)js_impl;
 
@@ -664,7 +661,7 @@ int js_loader_impl_get_builtin_type(loader_impl impl, loader_impl_js js_impl, ty
 	return 1;
 }
 
-int js_loader_impl_initialize_inspect_types(loader_impl impl, loader_impl_js js_impl)
+int js_loader_impl_initialize_inspect_types(struct loader_impl_type *impl, struct loader_impl_js_type *js_impl)
 {
 	/* TODO: move this to loader_impl */
 
@@ -701,9 +698,9 @@ int js_loader_impl_initialize_inspect_types(loader_impl impl, loader_impl_js js_
 	return 0;
 }
 
-loader_impl_data js_loader_impl_initialize(loader_impl impl, configuration config)
+loader_impl_data js_loader_impl_initialize(struct loader_impl_type *impl, struct configuration_type *config)
 {
-	loader_impl_js js_impl;
+	struct loader_impl_js_type *js_impl;
 
 	(void)impl;
 	(void)config;
@@ -756,7 +753,7 @@ loader_impl_data js_loader_impl_initialize(loader_impl impl, configuration confi
 	return NULL;
 }
 
-int js_loader_impl_execution_path(loader_impl impl, const loader_path path)
+int js_loader_impl_execution_path(struct loader_impl_type *impl, const loader_path path)
 {
 	(void)impl;
 	(void)path;
@@ -764,15 +761,15 @@ int js_loader_impl_execution_path(loader_impl impl, const loader_path path)
 	return 0;
 }
 
-loader_handle js_loader_impl_load_from_file(loader_impl impl, const loader_path paths[], size_t size, void *data)
+loader_handle js_loader_impl_load_from_file(struct loader_impl_type *impl, const loader_path paths[], size_t size, struct value_type *data)
 {
-	loader_impl_js js_impl = static_cast<loader_impl_js>(loader_impl_get(impl));
+	struct loader_impl_js_type *js_impl = static_cast<struct loader_impl_js_type *>(loader_impl_get(impl));
 
 	(void)data;
 
 	if (js_impl != nullptr)
 	{
-		loader_impl_js_handle js_handle = new loader_impl_js_handle_type(impl, js_impl, paths, size);
+		struct loader_impl_js_handle_type *js_handle = new loader_impl_js_handle_type(impl, js_impl, paths, size);
 
 		if (js_handle != nullptr)
 		{
@@ -783,16 +780,16 @@ loader_handle js_loader_impl_load_from_file(loader_impl impl, const loader_path 
 	return NULL;
 }
 
-loader_handle js_loader_impl_load_from_memory(loader_impl impl, const loader_name name, const char *buffer, size_t size, void *data)
+loader_handle js_loader_impl_load_from_memory(struct loader_impl_type *impl, const loader_name name, const char *buffer, size_t size, struct value_type *data)
 {
-	loader_impl_js js_impl = static_cast<loader_impl_js>(loader_impl_get(impl));
+	struct loader_impl_js_type *js_impl = static_cast<struct loader_impl_js_type *>(loader_impl_get(impl));
 
 	(void)name;
 	(void)data;
 
 	if (js_impl != nullptr)
 	{
-		loader_impl_js_handle js_handle = new loader_impl_js_handle_type(impl, js_impl, buffer, size);
+		struct loader_impl_js_handle_type *js_handle = new loader_impl_js_handle_type(impl, js_impl, buffer, size);
 
 		if (js_handle != nullptr)
 		{
@@ -803,7 +800,7 @@ loader_handle js_loader_impl_load_from_memory(loader_impl impl, const loader_nam
 	return NULL;
 }
 
-loader_handle js_loader_impl_load_from_package(loader_impl impl, const loader_path path, void *data)
+loader_handle js_loader_impl_load_from_package(struct loader_impl_type *impl, const loader_path path, struct value_type *data)
 {
 	/* TODO */
 
@@ -814,9 +811,9 @@ loader_handle js_loader_impl_load_from_package(loader_impl impl, const loader_pa
 	return NULL;
 }
 
-int js_loader_impl_clear(loader_impl impl, loader_handle handle)
+int js_loader_impl_clear(struct loader_impl_type *impl, loader_handle handle)
 {
-	loader_impl_js_handle js_handle = static_cast<loader_impl_js_handle>(handle);
+	struct loader_impl_js_handle_type *js_handle = static_cast<struct loader_impl_js_handle_type *>(handle);
 
 	(void)impl;
 
@@ -830,13 +827,13 @@ int js_loader_impl_clear(loader_impl impl, loader_handle handle)
 	return 1;
 }
 
-int js_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx)
+int js_loader_impl_discover(struct loader_impl_type *impl, loader_handle handle, struct context_type *ctx)
 {
-	loader_impl_js js_impl = static_cast<loader_impl_js>(loader_impl_get(impl));
+	struct loader_impl_js_type *js_impl = static_cast<struct loader_impl_js_type *>(loader_impl_get(impl));
 
 	if (js_impl != nullptr)
 	{
-		loader_impl_js_handle js_handle = (loader_impl_js_handle)handle;
+		struct loader_impl_js_handle_type *js_handle = (struct loader_impl_js_handle_type *)handle;
 
 		if (js_handle != nullptr)
 		{
@@ -847,9 +844,9 @@ int js_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx)
 	return 1;
 }
 
-int js_loader_impl_destroy(loader_impl impl)
+int js_loader_impl_destroy(struct loader_impl_type *impl)
 {
-	loader_impl_js js_impl = static_cast<loader_impl_js>(loader_impl_get(impl));
+	struct loader_impl_js_type *js_impl = static_cast<struct loader_impl_js_type *>(loader_impl_get(impl));
 
 	if (js_impl != nullptr)
 	{

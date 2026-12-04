@@ -23,7 +23,7 @@
 #include <cob_loader/cob_loader.h>
 #include <cob_loader/cob_loader_impl.h>
 
-loader_impl_interface cob_loader_impl_interface_singleton(void)
+struct loader_impl_interface_type *cob_loader_impl_interface_singleton(void)
 {
 	static struct loader_impl_interface_type loader_impl_interface_cob = {
 		&cob_loader_impl_initialize,

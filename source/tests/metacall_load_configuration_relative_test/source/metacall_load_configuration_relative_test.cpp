@@ -36,7 +36,7 @@ TEST_F(metacall_load_configuration_relative_test, DefaultConstructor)
 
 	ASSERT_EQ((int)0, (int)metacall_initialize());
 
-	struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+	metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 	void *config_allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 
@@ -49,7 +49,7 @@ TEST_F(metacall_load_configuration_relative_test, DefaultConstructor)
 			METACALL_DOUBLE, METACALL_DOUBLE
 		};
 
-		void *ret = NULL;
+		metacall_value_t *ret = NULL;
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_configuration(RELATIVE_CONFIGURATION_PATH "metacall_load_from_configuration_relative_node_test.json", NULL, config_allocator));
 

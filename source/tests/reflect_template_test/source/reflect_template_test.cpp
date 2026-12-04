@@ -31,15 +31,15 @@ public:
 };
 
 /* Mock of the interface implemented by a loader */
-typedef struct template_test_impl_type
+struct template_test_impl_type
 {
 	int create;
 	int destroy;
 	int instantiate;
 	int instance_destroy;
-} template_test_impl;
+};
 
-static std::string template_test_instance_name(reflect_template tpl, template_argument args[], size_t size)
+static std::string template_test_instance_name(struct template_type *tpl, struct template_argument_type args[], size_t size)
 {
 	std::string name(template_name(tpl));
 
@@ -72,17 +72,17 @@ static std::string template_test_instance_name(reflect_template tpl, template_ar
 }
 
 /* Mock of the interface of the instances, it counts the destroyed instances */
-void template_test_function_interface_destroy(function func, function_impl impl)
+void template_test_function_interface_destroy(struct function_type *func, function_impl impl)
 {
 	(void)func;
 
 	if (impl != NULL)
 	{
-		++static_cast<template_test_impl *>(impl)->instance_destroy;
+		++static_cast<struct template_test_impl_type *>(impl)->instance_destroy;
 	}
 }
 
-function_interface template_test_function_singleton()
+struct function_interface_type *template_test_function_singleton()
 {
 	static struct function_interface_type test_interface = {
 		NULL,
@@ -94,17 +94,17 @@ function_interface template_test_function_singleton()
 	return &test_interface;
 }
 
-void template_test_class_interface_destroy(klass cls, class_impl impl)
+void template_test_class_interface_destroy(struct class_type *cls, class_impl impl)
 {
 	(void)cls;
 
 	if (impl != NULL)
 	{
-		++static_cast<template_test_impl *>(impl)->instance_destroy;
+		++static_cast<struct template_test_impl_type *>(impl)->instance_destroy;
 	}
 }
 
-class_interface template_test_class_singleton()
+struct class_interface_type *template_test_class_singleton()
 {
 	static struct class_interface_type test_interface = {
 		NULL,
@@ -119,25 +119,25 @@ class_interface template_test_class_singleton()
 	return &test_interface;
 }
 
-int template_test_interface_create(reflect_template tpl, template_impl impl)
+int template_test_interface_create(struct template_type *tpl, template_impl impl)
 {
 	(void)tpl;
 
 	if (impl != NULL)
 	{
-		++static_cast<template_test_impl *>(impl)->create;
+		++static_cast<struct template_test_impl_type *>(impl)->create;
 	}
 
 	return 0;
 }
 
-value template_test_interface_instantiate(reflect_template tpl, template_impl impl, template_argument args[], size_t size)
+struct value_type *template_test_interface_instantiate(struct template_type *tpl, template_impl impl, struct template_argument_type args[], size_t size)
 {
 	std::string name = template_test_instance_name(tpl, args, size);
 
 	if (impl != NULL)
 	{
-		++static_cast<template_test_impl *>(impl)->instantiate;
+		++static_cast<struct template_test_impl_type *>(impl)->instantiate;
 	}
 
 	/* The name is copied by function_create and class_create, the value holds the reference to the instance */
@@ -149,17 +149,17 @@ value template_test_interface_instantiate(reflect_template tpl, template_impl im
 	return value_create_class(class_create(name.c_str(), ACCESSOR_TYPE_STATIC, impl, &template_test_class_singleton));
 }
 
-void template_test_interface_destroy(reflect_template tpl, template_impl impl)
+void template_test_interface_destroy(struct template_type *tpl, template_impl impl)
 {
 	(void)tpl;
 
 	if (impl != NULL)
 	{
-		++static_cast<template_test_impl *>(impl)->destroy;
+		++static_cast<struct template_test_impl_type *>(impl)->destroy;
 	}
 }
 
-template_interface template_test_singleton()
+struct template_interface_type *template_test_singleton()
 {
 	static struct template_interface_type test_interface = {
 		&template_test_interface_create,
@@ -171,7 +171,7 @@ template_interface template_test_singleton()
 }
 
 /* Unwrap the value returned by template_instantiate, checking that it has the type of the template */
-static function template_test_function(value v)
+static struct function_type *template_test_function(struct value_type *v)
 {
 	if (v == NULL)
 	{
@@ -183,7 +183,7 @@ static function template_test_function(value v)
 	return value_to_function(v);
 }
 
-static klass template_test_class(value v)
+static struct class_type *template_test_class(struct value_type *v)
 {
 	if (v == NULL)
 	{
@@ -196,19 +196,19 @@ static klass template_test_class(value v)
 }
 
 /* Mock of an interface which returns a value of the wrong type (a class for a function template) */
-value template_test_wrong_interface_instantiate(reflect_template tpl, template_impl impl, template_argument args[], size_t size)
+struct value_type *template_test_wrong_interface_instantiate(struct template_type *tpl, template_impl impl, struct template_argument_type args[], size_t size)
 {
 	std::string name = template_test_instance_name(tpl, args, size);
 
 	if (impl != NULL)
 	{
-		++static_cast<template_test_impl *>(impl)->instantiate;
+		++static_cast<struct template_test_impl_type *>(impl)->instantiate;
 	}
 
 	return value_create_class(class_create(name.c_str(), ACCESSOR_TYPE_STATIC, impl, &template_test_class_singleton));
 }
 
-template_interface template_test_wrong_singleton()
+struct template_interface_type *template_test_wrong_singleton()
 {
 	static struct template_interface_type test_interface = {
 		&template_test_interface_create,
@@ -221,11 +221,11 @@ template_interface template_test_wrong_singleton()
 
 TEST_F(reflect_template_test, DefaultConstructor)
 {
-	template_test_impl impl = { 0, 0, 0, 0 };
+	struct template_test_impl_type impl = { 0, 0, 0, 0 };
 
-	reflect_template tpl = template_create("identity", TYPE_FUNCTION, &impl, &template_test_singleton);
+	struct template_type *tpl = template_create("identity", TYPE_FUNCTION, &impl, &template_test_singleton);
 
-	ASSERT_NE((reflect_template)NULL, tpl);
+	ASSERT_NE((struct template_type *)NULL, tpl);
 
 	/* The creator holds a reference, released by template_destroy */
 	EXPECT_EQ(0, template_increment_reference(tpl));
@@ -242,18 +242,18 @@ TEST_F(reflect_template_test, DefaultConstructor)
 
 	EXPECT_EQ(TYPE_FUNCTION, template_type(tpl));
 
-	type int_type = type_create(TYPE_INT, "int", NULL, NULL);
+	struct type_type *int_type = type_create(TYPE_INT, "int", NULL, NULL);
 
-	ASSERT_NE((type)NULL, int_type);
+	ASSERT_NE((struct type_type *)NULL, int_type);
 
-	template_argument args[] = {
+	struct template_argument_type args[] = {
 		{ "T", TEMPLATE_ARGUMENT_TYPE, { int_type } }
 	};
 
 	/* The function is owned by the template */
-	function f = template_test_function(template_instantiate(tpl, args, sizeof(args) / sizeof(args[0])));
+	struct function_type *f = template_test_function(template_instantiate(tpl, args, sizeof(args) / sizeof(args[0])));
 
-	ASSERT_NE((function)NULL, f);
+	ASSERT_NE((struct function_type *)NULL, f);
 
 	EXPECT_EQ(1, impl.instantiate);
 
@@ -269,9 +269,9 @@ TEST_F(reflect_template_test, DefaultConstructor)
 
 TEST_F(reflect_template_test, MultipleParameters)
 {
-	reflect_template tpl = template_create("pair", TYPE_FUNCTION, NULL, &template_test_singleton);
+	struct template_type *tpl = template_create("pair", TYPE_FUNCTION, NULL, &template_test_singleton);
 
-	ASSERT_NE((reflect_template)NULL, tpl);
+	ASSERT_NE((struct template_type *)NULL, tpl);
 
 	/* The creator holds a reference, released by template_destroy */
 	EXPECT_EQ(0, template_increment_reference(tpl));
@@ -284,21 +284,21 @@ TEST_F(reflect_template_test, MultipleParameters)
 	EXPECT_STREQ("T", template_parameter(tpl, 0));
 	EXPECT_STREQ("U", template_parameter(tpl, 1));
 
-	type int_type = type_create(TYPE_INT, "int", NULL, NULL);
+	struct type_type *int_type = type_create(TYPE_INT, "int", NULL, NULL);
 
-	type float_type = type_create(TYPE_FLOAT, "float", NULL, NULL);
+	struct type_type *float_type = type_create(TYPE_FLOAT, "float", NULL, NULL);
 
-	ASSERT_NE((type)NULL, int_type);
-	ASSERT_NE((type)NULL, float_type);
+	ASSERT_NE((struct type_type *)NULL, int_type);
+	ASSERT_NE((struct type_type *)NULL, float_type);
 
-	template_argument args[] = {
+	struct template_argument_type args[] = {
 		{ "T", TEMPLATE_ARGUMENT_TYPE, { int_type } },
 		{ "U", TEMPLATE_ARGUMENT_TYPE, { float_type } }
 	};
 
-	function f = template_test_function(template_instantiate(tpl, args, sizeof(args) / sizeof(args[0])));
+	struct function_type *f = template_test_function(template_instantiate(tpl, args, sizeof(args) / sizeof(args[0])));
 
-	ASSERT_NE((function)NULL, f);
+	ASSERT_NE((struct function_type *)NULL, f);
 
 	EXPECT_STREQ("pair<int, float>", function_name(f));
 
@@ -310,9 +310,9 @@ TEST_F(reflect_template_test, MultipleParameters)
 
 TEST_F(reflect_template_test, DuplicatedParameter)
 {
-	reflect_template tpl = template_create("pair", TYPE_FUNCTION, NULL, &template_test_singleton);
+	struct template_type *tpl = template_create("pair", TYPE_FUNCTION, NULL, &template_test_singleton);
 
-	ASSERT_NE((reflect_template)NULL, tpl);
+	ASSERT_NE((struct template_type *)NULL, tpl);
 
 	/* The creator holds a reference, released by template_destroy */
 	EXPECT_EQ(0, template_increment_reference(tpl));
@@ -332,11 +332,11 @@ TEST_F(reflect_template_test, DuplicatedParameter)
 
 TEST_F(reflect_template_test, InvalidArguments)
 {
-	template_test_impl impl = { 0, 0, 0, 0 };
+	struct template_test_impl_type impl = { 0, 0, 0, 0 };
 
-	reflect_template tpl = template_create("pair", TYPE_FUNCTION, &impl, &template_test_singleton);
+	struct template_type *tpl = template_create("pair", TYPE_FUNCTION, &impl, &template_test_singleton);
 
-	ASSERT_NE((reflect_template)NULL, tpl);
+	ASSERT_NE((struct template_type *)NULL, tpl);
 
 	/* The creator holds a reference, released by template_destroy */
 	EXPECT_EQ(0, template_increment_reference(tpl));
@@ -344,23 +344,23 @@ TEST_F(reflect_template_test, InvalidArguments)
 	EXPECT_EQ(0, template_add_parameter(tpl, "T"));
 	EXPECT_EQ(0, template_add_parameter(tpl, "U"));
 
-	type int_type = type_create(TYPE_INT, "int", NULL, NULL);
+	struct type_type *int_type = type_create(TYPE_INT, "int", NULL, NULL);
 
-	ASSERT_NE((type)NULL, int_type);
+	ASSERT_NE((struct type_type *)NULL, int_type);
 
-	template_argument args[] = {
+	struct template_argument_type args[] = {
 		{ "T", TEMPLATE_ARGUMENT_TYPE, { int_type } },
 		{ "V", TEMPLATE_ARGUMENT_TYPE, { int_type } }
 	};
 
 	/* Wrong number of arguments */
-	EXPECT_EQ((value)NULL, template_instantiate(tpl, args, 1));
+	EXPECT_EQ((struct value_type *)NULL, template_instantiate(tpl, args, 1));
 
 	/* Wrong parameter name */
-	EXPECT_EQ((value)NULL, template_instantiate(tpl, args, sizeof(args) / sizeof(args[0])));
+	EXPECT_EQ((struct value_type *)NULL, template_instantiate(tpl, args, sizeof(args) / sizeof(args[0])));
 
 	/* Invalid template type */
-	EXPECT_EQ((reflect_template)NULL, template_create("invalid", TYPE_INVALID, NULL, &template_test_singleton));
+	EXPECT_EQ((struct template_type *)NULL, template_create("invalid", TYPE_INVALID, NULL, &template_test_singleton));
 
 	/* The loader is not called with invalid arguments */
 	EXPECT_EQ(0, impl.instantiate);
@@ -372,11 +372,11 @@ TEST_F(reflect_template_test, InvalidArguments)
 
 TEST_F(reflect_template_test, ClassTemplate)
 {
-	template_test_impl impl = { 0, 0, 0, 0 };
+	struct template_test_impl_type impl = { 0, 0, 0, 0 };
 
-	reflect_template tpl = template_create("box", TYPE_CLASS, &impl, &template_test_singleton);
+	struct template_type *tpl = template_create("box", TYPE_CLASS, &impl, &template_test_singleton);
 
-	ASSERT_NE((reflect_template)NULL, tpl);
+	ASSERT_NE((struct template_type *)NULL, tpl);
 
 	/* The creator holds a reference, released by template_destroy */
 	EXPECT_EQ(0, template_increment_reference(tpl));
@@ -385,18 +385,18 @@ TEST_F(reflect_template_test, ClassTemplate)
 
 	EXPECT_EQ(0, template_add_parameter(tpl, "T"));
 
-	type int_type = type_create(TYPE_INT, "int", NULL, NULL);
+	struct type_type *int_type = type_create(TYPE_INT, "int", NULL, NULL);
 
-	ASSERT_NE((type)NULL, int_type);
+	ASSERT_NE((struct type_type *)NULL, int_type);
 
-	template_argument args[] = {
+	struct template_argument_type args[] = {
 		{ "T", TEMPLATE_ARGUMENT_TYPE, { int_type } }
 	};
 
 	/* The class is owned by the template */
-	klass cls = template_test_class(template_instantiate(tpl, args, sizeof(args) / sizeof(args[0])));
+	struct class_type *cls = template_test_class(template_instantiate(tpl, args, sizeof(args) / sizeof(args[0])));
 
-	ASSERT_NE((klass)NULL, cls);
+	ASSERT_NE((struct class_type *)NULL, cls);
 
 	EXPECT_STREQ("box<int>", class_name(cls));
 
@@ -415,35 +415,35 @@ TEST_F(reflect_template_test, ClassTemplate)
 
 TEST_F(reflect_template_test, InstanceCache)
 {
-	template_test_impl impl = { 0, 0, 0, 0 };
+	struct template_test_impl_type impl = { 0, 0, 0, 0 };
 
-	reflect_template tpl = template_create("identity", TYPE_FUNCTION, &impl, &template_test_singleton);
+	struct template_type *tpl = template_create("identity", TYPE_FUNCTION, &impl, &template_test_singleton);
 
-	ASSERT_NE((reflect_template)NULL, tpl);
+	ASSERT_NE((struct template_type *)NULL, tpl);
 
 	/* The creator holds a reference, released by template_destroy */
 	EXPECT_EQ(0, template_increment_reference(tpl));
 
 	EXPECT_EQ(0, template_add_parameter(tpl, "T"));
 
-	type int_type = type_create(TYPE_INT, "int", NULL, NULL);
+	struct type_type *int_type = type_create(TYPE_INT, "int", NULL, NULL);
 
-	type float_type = type_create(TYPE_FLOAT, "float", NULL, NULL);
+	struct type_type *float_type = type_create(TYPE_FLOAT, "float", NULL, NULL);
 
-	ASSERT_NE((type)NULL, int_type);
-	ASSERT_NE((type)NULL, float_type);
+	ASSERT_NE((struct type_type *)NULL, int_type);
+	ASSERT_NE((struct type_type *)NULL, float_type);
 
-	template_argument int_args[] = {
+	struct template_argument_type int_args[] = {
 		{ "T", TEMPLATE_ARGUMENT_TYPE, { int_type } }
 	};
 
-	template_argument float_args[] = {
+	struct template_argument_type float_args[] = {
 		{ "T", TEMPLATE_ARGUMENT_TYPE, { float_type } }
 	};
 
-	function int_f = template_test_function(template_instantiate(tpl, int_args, sizeof(int_args) / sizeof(int_args[0])));
+	struct function_type *int_f = template_test_function(template_instantiate(tpl, int_args, sizeof(int_args) / sizeof(int_args[0])));
 
-	ASSERT_NE((function)NULL, int_f);
+	ASSERT_NE((struct function_type *)NULL, int_f);
 
 	EXPECT_EQ(1, impl.instantiate);
 
@@ -453,9 +453,9 @@ TEST_F(reflect_template_test, InstanceCache)
 	EXPECT_EQ(1, impl.instantiate);
 
 	/* Different arguments, new instance */
-	function float_f = template_test_function(template_instantiate(tpl, float_args, sizeof(float_args) / sizeof(float_args[0])));
+	struct function_type *float_f = template_test_function(template_instantiate(tpl, float_args, sizeof(float_args) / sizeof(float_args[0])));
 
-	ASSERT_NE((function)NULL, float_f);
+	ASSERT_NE((struct function_type *)NULL, float_f);
 
 	EXPECT_NE(int_f, float_f);
 
@@ -464,22 +464,22 @@ TEST_F(reflect_template_test, InstanceCache)
 	EXPECT_STREQ("identity<float>", function_name(float_f));
 
 	/* Same pointer with a different kind is a different argument */
-	klass cls = class_create("Point", ACCESSOR_TYPE_STATIC, NULL, NULL);
+	struct class_type *cls = class_create("Point", ACCESSOR_TYPE_STATIC, NULL, NULL);
 
-	ASSERT_NE((klass)NULL, cls);
+	ASSERT_NE((struct class_type *)NULL, cls);
 
 	/* The caller holds a reference, released by class_destroy */
 	EXPECT_EQ(0, class_increment_reference(cls));
 
-	template_argument class_args[1];
+	struct template_argument_type class_args[1];
 
 	class_args[0].name = "T";
 	class_args[0].kind = TEMPLATE_ARGUMENT_CLASS;
 	class_args[0].data.cls = cls;
 
-	function class_f = template_test_function(template_instantiate(tpl, class_args, sizeof(class_args) / sizeof(class_args[0])));
+	struct function_type *class_f = template_test_function(template_instantiate(tpl, class_args, sizeof(class_args) / sizeof(class_args[0])));
 
-	ASSERT_NE((function)NULL, class_f);
+	ASSERT_NE((struct function_type *)NULL, class_f);
 
 	EXPECT_EQ(3, impl.instantiate);
 
@@ -501,28 +501,28 @@ TEST_F(reflect_template_test, InstanceCache)
 
 TEST_F(reflect_template_test, InstanceOutlivesTemplate)
 {
-	template_test_impl impl = { 0, 0, 0, 0 };
+	struct template_test_impl_type impl = { 0, 0, 0, 0 };
 
-	reflect_template tpl = template_create("identity", TYPE_FUNCTION, &impl, &template_test_singleton);
+	struct template_type *tpl = template_create("identity", TYPE_FUNCTION, &impl, &template_test_singleton);
 
-	ASSERT_NE((reflect_template)NULL, tpl);
+	ASSERT_NE((struct template_type *)NULL, tpl);
 
 	/* The creator holds a reference, released by template_destroy */
 	EXPECT_EQ(0, template_increment_reference(tpl));
 
 	EXPECT_EQ(0, template_add_parameter(tpl, "T"));
 
-	type int_type = type_create(TYPE_INT, "int", NULL, NULL);
+	struct type_type *int_type = type_create(TYPE_INT, "int", NULL, NULL);
 
-	ASSERT_NE((type)NULL, int_type);
+	ASSERT_NE((struct type_type *)NULL, int_type);
 
-	template_argument args[] = {
+	struct template_argument_type args[] = {
 		{ "T", TEMPLATE_ARGUMENT_TYPE, { int_type } }
 	};
 
-	function f = template_test_function(template_instantiate(tpl, args, sizeof(args) / sizeof(args[0])));
+	struct function_type *f = template_test_function(template_instantiate(tpl, args, sizeof(args) / sizeof(args[0])));
 
-	ASSERT_NE((function)NULL, f);
+	ASSERT_NE((struct function_type *)NULL, f);
 
 	/* The caller holds its own reference, released by function_destroy */
 	EXPECT_EQ(0, function_increment_reference(f));
@@ -545,24 +545,24 @@ TEST_F(reflect_template_test, InstanceOutlivesTemplate)
 
 TEST_F(reflect_template_test, ValueTemplate)
 {
-	template_test_impl impl = { 0, 0, 0, 0 };
+	struct template_test_impl_type impl = { 0, 0, 0, 0 };
 
-	reflect_template tpl = template_create("identity", TYPE_FUNCTION, &impl, &template_test_singleton);
+	struct template_type *tpl = template_create("identity", TYPE_FUNCTION, &impl, &template_test_singleton);
 
-	ASSERT_NE((reflect_template)NULL, tpl);
+	ASSERT_NE((struct template_type *)NULL, tpl);
 
 	/* The value holds the reference instead of the creator */
-	value v = value_create_template(tpl);
+	struct value_type *v = value_create_template(tpl);
 
-	ASSERT_NE((value)NULL, v);
+	ASSERT_NE((struct value_type *)NULL, v);
 
 	EXPECT_EQ((type_id)TYPE_TEMPLATE, value_type_id(v));
 
 	EXPECT_EQ(tpl, value_to_template(v));
 
-	value cpy = value_type_copy(v);
+	struct value_type *cpy = value_type_copy(v);
 
-	ASSERT_NE((value)NULL, cpy);
+	ASSERT_NE((struct value_type *)NULL, cpy);
 
 	EXPECT_EQ(tpl, value_to_template(cpy));
 
@@ -579,9 +579,9 @@ TEST_F(reflect_template_test, ValueTemplate)
 TEST_F(reflect_template_test, NestedTemplate)
 {
 	/* For pair<T, U> */
-	reflect_template pair_tpl = template_create("pair", TYPE_FUNCTION, NULL, &template_test_singleton);
+	struct template_type *pair_tpl = template_create("pair", TYPE_FUNCTION, NULL, &template_test_singleton);
 
-	ASSERT_NE((reflect_template)NULL, pair_tpl);
+	ASSERT_NE((struct template_type *)NULL, pair_tpl);
 
 	/* The creator holds a reference, released by template_destroy */
 	EXPECT_EQ(0, template_increment_reference(pair_tpl));
@@ -590,42 +590,42 @@ TEST_F(reflect_template_test, NestedTemplate)
 	EXPECT_EQ(0, template_add_parameter(pair_tpl, "U"));
 
 	/* For vector<T> */
-	reflect_template vector_tpl = template_create("vector", TYPE_FUNCTION, NULL, &template_test_singleton);
+	struct template_type *vector_tpl = template_create("vector", TYPE_FUNCTION, NULL, &template_test_singleton);
 
-	ASSERT_NE((reflect_template)NULL, vector_tpl);
+	ASSERT_NE((struct template_type *)NULL, vector_tpl);
 
 	/* The creator holds a reference, released by template_destroy */
 	EXPECT_EQ(0, template_increment_reference(vector_tpl));
 
 	EXPECT_EQ(0, template_add_parameter(vector_tpl, "T"));
 
-	type int_type = type_create(TYPE_INT, "int", NULL, NULL);
+	struct type_type *int_type = type_create(TYPE_INT, "int", NULL, NULL);
 
-	type float_type = type_create(TYPE_FLOAT, "float", NULL, NULL);
+	struct type_type *float_type = type_create(TYPE_FLOAT, "float", NULL, NULL);
 
-	ASSERT_NE((type)NULL, int_type);
-	ASSERT_NE((type)NULL, float_type);
+	ASSERT_NE((struct type_type *)NULL, int_type);
+	ASSERT_NE((struct type_type *)NULL, float_type);
 
-	template_argument pair_args[] = {
+	struct template_argument_type pair_args[] = {
 		{ "T", TEMPLATE_ARGUMENT_TYPE, { int_type } },
 		{ "U", TEMPLATE_ARGUMENT_TYPE, { float_type } }
 	};
 
-	function pair = template_test_function(template_instantiate(pair_tpl, pair_args, sizeof(pair_args) / sizeof(pair_args[0])));
+	struct function_type *pair = template_test_function(template_instantiate(pair_tpl, pair_args, sizeof(pair_args) / sizeof(pair_args[0])));
 
-	ASSERT_NE((function)NULL, pair);
+	ASSERT_NE((struct function_type *)NULL, pair);
 
 	EXPECT_STREQ("pair<int, float>", function_name(pair));
 
-	template_argument vector_args[1];
+	struct template_argument_type vector_args[1];
 
 	vector_args[0].name = "T";
 	vector_args[0].kind = TEMPLATE_ARGUMENT_TEMPLATE;
 	vector_args[0].data.tpl = pair_tpl;
 
-	function vector = template_test_function(template_instantiate(vector_tpl, vector_args, sizeof(vector_args) / sizeof(vector_args[0])));
+	struct function_type *vector = template_test_function(template_instantiate(vector_tpl, vector_args, sizeof(vector_args) / sizeof(vector_args[0])));
 
-	ASSERT_NE((function)NULL, vector);
+	ASSERT_NE((struct function_type *)NULL, vector);
 
 	/* A template argument only carries the template, not its instantiation, so the arguments of pair are not available */
 	EXPECT_STREQ("vector<pair>", function_name(vector));
@@ -639,9 +639,9 @@ TEST_F(reflect_template_test, NestedTemplate)
 
 TEST_F(reflect_template_test, ClassArgument)
 {
-	reflect_template tpl = template_create("pair", TYPE_FUNCTION, NULL, &template_test_singleton);
+	struct template_type *tpl = template_create("pair", TYPE_FUNCTION, NULL, &template_test_singleton);
 
-	ASSERT_NE((reflect_template)NULL, tpl);
+	ASSERT_NE((struct template_type *)NULL, tpl);
 
 	/* The creator holds a reference, released by template_destroy */
 	EXPECT_EQ(0, template_increment_reference(tpl));
@@ -649,18 +649,18 @@ TEST_F(reflect_template_test, ClassArgument)
 	EXPECT_EQ(0, template_add_parameter(tpl, "T"));
 	EXPECT_EQ(0, template_add_parameter(tpl, "U"));
 
-	type int_type = type_create(TYPE_INT, "int", NULL, NULL);
+	struct type_type *int_type = type_create(TYPE_INT, "int", NULL, NULL);
 
-	ASSERT_NE((type)NULL, int_type);
+	ASSERT_NE((struct type_type *)NULL, int_type);
 
-	klass point_cls = class_create("Point", ACCESSOR_TYPE_STATIC, NULL, NULL);
+	struct class_type *point_cls = class_create("Point", ACCESSOR_TYPE_STATIC, NULL, NULL);
 
-	ASSERT_NE((klass)NULL, point_cls);
+	ASSERT_NE((struct class_type *)NULL, point_cls);
 
 	/* The caller holds a reference, released by class_destroy */
 	EXPECT_EQ(0, class_increment_reference(point_cls));
 
-	template_argument args[2];
+	struct template_argument_type args[2];
 
 	/* A class and a type mixed */
 	args[0].name = "T";
@@ -671,9 +671,9 @@ TEST_F(reflect_template_test, ClassArgument)
 	args[1].kind = TEMPLATE_ARGUMENT_TYPE;
 	args[1].data.t = int_type;
 
-	function mixed = template_test_function(template_instantiate(tpl, args, sizeof(args) / sizeof(args[0])));
+	struct function_type *mixed = template_test_function(template_instantiate(tpl, args, sizeof(args) / sizeof(args[0])));
 
-	ASSERT_NE((function)NULL, mixed);
+	ASSERT_NE((struct function_type *)NULL, mixed);
 
 	EXPECT_STREQ("pair<Point, int>", function_name(mixed));
 
@@ -681,22 +681,22 @@ TEST_F(reflect_template_test, ClassArgument)
 	args[1].kind = TEMPLATE_ARGUMENT_CLASS;
 	args[1].data.cls = point_cls;
 
-	function classes = template_test_function(template_instantiate(tpl, args, sizeof(args) / sizeof(args[0])));
+	struct function_type *classes = template_test_function(template_instantiate(tpl, args, sizeof(args) / sizeof(args[0])));
 
-	ASSERT_NE((function)NULL, classes);
+	ASSERT_NE((struct function_type *)NULL, classes);
 
 	EXPECT_STREQ("pair<Point, Point>", function_name(classes));
 
 	/* NULL class */
 	args[1].data.cls = NULL;
 
-	EXPECT_EQ((value)NULL, template_instantiate(tpl, args, sizeof(args) / sizeof(args[0])));
+	EXPECT_EQ((struct value_type *)NULL, template_instantiate(tpl, args, sizeof(args) / sizeof(args[0])));
 
 	/* Invalid kind (out of the range of template_argument_id) */
 	args[1].kind = (enum template_argument_id)0xFF;
 	args[1].data.cls = point_cls;
 
-	EXPECT_EQ((value)NULL, template_instantiate(tpl, args, sizeof(args) / sizeof(args[0])));
+	EXPECT_EQ((struct value_type *)NULL, template_instantiate(tpl, args, sizeof(args) / sizeof(args[0])));
 
 	template_destroy(tpl);
 
@@ -707,33 +707,33 @@ TEST_F(reflect_template_test, ClassArgument)
 
 TEST_F(reflect_template_test, WrongInstanceType)
 {
-	template_test_impl impl = { 0, 0, 0, 0 };
+	struct template_test_impl_type impl = { 0, 0, 0, 0 };
 
-	reflect_template tpl = template_create("identity", TYPE_FUNCTION, &impl, &template_test_wrong_singleton);
+	struct template_type *tpl = template_create("identity", TYPE_FUNCTION, &impl, &template_test_wrong_singleton);
 
-	ASSERT_NE((reflect_template)NULL, tpl);
+	ASSERT_NE((struct template_type *)NULL, tpl);
 
 	/* The creator holds a reference, released by template_destroy */
 	EXPECT_EQ(0, template_increment_reference(tpl));
 
 	EXPECT_EQ(0, template_add_parameter(tpl, "T"));
 
-	type int_type = type_create(TYPE_INT, "int", NULL, NULL);
+	struct type_type *int_type = type_create(TYPE_INT, "int", NULL, NULL);
 
-	ASSERT_NE((type)NULL, int_type);
+	ASSERT_NE((struct type_type *)NULL, int_type);
 
-	template_argument args[] = {
+	struct template_argument_type args[] = {
 		{ "T", TEMPLATE_ARGUMENT_TYPE, { int_type } }
 	};
 
 	/* The loader returns a class for a function template, so the value is destroyed */
-	EXPECT_EQ((value)NULL, template_instantiate(tpl, args, sizeof(args) / sizeof(args[0])));
+	EXPECT_EQ((struct value_type *)NULL, template_instantiate(tpl, args, sizeof(args) / sizeof(args[0])));
 
 	EXPECT_EQ(1, impl.instantiate);
 	EXPECT_EQ(1, impl.instance_destroy);
 
 	/* It is not cached, so the loader is called again */
-	EXPECT_EQ((value)NULL, template_instantiate(tpl, args, sizeof(args) / sizeof(args[0])));
+	EXPECT_EQ((struct value_type *)NULL, template_instantiate(tpl, args, sizeof(args) / sizeof(args[0])));
 
 	EXPECT_EQ(2, impl.instantiate);
 	EXPECT_EQ(2, impl.instance_destroy);

@@ -46,16 +46,16 @@ TEST_F(metacall_clear_test, DefaultConstructor)
 
 		static const char tag[] = "py";
 
-		void *handle = NULL;
+		metacall_handle_t *handle = NULL;
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory(tag, buffer, sizeof(buffer), &handle));
 
-		void *args[2] = {
+		metacall_value_t *args[2] = {
 			metacall_value_create_long(5),
 			metacall_value_create_long(15)
 		};
 
-		void *ret = metacallhv(handle, "multmem", args);
+		metacall_value_t *ret = metacallhv(handle, "multmem", args);
 
 		EXPECT_NE((void *)NULL, (void *)ret);
 
@@ -83,10 +83,10 @@ TEST_F(metacall_clear_test, DefaultConstructor)
 		static const char script2[] = "function greet() { return 2 }\nmodule.exports = { greet }";
 		static const char script3[] = "function yeet() { return 3 }\nmodule.exports = { yeet }";
 
-		void *handle1 = NULL;
-		void *handle2 = NULL;
+		metacall_handle_t *handle1 = NULL;
+		metacall_handle_t *handle2 = NULL;
 
-		void *ret;
+		metacall_value_t *ret;
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory("node", script1, sizeof(script1), &handle1));
 

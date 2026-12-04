@@ -28,7 +28,7 @@
 
 static unsigned __stdcall threading_thread_win32_routine(void *data)
 {
-	threading_thread *thread = (threading_thread *)data;
+	struct threading_thread_type *thread = (struct threading_thread_type *)data;
 
 	thread->result = thread->routine(thread->arg);
 
@@ -37,7 +37,7 @@ static unsigned __stdcall threading_thread_win32_routine(void *data)
 
 /* -- Methods -- */
 
-int threading_thread_create(threading_thread *thread, threading_thread_routine routine, void *arg)
+int threading_thread_create(struct threading_thread_type *thread, threading_thread_routine routine, void *arg)
 {
 	thread->routine = routine;
 	thread->arg = arg;
@@ -56,7 +56,7 @@ int threading_thread_create(threading_thread *thread, threading_thread_routine r
 	return 0;
 }
 
-int threading_thread_join(threading_thread *thread, void **result)
+int threading_thread_join(struct threading_thread_type *thread, void **result)
 {
 	if (WaitForSingleObject(thread->handle, INFINITE) != WAIT_OBJECT_0)
 	{
@@ -71,7 +71,7 @@ int threading_thread_join(threading_thread *thread, void **result)
 	return 0;
 }
 
-int threading_thread_detach(threading_thread *thread)
+int threading_thread_detach(struct threading_thread_type *thread)
 {
 	HANDLE handle = thread->handle;
 
@@ -95,7 +95,7 @@ threading_thread_id threading_thread_self(void)
 	return GetCurrentThreadId();
 }
 
-void threading_thread_destroy(threading_thread *thread)
+void threading_thread_destroy(struct threading_thread_type *thread)
 {
 	if (thread->handle == NULL)
 	{

@@ -103,7 +103,7 @@ protected:
 	*    Return true if the load was successful, false otherwise
 	*
 	*/
-	bool load_path(const char *path, void **handle);
+	bool load_path(const char *path, metacall_handle_t **handle);
 
 	/**
 	*  @brief
@@ -115,7 +115,7 @@ protected:
 	*  @return
 	*    Return result of the command execution
 	*/
-	void *execute(void *tokens);
+	metacall_value_t *execute(metacall_value_t *tokens);
 
 	/**
 	*  @brief
@@ -125,14 +125,14 @@ protected:
 	*  @param[inout] v
 	*    Value to be checked against and destroyed
 	*/
-	void check_for_exception(void *v);
+	void check_for_exception(metacall_value_t *v);
 
 private:
 	/* -- Private Member Data -- */
 
-	void *plugin_cli_handle;  /**< Handle containing all loaded plugins for CLI */
-	void *plugin_repl_handle; /**< Handle containing all loaded plugins for REPL */
-	void *plugin_cmd_handle;  /**< Handle containing all loaded plugins for CMD */
+	metacall_handle_t *plugin_cli_handle;  /**< Handle containing all loaded plugins for CLI */
+	metacall_handle_t *plugin_repl_handle; /**< Handle containing all loaded plugins for REPL */
+	metacall_handle_t *plugin_cmd_handle;  /**< Handle containing all loaded plugins for CMD */
 };
 
 } /* namespace metacallcli */

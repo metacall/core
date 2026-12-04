@@ -33,7 +33,7 @@ netcore::~netcore()
 {
 }
 
-reflect_function *netcore::get_functions(int *count)
+struct reflect_function_type *netcore::get_functions(int *count)
 {
 	this->core_get_functions(&this->functions_count, this->functions);
 
@@ -234,7 +234,7 @@ bool netcore::load_assembly(const char *source)
 	return false;
 }
 
-execution_result *netcore::execute(const char *function)
+struct execution_result_type *netcore::execute(const char *function)
 {
 	try
 	{
@@ -247,7 +247,7 @@ execution_result *netcore::execute(const char *function)
 
 	return NULL;
 }
-execution_result *netcore::execute(const wchar_t *function)
+struct execution_result_type *netcore::execute(const wchar_t *function)
 {
 	try
 	{
@@ -260,7 +260,7 @@ execution_result *netcore::execute(const wchar_t *function)
 
 	return NULL;
 }
-execution_result *netcore::execute_with_params(const char *function, parameters *params)
+struct execution_result_type *netcore::execute_with_params(const char *function, struct parameters_type *params)
 {
 	try
 	{
@@ -274,7 +274,7 @@ execution_result *netcore::execute_with_params(const char *function, parameters 
 	return NULL;
 }
 
-execution_result *netcore::execute_with_params(const wchar_t *function, parameters *params)
+struct execution_result_type *netcore::execute_with_params(const wchar_t *function, struct parameters_type *params)
 {
 	try
 	{
@@ -288,7 +288,7 @@ execution_result *netcore::execute_with_params(const wchar_t *function, paramete
 	return NULL;
 }
 
-void netcore::destroy_execution_result(execution_result *er)
+void netcore::destroy_execution_result(struct execution_result_type *er)
 {
 	try
 	{

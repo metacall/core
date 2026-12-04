@@ -17,19 +17,19 @@ import (
 type Object struct {
 	reg uint64 // Handle of the value in the registry
 	cls *Class
-	val unsafe.Pointer
-	ptr unsafe.Pointer
+	val *C.metacall_value_t
+	ptr *C.metacall_object_t
 }
 
-func newObject(value unsafe.Pointer, cls *Class) *Object {
+func newObject(value *C.metacall_value_t, cls *Class) *Object {
 	value = C.metacall_value_copy(value)
 	p := C.metacall_value_to_object(value)
-	obj := &Object{reg: registry.save(value), cls: cls, val: value, ptr: p}
+	obj := &Object{reg: registry.save(unsafe.Pointer(value)), cls: cls, val: value, ptr: p}
 	// Associate a finalizer so when value is not needed anymore GC destroy and free it
 	runtime.SetFinalizer(obj, func(o *Object) {
 		if o.val != nil {
 			if v := registry.delete(o.reg); v != nil {
-				C.metacall_value_destroy(v)
+				C.metacall_value_destroy((*C.metacall_value_t)(v))
 			}
 			o.val = nil
 			o.ptr = nil
@@ -69,7 +69,7 @@ func (o *Object) Set(key string, val interface{}) error {
 	cKey := C.CString(key)
 	defer C.free(unsafe.Pointer(cKey))
 
-	var p unsafe.Pointer
+	var p *C.metacall_value_t
 	goToValue(val, &p)
 	if p == nil {
 		return errors.New("couldn't identify the value")
@@ -104,7 +104,7 @@ func (o *Object) Call(method string, args ...interface{}) (interface{}, error) {
 
 		defer func() {
 			for index := range args {
-				argPtr := *(*unsafe.Pointer)(unsafe.Pointer(uintptr(cArgs) + uintptr(index)*PtrSizeInBytes))
+				argPtr := *(**C.metacall_value_t)(unsafe.Pointer(uintptr(cArgs) + uintptr(index)*PtrSizeInBytes))
 
 				if argPtr != nil {
 					C.metacall_value_destroy(argPtr)
@@ -115,10 +115,10 @@ func (o *Object) Call(method string, args ...interface{}) (interface{}, error) {
 	}
 
 	for idx, arg := range args {
-		goToValue(arg, (*unsafe.Pointer)(unsafe.Pointer(uintptr(cArgs)+uintptr(idx)*PtrSizeInBytes)))
+		goToValue(arg, (**C.metacall_value_t)(unsafe.Pointer(uintptr(cArgs)+uintptr(idx)*PtrSizeInBytes)))
 	}
 
-	ret := C.metacallv_object(o.ptr, cMethod, (*unsafe.Pointer)(cArgs), argNum)
+	ret := C.metacallv_object(o.ptr, cMethod, (**C.metacall_value_t)(cArgs), argNum)
 
 	// Keep the object alive until the call finishes, otherwise its finalizer can destroy the value meanwhile
 	runtime.KeepAlive(o)

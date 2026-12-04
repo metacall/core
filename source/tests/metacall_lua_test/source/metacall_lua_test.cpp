@@ -57,7 +57,7 @@ TEST_F(metacall_lua_test, DefaultConstructor)
 
 			ASSERT_EQ((int)0, (int)metacall_load_from_memory(tag, buffer, sizeof(buffer), NULL));
 
-			void *ret = metacallt_s("luamin", min_ids, 2, 3.0f, 6.0f);
+			metacall_value_t *ret = metacallt_s("luamin", min_ids, 2, 3.0f, 6.0f);
 
 			EXPECT_NE((void *)NULL, (void *)ret);
 
@@ -90,7 +90,7 @@ TEST_F(metacall_lua_test, DefaultConstructor)
 
 			ASSERT_EQ((int)0, (int)metacall_load_from_file(tag, lua_scripts, sizeof(lua_scripts) / sizeof(lua_scripts[0]), NULL));
 
-			void *ret = metacallt_s("luamax", max_ids, 2, 3, 6);
+			metacall_value_t *ret = metacallt_s("luamax", max_ids, 2, 3, 6);
 
 			EXPECT_NE((void *)NULL, (void *)ret);
 
@@ -130,16 +130,16 @@ TEST_F(metacall_lua_test, DefaultConstructor)
 				METACALL_INT, METACALL_DOUBLE, METACALL_STRING, METACALL_BOOL
 			};
 
-			void *ret_tuple = metacallt_s("type_test", type_ids, 4, 10, 5.5, "hello", 1);
+			metacall_value_t *ret_tuple = metacallt_s("type_test", type_ids, 4, 10, 5.5, "hello", 1);
 			EXPECT_NE((void *)NULL, (void *)ret_tuple);
 			EXPECT_EQ((int)METACALL_ARRAY, (int)metacall_value_id(ret_tuple));
 			metacall_value_destroy(ret_tuple);
 
-			void *ret_second = metacallt_s("type_test_second", type_ids, 4, 10, 5.5, "hello", 1);
+			metacall_value_t *ret_second = metacallt_s("type_test_second", type_ids, 4, 10, 5.5, "hello", 1);
 			EXPECT_NE((void *)NULL, (void *)ret_second);
 			EXPECT_EQ((int)METACALL_ARRAY, (int)metacall_value_id(ret_second));
 			{
-				void **ret_second_array = metacall_value_to_array(ret_second);
+				metacall_value_t **ret_second_array = metacall_value_to_array(ret_second);
 				EXPECT_EQ((int)METACALL_STRING, (int)metacall_value_id(ret_second_array[0]));
 				if (metacall_value_id(ret_second_array[0]) == METACALL_STRING)
 				{
@@ -153,7 +153,7 @@ TEST_F(metacall_lua_test, DefaultConstructor)
 				METACALL_STRING, METACALL_STRING
 			};
 
-			void *ret_str = metacallt_s("string_concat", str_ids, 2, "hello ", "world");
+			metacall_value_t *ret_str = metacallt_s("string_concat", str_ids, 2, "hello ", "world");
 			EXPECT_NE((void *)NULL, (void *)ret_str);
 			EXPECT_STREQ((const char *)metacall_value_to_string(ret_str), "hello world");
 			metacall_value_destroy(ret_str);
@@ -162,7 +162,7 @@ TEST_F(metacall_lua_test, DefaultConstructor)
 				METACALL_BOOL
 			};
 
-			void *ret_bool = metacallt_s("bool_not", bool_ids, 1, 1);
+			metacall_value_t *ret_bool = metacallt_s("bool_not", bool_ids, 1, 1);
 			EXPECT_NE((void *)NULL, (void *)ret_bool);
 			EXPECT_EQ((int)metacall_value_to_bool(ret_bool), (int)0);
 			metacall_value_destroy(ret_bool);
@@ -190,17 +190,17 @@ TEST_F(metacall_lua_test, DefaultConstructor)
 			ASSERT_EQ((int)0, (int)metacall_load_from_memory(tag, array_buffer, sizeof(array_buffer), NULL));
 
 			/* Create array for testing */
-			void *array_args[] = {
+			metacall_value_t *array_args[] = {
 				metacall_value_create_array(NULL, 3)
 			};
 
 			/* Fill the array */
-			void **array_data = metacall_value_to_array(array_args[0]);
+			metacall_value_t **array_data = metacall_value_to_array(array_args[0]);
 			array_data[0] = metacall_value_create_int(1);
 			array_data[1] = metacall_value_create_int(2);
 			array_data[2] = metacall_value_create_int(3);
 
-			void *ret_sum = metacallv_s("sum_array", array_args, 1);
+			metacall_value_t *ret_sum = metacallv_s("sum_array", array_args, 1);
 			EXPECT_NE((void *)NULL, (void *)ret_sum);
 
 			/* Lua returns numbers as long or double depending on value */
@@ -217,7 +217,7 @@ TEST_F(metacall_lua_test, DefaultConstructor)
 			metacall_value_destroy(array_args[0]);
 
 			/* Test return array */
-			void *ret_array = metacall("return_array");
+			metacall_value_t *ret_array = metacall("return_array");
 			EXPECT_NE((void *)NULL, (void *)ret_array);
 			metacall_value_destroy(ret_array);
 		}
@@ -274,8 +274,8 @@ TEST_F(metacall_lua_test, DefaultConstructor)
 			ASSERT_EQ((int)0, (int)metacall_load_from_memory(tag, scope_a, sizeof(scope_a), NULL));
 			ASSERT_EQ((int)0, (int)metacall_load_from_memory(tag, scope_b, sizeof(scope_b), NULL));
 
-			void *ret_a = metacall("get_x_a");
-			void *ret_b = metacall("get_x_b");
+			metacall_value_t *ret_a = metacall("get_x_a");
+			metacall_value_t *ret_b = metacall("get_x_b");
 
 			ASSERT_NE((void *)NULL, (void *)ret_a);
 			ASSERT_NE((void *)NULL, (void *)ret_b);
@@ -314,11 +314,11 @@ TEST_F(metacall_lua_test, DefaultConstructor)
 				METACALL_INT, METACALL_DOUBLE, METACALL_STRING, METACALL_BOOL
 			};
 
-			void *ret_types = metacallt_s("lua_test_types", script_type_ids, 4, 2, 3.5, "ok", 1);
+			metacall_value_t *ret_types = metacallt_s("lua_test_types", script_type_ids, 4, 2, 3.5, "ok", 1);
 			ASSERT_NE((void *)NULL, (void *)ret_types);
 			EXPECT_EQ((int)METACALL_ARRAY, (int)metacall_value_id(ret_types));
 			{
-				void **arr = metacall_value_to_array(ret_types);
+				metacall_value_t **arr = metacall_value_to_array(ret_types);
 				ASSERT_NE((void *)NULL, (void *)arr);
 				EXPECT_EQ((int)METACALL_DOUBLE, (int)metacall_value_id(arr[0]));
 				if (metacall_value_id(arr[0]) == METACALL_DOUBLE)
@@ -332,7 +332,7 @@ TEST_F(metacall_lua_test, DefaultConstructor)
 				METACALL_STRING, METACALL_STRING
 			};
 
-			void *ret_concat = metacallt_s("lua_test_concat_strings", concat_ids, 2, "foo", "bar");
+			metacall_value_t *ret_concat = metacallt_s("lua_test_concat_strings", concat_ids, 2, "foo", "bar");
 			ASSERT_NE((void *)NULL, (void *)ret_concat);
 			EXPECT_STREQ("foobar", metacall_value_to_string(ret_concat));
 			metacall_value_destroy(ret_concat);
@@ -341,17 +341,17 @@ TEST_F(metacall_lua_test, DefaultConstructor)
 				METACALL_BOOL
 			};
 
-			void *ret_negate = metacallt_s("lua_test_negate_bool", bool_id, 1, 1);
+			metacall_value_t *ret_negate = metacallt_s("lua_test_negate_bool", bool_id, 1, 1);
 			ASSERT_NE((void *)NULL, (void *)ret_negate);
 			EXPECT_EQ((int)0, (int)metacall_value_to_bool(ret_negate));
 			metacall_value_destroy(ret_negate);
 
-			void *ret_array = metacall("lua_test_get_array");
+			metacall_value_t *ret_array = metacall("lua_test_get_array");
 			ASSERT_NE((void *)NULL, (void *)ret_array);
 			EXPECT_EQ((int)METACALL_ARRAY, (int)metacall_value_id(ret_array));
 			metacall_value_destroy(ret_array);
 
-			void *ret_dict = metacall("lua_test_get_dict");
+			metacall_value_t *ret_dict = metacall("lua_test_get_dict");
 			ASSERT_NE((void *)NULL, (void *)ret_dict);
 			EXPECT_EQ((int)METACALL_MAP, (int)metacall_value_id(ret_dict));
 			metacall_value_destroy(ret_dict);
@@ -363,7 +363,7 @@ TEST_F(metacall_lua_test, DefaultConstructor)
 	{
 		size_t size = 0;
 
-		struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+		metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 		void *allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 

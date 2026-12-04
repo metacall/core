@@ -36,11 +36,11 @@ TEST_F(metacall_python_port_pointer_test, DefaultConstructor)
 	ASSERT_EQ((int)0, (int)metacall_initialize());
 
 	/* Test value reference and dereference */
-	void *v = metacall_value_create_int(34551);
+	metacall_value_t *v = metacall_value_create_int(34551);
 
 	ASSERT_EQ((enum metacall_value_id)METACALL_INT, (enum metacall_value_id)metacall_value_id(v));
 
-	void *ref = metacall_value_reference(v);
+	metacall_value_t *ref = metacall_value_reference(v);
 
 	ASSERT_EQ((enum metacall_value_id)METACALL_PTR, (enum metacall_value_id)metacall_value_id(ref));
 
@@ -48,7 +48,7 @@ TEST_F(metacall_python_port_pointer_test, DefaultConstructor)
 
 	*int_ptr += 10;
 
-	void *result = metacall_value_dereference(ref);
+	metacall_value_t *result = metacall_value_dereference(ref);
 
 	ASSERT_EQ((enum metacall_value_id)METACALL_INT, (enum metacall_value_id)metacall_value_id(result));
 
@@ -102,7 +102,7 @@ TEST_F(metacall_python_port_pointer_test, DefaultConstructor)
 
 	ASSERT_EQ((int)0, (int)metacall_load_from_memory("py", buffer, sizeof(buffer), NULL));
 
-	void *ret = metacall("test_int_ptr");
+	metacall_value_t *ret = metacall("test_int_ptr");
 
 	ASSERT_EQ((enum metacall_value_id)METACALL_LONG, (enum metacall_value_id)metacall_value_id(ret));
 

@@ -26,7 +26,7 @@
 
 /* -- Methods -- */
 
-value value_type_demotion_boolean(value v, type_id id)
+struct value_type *value_type_demotion_boolean(struct value_type *v, type_id id)
 {
 	union
 	{
@@ -37,7 +37,7 @@ value value_type_demotion_boolean(value v, type_id id)
 		{ 0 }
 	};
 
-	value demotion = NULL;
+	struct value_type *demotion = NULL;
 
 	type_id v_id = value_type_id(v);
 
@@ -99,11 +99,11 @@ value value_type_demotion_boolean(value v, type_id id)
 	return demotion;
 }
 
-value value_type_demotion_integer(value v, type_id id)
+struct value_type *value_type_demotion_integer(struct value_type *v, type_id id)
 {
 	char buffer[8] = { 0 };
 
-	value demotion = NULL;
+	struct value_type *demotion = NULL;
 
 	type_id v_id = value_type_id(v);
 
@@ -131,7 +131,7 @@ value value_type_demotion_integer(value v, type_id id)
 	return demotion;
 }
 
-value value_type_demotion_decimal(value v, type_id id)
+struct value_type *value_type_demotion_decimal(struct value_type *v, type_id id)
 {
 	struct
 	{
@@ -139,7 +139,7 @@ value value_type_demotion_decimal(value v, type_id id)
 		double d;
 	} decimal_demotion;
 
-	value demotion = NULL;
+	struct value_type *demotion = NULL;
 
 	type_id v_id = value_type_id(v);
 

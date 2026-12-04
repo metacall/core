@@ -74,10 +74,10 @@ int portability_library_path_ends_with(const char path[], const char name[])
 	defined(__FreeBSD__) || \
 	defined(__HAIKU__)
 
-/* -- Type Definitions -- */
+/* -- Forward Declarations -- */
 
-typedef struct portability_library_path_find_phdr_type *portability_library_path_find_phdr;
-typedef struct portability_library_path_list_phdr_type *portability_library_path_list_phdr;
+struct portability_library_path_find_phdr_type;
+struct portability_library_path_list_phdr_type;
 
 /* -- Member Data -- */
 
@@ -98,7 +98,7 @@ struct portability_library_path_list_phdr_type
 
 static int portability_library_path_find_phdr_callback(struct dl_phdr_info *info, size_t size, void *data)
 {
-	portability_library_path_find_phdr find_phdr = (portability_library_path_find_phdr)data;
+	struct portability_library_path_find_phdr_type *find_phdr = (struct portability_library_path_find_phdr_type *)data;
 
 	(void)size;
 
@@ -116,7 +116,7 @@ static int portability_library_path_find_phdr_callback(struct dl_phdr_info *info
 
 static int portability_library_path_list_phdr_callback(struct dl_phdr_info *info, size_t size, void *data)
 {
-	portability_library_path_list_phdr list_phdr = (portability_library_path_list_phdr)data;
+	struct portability_library_path_list_phdr_type *list_phdr = (struct portability_library_path_list_phdr_type *)data;
 
 	(void)size;
 

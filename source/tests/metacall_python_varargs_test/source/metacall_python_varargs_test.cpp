@@ -49,18 +49,18 @@ TEST_F(metacall_python_varargs_test, DefaultConstructor)
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_memory("py", python_script, sizeof(python_script), NULL));
 
-		void *args2[] = {
+		metacall_value_t *args2[] = {
 			metacall_value_create_long(10),
 			metacall_value_create_long(20)
 		};
 
-		void *args3[] = {
+		metacall_value_t *args3[] = {
 			metacall_value_create_long(10),
 			metacall_value_create_long(20),
 			metacall_value_create_long(30)
 		};
 
-		void *ret = metacallv_s("varargs", args2, 2);
+		metacall_value_t *ret = metacallv_s("varargs", args2, 2);
 
 		ASSERT_EQ((long)20, (long)metacall_value_to_long(ret));
 
@@ -85,7 +85,7 @@ TEST_F(metacall_python_varargs_test, DefaultConstructor)
 	{
 		size_t size = 0;
 
-		struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+		metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 		void *allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 

@@ -33,10 +33,6 @@ extern "C" {
 
 struct configuration_type;
 
-/* -- Type Definitions -- */
-
-typedef struct configuration_type *configuration;
-
 #ifdef __cplusplus
 }
 #endif

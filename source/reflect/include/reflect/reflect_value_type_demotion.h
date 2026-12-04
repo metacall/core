@@ -47,7 +47,7 @@ extern "C" {
 *  @return
 *    Demoted value if a valid demotion, or @v if value is already demoted, null otherwhise
 */
-value value_type_demotion_boolean(value v, type_id id);
+struct value_type *value_type_demotion_boolean(struct value_type *v, type_id id);
 
 /**
 *  @brief
@@ -62,7 +62,7 @@ value value_type_demotion_boolean(value v, type_id id);
 *  @return
 *    Demoted value if a valid demotion, or @v if value is already demoted, null otherwhise
 */
-REFLECT_API value value_type_demotion_integer(value v, type_id id);
+REFLECT_API struct value_type *value_type_demotion_integer(struct value_type *v, type_id id);
 
 /**
 *  @brief
@@ -77,7 +77,7 @@ REFLECT_API value value_type_demotion_integer(value v, type_id id);
 *  @return
 *    Demoted value if a valid demotion, or @v if value is already demoted, null otherwhise
 */
-REFLECT_API value value_type_demotion_decimal(value v, type_id id);
+REFLECT_API struct value_type *value_type_demotion_decimal(struct value_type *v, type_id id);
 
 #ifdef __cplusplus
 }

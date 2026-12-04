@@ -23,11 +23,13 @@
 
 #include <plugin_extension/plugin_extension_api.h>
 
+#include <metacall/metacall_decl.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-PLUGIN_EXTENSION_API int plugin_extension(void *loader, void *handle);
+PLUGIN_EXTENSION_API int plugin_extension(metacall_loader_t *loader, metacall_handle_t *handle);
 
 #ifdef __cplusplus
 }

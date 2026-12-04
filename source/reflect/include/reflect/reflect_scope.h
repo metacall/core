@@ -34,8 +34,6 @@ struct scope_type;
 
 typedef size_t scope_stack_ptr;
 
-typedef struct scope_type *scope;
-
 /**
 *  @brief
 *    Create a new scope with the given name
@@ -48,7 +46,7 @@ typedef struct scope_type *scope;
 *  @return
 *    Pointer to the newly created scope on success, NULL on failure
 */
-REFLECT_API scope scope_create(const char *name);
+REFLECT_API struct scope_type *scope_create(const char *name);
 
 /**
 *  @brief
@@ -60,7 +58,7 @@ REFLECT_API scope scope_create(const char *name);
 *  @return
 *    Number of objects (functions, classes, objects) in the scope
 */
-REFLECT_API size_t scope_size(scope sp);
+REFLECT_API size_t scope_size(struct scope_type *sp);
 
 /**
 *  @brief
@@ -76,7 +74,7 @@ REFLECT_API size_t scope_size(scope sp);
 *  @return
 *    Zero on success, different from zero on failure
 */
-REFLECT_API int scope_define(scope sp, const char *key, value obj);
+REFLECT_API int scope_define(struct scope_type *sp, const char *key, struct value_type *obj);
 
 /**
 *  @brief
@@ -88,7 +86,7 @@ REFLECT_API int scope_define(scope sp, const char *key, value obj);
 *  @return
 *    Value containing the metadata map, or NULL on failure
 */
-REFLECT_API value scope_metadata(scope sp);
+REFLECT_API struct value_type *scope_metadata(struct scope_type *sp);
 
 /**
 *  @brief
@@ -100,7 +98,7 @@ REFLECT_API value scope_metadata(scope sp);
 *  @return
 *    Value containing the exported scope data, or NULL on failure
 */
-REFLECT_API value scope_export(scope sp);
+REFLECT_API struct value_type *scope_export(struct scope_type *sp);
 
 /**
 *  @brief
@@ -114,7 +112,7 @@ REFLECT_API value scope_export(scope sp);
 *  @return
 *    Value associated with the key, or NULL if not found
 */
-REFLECT_API value scope_get(scope sp, const char *key);
+REFLECT_API struct value_type *scope_get(struct scope_type *sp, const char *key);
 
 /**
 *  @brief
@@ -128,7 +126,7 @@ REFLECT_API value scope_get(scope sp, const char *key);
 *  @return
 *    Value that was removed, or NULL if not found
 */
-REFLECT_API value scope_undef(scope sp, const char *key);
+REFLECT_API struct value_type *scope_undef(struct scope_type *sp, const char *key);
 
 /**
 *  @brief
@@ -142,7 +140,7 @@ REFLECT_API value scope_undef(scope sp, const char *key);
 *  @return
 *    Zero on success, different from zero on failure
 */
-REFLECT_API int scope_append(scope dest, scope src);
+REFLECT_API int scope_append(struct scope_type *dest, struct scope_type *src);
 
 /**
 *  @brief
@@ -159,7 +157,7 @@ REFLECT_API int scope_append(scope dest, scope src);
 *    Zero if a duplicate key is found, different from zero if the scopes
 *    are disjoint or an error occurs
 */
-REFLECT_API int scope_contains(scope dest, scope src, char **duplicated);
+REFLECT_API int scope_contains(struct scope_type *dest, struct scope_type *src, char **duplicated);
 
 /**
 *  @brief
@@ -173,7 +171,7 @@ REFLECT_API int scope_contains(scope dest, scope src, char **duplicated);
 *  @return
 *    Zero on success, different from zero on failure
 */
-REFLECT_API int scope_remove(scope dest, scope src);
+REFLECT_API int scope_remove(struct scope_type *dest, struct scope_type *src);
 
 /**
 *  @brief
@@ -185,7 +183,7 @@ REFLECT_API int scope_remove(scope dest, scope src);
 *  @return
 *    Pointer to the stack return size value
 */
-REFLECT_API size_t *scope_stack_return(scope sp);
+REFLECT_API size_t *scope_stack_return(struct scope_type *sp);
 
 /**
 *  @brief
@@ -199,7 +197,7 @@ REFLECT_API size_t *scope_stack_return(scope sp);
 *  @return
 *    Stack pointer offset to the allocated block
 */
-REFLECT_API scope_stack_ptr scope_stack_push(scope sp, size_t bytes);
+REFLECT_API scope_stack_ptr scope_stack_push(struct scope_type *sp, size_t bytes);
 
 /**
 *  @brief
@@ -213,7 +211,7 @@ REFLECT_API scope_stack_ptr scope_stack_push(scope sp, size_t bytes);
 *  @return
 *    Pointer to the data at the given stack position, or NULL on failure
 */
-REFLECT_API void *scope_stack_get(scope sp, scope_stack_ptr stack_ptr);
+REFLECT_API void *scope_stack_get(struct scope_type *sp, scope_stack_ptr stack_ptr);
 
 /**
 *  @brief
@@ -225,7 +223,7 @@ REFLECT_API void *scope_stack_get(scope sp, scope_stack_ptr stack_ptr);
 *  @return
 *    Zero on success, different from zero on failure
 */
-REFLECT_API int scope_stack_pop(scope sp);
+REFLECT_API int scope_stack_pop(struct scope_type *sp);
 
 /**
 *  @brief
@@ -234,7 +232,7 @@ REFLECT_API int scope_stack_pop(scope sp);
 *  @param[in] sp
 *    Pointer to the scope to destroy
 */
-REFLECT_API void scope_destroy(scope sp);
+REFLECT_API void scope_destroy(struct scope_type *sp);
 
 #ifdef __cplusplus
 }

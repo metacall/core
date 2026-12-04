@@ -37,16 +37,16 @@ struct set_type
 	size_t count;
 	size_t capacity;
 	size_t prime;
-	bucket buckets;
+	struct bucket_type *buckets;
 	set_cb_hash hash_cb;
 	set_cb_compare compare_cb;
 };
 
 /* -- Methods -- */
 
-set set_create(set_cb_hash hash_cb, set_cb_compare compare_cb)
+struct set_type *set_create(set_cb_hash hash_cb, set_cb_compare compare_cb)
 {
-	set s;
+	struct set_type *s;
 
 	if (hash_cb == NULL || compare_cb == NULL)
 	{
@@ -79,7 +79,7 @@ set set_create(set_cb_hash hash_cb, set_cb_compare compare_cb)
 	return s;
 }
 
-size_t set_size(set s)
+size_t set_size(struct set_type *s)
 {
 	if (s != NULL)
 	{
@@ -89,25 +89,25 @@ size_t set_size(set s)
 	return 0;
 }
 
-static int set_bucket_rehash(set s, set new_set)
+static int set_bucket_rehash(struct set_type *s, struct set_type *new_set)
 {
 	size_t bucket_iterator, pair_iterator;
 
 	for (bucket_iterator = 0; bucket_iterator < s->capacity; ++bucket_iterator)
 	{
-		bucket b = &s->buckets[bucket_iterator];
+		struct bucket_type *b = &s->buckets[bucket_iterator];
 
 		if (b->pairs != NULL && b->count > 0)
 		{
 			for (pair_iterator = 0; pair_iterator < b->count; ++pair_iterator)
 			{
-				pair p = &b->pairs[pair_iterator];
+				struct pair_type *p = &b->pairs[pair_iterator];
 
 				set_hash h = new_set->hash_cb(p->key);
 
 				size_t index = h % new_set->capacity;
 
-				bucket new_bucket = &new_set->buckets[index];
+				struct bucket_type *new_bucket = &new_set->buckets[index];
 
 				if (bucket_insert(new_bucket, p->key, p->value) != 0)
 				{
@@ -123,7 +123,7 @@ static int set_bucket_rehash(set s, set new_set)
 	return 0;
 }
 
-static int set_bucket_realloc(set s)
+static int set_bucket_realloc(struct set_type *s)
 {
 	struct set_type new_set = { 0 };
 	size_t prime = s->prime;
@@ -159,7 +159,7 @@ static int set_bucket_realloc(set s)
 		/* Destroy all pairs from old set */
 		for (iterator = 0; iterator < s->capacity; ++iterator)
 		{
-			bucket b = &s->buckets[iterator];
+			struct bucket_type *b = &s->buckets[iterator];
 
 			if (b->pairs != NULL)
 			{
@@ -180,12 +180,12 @@ static int set_bucket_realloc(set s)
 	return 1;
 }
 
-int set_insert(set s, set_key key, set_value value)
+int set_insert(struct set_type *s, set_key key, set_value value)
 {
 	set_hash h;
 	size_t index;
-	bucket b;
-	pair p;
+	struct bucket_type *b;
+	struct pair_type *p;
 
 	if (s == NULL || key == NULL || value == NULL)
 	{
@@ -218,7 +218,7 @@ int set_insert(set s, set_key key, set_value value)
 	return set_bucket_realloc(s);
 }
 
-int set_insert_array(set s, set_key keys[], set_value values[], size_t size)
+int set_insert_array(struct set_type *s, set_key keys[], set_value values[], size_t size)
 {
 	size_t iterator;
 
@@ -240,7 +240,7 @@ int set_insert_array(set s, set_key keys[], set_value values[], size_t size)
 	return 0;
 }
 
-set_value set_get(set s, set_key key)
+set_value set_get(struct set_type *s, set_key key)
 {
 	if (s != NULL && key != NULL)
 	{
@@ -248,9 +248,9 @@ set_value set_get(set s, set_key key)
 
 		size_t index = h % s->capacity;
 
-		bucket b = &s->buckets[index];
+		struct bucket_type *b = &s->buckets[index];
 
-		pair p = bucket_get_pair(b, s->compare_cb, key);
+		struct pair_type *p = bucket_get_pair(b, s->compare_cb, key);
 
 		if (p != NULL)
 		{
@@ -261,7 +261,7 @@ set_value set_get(set s, set_key key)
 	return NULL;
 }
 
-int set_contains(set s, set_key key)
+int set_contains(struct set_type *s, set_key key)
 {
 	if (s != NULL && key != NULL)
 	{
@@ -269,9 +269,9 @@ int set_contains(set s, set_key key)
 
 		size_t index = h % s->capacity;
 
-		bucket b = &s->buckets[index];
+		struct bucket_type *b = &s->buckets[index];
 
-		pair p = bucket_get_pair(b, s->compare_cb, key);
+		struct pair_type *p = bucket_get_pair(b, s->compare_cb, key);
 
 		if (p != NULL)
 		{
@@ -282,19 +282,19 @@ int set_contains(set s, set_key key)
 	return 1;
 }
 
-int set_contains_any(set dest, set src)
+int set_contains_any(struct set_type *dest, struct set_type *src)
 {
 	size_t bucket_iterator, pair_iterator;
 
 	for (bucket_iterator = 0; bucket_iterator < src->capacity; ++bucket_iterator)
 	{
-		bucket b = &src->buckets[bucket_iterator];
+		struct bucket_type *b = &src->buckets[bucket_iterator];
 
 		if (b->pairs != NULL && b->count > 0)
 		{
 			for (pair_iterator = 0; pair_iterator < b->count; ++pair_iterator)
 			{
-				pair p = &b->pairs[pair_iterator];
+				struct pair_type *p = &b->pairs[pair_iterator];
 
 				if (set_contains(dest, p->key) == 0)
 				{
@@ -307,19 +307,19 @@ int set_contains_any(set dest, set src)
 	return 1;
 }
 
-int set_contains_which(set dest, set src, set_key *key)
+int set_contains_which(struct set_type *dest, struct set_type *src, set_key *key)
 {
 	size_t bucket_iterator, pair_iterator;
 
 	for (bucket_iterator = 0; bucket_iterator < src->capacity; ++bucket_iterator)
 	{
-		bucket b = &src->buckets[bucket_iterator];
+		struct bucket_type *b = &src->buckets[bucket_iterator];
 
 		if (b->pairs != NULL && b->count > 0)
 		{
 			for (pair_iterator = 0; pair_iterator < b->count; ++pair_iterator)
 			{
-				pair p = &b->pairs[pair_iterator];
+				struct pair_type *p = &b->pairs[pair_iterator];
 
 				if (set_contains(dest, p->key) == 0)
 				{
@@ -333,11 +333,11 @@ int set_contains_which(set dest, set src, set_key *key)
 	return 1;
 }
 
-set_value set_remove(set s, set_key key)
+set_value set_remove(struct set_type *s, set_key key)
 {
 	set_hash h;
 	size_t index;
-	bucket b;
+	struct bucket_type *b;
 	set_value value = NULL;
 
 	if (s == NULL || key == NULL)
@@ -369,7 +369,7 @@ set_value set_remove(set s, set_key key)
 	return value;
 }
 
-void set_iterate(set s, set_cb_iterate iterate_cb, set_cb_iterate_args args)
+void set_iterate(struct set_type *s, set_cb_iterate iterate_cb, set_cb_iterate_args args)
 {
 	if (s != NULL && s->buckets != NULL && iterate_cb != NULL)
 	{
@@ -377,7 +377,7 @@ void set_iterate(set s, set_cb_iterate iterate_cb, set_cb_iterate_args args)
 
 		for (bucket_iterator = 0; bucket_iterator < s->capacity; ++bucket_iterator)
 		{
-			bucket b = &s->buckets[bucket_iterator];
+			struct bucket_type *b = &s->buckets[bucket_iterator];
 
 			if (b->pairs != NULL && b->count > 0)
 			{
@@ -385,7 +385,7 @@ void set_iterate(set s, set_cb_iterate iterate_cb, set_cb_iterate_args args)
 
 				for (pair_iterator = 0; pair_iterator < b->count; ++pair_iterator)
 				{
-					pair p = &b->pairs[pair_iterator];
+					struct pair_type *p = &b->pairs[pair_iterator];
 
 					if (iterate_cb(s, p->key, p->value, args) != 0)
 					{
@@ -397,19 +397,19 @@ void set_iterate(set s, set_cb_iterate iterate_cb, set_cb_iterate_args args)
 	}
 }
 
-int set_append(set dest, set src)
+int set_append(struct set_type *dest, struct set_type *src)
 {
 	size_t bucket_iterator, pair_iterator;
 
 	for (bucket_iterator = 0; bucket_iterator < src->capacity; ++bucket_iterator)
 	{
-		bucket b = &src->buckets[bucket_iterator];
+		struct bucket_type *b = &src->buckets[bucket_iterator];
 
 		if (b->pairs != NULL && b->count > 0)
 		{
 			for (pair_iterator = 0; pair_iterator < b->count; ++pair_iterator)
 			{
-				pair p = &b->pairs[pair_iterator];
+				struct pair_type *p = &b->pairs[pair_iterator];
 
 				if (set_insert(dest, p->key, p->value) != 0)
 				{
@@ -422,19 +422,19 @@ int set_append(set dest, set src)
 	return 0;
 }
 
-int set_disjoint(set dest, set src)
+int set_disjoint(struct set_type *dest, struct set_type *src)
 {
 	size_t bucket_iterator, pair_iterator;
 
 	for (bucket_iterator = 0; bucket_iterator < src->capacity; ++bucket_iterator)
 	{
-		bucket b = &src->buckets[bucket_iterator];
+		struct bucket_type *b = &src->buckets[bucket_iterator];
 
 		if (b->pairs != NULL && b->count > 0)
 		{
 			for (pair_iterator = 0; pair_iterator < b->count; ++pair_iterator)
 			{
-				pair p = &b->pairs[pair_iterator];
+				struct pair_type *p = &b->pairs[pair_iterator];
 
 				set_value deleted = set_remove(dest, p->key);
 
@@ -449,7 +449,7 @@ int set_disjoint(set dest, set src)
 	return 0;
 }
 
-int set_clear(set s)
+int set_clear(struct set_type *s)
 {
 	if (s == NULL)
 	{
@@ -462,7 +462,7 @@ int set_clear(set s)
 
 		for (iterator = 0; iterator < s->capacity; ++iterator)
 		{
-			bucket b = &s->buckets[iterator];
+			struct bucket_type *b = &s->buckets[iterator];
 
 			if (b->pairs != NULL)
 			{
@@ -487,7 +487,7 @@ int set_clear(set s)
 	return 0;
 }
 
-void set_destroy(set s)
+void set_destroy(struct set_type *s)
 {
 	if (s == NULL)
 	{
@@ -500,7 +500,7 @@ void set_destroy(set s)
 
 		for (iterator = 0; iterator < s->capacity; ++iterator)
 		{
-			bucket b = &s->buckets[iterator];
+			struct bucket_type *b = &s->buckets[iterator];
 
 			if (b->pairs != NULL)
 			{
@@ -514,7 +514,7 @@ void set_destroy(set s)
 	free(s);
 }
 
-void set_iterator_begin(set_iterator it, set s)
+void set_iterator_begin(struct set_iterator_type *it, struct set_type *s)
 {
 	if (it != NULL)
 	{
@@ -534,7 +534,7 @@ void set_iterator_begin(set_iterator it, set s)
 	}
 }
 
-set_key set_iterator_key(set_iterator it)
+set_key set_iterator_key(struct set_iterator_type *it)
 {
 	if (it != NULL && it->s != NULL && it->current_bucket < it->s->capacity && it->current_pair > 0)
 	{
@@ -544,7 +544,7 @@ set_key set_iterator_key(set_iterator it)
 	return NULL;
 }
 
-set_value set_iterator_value(set_iterator it)
+set_value set_iterator_value(struct set_iterator_type *it)
 {
 	if (it != NULL && it->s != NULL && it->current_bucket < it->s->capacity && it->current_pair > 0)
 	{
@@ -554,19 +554,19 @@ set_value set_iterator_value(set_iterator it)
 	return NULL;
 }
 
-void set_iterator_next(set_iterator it)
+void set_iterator_next(struct set_iterator_type *it)
 {
 	if (it != NULL && it->s != NULL)
 	{
 		for (; it->current_bucket < it->s->capacity; ++it->current_bucket)
 		{
-			bucket b = &it->s->buckets[it->current_bucket];
+			struct bucket_type *b = &it->s->buckets[it->current_bucket];
 
 			if (b->pairs != NULL && b->count > 0)
 			{
 				for (; it->current_pair < b->count; ++it->current_pair)
 				{
-					pair p = &b->pairs[it->current_pair];
+					struct pair_type *p = &b->pairs[it->current_pair];
 
 					if (p != NULL)
 					{
@@ -582,7 +582,7 @@ void set_iterator_next(set_iterator it)
 	}
 }
 
-int set_iterator_end(set_iterator it)
+int set_iterator_end(struct set_iterator_type *it)
 {
 	if (it != NULL && it->s != NULL)
 	{

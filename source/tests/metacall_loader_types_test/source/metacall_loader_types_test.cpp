@@ -23,6 +23,11 @@
 #include <metacall/metacall_loaders.h>
 #include <metacall/metacall.hpp>
 
+#include <adt/adt_set.h>
+#include <loader/loader.h>
+#include <loader/loader_impl.h>
+#include <reflect/reflect.h>
+
 #include <stdlib.h>
 #include <string.h>
 #include <map>
@@ -31,7 +36,6 @@
 #include <utility>
 
 using namespace metacall;
-using namespace metacall::detail;
 
 class metacall_loader_types_test : public testing::Test
 {
@@ -40,20 +44,20 @@ public:
 
 TEST_F(metacall_loader_types_test, TypeRegistryUniqueEnforcement)
 {
-	loader_impl impl = loader_impl_create_host("test");
+	struct loader_impl_type *impl = loader_impl_create_host("test");
 
-	ASSERT_NE(impl, (loader_impl)NULL);
+	ASSERT_NE(impl, (struct loader_impl_type *)NULL);
 
 	/* 1. Registering a native name once succeeds */
-	type t1 = type_create(TYPE_INT, "number", NULL, NULL);
-	ASSERT_NE(t1, (type)NULL);
+	struct type_type *t1 = type_create(TYPE_INT, "number", NULL, NULL);
+	ASSERT_NE(t1, (struct type_type *)NULL);
 	ASSERT_EQ(0, loader_impl_type_define(impl, "number", t1));
 	EXPECT_EQ(t1, loader_impl_type(impl, "number"));
 	EXPECT_EQ(TYPE_INT, type_index(loader_impl_type(impl, "number")));
 
 	/* 2. Registering the same native name again fails */
-	type t2 = type_create(TYPE_DOUBLE, "number", NULL, NULL);
-	ASSERT_NE(t2, (type)NULL);
+	struct type_type *t2 = type_create(TYPE_DOUBLE, "number", NULL, NULL);
+	ASSERT_NE(t2, (struct type_type *)NULL);
 	EXPECT_NE(0, loader_impl_type_define(impl, "number", t2));
 
 	/* 3. The original registration remains intact after a duplicate attempt */
@@ -65,8 +69,8 @@ TEST_F(metacall_loader_types_test, TypeRegistryUniqueEnforcement)
 	type_destroy(t2);
 
 	/* Exact duplicate registration (same name + same ID) must also be rejected */
-	type t_dup = type_create(TYPE_INT, "number", NULL, NULL);
-	ASSERT_NE(t_dup, (type)NULL);
+	struct type_type *t_dup = type_create(TYPE_INT, "number", NULL, NULL);
+	ASSERT_NE(t_dup, (struct type_type *)NULL);
 	EXPECT_NE(0, loader_impl_type_define(impl, "number", t_dup));
 	type_destroy(t_dup);
 
@@ -74,15 +78,15 @@ TEST_F(metacall_loader_types_test, TypeRegistryUniqueEnforcement)
 	EXPECT_EQ(t1, loader_impl_type(impl, "number"));
 
 	/* 5. Registering a second, distinct native name succeeds */
-	type t3 = type_create(TYPE_STRING, "string", NULL, NULL);
-	ASSERT_NE(t3, (type)NULL);
+	struct type_type *t3 = type_create(TYPE_STRING, "string", NULL, NULL);
+	ASSERT_NE(t3, (struct type_type *)NULL);
 	ASSERT_EQ(0, loader_impl_type_define(impl, "string", t3));
 	EXPECT_EQ(t3, loader_impl_type(impl, "string"));
 	EXPECT_EQ(TYPE_STRING, type_index(loader_impl_type(impl, "string")));
 
 	/* 6. Verify types set size and contents */
-	detail::set types = loader_impl_types(impl);
-	ASSERT_NE(types, (detail::set)NULL);
+	struct set_type *types = loader_impl_types(impl);
+	ASSERT_NE(types, (struct set_type *)NULL);
 	EXPECT_EQ((size_t)2, set_size(types));
 
 	/* Clean destruction of loader (destroys registered t1 and t3 without leak or double free) */

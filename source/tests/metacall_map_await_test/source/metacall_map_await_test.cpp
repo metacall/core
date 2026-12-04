@@ -35,7 +35,7 @@ class metacall_map_await_test : public testing::Test
 public:
 };
 
-static void *hello_boy_await_ok(void *result, void *data)
+static metacall_value_t *hello_boy_await_ok(metacall_value_t *result, void *data)
 {
 	double *it = static_cast<double *>(data);
 
@@ -58,7 +58,7 @@ static void *hello_boy_await_ok(void *result, void *data)
 	return NULL;
 }
 
-static void *hello_boy_await_fail(void *, void *data)
+static metacall_value_t *hello_boy_await_fail(metacall_value_t *, void *data)
 {
 	double *it = static_cast<double *>(data);
 
@@ -73,7 +73,7 @@ static void *hello_boy_await_fail(void *, void *data)
 	return NULL;
 }
 
-static void *hello_world_await_fail(void *, void *data)
+static metacall_value_t *hello_world_await_fail(metacall_value_t *, void *data)
 {
 	int this_should_never_happen = 1;
 
@@ -84,7 +84,7 @@ static void *hello_world_await_fail(void *, void *data)
 	return NULL;
 }
 
-static void *hello_world_await_ok(void *result, void *data)
+static metacall_value_t *hello_world_await_ok(metacall_value_t *result, void *data)
 {
 	EXPECT_NE((void *)NULL, (void *)result);
 
@@ -109,7 +109,7 @@ TEST_F(metacall_map_await_test, DefaultConstructor)
 
 	ASSERT_EQ((int)0, (int)metacall_initialize());
 
-	struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+	metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 	void *allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 
@@ -120,26 +120,26 @@ TEST_F(metacall_map_await_test, DefaultConstructor)
 			"nod.js"
 		};
 
-		void *ret = NULL;
+		metacall_value_t *ret = NULL;
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_file("node", node_scripts, sizeof(node_scripts) / sizeof(node_scripts[0]), NULL));
 
 		static const char left[] = "a";
 		static const char right[] = "b";
 
-		void *keys[] = {
+		metacall_value_t *keys[] = {
 			metacall_value_create_string(left, sizeof(left) - 1),
 			metacall_value_create_string(right, sizeof(right) - 1)
 		};
 
-		void *values[] = {
+		metacall_value_t *values[] = {
 			metacall_value_create_double(7.0),
 			metacall_value_create_double(0.0)
 		};
 
 		static const char args_map[] = "{\"a\":10,\"b\":2}";
 
-		void *func = metacall_function("hello_boy_await");
+		metacall_function_t *func = metacall_function("hello_boy_await");
 
 		ASSERT_NE((void *)NULL, (void *)func);
 
@@ -161,7 +161,7 @@ TEST_F(metacall_map_await_test, DefaultConstructor)
 
 		/* Call by map using serial */
 		ret = metacallfms_await(
-			func, args_map, sizeof(args_map), allocator, [](void *result, void *) -> void * {
+			func, args_map, sizeof(args_map), allocator, [](metacall_value_t *result, void *) -> metacall_value_t * {
 				EXPECT_NE((void *)NULL, (void *)result);
 
 				EXPECT_EQ((enum metacall_value_id)metacall_value_id(result), (enum metacall_value_id)METACALL_DOUBLE);
@@ -192,7 +192,7 @@ TEST_F(metacall_map_await_test, DefaultConstructor)
 		ASSERT_NE((void *)NULL, (void *)func);
 
 		ret = metacallfms_await(
-			func, args_random_map, sizeof(args_random_map), allocator, [](void *result, void *) -> void * {
+			func, args_random_map, sizeof(args_random_map), allocator, [](metacall_value_t *result, void *) -> metacall_value_t * {
 				EXPECT_NE((void *)NULL, (void *)result);
 
 				EXPECT_EQ((enum metacall_value_id)metacall_value_id(result), (enum metacall_value_id)METACALL_DOUBLE);

@@ -39,14 +39,14 @@ TEST_F(metacall_ruby_conversion_test, DefaultConstructor)
 
 	{
 		static const char script[] = "def identity(x); x; end";
-		void *handle = NULL;
+		metacall_handle_t *handle = NULL;
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory("rb", script, sizeof(script), &handle));
 
 		{
-			void *args[1] = { metacall_value_create(METACALL_INT) };
+			metacall_value_t *args[1] = { metacall_value_create(METACALL_INT) };
 
-			void *ret = metacallhv(handle, "identity", args);
+			metacall_value_t *ret = metacallhv(handle, "identity", args);
 
 			EXPECT_NE((void *)NULL, (void *)ret);
 
@@ -58,8 +58,8 @@ TEST_F(metacall_ruby_conversion_test, DefaultConstructor)
 
 		/* Test BOOL round-trip */
 		{
-			void *args[1] = { metacall_value_create_bool(1L) };
-			void *ret = metacallhv(handle, "identity", args);
+			metacall_value_t *args[1] = { metacall_value_create_bool(1L) };
+			metacall_value_t *ret = metacallhv(handle, "identity", args);
 			EXPECT_NE((void *)NULL, (void *)ret);
 			EXPECT_EQ((enum metacall_value_id)METACALL_BOOL, (enum metacall_value_id)metacall_value_id(ret));
 			EXPECT_EQ((boolean)1L, metacall_value_to_bool(ret));
@@ -69,8 +69,8 @@ TEST_F(metacall_ruby_conversion_test, DefaultConstructor)
 
 		/* Test INT round-trip */
 		{
-			void *args[1] = { metacall_value_create_int(42) };
-			void *ret = metacallhv(handle, "identity", args);
+			metacall_value_t *args[1] = { metacall_value_create_int(42) };
+			metacall_value_t *ret = metacallhv(handle, "identity", args);
 			EXPECT_NE((void *)NULL, (void *)ret);
 			EXPECT_EQ((enum metacall_value_id)METACALL_LONG, (enum metacall_value_id)metacall_value_id(ret));
 			EXPECT_EQ((long)42, metacall_value_to_long(ret));
@@ -80,8 +80,8 @@ TEST_F(metacall_ruby_conversion_test, DefaultConstructor)
 
 		/* Test LONG round-trip */
 		{
-			void *args[1] = { metacall_value_create_long(123456789L) };
-			void *ret = metacallhv(handle, "identity", args);
+			metacall_value_t *args[1] = { metacall_value_create_long(123456789L) };
+			metacall_value_t *ret = metacallhv(handle, "identity", args);
 			EXPECT_NE((void *)NULL, (void *)ret);
 			EXPECT_EQ((enum metacall_value_id)METACALL_LONG, (enum metacall_value_id)metacall_value_id(ret));
 			metacall_value_destroy(ret);
@@ -90,8 +90,8 @@ TEST_F(metacall_ruby_conversion_test, DefaultConstructor)
 
 		/* Test DOUBLE round-trip */
 		{
-			void *args[1] = { metacall_value_create_double(3.14) };
-			void *ret = metacallhv(handle, "identity", args);
+			metacall_value_t *args[1] = { metacall_value_create_double(3.14) };
+			metacall_value_t *ret = metacallhv(handle, "identity", args);
 			EXPECT_NE((void *)NULL, (void *)ret);
 			EXPECT_EQ((enum metacall_value_id)METACALL_DOUBLE, (enum metacall_value_id)metacall_value_id(ret));
 			EXPECT_DOUBLE_EQ((double)3.14, metacall_value_to_double(ret));
@@ -101,8 +101,8 @@ TEST_F(metacall_ruby_conversion_test, DefaultConstructor)
 
 		/* Test STRING round-trip */
 		{
-			void *args[1] = { metacall_value_create_string("hello", 5) };
-			void *ret = metacallhv(handle, "identity", args);
+			metacall_value_t *args[1] = { metacall_value_create_string("hello", 5) };
+			metacall_value_t *ret = metacallhv(handle, "identity", args);
 			EXPECT_NE((void *)NULL, (void *)ret);
 			EXPECT_EQ((enum metacall_value_id)METACALL_STRING, (enum metacall_value_id)metacall_value_id(ret));
 			EXPECT_STREQ("hello", metacall_value_to_string(ret));
@@ -112,16 +112,16 @@ TEST_F(metacall_ruby_conversion_test, DefaultConstructor)
 
 		/* Test ARRAY round-trip */
 		{
-			void *arr[3] = {
+			metacall_value_t *arr[3] = {
 				metacall_value_create_int(1),
 				metacall_value_create_int(2),
 				metacall_value_create_int(3)
 			};
-			void *args[1] = { metacall_value_create_array((const void **)arr, 3) };
-			void *ret = metacallhv(handle, "identity", args);
+			metacall_value_t *args[1] = { metacall_value_create_array(arr, 3) };
+			metacall_value_t *ret = metacallhv(handle, "identity", args);
 			EXPECT_NE((void *)NULL, (void *)ret);
 			EXPECT_EQ((enum metacall_value_id)METACALL_ARRAY, (enum metacall_value_id)metacall_value_id(ret));
-			void **ret_arr = metacall_value_to_array(ret);
+			metacall_value_t **ret_arr = metacall_value_to_array(ret);
 			EXPECT_EQ((size_t)3, metacall_value_count(ret));
 			EXPECT_EQ((int)1, metacall_value_to_long(ret_arr[0]));
 			EXPECT_EQ((int)2, metacall_value_to_long(ret_arr[1]));
@@ -132,13 +132,13 @@ TEST_F(metacall_ruby_conversion_test, DefaultConstructor)
 
 		/* Test MAP round-trip */
 		{
-			void *pairs[2];
-			void *kv0[2] = { metacall_value_create_string("key", 3), metacall_value_create_int(99) };
-			void *kv1[2] = { metacall_value_create_string("lang", 4), metacall_value_create_string("ruby", 4) };
-			pairs[0] = metacall_value_create_array((const void **)kv0, 2);
-			pairs[1] = metacall_value_create_array((const void **)kv1, 2);
-			void *args[1] = { metacall_value_create_map((const void **)pairs, 2) };
-			void *ret = metacallhv(handle, "identity", args);
+			metacall_value_t *pairs[2];
+			metacall_value_t *kv0[2] = { metacall_value_create_string("key", 3), metacall_value_create_int(99) };
+			metacall_value_t *kv1[2] = { metacall_value_create_string("lang", 4), metacall_value_create_string("ruby", 4) };
+			pairs[0] = metacall_value_create_array(kv0, 2);
+			pairs[1] = metacall_value_create_array(kv1, 2);
+			metacall_value_t *args[1] = { metacall_value_create_map(pairs, 2) };
+			metacall_value_t *ret = metacallhv(handle, "identity", args);
 			EXPECT_NE((void *)NULL, (void *)ret);
 			EXPECT_EQ((enum metacall_value_id)METACALL_MAP, (enum metacall_value_id)metacall_value_id(ret));
 			EXPECT_EQ((size_t)2, metacall_value_count(ret));
@@ -149,8 +149,8 @@ TEST_F(metacall_ruby_conversion_test, DefaultConstructor)
 		/* Test BUFFER round-trip */
 		{
 			const char data[] = { 0x01, 0x02, 0x03, 0x04 };
-			void *args[1] = { metacall_value_create_buffer(data, sizeof(data)) };
-			void *ret = metacallhv(handle, "identity", args);
+			metacall_value_t *args[1] = { metacall_value_create_buffer(data, sizeof(data)) };
+			metacall_value_t *ret = metacallhv(handle, "identity", args);
 			EXPECT_NE((void *)NULL, (void *)ret);
 			/* It can be buffer on Ruby +3.1 or string otherwise */
 			EXPECT_TRUE(metacall_value_id(ret) == METACALL_STRING || metacall_value_id(ret) == METACALL_BUFFER);
@@ -162,9 +162,9 @@ TEST_F(metacall_ruby_conversion_test, DefaultConstructor)
 		// TODO: for (size_t id = 0; id < METACALL_SIZE; ++id)
 		for (size_t id = 0; id <= METACALL_MAP; ++id)
 		{
-			void *args[1] = { metacall_value_create((enum metacall_value_id)id) };
+			metacall_value_t *args[1] = { metacall_value_create((enum metacall_value_id)id) };
 
-			void *ret = metacallhv(handle, "identity", args);
+			metacall_value_t *ret = metacallhv(handle, "identity", args);
 
 			EXPECT_NE((void *)NULL, (void *)ret);
 

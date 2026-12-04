@@ -28,15 +28,11 @@ extern "C" {
 struct serial_interface_type
 {
 	const char *(*extension)(void);
-	serial_handle (*initialize)(memory_allocator);
-	char *(*serialize)(serial_handle, value, size_t *);
-	value (*deserialize)(serial_handle, const char *, size_t);
+	serial_handle (*initialize)(struct memory_allocator_type *);
+	char *(*serialize)(serial_handle, struct value_type *, size_t *);
+	struct value_type *(*deserialize)(serial_handle, const char *, size_t);
 	int (*destroy)(serial_handle);
 };
-
-/* -- Type Definitions -- */
-
-typedef struct serial_interface_type *serial_interface;
 
 #ifdef __cplusplus
 }

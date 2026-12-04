@@ -32,7 +32,7 @@ class adt_trie_test : public testing::Test
 public:
 };
 
-int trie_iterator_cb_print(trie t, trie_key key, trie_value value, trie_cb_iterate_args args)
+int trie_iterator_cb_print(struct trie_type *t, trie_key key, trie_value value, trie_cb_iterate_args args)
 {
 	(void)args;
 
@@ -49,7 +49,7 @@ int trie_iterator_cb_print(trie t, trie_key key, trie_value value, trie_cb_itera
 	return 1;
 }
 
-int trie_iterator_cb_clear(trie t, trie_key key, trie_value value, trie_cb_iterate_args args)
+int trie_iterator_cb_clear(struct trie_type *t, trie_key key, trie_value value, trie_cb_iterate_args args)
 {
 	(void)args;
 
@@ -83,15 +83,15 @@ TEST_F(adt_trie_test, DefaultConstructor)
 		"these", "are", "the", "values"
 	};
 
-	trie t = trie_create(&hash_callback_str, &comparable_callback_str);
+	struct trie_type *t = trie_create(&hash_callback_str, &comparable_callback_str);
 
-	vector keys = vector_create(sizeof(trie_key));
+	struct vector_type *keys = vector_create(sizeof(trie_key));
 
-	vector keys_copy = NULL;
+	struct vector_type *keys_copy = NULL;
 
-	vector prefixes = vector_create(sizeof(trie_key));
+	struct vector_type *prefixes = vector_create(sizeof(trie_key));
 
-	trie suffix_trie = NULL;
+	struct trie_type *suffix_trie = NULL;
 
 	trie_key *last_prefix;
 

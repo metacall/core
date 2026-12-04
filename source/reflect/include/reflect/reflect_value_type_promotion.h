@@ -47,7 +47,7 @@ extern "C" {
 *  @return
 *    Promoted value if a valid promotion, or @v if value is already promoted, null otherwhise
 */
-REFLECT_API value value_type_promotion_integer(value v, type_id id);
+REFLECT_API struct value_type *value_type_promotion_integer(struct value_type *v, type_id id);
 
 /**
 *  @brief
@@ -62,7 +62,7 @@ REFLECT_API value value_type_promotion_integer(value v, type_id id);
 *  @return
 *    Promoted value if a valid promotion, or @v if value is already promoted, null otherwhise
 */
-REFLECT_API value value_type_promotion_decimal(value v, type_id id);
+REFLECT_API struct value_type *value_type_promotion_decimal(struct value_type *v, type_id id);
 
 #ifdef __cplusplus
 }

@@ -15,10 +15,6 @@
 
 struct log_policy_schedule_async_data_type;
 
-/* -- Type Definitions -- */
-
-typedef struct log_policy_schedule_async_data_type *log_policy_schedule_async_data;
-
 /* -- Member Data -- */
 
 struct log_policy_schedule_async_data_type
@@ -29,19 +25,19 @@ struct log_policy_schedule_async_data_type
 
 /* -- Private Methods -- */
 
-static int log_policy_schedule_async_create(log_policy policy, const log_policy_ctor ctor);
+static int log_policy_schedule_async_create(struct log_policy_type *policy, const log_policy_ctor ctor);
 
-static int log_policy_schedule_async_lock(log_policy policy);
+static int log_policy_schedule_async_lock(struct log_policy_type *policy);
 
-static int log_policy_schedule_async_execute(log_policy policy, log_policy_schedule_execute_cb callback, log_policy_schedule_data data);
+static int log_policy_schedule_async_execute(struct log_policy_type *policy, log_policy_schedule_execute_cb callback, log_policy_schedule_data data);
 
-static int log_policy_schedule_async_unlock(log_policy policy);
+static int log_policy_schedule_async_unlock(struct log_policy_type *policy);
 
-static int log_policy_schedule_async_destroy(log_policy policy);
+static int log_policy_schedule_async_destroy(struct log_policy_type *policy);
 
 /* -- Methods -- */
 
-log_policy_interface log_policy_schedule_async_interface(void)
+struct log_policy_interface_type *log_policy_schedule_async_interface(void)
 {
 	static struct log_policy_schedule_impl_type log_policy_schedule_async_impl_obj = {
 		&log_policy_schedule_async_lock,
@@ -58,9 +54,9 @@ log_policy_interface log_policy_schedule_async_interface(void)
 	return &policy_interface_schedule;
 }
 
-static int log_policy_schedule_async_create(log_policy policy, const log_policy_ctor ctor)
+static int log_policy_schedule_async_create(struct log_policy_type *policy, const log_policy_ctor ctor)
 {
-	log_policy_schedule_async_data async_data = malloc(sizeof(struct log_policy_schedule_async_data_type));
+	struct log_policy_schedule_async_data_type *async_data = malloc(sizeof(struct log_policy_schedule_async_data_type));
 
 	(void)ctor;
 
@@ -76,7 +72,7 @@ static int log_policy_schedule_async_create(log_policy policy, const log_policy_
 	return 0;
 }
 
-static int log_policy_schedule_async_lock(log_policy policy)
+static int log_policy_schedule_async_lock(struct log_policy_type *policy)
 {
 	(void)policy;
 
@@ -85,14 +81,14 @@ static int log_policy_schedule_async_lock(log_policy policy)
 	return 0;
 }
 
-static int log_policy_schedule_async_execute(log_policy policy, log_policy_schedule_execute_cb callback, log_policy_schedule_data data)
+static int log_policy_schedule_async_execute(struct log_policy_type *policy, log_policy_schedule_execute_cb callback, log_policy_schedule_data data)
 {
 	(void)policy;
 
 	return callback(policy, data);
 }
 
-static int log_policy_schedule_async_unlock(log_policy policy)
+static int log_policy_schedule_async_unlock(struct log_policy_type *policy)
 {
 	(void)policy;
 
@@ -101,9 +97,9 @@ static int log_policy_schedule_async_unlock(log_policy policy)
 	return 0;
 }
 
-static int log_policy_schedule_async_destroy(log_policy policy)
+static int log_policy_schedule_async_destroy(struct log_policy_type *policy)
 {
-	log_policy_schedule_async_data async_data = log_policy_instance(policy);
+	struct log_policy_schedule_async_data_type *async_data = log_policy_instance(policy);
 
 	if (async_data != NULL)
 	{

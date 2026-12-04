@@ -23,7 +23,7 @@
 #include <py_loader/py_loader.h>
 #include <py_loader/py_loader_impl.h>
 
-loader_impl_interface py_loader_impl_interface_singleton(void)
+struct loader_impl_interface_type *py_loader_impl_interface_singleton(void)
 {
 	static struct loader_impl_interface_type loader_impl_interface_py = {
 		&py_loader_impl_initialize,

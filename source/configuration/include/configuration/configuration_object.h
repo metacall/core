@@ -55,7 +55,7 @@ extern "C" {
 *    Returns pointer to new configuration on correct configuration initialization, null otherwise
 *
 */
-CONFIGURATION_API configuration configuration_object_initialize(const char *name, const char *path, configuration parent);
+CONFIGURATION_API struct configuration_type *configuration_object_initialize(const char *name, const char *path, struct configuration_type *parent);
 
 /**
 *  @brief
@@ -74,7 +74,7 @@ CONFIGURATION_API configuration configuration_object_initialize(const char *name
 *    Returns zero on correct child initialization, distinct from zero otherwise
 *
 */
-CONFIGURATION_API int configuration_object_childs(configuration config, vector childs, set storage);
+CONFIGURATION_API int configuration_object_childs(struct configuration_type *config, struct vector_type *childs, struct set_type *storage);
 
 /**
 *  @brief
@@ -95,7 +95,7 @@ CONFIGURATION_API int configuration_object_childs(configuration config, vector c
 *    Returns the size of the path
 *
 */
-CONFIGURATION_API size_t configuration_object_child_path(configuration config, value v, char *path);
+CONFIGURATION_API size_t configuration_object_child_path(struct configuration_type *config, struct value_type *v, char *path);
 
 /**
 *  @brief
@@ -108,7 +108,7 @@ CONFIGURATION_API size_t configuration_object_child_path(configuration config, v
 *    Pointer to configuration value representation
 *
 */
-CONFIGURATION_API void configuration_object_instantiate(configuration config, value v);
+CONFIGURATION_API void configuration_object_instantiate(struct configuration_type *config, struct value_type *v);
 
 /**
 *  @brief
@@ -121,7 +121,7 @@ CONFIGURATION_API void configuration_object_instantiate(configuration config, va
 *    Returns name of configuration object @config
 *
 */
-CONFIGURATION_API const char *configuration_object_name(configuration config);
+CONFIGURATION_API const char *configuration_object_name(struct configuration_type *config);
 
 /**
 *  @brief
@@ -134,7 +134,7 @@ CONFIGURATION_API const char *configuration_object_name(configuration config);
 *    Returns path of configuration object @config
 *
 */
-CONFIGURATION_API const char *configuration_object_path(configuration config);
+CONFIGURATION_API const char *configuration_object_path(struct configuration_type *config);
 
 /**
 *  @brief
@@ -147,7 +147,7 @@ CONFIGURATION_API const char *configuration_object_path(configuration config);
 *    Returns parent of configuration object @config
 *
 */
-CONFIGURATION_API configuration configuration_object_parent(configuration config);
+CONFIGURATION_API struct configuration_type *configuration_object_parent(struct configuration_type *config);
 
 /**
 *  @brief
@@ -160,7 +160,7 @@ CONFIGURATION_API configuration configuration_object_parent(configuration config
 *    Returns source of configuration object @config
 *
 */
-CONFIGURATION_API const char *configuration_object_source(configuration config);
+CONFIGURATION_API const char *configuration_object_source(struct configuration_type *config);
 
 /**
 *  @brief
@@ -173,7 +173,7 @@ CONFIGURATION_API const char *configuration_object_source(configuration config);
 *    Returns value representing configuration object @config
 *
 */
-CONFIGURATION_API value configuration_object_value(configuration config);
+CONFIGURATION_API struct value_type *configuration_object_value(struct configuration_type *config);
 
 /**
 *  @brief
@@ -192,7 +192,7 @@ CONFIGURATION_API value configuration_object_value(configuration config);
 *    Returns zero on correct configuration set, distinct from zero otherwise
 *
 */
-CONFIGURATION_API int configuration_object_set(configuration config, const char *key, value v);
+CONFIGURATION_API int configuration_object_set(struct configuration_type *config, const char *key, struct value_type *v);
 
 /**
 *  @brief
@@ -208,7 +208,7 @@ CONFIGURATION_API int configuration_object_set(configuration config, const char 
 *    Returns pointer to value if exists, null otherwise
 *
 */
-CONFIGURATION_API value configuration_object_get(configuration config, const char *key);
+CONFIGURATION_API struct value_type *configuration_object_get(struct configuration_type *config, const char *key);
 
 /**
 *  @brief
@@ -224,7 +224,7 @@ CONFIGURATION_API value configuration_object_get(configuration config, const cha
 *    Returns zero on correct configuration removed, distinct from zero otherwise
 *
 */
-CONFIGURATION_API int configuration_object_remove(configuration config, const char *key);
+CONFIGURATION_API int configuration_object_remove(struct configuration_type *config, const char *key);
 
 /**
 *  @brief
@@ -234,7 +234,7 @@ CONFIGURATION_API int configuration_object_remove(configuration config, const ch
 *    Pointer to configuration to be destroyed
 *
 */
-CONFIGURATION_API void configuration_object_destroy(configuration config);
+CONFIGURATION_API void configuration_object_destroy(struct configuration_type *config);
 
 #ifdef __cplusplus
 }

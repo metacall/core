@@ -46,23 +46,23 @@
 #include <lua.h>
 #include <lualib.h>
 
-typedef struct loader_impl_lua_type
+struct loader_impl_lua_type
 {
 	lua_State *vm;
 	int error_handler_ref;
-	vector execution_paths;
-} *loader_impl_lua;
+	struct vector_type *execution_paths;
+};
 
-typedef struct loader_impl_lua_handle_type
+struct loader_impl_lua_handle_type
 {
 	int env_ref;
-} *loader_impl_lua_handle;
+};
 
-typedef struct loader_impl_lua_function_type
+struct loader_impl_lua_function_type
 {
 	int func_ref;
-	loader_impl impl;
-} *loader_impl_lua_function;
+	struct loader_impl_type *impl;
+};
 
 static int lua_loader_error_handler(lua_State *L)
 {
@@ -113,7 +113,7 @@ static int lua_loader_impl_handle_env_create(lua_State *L, int *env_ref)
 	return 0;
 }
 
-static int lua_loader_impl_initialize_types(loader_impl impl)
+static int lua_loader_impl_initialize_types(struct loader_impl_type *impl)
 {
 	static struct
 	{
@@ -136,7 +136,7 @@ static int lua_loader_impl_initialize_types(loader_impl impl)
 
 	for (index = 0; index < size; ++index)
 	{
-		type t = type_create(type_id_name_pair[index].id, type_id_name_pair[index].name, NULL, NULL);
+		struct type_type *t = type_create(type_id_name_pair[index].id, type_id_name_pair[index].name, NULL, NULL);
 
 		if (t == NULL)
 		{
@@ -153,9 +153,9 @@ static int lua_loader_impl_initialize_types(loader_impl impl)
 	return 0;
 }
 
-loader_impl_data lua_loader_impl_initialize(loader_impl impl, configuration config)
+loader_impl_data lua_loader_impl_initialize(struct loader_impl_type *impl, struct configuration_type *config)
 {
-	loader_impl_lua lua_impl = (loader_impl_lua)malloc(sizeof(struct loader_impl_lua_type));
+	struct loader_impl_lua_type *lua_impl = (struct loader_impl_lua_type *)malloc(sizeof(struct loader_impl_lua_type));
 
 	(void)config;
 
@@ -195,9 +195,9 @@ loader_impl_data lua_loader_impl_initialize(loader_impl impl, configuration conf
 	return lua_impl;
 }
 
-int lua_loader_impl_execution_path(loader_impl impl, const loader_path path)
+int lua_loader_impl_execution_path(struct loader_impl_type *impl, const loader_path path)
 {
-	loader_impl_lua lua_impl = (loader_impl_lua)loader_impl_get(impl);
+	struct loader_impl_lua_type *lua_impl = (struct loader_impl_lua_type *)loader_impl_get(impl);
 	lua_State *L = lua_impl->vm;
 	size_t path_len = strlen(path);
 	char *path_copy;
@@ -297,7 +297,7 @@ pop_error_message:
 	return result;
 }
 
-static int lua_loader_impl_load_from_file_handle(loader_impl_lua lua_impl, const char *path, loader_impl_lua_handle handle)
+static int lua_loader_impl_load_from_file_handle(struct loader_impl_lua_type *lua_impl, const char *path, struct loader_impl_lua_handle_type *handle)
 {
 	char *error_message = NULL;
 	size_t error_size = 0;
@@ -316,10 +316,10 @@ static int lua_loader_impl_load_from_file_handle(loader_impl_lua lua_impl, const
 	return 0;
 }
 
-loader_handle lua_loader_impl_load_from_file(loader_impl impl, const loader_path paths[], size_t size, void *data)
+loader_handle lua_loader_impl_load_from_file(struct loader_impl_type *impl, const loader_path paths[], size_t size, struct value_type *data)
 {
-	loader_impl_lua lua_impl = (loader_impl_lua)loader_impl_get(impl);
-	loader_impl_lua_handle handle;
+	struct loader_impl_lua_type *lua_impl = (struct loader_impl_lua_type *)loader_impl_get(impl);
+	struct loader_impl_lua_handle_type *handle;
 	size_t iterator;
 
 	(void)data;
@@ -329,7 +329,7 @@ loader_handle lua_loader_impl_load_from_file(loader_impl impl, const loader_path
 		return NULL;
 	}
 
-	handle = (loader_impl_lua_handle)malloc(sizeof(struct loader_impl_lua_handle_type));
+	handle = (struct loader_impl_lua_handle_type *)malloc(sizeof(struct loader_impl_lua_handle_type));
 
 	if (handle == NULL)
 	{
@@ -388,10 +388,10 @@ loader_handle lua_loader_impl_load_from_file(loader_impl impl, const loader_path
 	return (loader_handle)handle;
 }
 
-loader_handle lua_loader_impl_load_from_memory(loader_impl impl, const loader_name name, const char *buffer, size_t size, void *data)
+loader_handle lua_loader_impl_load_from_memory(struct loader_impl_type *impl, const loader_name name, const char *buffer, size_t size, struct value_type *data)
 {
-	loader_impl_lua lua_impl = (loader_impl_lua)loader_impl_get(impl);
-	loader_impl_lua_handle handle;
+	struct loader_impl_lua_type *lua_impl = (struct loader_impl_lua_type *)loader_impl_get(impl);
+	struct loader_impl_lua_handle_type *handle;
 	size_t buffer_size = size;
 
 	(void)data;
@@ -402,7 +402,7 @@ loader_handle lua_loader_impl_load_from_memory(loader_impl impl, const loader_na
 		buffer_size--;
 	}
 
-	handle = (loader_impl_lua_handle)malloc(sizeof(struct loader_impl_lua_handle_type));
+	handle = (struct loader_impl_lua_handle_type *)malloc(sizeof(struct loader_impl_lua_handle_type));
 	if (handle == NULL)
 	{
 		return NULL;
@@ -451,7 +451,7 @@ loader_handle lua_loader_impl_load_from_memory(loader_impl impl, const loader_na
 	return (loader_handle)handle;
 }
 
-loader_handle lua_loader_impl_load_from_package(loader_impl impl, const loader_path path, void *data)
+loader_handle lua_loader_impl_load_from_package(struct loader_impl_type *impl, const loader_path path, struct value_type *data)
 {
 	(void)impl;
 	(void)path;
@@ -462,15 +462,15 @@ loader_handle lua_loader_impl_load_from_package(loader_impl impl, const loader_p
 	return NULL;
 }
 
-int lua_loader_impl_clear(loader_impl impl, loader_handle handle)
+int lua_loader_impl_clear(struct loader_impl_type *impl, loader_handle handle)
 {
-	loader_impl_lua_handle lua_handle = (loader_impl_lua_handle)handle;
+	struct loader_impl_lua_handle_type *lua_handle = (struct loader_impl_lua_handle_type *)handle;
 
 	(void)impl;
 
 	if (lua_handle != NULL)
 	{
-		loader_impl_lua lua_impl = (loader_impl_lua)loader_impl_get(impl);
+		struct loader_impl_lua_type *lua_impl = (struct loader_impl_lua_type *)loader_impl_get(impl);
 
 		if (lua_handle->env_ref != LUA_REFNIL)
 		{
@@ -485,19 +485,19 @@ int lua_loader_impl_clear(loader_impl impl, loader_handle handle)
 	return 1;
 }
 
-static int function_lua_interface_create(function func, function_impl impl)
+static int function_lua_interface_create(struct function_type *func, function_impl impl)
 {
 	(void)func;
 	(void)impl;
 	return 0;
 }
 
-static value lua_loader_impl_exception_value(lua_State *L, int status)
+static struct value_type *lua_loader_impl_exception_value(lua_State *L, int status)
 {
 	const char *error_message = lua_tostring(L, -1);
 	const char *message = error_message != NULL ? error_message : "";
 
-	exception ex = exception_create_const(message, "LuaError", (int64_t)status, "");
+	struct exception_type *ex = exception_create_const(message, "LuaError", (int64_t)status, "");
 
 	if (ex == NULL)
 	{
@@ -507,29 +507,29 @@ static value lua_loader_impl_exception_value(lua_State *L, int status)
 	return value_create_exception(ex);
 }
 
-static value lua_loader_impl_throwable_value(lua_State *L, int status)
+static struct value_type *lua_loader_impl_throwable_value(lua_State *L, int status)
 {
-	value v = lua_loader_impl_exception_value(L, status);
+	struct value_type *v = lua_loader_impl_exception_value(L, status);
 
 	if (v == NULL)
 	{
 		return NULL;
 	}
 
-	throwable th = throwable_create(v);
+	struct throwable_type *th = throwable_create(v);
 
 	return value_create_throwable(th);
 }
 
-static function_return function_lua_interface_invoke(function func, function_impl impl, function_args args, size_t size)
+static struct value_type *function_lua_interface_invoke(struct function_type *func, function_impl impl, struct value_type *args[], size_t size)
 {
-	loader_impl_lua_function lua_func = (loader_impl_lua_function)impl;
-	loader_impl_lua lua_impl = (loader_impl_lua)loader_impl_get(lua_func->impl);
+	struct loader_impl_lua_function_type *lua_func = (struct loader_impl_lua_function_type *)impl;
+	struct loader_impl_lua_type *lua_impl = (struct loader_impl_lua_type *)loader_impl_get(lua_func->impl);
 	lua_State *L = lua_impl->vm;
-	signature s = function_signature(func);
-	type ret_type = signature_get_return(s);
+	struct signature_type *s = function_signature(func);
+	struct type_type *ret_type = signature_get_return(s);
 	size_t args_count;
-	value ret = NULL;
+	struct value_type *ret = NULL;
 	int top;
 	int capture_results;
 
@@ -542,7 +542,7 @@ static function_return function_lua_interface_invoke(function func, function_imp
 
 	for (args_count = 0; args_count < size; ++args_count)
 	{
-		value arg_value = args[args_count];
+		struct value_type *arg_value = args[args_count];
 		loader_impl_lua_value_to_lua(L, arg_value);
 	}
 
@@ -573,7 +573,7 @@ static function_return function_lua_interface_invoke(function func, function_imp
 
 			if (ret != NULL)
 			{
-				value *ret_values = value_to_array(ret);
+				struct value_type **ret_values = value_to_array(ret);
 				int first_result_idx = top + 1;
 
 				for (int i = 0; i < result_count; ++i)
@@ -597,7 +597,7 @@ static function_return function_lua_interface_invoke(function func, function_imp
 	return ret;
 }
 
-static function_return function_lua_interface_await(function func, function_impl impl, function_args args, size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context)
+static struct value_type *function_lua_interface_await(struct function_type *func, function_impl impl, struct value_type *args[], size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context)
 {
 	(void)func;
 	(void)impl;
@@ -612,10 +612,10 @@ static function_return function_lua_interface_await(function func, function_impl
 	return NULL;
 }
 
-static void function_lua_interface_destroy(function func, function_impl impl)
+static void function_lua_interface_destroy(struct function_type *func, function_impl impl)
 {
-	loader_impl_lua_function lua_func = (loader_impl_lua_function)impl;
-	loader_impl_lua lua_impl = (loader_impl_lua)loader_impl_get(lua_func->impl);
+	struct loader_impl_lua_function_type *lua_func = (struct loader_impl_lua_function_type *)impl;
+	struct loader_impl_lua_type *lua_impl = (struct loader_impl_lua_type *)loader_impl_get(lua_func->impl);
 
 	(void)func;
 
@@ -629,7 +629,7 @@ static void function_lua_interface_destroy(function func, function_impl impl)
 	}
 }
 
-static function_interface function_lua_singleton(void)
+static struct function_interface_type *function_lua_singleton(void)
 {
 	static struct function_interface_type lua_interface = {
 		&function_lua_interface_create,
@@ -641,12 +641,12 @@ static function_interface function_lua_singleton(void)
 	return &lua_interface;
 }
 
-int lua_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx)
+int lua_loader_impl_discover(struct loader_impl_type *impl, loader_handle handle, struct context_type *ctx)
 {
-	loader_impl_lua lua_impl = (loader_impl_lua)loader_impl_get(impl);
-	loader_impl_lua_handle lua_handle = (loader_impl_lua_handle)handle;
+	struct loader_impl_lua_type *lua_impl = (struct loader_impl_lua_type *)loader_impl_get(impl);
+	struct loader_impl_lua_handle_type *lua_handle = (struct loader_impl_lua_handle_type *)handle;
 	lua_State *L = lua_impl->vm;
-	scope sp = context_scope(ctx);
+	struct scope_type *sp = context_scope(ctx);
 	int top = lua_gettop(L);
 
 	lua_rawgeti(L, LUA_REGISTRYINDEX, lua_handle->env_ref);
@@ -658,7 +658,7 @@ int lua_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx
 		if (lua_isfunction(L, -1) && lua_type(L, -2) == LUA_TSTRING)
 		{
 			const char *func_name = lua_tostring(L, -2);
-			loader_impl_lua_function lua_func;
+			struct loader_impl_lua_function_type *lua_func;
 
 			if (scope_get(sp, func_name) != NULL)
 			{
@@ -666,7 +666,7 @@ int lua_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx
 				continue;
 			}
 
-			lua_func = (loader_impl_lua_function)malloc(sizeof(struct loader_impl_lua_function_type));
+			lua_func = (struct loader_impl_lua_function_type *)malloc(sizeof(struct loader_impl_lua_function_type));
 			if (lua_func == NULL)
 			{
 				lua_pop(L, 2);
@@ -728,7 +728,7 @@ int lua_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx
 				nparams = 0;
 			}
 
-			function f = function_create(func_name, (size_t)nparams, lua_func, &function_lua_singleton);
+			struct function_type *f = function_create(func_name, (size_t)nparams, lua_func, &function_lua_singleton);
 			if (f == NULL)
 			{
 				luaL_unref(L, LUA_REGISTRYINDEX, lua_func->func_ref);
@@ -738,7 +738,7 @@ int lua_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx
 				return 1;
 			}
 
-			signature s = function_signature(f);
+			struct signature_type *s = function_signature(f);
 			signature_set_return(s, NULL);
 
 			/* Set signature parameters */
@@ -748,7 +748,7 @@ int lua_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx
 				signature_set(s, i, "", NULL);
 			}
 
-			value v = value_create_function(f);
+			struct value_type *v = value_create_function(f);
 			if (scope_define(sp, function_name(f), v) != 0)
 			{
 				value_type_destroy(v);
@@ -765,9 +765,9 @@ int lua_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx
 	return 0;
 }
 
-int lua_loader_impl_destroy(loader_impl impl)
+int lua_loader_impl_destroy(struct loader_impl_type *impl)
 {
-	loader_impl_lua lua_impl = (loader_impl_lua)loader_impl_get(impl);
+	struct loader_impl_lua_type *lua_impl = (struct loader_impl_lua_type *)loader_impl_get(impl);
 
 	if (lua_impl != NULL)
 	{

@@ -39,8 +39,8 @@
 
 /* -- Private Variables -- */
 
-static set metacall_link_table = NULL;
-static threading_mutex_type link_mutex = THREADING_MUTEX_INITIALIZE;
+static struct set_type *metacall_link_table = NULL;
+static struct threading_mutex_type link_mutex = THREADING_MUTEX_INITIALIZE;
 
 #if defined(WIN32) || defined(_WIN32) || \
 	defined(__CYGWIN__) || defined(__CYGWIN32__) || \
@@ -162,7 +162,7 @@ int metacall_link_initialize(void)
 	return 0;
 }
 
-static int metacall_link_register_load_cb(detour d, detour_handle handle)
+static int metacall_link_register_load_cb(struct plugin_type *d, struct detour_handle_type *handle)
 {
 	void (*addr)(void) = NULL;
 
@@ -188,7 +188,7 @@ int metacall_link_register(const char *tag, const char *library, const char *sym
 	return set_insert(metacall_link_table, (set_key)symbol, ptr);
 }
 
-int metacall_link_register_loader(void *loader, const char *library, const char *symbol, void (*fn)(void))
+int metacall_link_register_loader(metacall_loader_t *loader, const char *library, const char *symbol, void (*fn)(void))
 {
 	void *ptr;
 

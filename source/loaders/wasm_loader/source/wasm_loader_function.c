@@ -16,10 +16,10 @@ struct loader_impl_wasm_function_type
 	wasm_val_t *args;
 };
 
-static function_return function_wasm_interface_invoke(function func, function_impl impl, function_args args, size_t args_size);
-static void function_wasm_interface_destroy(function func, function_impl impl);
+static struct value_type *function_wasm_interface_invoke(struct function_type *func, function_impl impl, struct value_type *args[], size_t args_size);
+static void function_wasm_interface_destroy(struct function_type *func, function_impl impl);
 
-function_interface function_wasm_singleton(void)
+struct function_interface_type *function_wasm_singleton(void)
 {
 	static struct function_interface_type wasm_function_interface = {
 		NULL,
@@ -35,9 +35,9 @@ function_interface function_wasm_singleton(void)
 	return &wasm_function_interface;
 }
 
-loader_impl_wasm_function loader_impl_wasm_function_create(const wasm_func_t *func, size_t args_size)
+struct loader_impl_wasm_function_type *loader_impl_wasm_function_create(const wasm_func_t *func, size_t args_size)
 {
-	loader_impl_wasm_function func_impl = malloc(sizeof(struct loader_impl_wasm_function_type));
+	struct loader_impl_wasm_function_type *func_impl = malloc(sizeof(struct loader_impl_wasm_function_type));
 
 	if (func_impl == NULL)
 	{
@@ -66,7 +66,7 @@ loader_impl_wasm_function loader_impl_wasm_function_create(const wasm_func_t *fu
 	return func_impl;
 }
 
-static int reflect_to_wasm_type(value val, wasm_val_t *ret)
+static int reflect_to_wasm_type(struct value_type *val, wasm_val_t *ret)
 {
 	type_id val_type = value_type_id(val);
 	if (val_type == TYPE_INT)
@@ -93,7 +93,7 @@ static int reflect_to_wasm_type(value val, wasm_val_t *ret)
 	return 0;
 }
 
-static value wasm_to_reflect_type(wasm_val_t val)
+static struct value_type *wasm_to_reflect_type(wasm_val_t val)
 {
 	if (val.kind == WASM_I32)
 	{
@@ -118,7 +118,7 @@ static value wasm_to_reflect_type(wasm_val_t val)
 	}
 }
 
-static value wasm_results_to_reflect_type(const wasm_val_vec_t *results)
+static struct value_type *wasm_results_to_reflect_type(const wasm_val_vec_t *results)
 {
 	if (results->size == 1)
 	{
@@ -126,8 +126,8 @@ static value wasm_results_to_reflect_type(const wasm_val_vec_t *results)
 	}
 	else
 	{
-		value v = value_create_array(NULL, results->size);
-		value *array = value_to_array(v);
+		struct value_type *v = value_create_array(NULL, results->size);
+		struct value_type **array = value_to_array(v);
 
 		for (size_t idx = 0; idx < results->size; idx++)
 		{
@@ -146,7 +146,7 @@ static void log_trap(const wasm_trap_t *trap)
 	wasm_byte_vec_delete(&message);
 }
 
-static value call_func(const signature sig, const wasm_func_t *func, const wasm_val_vec_t args)
+static struct value_type *call_func(struct signature_type *const sig, const wasm_func_t *func, const wasm_val_vec_t args)
 {
 	// No way to check if vector allocation fails
 	wasm_val_vec_t results;
@@ -154,7 +154,7 @@ static value call_func(const signature sig, const wasm_func_t *func, const wasm_
 
 	wasm_trap_t *trap = wasm_func_call(func, &args, &results);
 
-	value ret = NULL;
+	struct value_type *ret = NULL;
 
 	if (trap != NULL)
 	{
@@ -182,10 +182,10 @@ static value call_func(const signature sig, const wasm_func_t *func, const wasm_
 	return ret;
 }
 
-function_return function_wasm_interface_invoke(function func, function_impl impl, function_args args, size_t args_size)
+struct value_type *function_wasm_interface_invoke(struct function_type *func, function_impl impl, struct value_type *args[], size_t args_size)
 {
-	loader_impl_wasm_function wasm_func = (loader_impl_wasm_function)impl;
-	signature sig = function_signature(func);
+	struct loader_impl_wasm_function_type *wasm_func = (struct loader_impl_wasm_function_type *)impl;
+	struct signature_type *sig = function_signature(func);
 
 	if (args_size != signature_count(sig))
 	{
@@ -203,7 +203,7 @@ function_return function_wasm_interface_invoke(function func, function_impl impl
 	{
 		for (size_t idx = 0; idx < args_size; idx++)
 		{
-			type param_type = signature_get_type(sig, idx);
+			struct type_type *param_type = signature_get_type(sig, idx);
 			type_id param_type_id = type_index(param_type);
 			type_id arg_type_id = value_type_id(args[idx]);
 
@@ -229,9 +229,9 @@ function_return function_wasm_interface_invoke(function func, function_impl impl
 	}
 }
 
-void function_wasm_interface_destroy(function func, function_impl impl)
+void function_wasm_interface_destroy(struct function_type *func, function_impl impl)
 {
-	loader_impl_wasm_function func_impl = (loader_impl_wasm_function)impl;
+	struct loader_impl_wasm_function_type *func_impl = (struct loader_impl_wasm_function_type *)impl;
 
 	(void)func;
 

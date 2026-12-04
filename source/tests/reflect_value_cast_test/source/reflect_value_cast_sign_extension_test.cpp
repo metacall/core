@@ -29,32 +29,32 @@ public:
 
 TEST_F(reflect_value_cast_sign_extension_test, char_to_short_negative)
 {
-	value v = value_create_char((char)-1);
-	value dest = value_type_cast(v, TYPE_SHORT);
+	struct value_type *v = value_create_char((char)-1);
+	struct value_type *dest = value_type_cast(v, TYPE_SHORT);
 	EXPECT_EQ((short)-1, (short)value_to_short(dest));
 	value_type_destroy(dest);
 }
 
 TEST_F(reflect_value_cast_sign_extension_test, short_to_int_negative)
 {
-	value v = value_create_short((short)-2);
-	value dest = value_type_cast(v, TYPE_INT);
+	struct value_type *v = value_create_short((short)-2);
+	struct value_type *dest = value_type_cast(v, TYPE_INT);
 	EXPECT_EQ((int)-2, (int)value_to_int(dest));
 	value_type_destroy(dest);
 }
 
 TEST_F(reflect_value_cast_sign_extension_test, int_to_long_negative)
 {
-	value v = value_create_int(-1);
-	value dest = value_type_cast(v, TYPE_LONG);
+	struct value_type *v = value_create_int(-1);
+	struct value_type *dest = value_type_cast(v, TYPE_LONG);
 	EXPECT_EQ((long)-1, (long)value_to_long(dest));
 	value_type_destroy(dest);
 }
 
 TEST_F(reflect_value_cast_sign_extension_test, int_to_double_negative)
 {
-	value v = value_create_int(-5);
-	value dest = value_type_cast(v, TYPE_DOUBLE);
+	struct value_type *v = value_create_int(-5);
+	struct value_type *dest = value_type_cast(v, TYPE_DOUBLE);
 	EXPECT_DOUBLE_EQ(-5.0, value_to_double(dest));
 	value_type_destroy(dest);
 }

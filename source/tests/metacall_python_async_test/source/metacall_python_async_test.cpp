@@ -67,7 +67,7 @@ TEST_F(metacall_python_async_test, DefaultConstructor)
 		/* Test for asyncness Python introspection */
 		EXPECT_EQ((int)1, metacall_function_async(metacall_function("my_async_fn")));
 
-		void *args[] = {
+		metacall_value_t *args[] = {
 			metacall_value_create_long(2L)
 		};
 
@@ -76,7 +76,7 @@ TEST_F(metacall_python_async_test, DefaultConstructor)
 
 		/* Test resolve */
 		{
-			auto resolve = [](void *result, void *) -> void * {
+			auto resolve = [](metacall_value_t *result, void *) -> metacall_value_t * {
 				std::thread::id this_id = std::this_thread::get_id();
 				std::cout << "thread " << this_id << std::endl;
 
@@ -95,7 +95,7 @@ TEST_F(metacall_python_async_test, DefaultConstructor)
 				return NULL;
 			};
 
-			auto reject = [](void *, void *) -> void * {
+			auto reject = [](metacall_value_t *, void *) -> metacall_value_t * {
 				/* If we reach here, there's a serious bug in the C code that is called by python after the task is done */
 				int never_executed = 0;
 				EXPECT_EQ((int)1, (int)never_executed);
@@ -106,7 +106,7 @@ TEST_F(metacall_python_async_test, DefaultConstructor)
 				return NULL;
 			};
 
-			void *future = metacall_await("my_async_fn", args, resolve, reject, NULL);
+			metacall_value_t *future = metacall_await("my_async_fn", args, resolve, reject, NULL);
 
 			EXPECT_NE((void *)NULL, (void *)future);
 
@@ -117,7 +117,7 @@ TEST_F(metacall_python_async_test, DefaultConstructor)
 
 		/* Test reject */
 		{
-			auto resolve = [](void *, void *) -> void * {
+			auto resolve = [](metacall_value_t *, void *) -> metacall_value_t * {
 				/* If we reach here, there's a serious bug in the C code that is called by python after the task is done */
 				int never_executed = 0;
 				EXPECT_EQ((int)1, (int)never_executed);
@@ -128,7 +128,7 @@ TEST_F(metacall_python_async_test, DefaultConstructor)
 				return NULL;
 			};
 
-			auto reject = [](void *result, void *) -> void * {
+			auto reject = [](metacall_value_t *result, void *) -> metacall_value_t * {
 				std::thread::id this_id = std::this_thread::get_id();
 				std::cout << "thread " << this_id << std::endl;
 
@@ -147,7 +147,7 @@ TEST_F(metacall_python_async_test, DefaultConstructor)
 				return NULL;
 			};
 
-			void *future = metacall_await("my_async_fail_fn", args, resolve, reject, NULL);
+			metacall_value_t *future = metacall_await("my_async_fail_fn", args, resolve, reject, NULL);
 
 			EXPECT_NE((void *)NULL, (void *)future);
 

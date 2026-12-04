@@ -29,7 +29,7 @@
 extern "C" {
 #endif
 
-DART_LOADER_API loader_impl_interface dart_loader_impl_interface_singleton(void);
+DART_LOADER_API struct loader_impl_interface_type *dart_loader_impl_interface_singleton(void);
 
 DART_LOADER_API const char *dart_loader_print_info(void);
 

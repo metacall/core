@@ -27,7 +27,7 @@
 	#include <cs_loader/netcore_win.h>
 #endif
 
-netcore_handle simple_netcore_create(char *dotnet_root, char *dotnet_loader_assembly_path)
+struct netcore_handle_type *simple_netcore_create(char *dotnet_root, char *dotnet_loader_assembly_path)
 {
 #if defined(__linux) | defined(linux)
 	netcore *core = new netcore_linux(dotnet_root, dotnet_loader_assembly_path);
@@ -41,41 +41,41 @@ netcore_handle simple_netcore_create(char *dotnet_root, char *dotnet_loader_asse
 	{
 		delete core;
 
-		return (netcore_handle)NULL;
+		return (struct netcore_handle_type *)NULL;
 	}
 
-	return (netcore_handle)core;
+	return (struct netcore_handle_type *)core;
 }
 
-reflect_function *simple_netcore_get_functions(netcore_handle handle, int *count)
+struct reflect_function_type *simple_netcore_get_functions(struct netcore_handle_type *handle, int *count)
 {
 	netcore *core = (netcore *)handle;
 
 	return core->get_functions(count);
 }
 
-int simple_netcore_load_script_from_files(netcore_handle handle, const char *files[MAX_FILES], size_t size)
+int simple_netcore_load_script_from_files(struct netcore_handle_type *handle, const char *files[MAX_FILES], size_t size)
 {
 	netcore *core = (netcore *)handle;
 
 	return core->load_files(files, size) == true ? 0 : 1;
 }
 
-int simple_netcore_execution_path(netcore_handle handle, const char *path)
+int simple_netcore_execution_path(struct netcore_handle_type *handle, const char *path)
 {
 	netcore *core = (netcore *)handle;
 
 	return core->execution_path(path) == true ? 0 : 1;
 }
 
-int simple_netcore_load_script_from_assembly(netcore_handle handle, const char *file)
+int simple_netcore_load_script_from_assembly(struct netcore_handle_type *handle, const char *file)
 {
 	netcore *core = (netcore *)handle;
 
 	return core->load_assembly(file) == true ? 0 : 1;
 }
 
-int simple_netcore_load_script_from_memory(netcore_handle handle, const char *buffer, size_t size)
+int simple_netcore_load_script_from_memory(struct netcore_handle_type *handle, const char *buffer, size_t size)
 {
 	netcore *core = (netcore *)handle;
 
@@ -84,28 +84,28 @@ int simple_netcore_load_script_from_memory(netcore_handle handle, const char *bu
 	return core->load_source((char *)buffer) == true ? 0 : 1;
 }
 
-execution_result *simple_netcore_invoke(netcore_handle handle, const char *func)
+struct execution_result_type *simple_netcore_invoke(struct netcore_handle_type *handle, const char *func)
 {
 	netcore *core = (netcore *)handle;
 
 	return core->execute((char *)func);
 }
 
-execution_result *simple_netcore_invoke_with_params(netcore_handle handle, const char *func, parameters *params)
+struct execution_result_type *simple_netcore_invoke_with_params(struct netcore_handle_type *handle, const char *func, struct parameters_type *params)
 {
 	netcore *core = (netcore *)handle;
 
 	return core->execute_with_params((char *)func, params);
 }
 
-void simple_netcore_destroy_execution_result(netcore_handle handle, execution_result *er)
+void simple_netcore_destroy_execution_result(struct netcore_handle_type *handle, struct execution_result_type *er)
 {
 	netcore *core = (netcore *)handle;
 
 	core->destroy_execution_result(er);
 }
 
-void simple_netcore_destroy(netcore_handle handle)
+void simple_netcore_destroy(struct netcore_handle_type *handle)
 {
 	netcore *core = (netcore *)handle;
 

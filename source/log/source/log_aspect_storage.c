@@ -15,26 +15,26 @@
 
 struct log_aspect_storage_append_type
 {
-	log_record record;
+	struct log_record_type *record;
 };
 
 /* -- Private Methods -- */
 
-static log_aspect_data log_aspect_storage_create(log_aspect aspect, const log_aspect_ctor ctor);
+static log_aspect_data log_aspect_storage_create(struct log_aspect_type *aspect, const log_aspect_ctor ctor);
 
-static int log_aspect_storage_impl_append_cb(log_aspect aspect, log_policy policy, log_aspect_notify_data notify_data);
+static int log_aspect_storage_impl_append_cb(struct log_aspect_type *aspect, struct log_policy_type *policy, log_aspect_notify_data notify_data);
 
-static int log_aspect_storage_impl_append(log_aspect aspect, const log_record record);
+static int log_aspect_storage_impl_append(struct log_aspect_type *aspect, struct log_record_type *const record);
 
-static int log_aspect_storage_impl_flush_cb(log_aspect aspect, log_policy policy, log_aspect_notify_data notify_data);
+static int log_aspect_storage_impl_flush_cb(struct log_aspect_type *aspect, struct log_policy_type *policy, log_aspect_notify_data notify_data);
 
-static int log_aspect_storage_impl_flush(log_aspect aspect);
+static int log_aspect_storage_impl_flush(struct log_aspect_type *aspect);
 
-static int log_aspect_storage_destroy(log_aspect aspect);
+static int log_aspect_storage_destroy(struct log_aspect_type *aspect);
 
 /* -- Methods -- */
 
-log_aspect_interface log_aspect_storage_interface(void)
+struct log_aspect_interface_type *log_aspect_storage_interface(void)
 {
 	static struct log_aspect_storage_impl_type log_aspect_storage_impl_obj = {
 		&log_aspect_storage_impl_append,
@@ -50,7 +50,7 @@ log_aspect_interface log_aspect_storage_interface(void)
 	return &aspect_interface_storage;
 }
 
-static log_aspect_data log_aspect_storage_create(log_aspect aspect, const log_aspect_ctor ctor)
+static log_aspect_data log_aspect_storage_create(struct log_aspect_type *aspect, const log_aspect_ctor ctor)
 {
 	/* TODO */
 	(void)aspect;
@@ -59,18 +59,18 @@ static log_aspect_data log_aspect_storage_create(log_aspect aspect, const log_as
 	return NULL;
 }
 
-static int log_aspect_storage_impl_append_cb(log_aspect aspect, log_policy policy, log_aspect_notify_data notify_data)
+static int log_aspect_storage_impl_append_cb(struct log_aspect_type *aspect, struct log_policy_type *policy, log_aspect_notify_data notify_data)
 {
 	struct log_aspect_storage_append_type *append_args = notify_data;
 
-	log_policy_storage_impl storage_impl = log_policy_derived(policy);
+	struct log_policy_storage_impl_type *storage_impl = log_policy_derived(policy);
 
 	(void)aspect;
 
 	return storage_impl->append(policy, append_args->record);
 }
 
-static int log_aspect_storage_impl_append(log_aspect aspect, const log_record record)
+static int log_aspect_storage_impl_append(struct log_aspect_type *aspect, struct log_record_type *const record)
 {
 	struct log_aspect_storage_append_type notify_data;
 
@@ -79,9 +79,9 @@ static int log_aspect_storage_impl_append(log_aspect aspect, const log_record re
 	return log_aspect_notify_all(aspect, &log_aspect_storage_impl_append_cb, (log_aspect_notify_data)&notify_data);
 }
 
-static int log_aspect_storage_impl_flush_cb(log_aspect aspect, log_policy policy, log_aspect_notify_data notify_data)
+static int log_aspect_storage_impl_flush_cb(struct log_aspect_type *aspect, struct log_policy_type *policy, log_aspect_notify_data notify_data)
 {
-	log_policy_storage_impl storage_impl = log_policy_derived(policy);
+	struct log_policy_storage_impl_type *storage_impl = log_policy_derived(policy);
 
 	(void)aspect;
 	(void)notify_data;
@@ -89,12 +89,12 @@ static int log_aspect_storage_impl_flush_cb(log_aspect aspect, log_policy policy
 	return storage_impl->flush(policy);
 }
 
-static int log_aspect_storage_impl_flush(log_aspect aspect)
+static int log_aspect_storage_impl_flush(struct log_aspect_type *aspect)
 {
 	return log_aspect_notify_all(aspect, &log_aspect_storage_impl_flush_cb, NULL);
 }
 
-static int log_aspect_storage_destroy(log_aspect aspect)
+static int log_aspect_storage_destroy(struct log_aspect_type *aspect)
 {
 	/* TODO */
 	(void)aspect;

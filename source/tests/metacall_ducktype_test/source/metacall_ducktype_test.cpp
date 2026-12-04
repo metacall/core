@@ -46,7 +46,7 @@ TEST_F(metacall_ducktype_test, DefaultConstructor)
 
 		long iterator;
 
-		void *ret = NULL;
+		metacall_value_t *ret = NULL;
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_file("py", py_scripts, sizeof(py_scripts) / sizeof(py_scripts[0]), NULL));
 
@@ -171,7 +171,7 @@ TEST_F(metacall_ducktype_test, DefaultConstructor)
 
 		metacall_value_destroy(ret);
 
-		void *args[2];
+		metacall_value_t *args[2];
 
 		args[0] = metacall_value_create_int(5);
 		args[1] = metacall_value_create_int(15);
@@ -224,7 +224,7 @@ TEST_F(metacall_ducktype_test, DefaultConstructor)
 			"ducktype.rb"
 		};
 
-		void *ret = NULL;
+		metacall_value_t *ret = NULL;
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_file("rb", rb_scripts, sizeof(rb_scripts) / sizeof(rb_scripts[0]), NULL));
 
@@ -284,7 +284,7 @@ TEST_F(metacall_ducktype_test, DefaultConstructor)
 
 		metacall_value_destroy(ret);
 
-		void *args[2];
+		metacall_value_t *args[2];
 
 		args[0] = metacall_value_create_int(5);
 		args[1] = metacall_value_create_int(12);

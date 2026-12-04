@@ -1,3 +1,4 @@
+use crate::metacall_handle_t;
 use crate::{
     bindings::{
         metacall_clear, metacall_execution_path, metacall_handle_function, metacall_load_from_file,
@@ -9,7 +10,6 @@ use crate::{
 use std::{
     ffi::CString,
     fmt,
-    os::raw::c_void,
     path::{Path, PathBuf},
     ptr::null_mut,
 };
@@ -111,7 +111,7 @@ impl fmt::Display for Tag {
 /// this specific [[Handle]]
 /// [[Handle]] implements Send + Sync traits because we are sure 100% and guarantee developers that
 /// it is thread-safe. The Handle is a read-only pointer so there is no problem here.
-pub struct Handle(*mut c_void);
+pub struct Handle(*mut metacall_handle_t);
 
 unsafe impl Send for Handle {}
 unsafe impl Sync for Handle {}
@@ -121,7 +121,7 @@ impl Handle {
         Self(null_mut())
     }
 
-    pub fn as_mut_raw_ptr(&self) -> *mut c_void {
+    pub fn as_mut_raw_ptr(&self) -> *mut metacall_handle_t {
         self.0
     }
 

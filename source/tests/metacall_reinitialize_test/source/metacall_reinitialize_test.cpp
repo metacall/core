@@ -40,7 +40,7 @@ TEST_F(metacall_reinitialize_test, DefaultConstructor)
 {
 	metacall_print_info();
 
-	metacall_log_stdio_type log_stdio = { stdout };
+	metacall_log_stdio_t log_stdio = { stdout };
 
 	const size_t initialize_count = 10;
 

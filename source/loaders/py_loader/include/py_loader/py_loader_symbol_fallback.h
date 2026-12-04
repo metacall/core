@@ -31,7 +31,7 @@
 extern "C" {
 #endif
 
-PY_LOADER_NO_EXPORT int py_loader_symbol_fallback_initialize(dynlink py_library);
+PY_LOADER_NO_EXPORT int py_loader_symbol_fallback_initialize(struct dynlink_type *py_library);
 
 #if defined(_WIN32) && defined(_MSC_VER)
 	#undef PyCFunction_GET_FUNCTION

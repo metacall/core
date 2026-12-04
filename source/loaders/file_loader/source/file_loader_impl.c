@@ -82,38 +82,34 @@ typedef struct stat file_stat_type;
 	#endif
 #endif
 
-typedef struct loader_impl_file_descriptor_type
+struct loader_impl_file_descriptor_type
 {
 	loader_path path;
 	size_t length;
+};
 
-} *loader_impl_file_descriptor;
-
-typedef struct loader_impl_file_type
+struct loader_impl_file_type
 {
-	vector execution_paths;
+	struct vector_type *execution_paths;
+};
 
-} *loader_impl_file;
-
-typedef struct loader_impl_file_handle_type
+struct loader_impl_file_handle_type
 {
-	vector paths;
+	struct vector_type *paths;
+};
 
-} *loader_impl_file_handle;
-
-typedef struct loader_impl_file_function_type
+struct loader_impl_file_function_type
 {
-	loader_impl_file_descriptor descriptor;
+	struct loader_impl_file_descriptor_type *descriptor;
+};
 
-} *loader_impl_file_function;
-
-static int file_loader_impl_load_path(loader_impl_file_handle handle, const loader_path path, size_t path_size);
+static int file_loader_impl_load_path(struct loader_impl_file_handle_type *handle, const loader_path path, size_t path_size);
 #if defined(FILE_LOADER_GLOB_SUPPORT)
-static int file_loader_impl_load_glob(loader_impl_file_handle handle, const loader_path path, size_t path_size);
+static int file_loader_impl_load_glob(struct loader_impl_file_handle_type *handle, const loader_path path, size_t path_size);
 #endif
-static int file_loader_impl_load_execution_path(loader_impl_file file_impl, loader_impl_file_handle handle, const loader_path path);
+static int file_loader_impl_load_execution_path(struct loader_impl_file_type *file_impl, struct loader_impl_file_handle_type *handle, const loader_path path);
 
-int function_file_interface_create(function func, function_impl impl)
+int function_file_interface_create(struct function_type *func, function_impl impl)
 {
 	(void)func;
 	(void)impl;
@@ -121,9 +117,9 @@ int function_file_interface_create(function func, function_impl impl)
 	return 0;
 }
 
-function_return function_file_interface_invoke(function func, function_impl impl, function_args args, size_t size)
+struct value_type *function_file_interface_invoke(struct function_type *func, function_impl impl, struct value_type *args[], size_t size)
 {
-	loader_impl_file_function file_function = (loader_impl_file_function)impl;
+	struct loader_impl_file_function_type *file_function = (struct loader_impl_file_function_type *)impl;
 
 	(void)func;
 	(void)args;
@@ -132,7 +128,7 @@ function_return function_file_interface_invoke(function func, function_impl impl
 	return value_create_string(file_function->descriptor->path, file_function->descriptor->length);
 }
 
-function_return function_file_interface_await(function func, function_impl impl, function_args args, size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context)
+struct value_type *function_file_interface_await(struct function_type *func, function_impl impl, struct value_type *args[], size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context)
 {
 	/* TODO */
 
@@ -147,9 +143,9 @@ function_return function_file_interface_await(function func, function_impl impl,
 	return NULL;
 }
 
-void function_file_interface_destroy(function func, function_impl impl)
+void function_file_interface_destroy(struct function_type *func, function_impl impl)
 {
-	loader_impl_file_function file_function = (loader_impl_file_function)impl;
+	struct loader_impl_file_function_type *file_function = (struct loader_impl_file_function_type *)impl;
 
 	(void)func;
 
@@ -159,7 +155,7 @@ void function_file_interface_destroy(function func, function_impl impl)
 	}
 }
 
-function_interface function_file_singleton(void)
+struct function_interface_type *function_file_singleton(void)
 {
 	static struct function_interface_type file_interface = {
 		&function_file_interface_create,
@@ -171,7 +167,7 @@ function_interface function_file_singleton(void)
 	return &file_interface;
 }
 
-int file_loader_impl_initialize_types(loader_impl impl)
+int file_loader_impl_initialize_types(struct loader_impl_type *impl)
 {
 	static struct
 	{
@@ -185,7 +181,7 @@ int file_loader_impl_initialize_types(loader_impl impl)
 
 	for (index = 0; index < size; ++index)
 	{
-		type t = type_create(type_id_name_pair[index].id, type_id_name_pair[index].name, NULL, NULL);
+		struct type_type *t = type_create(type_id_name_pair[index].id, type_id_name_pair[index].name, NULL, NULL);
 
 		if (t != NULL)
 		{
@@ -200,9 +196,9 @@ int file_loader_impl_initialize_types(loader_impl impl)
 	return 0;
 }
 
-loader_impl_data file_loader_impl_initialize(loader_impl impl, configuration config)
+loader_impl_data file_loader_impl_initialize(struct loader_impl_type *impl, struct configuration_type *config)
 {
-	loader_impl_file file_impl;
+	struct loader_impl_file_type *file_impl;
 
 	(void)impl;
 	(void)config;
@@ -236,9 +232,9 @@ loader_impl_data file_loader_impl_initialize(loader_impl impl, configuration con
 	return (loader_impl_data)file_impl;
 }
 
-int file_loader_impl_execution_path(loader_impl impl, const loader_path path)
+int file_loader_impl_execution_path(struct loader_impl_type *impl, const loader_path path)
 {
-	loader_impl_file file_impl = loader_impl_get(impl);
+	struct loader_impl_file_type *file_impl = loader_impl_get(impl);
 	loader_path *execution_path;
 
 	vector_push_back_empty(file_impl->execution_paths);
@@ -250,13 +246,13 @@ int file_loader_impl_execution_path(loader_impl impl, const loader_path path)
 	return 0;
 }
 
-int file_loader_impl_load_path(loader_impl_file_handle handle, const loader_path path, size_t path_size)
+int file_loader_impl_load_path(struct loader_impl_file_handle_type *handle, const loader_path path, size_t path_size)
 {
 	file_stat_type fs;
 
 	if (file_stat(path, &fs) == 0)
 	{
-		loader_impl_file_descriptor descriptor = NULL;
+		struct loader_impl_file_descriptor_type *descriptor = NULL;
 
 		vector_insert_empty(handle->paths, vector_size(handle->paths));
 
@@ -273,7 +269,7 @@ int file_loader_impl_load_path(loader_impl_file_handle handle, const loader_path
 }
 
 #if defined(FILE_LOADER_GLOB_SUPPORT)
-int file_loader_impl_load_glob(loader_impl_file_handle handle, const loader_path path, size_t path_size)
+int file_loader_impl_load_glob(struct loader_impl_file_handle_type *handle, const loader_path path, size_t path_size)
 {
 	glob_t glob_result;
 
@@ -310,10 +306,10 @@ int file_loader_impl_load_glob(loader_impl_file_handle handle, const loader_path
 }
 #endif
 
-int file_loader_impl_load_execution_path(loader_impl_file file_impl, loader_impl_file_handle handle, const loader_path path)
+int file_loader_impl_load_execution_path(struct loader_impl_file_type *file_impl, struct loader_impl_file_handle_type *handle, const loader_path path)
 {
 	size_t path_size = strnlen(path, LOADER_PATH_SIZE) + 1;
-	int (*impl_load_path)(loader_impl_file_handle, const loader_path, size_t);
+	int (*impl_load_path)(struct loader_impl_file_handle_type *, const loader_path, size_t);
 
 #if defined(FILE_LOADER_GLOB_SUPPORT)
 	if (portability_path_is_pattern(path, path_size) == 0)
@@ -350,9 +346,9 @@ int file_loader_impl_load_execution_path(loader_impl_file file_impl, loader_impl
 	return 1;
 }
 
-loader_handle file_loader_impl_load_from_file(loader_impl impl, const loader_path paths[], size_t size, void *data)
+loader_handle file_loader_impl_load_from_file(struct loader_impl_type *impl, const loader_path paths[], size_t size, struct value_type *data)
 {
-	loader_impl_file file_impl = loader_impl_get(impl);
+	struct loader_impl_file_type *file_impl = loader_impl_get(impl);
 
 	(void)data;
 
@@ -361,7 +357,7 @@ loader_handle file_loader_impl_load_from_file(loader_impl impl, const loader_pat
 		return NULL;
 	}
 
-	loader_impl_file_handle handle = malloc(sizeof(struct loader_impl_file_handle_type));
+	struct loader_impl_file_handle_type *handle = malloc(sizeof(struct loader_impl_file_handle_type));
 
 	if (handle != NULL)
 	{
@@ -399,7 +395,7 @@ loader_handle file_loader_impl_load_from_file(loader_impl impl, const loader_pat
 	return NULL;
 }
 
-loader_handle file_loader_impl_load_from_memory(loader_impl impl, const loader_name name, const char *buffer, size_t size, void *data)
+loader_handle file_loader_impl_load_from_memory(struct loader_impl_type *impl, const loader_name name, const char *buffer, size_t size, struct value_type *data)
 {
 	(void)impl;
 	(void)name;
@@ -412,11 +408,11 @@ loader_handle file_loader_impl_load_from_memory(loader_impl impl, const loader_n
 	// so probably this make or neither makes sense to be used or it should handle more than the paths
 
 	/*
-	loader_impl_file_handle handle = malloc(sizeof(struct loader_impl_file_handle_type));
+	struct loader_impl_file_handle_type *handle = malloc(sizeof(struct loader_impl_file_handle_type));
 
 	if (handle != NULL)
 	{
-		loader_impl_file_descriptor descriptor = NULL;
+		struct loader_impl_file_descriptor_type *descriptor = NULL;
 
 		handle->paths = vector_create(sizeof(struct loader_impl_file_descriptor_type));
 
@@ -444,9 +440,9 @@ loader_handle file_loader_impl_load_from_memory(loader_impl impl, const loader_n
 	return NULL;
 }
 
-loader_handle file_loader_impl_load_from_package(loader_impl impl, const loader_path path, void *data)
+loader_handle file_loader_impl_load_from_package(struct loader_impl_type *impl, const loader_path path, struct value_type *data)
 {
-	loader_impl_file file_impl = loader_impl_get(impl);
+	struct loader_impl_file_type *file_impl = loader_impl_get(impl);
 
 	(void)data;
 
@@ -455,7 +451,7 @@ loader_handle file_loader_impl_load_from_package(loader_impl impl, const loader_
 		return NULL;
 	}
 
-	loader_impl_file_handle handle = malloc(sizeof(struct loader_impl_file_handle_type));
+	struct loader_impl_file_handle_type *handle = malloc(sizeof(struct loader_impl_file_handle_type));
 
 	if (handle != NULL)
 	{
@@ -488,9 +484,9 @@ loader_handle file_loader_impl_load_from_package(loader_impl impl, const loader_
 	return NULL;
 }
 
-int file_loader_impl_clear(loader_impl impl, loader_handle handle)
+int file_loader_impl_clear(struct loader_impl_type *impl, loader_handle handle)
 {
-	loader_impl_file_handle file_handle = (loader_impl_file_handle)handle;
+	struct loader_impl_file_handle_type *file_handle = (struct loader_impl_file_handle_type *)handle;
 
 	(void)impl;
 
@@ -506,13 +502,13 @@ int file_loader_impl_clear(loader_impl impl, loader_handle handle)
 	return 1;
 }
 
-int file_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx)
+int file_loader_impl_discover(struct loader_impl_type *impl, loader_handle handle, struct context_type *ctx)
 {
-	loader_impl_file file_impl = loader_impl_get(impl);
+	struct loader_impl_file_type *file_impl = loader_impl_get(impl);
 
-	loader_impl_file_handle file_handle = (loader_impl_file_handle)handle;
+	struct loader_impl_file_handle_type *file_handle = (struct loader_impl_file_handle_type *)handle;
 
-	scope sp = context_scope(ctx);
+	struct scope_type *sp = context_scope(ctx);
 
 	size_t iterator, size = vector_size(file_handle->paths);
 
@@ -522,17 +518,17 @@ int file_loader_impl_discover(loader_impl impl, loader_handle handle, context ct
 
 	for (iterator = 0; iterator < size; ++iterator)
 	{
-		loader_impl_file_descriptor descriptor = vector_at(file_handle->paths, iterator);
+		struct loader_impl_file_descriptor_type *descriptor = vector_at(file_handle->paths, iterator);
 
-		loader_impl_file_function file_function = malloc(sizeof(struct loader_impl_file_function_type));
+		struct loader_impl_file_function_type *file_function = malloc(sizeof(struct loader_impl_file_function_type));
 
 		if (file_function != NULL)
 		{
 			/* TODO: Refactor script path, it supports multiple paths right now, it should not be accessed like that */
 			const char *script_path = getenv("LOADER_SCRIPT_PATH");
-			function f;
-			signature s;
-			value v;
+			struct function_type *f;
+			struct signature_type *s;
+			struct value_type *v;
 
 			file_function->descriptor = descriptor;
 
@@ -570,9 +566,9 @@ int file_loader_impl_discover(loader_impl impl, loader_handle handle, context ct
 	return 0;
 }
 
-int file_loader_impl_destroy(loader_impl impl)
+int file_loader_impl_destroy(struct loader_impl_type *impl)
 {
-	loader_impl_file file_impl = loader_impl_get(impl);
+	struct loader_impl_file_type *file_impl = loader_impl_get(impl);
 
 	if (file_impl != NULL)
 	{

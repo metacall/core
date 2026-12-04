@@ -24,7 +24,7 @@
 #include <metacall/metacall_loaders.h>
 #include <metacall/metacall_value.h>
 
-void *c_callback(size_t argc, void *args[], void *data)
+metacall_value_t *c_callback(size_t argc, metacall_value_t *args[], void *data)
 {
 	(void)argc;
 	(void)args;
@@ -35,7 +35,7 @@ void *c_callback(size_t argc, void *args[], void *data)
 	return metacall_value_create_long(32L);
 }
 
-void *c_callback_with_args(size_t argc, void *args[], void *data)
+metacall_value_t *c_callback_with_args(size_t argc, metacall_value_t *args[], void *data)
 {
 	long left = metacall_value_to_long(args[0]), right = metacall_value_to_long(args[1]);
 
@@ -47,7 +47,7 @@ void *c_callback_with_args(size_t argc, void *args[], void *data)
 	return metacall_value_create_long(left + right);
 }
 
-void *c_callback_factorial_impl(size_t argc, void *args[], void *data)
+metacall_value_t *c_callback_factorial_impl(size_t argc, metacall_value_t *args[], void *data)
 {
 	(void)argc;
 	(void)data;
@@ -62,7 +62,7 @@ void *c_callback_factorial_impl(size_t argc, void *args[], void *data)
 	}
 }
 
-void *c_callback_factorial(size_t argc, void *args[], void *data)
+metacall_value_t *c_callback_factorial(size_t argc, metacall_value_t *args[], void *data)
 {
 	void *c = metacall_value_to_function(args[0]);
 
@@ -74,7 +74,7 @@ void *c_callback_factorial(size_t argc, void *args[], void *data)
 	(void)argc;
 	(void)data;
 
-	return metacall_value_copy(data);
+	return metacall_value_copy(static_cast<metacall_value_t *>(data));
 }
 
 class metacall_function_test : public testing::Test
@@ -86,7 +86,7 @@ TEST_F(metacall_function_test, DefaultConstructor)
 {
 	metacall_print_info();
 
-	metacall_log_stdio_type log_stdio = { stdout };
+	metacall_log_stdio_t log_stdio = { stdout };
 
 	ASSERT_EQ((int)0, (int)metacall_log(METACALL_LOG_STDIO, (void *)&log_stdio));
 
@@ -99,10 +99,10 @@ TEST_F(metacall_function_test, DefaultConstructor)
 	ASSERT_EQ((int)0, (int)metacall_register("c_callback_factorial", c_callback_factorial, NULL, METACALL_FUNCTION, 1, METACALL_FUNCTION));
 
 	/* Create function types */
-	void *c_callback_value = metacall_value_create_function(metacall_function("c_callback"));
-	void *c_callback_with_args_value = metacall_value_create_function(metacall_function("c_callback_with_args"));
-	void *c_callback_factorial_impl_value = metacall_value_create_function(metacall_function("c_callback_factorial_impl"));
-	void *c_callback_factorial_value = metacall_value_create_function_closure(metacall_function("c_callback_factorial"), c_callback_factorial_impl_value);
+	metacall_value_t *c_callback_value = metacall_value_create_function(metacall_function("c_callback"));
+	metacall_value_t *c_callback_with_args_value = metacall_value_create_function(metacall_function("c_callback_with_args"));
+	metacall_value_t *c_callback_factorial_impl_value = metacall_value_create_function(metacall_function("c_callback_factorial_impl"));
+	metacall_value_t *c_callback_factorial_value = metacall_value_create_function_closure(metacall_function("c_callback_factorial"), c_callback_factorial_impl_value);
 
 	ASSERT_NE((void *)NULL, (void *)c_callback_value);
 	ASSERT_NE((void *)NULL, (void *)c_callback_with_args_value);
@@ -126,11 +126,11 @@ TEST_F(metacall_function_test, DefaultConstructor)
 			"function.py"
 		};
 
-		void *ret = NULL, *cb_ret = NULL;
+		metacall_value_t *ret = NULL, *cb_ret = NULL;
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_file("py", py_scripts, sizeof(py_scripts) / sizeof(py_scripts[0]), NULL));
 
-		void *function_args[] = {
+		metacall_value_t *function_args[] = {
 			c_callback_value,
 		};
 
@@ -142,7 +142,7 @@ TEST_F(metacall_function_test, DefaultConstructor)
 
 		metacall_value_destroy(ret);
 
-		void *function_with_args_args[] = {
+		metacall_value_t *function_with_args_args[] = {
 			c_callback_with_args_value,
 			metacall_value_create_long(5L),
 			metacall_value_create_long(9L)
@@ -159,7 +159,7 @@ TEST_F(metacall_function_test, DefaultConstructor)
 		metacall_value_destroy(function_with_args_args[1]);
 		metacall_value_destroy(function_with_args_args[2]);
 
-		void *function_ret_lambda_args[] = {
+		metacall_value_t *function_ret_lambda_args[] = {
 			metacall_value_create_long(5L)
 		};
 
@@ -167,7 +167,7 @@ TEST_F(metacall_function_test, DefaultConstructor)
 
 		EXPECT_NE((void *)NULL, (void *)ret);
 
-		void *f = metacall_value_to_function(ret);
+		metacall_function_t *f = metacall_value_to_function(ret);
 
 		cb_ret = metacallfv(f, function_ret_lambda_args);
 
@@ -209,7 +209,7 @@ TEST_F(metacall_function_test, DefaultConstructor)
 
 		EXPECT_EQ((enum metacall_value_id)METACALL_OBJECT, (enum metacall_value_id)metacall_value_id(ret));
 
-		void *function_myclass_method_args[] = {
+		metacall_value_t *function_myclass_method_args[] = {
 			ret
 		};
 
@@ -226,7 +226,7 @@ TEST_F(metacall_function_test, DefaultConstructor)
 		metacall_value_destroy(ret);
 
 		/* Test Complex Callbakcs */
-		void *function_factorial_args[] = {
+		metacall_value_t *function_factorial_args[] = {
 			c_callback_factorial_value
 		};
 
@@ -236,9 +236,9 @@ TEST_F(metacall_function_test, DefaultConstructor)
 
 		EXPECT_EQ((enum metacall_value_id)METACALL_FUNCTION, (enum metacall_value_id)metacall_value_id(ret));
 
-		void *fact = metacall_value_to_function(ret);
+		metacall_function_t *fact = metacall_value_to_function(ret);
 
-		void *cb_function_factorial_args[] = {
+		metacall_value_t *cb_function_factorial_args[] = {
 			metacall_value_create_long(12L)
 		};
 

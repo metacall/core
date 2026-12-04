@@ -48,7 +48,7 @@ TEST_F(metacall_cobol_test, DefaultConstructor)
 
 		static const char tag[] = "cob";
 
-		void *ret = NULL;
+		metacall_value_t *ret = NULL;
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_file(tag, cob_scripts, sizeof(cob_scripts) / sizeof(cob_scripts[0]), NULL));
 
@@ -76,7 +76,7 @@ TEST_F(metacall_cobol_test, DefaultConstructor)
 	{
 		size_t size = 0;
 
-		struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+		metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 		void *allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 

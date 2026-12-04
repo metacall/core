@@ -23,7 +23,7 @@
 #include <dart_loader/dart_loader.h>
 #include <dart_loader/dart_loader_impl.h>
 
-loader_impl_interface dart_loader_impl_interface_singleton(void)
+struct loader_impl_interface_type *dart_loader_impl_interface_singleton(void)
 {
 	static struct loader_impl_interface_type loader_impl_interface_dart = {
 		&dart_loader_impl_initialize,

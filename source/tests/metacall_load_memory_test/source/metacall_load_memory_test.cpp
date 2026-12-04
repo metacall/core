@@ -32,7 +32,7 @@ TEST_F(metacall_load_memory_test, DefaultConstructor)
 {
 	metacall_print_info();
 
-	metacall_log_stdio_type log_stdio = { stdout };
+	metacall_log_stdio_t log_stdio = { stdout };
 
 	ASSERT_EQ((int)0, (int)metacall_log(METACALL_LOG_STDIO, (void *)&log_stdio));
 
@@ -56,7 +56,7 @@ TEST_F(metacall_load_memory_test, DefaultConstructor)
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory(tag, buffer, sizeof(buffer), NULL));
 
-		void *ret = NULL;
+		metacall_value_t *ret = NULL;
 
 		ret = metacall("multmem", 5, 15);
 
@@ -104,7 +104,7 @@ TEST_F(metacall_load_memory_test, DefaultConstructor)
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory(extension, buffer, sizeof(buffer), NULL));
 
-		void *ret = NULL;
+		metacall_value_t *ret = NULL;
 
 		ret = metacall("mem_multiply", 5, 5);
 

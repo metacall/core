@@ -51,7 +51,7 @@ napi_value node_loader_port_metacall(napi_env env, napi_callback_info info)
 	}
 
 	napi_value *argv = new napi_value[argc];
-	void **args = new void *[argc - 1];
+	struct value_type **args = new struct value_type *[argc - 1];
 	napi_value recv = nullptr;
 
 	napi_get_cb_info(env, info, &argc, argv, &recv, nullptr);
@@ -76,8 +76,8 @@ napi_value node_loader_port_metacall(napi_env env, napi_callback_info info)
 	node_loader_impl_exception(env, status);
 
 	/* Obtain NodeJS loader implementation */
-	loader_impl impl = loader_get_impl(node_loader_tag);
-	loader_impl_node node_impl = (loader_impl_node)loader_impl_get(impl);
+	struct loader_impl_type *impl = loader_get_impl(node_loader_tag);
+	struct loader_impl_node_type *node_impl = (struct loader_impl_node_type *)loader_impl_get(impl);
 
 	/* Store current reference of the environment */
 	node_loader_impl_env(node_impl, env);
@@ -88,7 +88,7 @@ napi_value node_loader_port_metacall(napi_env env, napi_callback_info info)
 	}
 
 	/* Call to the function */
-	void *ret = metacallv_s(name, args, argc - 1);
+	struct value_type *ret = metacallv_s(name, args, argc - 1);
 
 	napi_value result = node_loader_impl_value_to_napi(node_impl, env, ret);
 
@@ -149,7 +149,7 @@ napi_value node_loader_port_metacallfms(napi_env env, napi_callback_info info)
 
 	node_loader_impl_exception(env, status);
 
-	void *func = metacall_function(name);
+	struct function_type *func = metacall_function(name);
 
 	if (func == NULL)
 	{
@@ -179,18 +179,18 @@ napi_value node_loader_port_metacallfms(napi_env env, napi_callback_info info)
 	node_loader_impl_exception(env, status);
 
 	/* Obtain NodeJS loader implementation */
-	loader_impl impl = loader_get_impl(node_loader_tag);
-	loader_impl_node node_impl = (loader_impl_node)loader_impl_get(impl);
+	struct loader_impl_type *impl = loader_get_impl(node_loader_tag);
+	struct loader_impl_node_type *node_impl = (struct loader_impl_node_type *)loader_impl_get(impl);
 
 	/* Store current reference of the environment */
 	node_loader_impl_env(node_impl, env);
 
-	struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+	metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 	void *allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 
 	/* Call to the function */
-	void *ret = metacallfms(func, buffer, buffer_length + 1, allocator);
+	struct value_type *ret = metacallfms(func, buffer, buffer_length + 1, allocator);
 
 	metacall_allocator_destroy(allocator);
 
@@ -226,7 +226,7 @@ napi_value node_loader_port_metacall_await(napi_env env, napi_callback_info info
 	}
 
 	napi_value *argv = new napi_value[argc];
-	void **args = new void *[argc - 1];
+	struct value_type **args = new struct value_type *[argc - 1];
 	napi_value recv = nullptr;
 
 	napi_get_cb_info(env, info, &argc, argv, &recv, nullptr);
@@ -252,8 +252,8 @@ napi_value node_loader_port_metacall_await(napi_env env, napi_callback_info info
 	node_loader_impl_exception(env, status);
 
 	/* Obtain NodeJS loader implementation */
-	loader_impl impl = loader_get_impl(node_loader_tag);
-	loader_impl_node node_impl = (loader_impl_node)loader_impl_get(impl);
+	struct loader_impl_type *impl = loader_get_impl(node_loader_tag);
+	struct loader_impl_node_type *node_impl = (struct loader_impl_node_type *)loader_impl_get(impl);
 
 	/* Store current reference of the environment */
 	node_loader_impl_env(node_impl, env);
@@ -347,8 +347,8 @@ napi_value node_loader_port_metacall_execution_path(napi_env env, napi_callback_
 	node_loader_impl_exception(env, status);
 
 	/* Obtain NodeJS loader implementation */
-	loader_impl impl = loader_get_impl(node_loader_tag);
-	loader_impl_node node_impl = (loader_impl_node)loader_impl_get(impl);
+	struct loader_impl_type *impl = loader_get_impl(node_loader_tag);
+	struct loader_impl_node_type *node_impl = (struct loader_impl_node_type *)loader_impl_get(impl);
 
 	/* Store current reference of the environment */
 	node_loader_impl_env(node_impl, env);
@@ -422,8 +422,8 @@ napi_value node_loader_port_metacall_load_from_file(napi_env env, napi_callback_
 	if (path_index == paths_size)
 	{
 		/* Obtain NodeJS loader implementation */
-		loader_impl impl = loader_get_impl(node_loader_tag);
-		loader_impl_node node_impl = (loader_impl_node)loader_impl_get(impl);
+		struct loader_impl_type *impl = loader_get_impl(node_loader_tag);
+		struct loader_impl_node_type *node_impl = (struct loader_impl_node_type *)loader_impl_get(impl);
 
 		/* Store current reference of the environment */
 		node_loader_impl_env(node_impl, env);
@@ -503,14 +503,14 @@ napi_value node_loader_port_metacall_load_from_file_export(napi_env env, napi_ca
 		}
 	}
 
-	loader_impl_node node_impl = NULL;
-	void *handle = NULL;
+	struct loader_impl_node_type *node_impl = NULL;
+	struct loader_handle_impl_type *handle = NULL;
 
 	if (path_index == paths_size)
 	{
 		/* Obtain NodeJS loader implementation */
-		loader_impl impl = loader_get_impl(node_loader_tag);
-		node_impl = static_cast<loader_impl_node>(loader_impl_get(impl));
+		struct loader_impl_type *impl = loader_get_impl(node_loader_tag);
+		node_impl = static_cast<struct loader_impl_node_type *>(loader_impl_get(impl));
 
 		/* Store current reference of the environment */
 		node_loader_impl_env(node_impl, env);
@@ -537,7 +537,7 @@ napi_value node_loader_port_metacall_load_from_file_export(napi_env env, napi_ca
 
 	delete[] paths;
 
-	void *exports = metacall_handle_export(handle);
+	struct value_type *exports = metacall_handle_export(handle);
 
 	napi_value v_exports = node_loader_impl_value_to_napi(node_impl, env, exports);
 
@@ -612,8 +612,8 @@ napi_value node_loader_port_metacall_load_from_memory(napi_env env, napi_callbac
 	node_loader_impl_exception(env, status);
 
 	/* Obtain NodeJS loader implementation */
-	loader_impl impl = loader_get_impl(node_loader_tag);
-	loader_impl_node node_impl = (loader_impl_node)loader_impl_get(impl);
+	struct loader_impl_type *impl = loader_get_impl(node_loader_tag);
+	struct loader_impl_node_type *node_impl = (struct loader_impl_node_type *)loader_impl_get(impl);
 
 	/* Store current reference of the environment */
 	node_loader_impl_env(node_impl, env);
@@ -687,13 +687,13 @@ napi_value node_loader_port_metacall_load_from_memory_export(napi_env env, napi_
 	node_loader_impl_exception(env, status);
 
 	/* Obtain NodeJS loader implementation */
-	loader_impl impl = loader_get_impl(node_loader_tag);
-	loader_impl_node node_impl = (loader_impl_node)loader_impl_get(impl);
+	struct loader_impl_type *impl = loader_get_impl(node_loader_tag);
+	struct loader_impl_node_type *node_impl = (struct loader_impl_node_type *)loader_impl_get(impl);
 
 	/* Store current reference of the environment */
 	node_loader_impl_env(node_impl, env);
 
-	void *handle = NULL;
+	struct loader_handle_impl_type *handle = NULL;
 
 	// Load script from memory
 	if (metacall_load_from_memory(tag, script, script_size, &handle) != 0)
@@ -707,7 +707,7 @@ napi_value node_loader_port_metacall_load_from_memory_export(napi_env env, napi_
 	delete[] tag;
 	delete[] script;
 
-	void *exports = metacall_handle_export(handle);
+	struct value_type *exports = metacall_handle_export(handle);
 
 	napi_value v_exports = node_loader_impl_value_to_napi(node_impl, env, exports);
 
@@ -782,8 +782,8 @@ napi_value node_loader_port_metacall_load_from_package(napi_env env, napi_callba
 	node_loader_impl_exception(env, status);
 
 	/* Obtain NodeJS loader implementation */
-	loader_impl impl = loader_get_impl(node_loader_tag);
-	loader_impl_node node_impl = (loader_impl_node)loader_impl_get(impl);
+	struct loader_impl_type *impl = loader_get_impl(node_loader_tag);
+	struct loader_impl_node_type *node_impl = (struct loader_impl_node_type *)loader_impl_get(impl);
 
 	/* Store current reference of the environment */
 	node_loader_impl_env(node_impl, env);
@@ -857,13 +857,13 @@ napi_value node_loader_port_metacall_load_from_package_export(napi_env env, napi
 	node_loader_impl_exception(env, status);
 
 	/* Obtain NodeJS loader implementation */
-	loader_impl impl = loader_get_impl(node_loader_tag);
-	loader_impl_node node_impl = (loader_impl_node)loader_impl_get(impl);
+	struct loader_impl_type *impl = loader_get_impl(node_loader_tag);
+	struct loader_impl_node_type *node_impl = (struct loader_impl_node_type *)loader_impl_get(impl);
 
 	/* Store current reference of the environment */
 	node_loader_impl_env(node_impl, env);
 
-	void *handle = NULL;
+	struct loader_handle_impl_type *handle = NULL;
 
 	/* Load package from package */
 	if (metacall_load_from_package(tag, package, &handle) != 0)
@@ -877,7 +877,7 @@ napi_value node_loader_port_metacall_load_from_package_export(napi_env env, napi
 	delete[] tag;
 	delete[] package;
 
-	void *exports = metacall_handle_export(handle);
+	struct value_type *exports = metacall_handle_export(handle);
 
 	napi_value v_exports = node_loader_impl_value_to_napi(node_impl, env, exports);
 
@@ -940,16 +940,16 @@ napi_value node_loader_port_metacall_load_from_package_ex(napi_env env, napi_cal
 	node_loader_impl_exception(env, status);
 
 	/* Obtain NodeJS loader implementation */
-	loader_impl impl = loader_get_impl(node_loader_tag);
-	loader_impl_node node_impl = (loader_impl_node)loader_impl_get(impl);
+	struct loader_impl_type *impl = loader_get_impl(node_loader_tag);
+	struct loader_impl_node_type *node_impl = (struct loader_impl_node_type *)loader_impl_get(impl);
 
 	/* Store current reference of the environment */
 	node_loader_impl_env(node_impl, env);
 
 	/* Convert JS options object to metacall value */
-	void *data = node_loader_impl_napi_to_value(node_impl, env, recv, argv[2]);
+	struct value_type *data = node_loader_impl_napi_to_value(node_impl, env, recv, argv[2]);
 
-	void *handle = NULL;
+	struct loader_handle_impl_type *handle = NULL;
 
 	/* Load the package with options */
 	if (metacall_load_from_package_ex(tag, package, &handle, data) != 0)
@@ -966,7 +966,7 @@ napi_value node_loader_port_metacall_load_from_package_ex(napi_env env, napi_cal
 	delete[] tag;
 	delete[] package;
 
-	void *exports = metacall_handle_export(handle);
+	struct value_type *exports = metacall_handle_export(handle);
 
 	napi_value v_exports = node_loader_impl_value_to_napi(node_impl, env, exports);
 
@@ -1016,14 +1016,14 @@ napi_value node_loader_port_metacall_load_from_configuration(napi_env env, napi_
 	node_loader_impl_exception(env, status);
 
 	/* Obtain NodeJS loader implementation */
-	loader_impl impl = loader_get_impl(node_loader_tag);
-	loader_impl_node node_impl = static_cast<loader_impl_node>(loader_impl_get(impl));
+	struct loader_impl_type *impl = loader_get_impl(node_loader_tag);
+	struct loader_impl_node_type *node_impl = static_cast<struct loader_impl_node_type *>(loader_impl_get(impl));
 
 	/* Store current reference of the environment */
 	node_loader_impl_env(node_impl, env);
 
 	// Load script from configuration
-	struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+	metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 	void *allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 
@@ -1074,16 +1074,16 @@ napi_value node_loader_port_metacall_load_from_configuration_export(napi_env env
 	node_loader_impl_exception(env, status);
 
 	/* Obtain NodeJS loader implementation */
-	loader_impl impl = loader_get_impl(node_loader_tag);
-	loader_impl_node node_impl = static_cast<loader_impl_node>(loader_impl_get(impl));
+	struct loader_impl_type *impl = loader_get_impl(node_loader_tag);
+	struct loader_impl_node_type *node_impl = static_cast<struct loader_impl_node_type *>(loader_impl_get(impl));
 
 	/* Store current reference of the environment */
 	node_loader_impl_env(node_impl, env);
 
 	// Load script from configuration
-	void *handle = NULL;
+	struct loader_handle_impl_type *handle = NULL;
 
-	struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+	metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 	void *allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 
@@ -1099,7 +1099,7 @@ napi_value node_loader_port_metacall_load_from_configuration_export(napi_env env
 
 	delete[] path;
 
-	void *exports = metacall_handle_export(handle);
+	struct value_type *exports = metacall_handle_export(handle);
 
 	napi_value v_exports = node_loader_impl_value_to_napi(node_impl, env, exports);
 
@@ -1112,7 +1112,7 @@ napi_value node_loader_port_metacall_load_from_configuration_export(napi_env env
 napi_value node_loader_port_metacall_inspect(napi_env env, napi_callback_info)
 {
 	size_t size = 0;
-	struct metacall_allocator_std_type std_ctx = { &malloc, &realloc, &free };
+	metacall_allocator_std_t std_ctx = { &malloc, &realloc, &free };
 	void *allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 	char *inspect_str = metacall_inspect(&size, allocator);
 
@@ -1136,7 +1136,7 @@ napi_value node_loader_port_metacall_inspect(napi_env env, napi_callback_info)
 /* TODO: Add documentation */
 napi_value node_loader_port_metacall_logs(napi_env env, napi_callback_info)
 {
-	struct metacall_log_stdio_type log_stdio = { stdout };
+	metacall_log_stdio_t log_stdio = { stdout };
 
 	if (metacall_log(METACALL_LOG_STDIO, static_cast<void *>(&log_stdio)) != 0)
 	{
@@ -1149,8 +1149,8 @@ napi_value node_loader_port_metacall_logs(napi_env env, napi_callback_info)
 napi_value node_loader_port_register_bootstrap_startup(napi_env env, napi_callback_info)
 {
 	/* Obtain NodeJS loader implementation */
-	loader_impl impl = loader_get_impl(node_loader_tag);
-	loader_impl_node node_impl = static_cast<loader_impl_node>(loader_impl_get(impl));
+	struct loader_impl_type *impl = loader_get_impl(node_loader_tag);
+	struct loader_impl_node_type *node_impl = static_cast<struct loader_impl_node_type *>(loader_impl_get(impl));
 
 	/* Define environment, required to initialize the runtime properly */
 	node_loader_impl_env(node_impl, env);

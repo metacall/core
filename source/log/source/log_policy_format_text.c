@@ -49,10 +49,6 @@
 
 struct log_policy_format_text_data_type;
 
-/* -- Type Definitions -- */
-
-typedef struct log_policy_format_text_data_type *log_policy_format_text_data;
-
 /* -- Member Data -- */
 
 struct log_policy_format_text_data_type
@@ -62,23 +58,23 @@ struct log_policy_format_text_data_type
 
 /* -- Private Methods -- */
 
-static int log_policy_format_text_create(log_policy policy, const log_policy_ctor ctor);
+static int log_policy_format_text_create(struct log_policy_type *policy, const log_policy_ctor ctor);
 
-static size_t log_policy_format_text_size(log_policy policy, const log_record record);
+static size_t log_policy_format_text_size(struct log_policy_type *policy, struct log_record_type *const record);
 
-static size_t log_policy_format_text_serialize(log_policy policy, const log_record record, void *buffer, const size_t size);
+static size_t log_policy_format_text_serialize(struct log_policy_type *policy, struct log_record_type *const record, void *buffer, const size_t size);
 
-static size_t log_policy_format_text_serialize_impl(log_policy policy, const log_record record, void *buffer, const size_t size);
+static size_t log_policy_format_text_serialize_impl(struct log_policy_type *policy, struct log_record_type *const record, void *buffer, const size_t size);
 
-static size_t log_policy_format_text_serialize_impl_va(log_policy policy, const log_record record, void *buffer, const size_t size);
+static size_t log_policy_format_text_serialize_impl_va(struct log_policy_type *policy, struct log_record_type *const record, void *buffer, const size_t size);
 
-static size_t log_policy_format_text_deserialize(log_policy policy, log_record record, const void *buffer, const size_t size);
+static size_t log_policy_format_text_deserialize(struct log_policy_type *policy, struct log_record_type *record, const void *buffer, const size_t size);
 
-static int log_policy_format_text_destroy(log_policy policy);
+static int log_policy_format_text_destroy(struct log_policy_type *policy);
 
 /* -- Methods -- */
 
-log_policy_interface log_policy_format_text_interface(void)
+struct log_policy_interface_type *log_policy_format_text_interface(void)
 {
 	static struct log_policy_format_impl_type log_policy_format_text_impl_obj = {
 		&log_policy_format_text_size,
@@ -95,11 +91,11 @@ log_policy_interface log_policy_format_text_interface(void)
 	return &policy_interface_format;
 }
 
-static int log_policy_format_text_create(log_policy policy, const log_policy_ctor ctor)
+static int log_policy_format_text_create(struct log_policy_type *policy, const log_policy_ctor ctor)
 {
-	log_policy_format_text_data text_data = malloc(sizeof(struct log_policy_format_text_data_type));
+	struct log_policy_format_text_data_type *text_data = malloc(sizeof(struct log_policy_format_text_data_type));
 
-	const log_policy_format_text_ctor text_ctor = ctor;
+	struct log_policy_format_text_ctor_type *const text_ctor = ctor;
 
 	if (text_data == NULL)
 	{
@@ -122,7 +118,7 @@ static int log_policy_format_text_create(log_policy policy, const log_policy_cto
 	return 0;
 }
 
-static size_t log_policy_format_text_size(log_policy policy, const log_record record)
+static size_t log_policy_format_text_size(struct log_policy_type *policy, struct log_record_type *const record)
 {
 	return log_policy_format_text_serialize(policy, record, NULL, 0);
 }
@@ -182,13 +178,13 @@ static const char *log_policy_format_text_serialize_impl_format(enum log_level_i
 #endif
 }
 
-static size_t log_policy_format_text_serialize_impl(log_policy policy, const log_record record, void *buffer, const size_t size)
+static size_t log_policy_format_text_serialize_impl(struct log_policy_type *policy, struct log_record_type *const record, void *buffer, const size_t size)
 {
-	log_policy_format_text_data text_data = log_policy_instance(policy);
+	struct log_policy_format_text_data_type *text_data = log_policy_instance(policy);
 
-	log_aspect aspect = log_policy_aspect(policy);
+	struct log_aspect_type *aspect = log_policy_aspect(policy);
 
-	log_impl impl = log_aspect_parent(aspect);
+	struct log_impl_type *impl = log_aspect_parent(aspect);
 
 	int length;
 
@@ -232,9 +228,9 @@ static size_t log_policy_format_text_serialize_impl(log_policy policy, const log
 	return (size_t)length + 1;
 }
 
-static size_t log_policy_format_text_serialize_impl_va(log_policy policy, const log_record record, void *buffer, const size_t size)
+static size_t log_policy_format_text_serialize_impl_va(struct log_policy_type *policy, struct log_record_type *const record, void *buffer, const size_t size)
 {
-	log_policy_format_text_data text_data = log_policy_instance(policy);
+	struct log_policy_format_text_data_type *text_data = log_policy_instance(policy);
 
 	int header_length = 0, body_length = 0;
 
@@ -251,9 +247,9 @@ static size_t log_policy_format_text_serialize_impl_va(log_policy policy, const 
 	}
 #else
 	{
-		log_aspect aspect = log_policy_aspect(policy);
+		struct log_aspect_type *aspect = log_policy_aspect(policy);
 
-		log_impl impl = log_aspect_parent(aspect);
+		struct log_impl_type *impl = log_aspect_parent(aspect);
 
 		if (log_impl_level(impl) == LOG_LEVEL_DEBUG)
 		{
@@ -323,7 +319,7 @@ static size_t log_policy_format_text_serialize_impl_va(log_policy policy, const 
 	return (size_t)(header_length + body_length + 1);
 }
 
-static size_t log_policy_format_text_serialize(log_policy policy, const log_record record, void *buffer, const size_t size)
+static size_t log_policy_format_text_serialize(struct log_policy_type *policy, struct log_record_type *const record, void *buffer, const size_t size)
 {
 	if (log_record_variable_args(record) == NULL)
 	{
@@ -335,9 +331,9 @@ static size_t log_policy_format_text_serialize(log_policy policy, const log_reco
 	}
 }
 
-static size_t log_policy_format_text_deserialize(log_policy policy, log_record record, const void *buffer, const size_t size)
+static size_t log_policy_format_text_deserialize(struct log_policy_type *policy, struct log_record_type *record, const void *buffer, const size_t size)
 {
-	log_policy_format_text_data text_data = log_policy_instance(policy);
+	struct log_policy_format_text_data_type *text_data = log_policy_instance(policy);
 
 	/* TODO */
 	(void)text_data;
@@ -348,9 +344,9 @@ static size_t log_policy_format_text_deserialize(log_policy policy, log_record r
 	return size;
 }
 
-static int log_policy_format_text_destroy(log_policy policy)
+static int log_policy_format_text_destroy(struct log_policy_type *policy)
 {
-	log_policy_format_text_data text_data = log_policy_instance(policy);
+	struct log_policy_format_text_data_type *text_data = log_policy_instance(policy);
 
 	if (text_data != NULL)
 	{

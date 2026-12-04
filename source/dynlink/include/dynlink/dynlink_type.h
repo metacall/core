@@ -33,11 +33,10 @@ extern "C" {
 
 /* -- Forward declarations -- */
 
-struct dynlink_type;
+struct dynlink_type; /**< Dynamically linked shared object handle */
 
 /* -- Type definitions -- */
 
-typedef struct dynlink_type *dynlink;			  /**< Dynamically linked shared object handle */
 typedef void *dynlink_impl;						  /**< Dynamically linked shared object implementation */
 typedef char dynlink_path[PORTABILITY_PATH_SIZE]; /**< Allocated copy of dynamically linked shared object name */
 typedef void (*dynlink_symbol_addr)(void);		  /**< Function pointer referring to a symbol address */

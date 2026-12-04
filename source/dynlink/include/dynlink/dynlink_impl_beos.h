@@ -33,10 +33,6 @@ extern "C" {
 
 struct dynlink_impl_interface_type;
 
-/* -- Type definitions -- */
-
-typedef struct dynlink_impl_interface_type *dynlink_impl_interface;
-
 /* -- Methods -- */
 
 /**
@@ -46,7 +42,7 @@ typedef struct dynlink_impl_interface_type *dynlink_impl_interface;
 *  @return
 *    A pointer to the image add-on object implementation singleton
 */
-DYNLINK_API dynlink_impl_interface dynlink_impl_interface_singleton(void);
+DYNLINK_API struct dynlink_impl_interface_type *dynlink_impl_interface_singleton(void);
 
 #ifdef __cplusplus
 }

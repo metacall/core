@@ -141,7 +141,7 @@ TEST_F(metacall_conversion_test, DefaultConstructor)
 
 	type_table table(std::move(loaders));
 
-	metacall::metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+	metacall::metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 	void *allocator = metacall::metacall_allocator_create(metacall::METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 

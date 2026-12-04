@@ -52,7 +52,7 @@ LOG_API size_t log_size(void);
 
 LOG_API int log_create(const char *name);
 
-LOG_API int log_define(const char *name, log_policy policy);
+LOG_API int log_define(const char *name, struct log_policy_type *policy);
 
 LOG_API int log_configure_impl(const char *name, size_t size, ...);
 

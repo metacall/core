@@ -32,7 +32,7 @@ TEST_F(metacall_cast_test, DefaultConstructor)
 {
 	metacall_print_info();
 
-	metacall_log_stdio_type log_stdio = { stdout };
+	metacall_log_stdio_t log_stdio = { stdout };
 
 	ASSERT_EQ((int)0, (int)metacall_log(METACALL_LOG_STDIO, (void *)&log_stdio));
 
@@ -49,9 +49,9 @@ TEST_F(metacall_cast_test, DefaultConstructor)
 
 		int iterator;
 
-		void *ret = NULL;
+		metacall_value_t *ret = NULL;
 
-		void *args[2];
+		metacall_value_t *args[2];
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_file("py", py_scripts, sizeof(py_scripts) / sizeof(py_scripts[0]), NULL));
 

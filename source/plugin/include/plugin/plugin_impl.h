@@ -43,21 +43,17 @@ extern "C" {
 
 struct plugin_type;
 
-/* -- Type Declarations  -- */
-
-typedef struct plugin_type *plugin;
-
 /* -- Methods  -- */
 
-PLUGIN_API plugin plugin_create(const char *name, plugin_descriptor descriptor, void *iface, void *impl, void (*dtor)(plugin));
+PLUGIN_API struct plugin_type *plugin_create(const char *name, struct plugin_descriptor_type *descriptor, void *iface, void *impl, void (*dtor)(struct plugin_type *));
 
-PLUGIN_API char *plugin_name(plugin p);
+PLUGIN_API char *plugin_name(struct plugin_type *p);
 
-PLUGIN_API plugin_descriptor plugin_desc(plugin p);
+PLUGIN_API struct plugin_descriptor_type *plugin_desc(struct plugin_type *p);
 
-PLUGIN_API void *plugin_iface(plugin p);
+PLUGIN_API void *plugin_iface(struct plugin_type *p);
 
-PLUGIN_API void *plugin_impl(plugin p);
+PLUGIN_API void *plugin_impl(struct plugin_type *p);
 
 /**
 *  @brief
@@ -67,7 +63,7 @@ PLUGIN_API void *plugin_impl(plugin p);
 *  @param[in] p
 *    The plugin that will be used to execute the destructor
 */
-PLUGIN_API void plugin_destructor(plugin p);
+PLUGIN_API void plugin_destructor(struct plugin_type *p);
 
 /**
 *  @brief
@@ -80,7 +76,7 @@ PLUGIN_API void plugin_destructor(plugin p);
 *  @param[in] p
 *    The plugin that will be used to clear the destructor
 */
-PLUGIN_API void plugin_destroyed(plugin p);
+PLUGIN_API void plugin_destroyed(struct plugin_type *p);
 
 /**
 *  @brief
@@ -89,7 +85,7 @@ PLUGIN_API void plugin_destroyed(plugin p);
 *  @param[in] p
 *    The plugin to be destroyed
 */
-PLUGIN_API void plugin_destroy(plugin p);
+PLUGIN_API void plugin_destroy(struct plugin_type *p);
 
 #ifdef __cplusplus
 }

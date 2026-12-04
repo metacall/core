@@ -30,46 +30,45 @@
 
 #define REFLECT_SIGNATURE_INVALID_INDEX ((size_t)~0)
 
-typedef struct signature_node_type
+struct signature_node_type
 {
 	size_t index;
 	char *name;
-	type t;
-
-} *signature_node;
+	struct type_type *t;
+};
 
 struct signature_type
 {
-	type ret;
-	set map;
+	struct type_type *ret;
+	struct set_type *map;
 	size_t count;
 };
 
-static signature_node signature_head(signature s);
+static struct signature_node_type *signature_head(struct signature_type *s);
 
-static signature_node signature_at(signature s, size_t index);
+static struct signature_node_type *signature_at(struct signature_type *s, size_t index);
 
-static value signature_metadata_return(signature s);
+static struct value_type *signature_metadata_return(struct signature_type *s);
 
-static value signature_metadata_args_map_name(const char *name);
+static struct value_type *signature_metadata_args_map_name(const char *name);
 
-static value signature_metadata_args_map(signature s);
+static struct value_type *signature_metadata_args_map(struct signature_type *s);
 
-static value signature_metadata_args(signature s);
+static struct value_type *signature_metadata_args(struct signature_type *s);
 
-signature_node signature_head(signature s)
+struct signature_node_type *signature_head(struct signature_type *s)
 {
 	if (s != NULL)
 	{
-		return (signature_node)((signature)(s + 1));
+		return (struct signature_node_type *)((struct signature_type *)(s + 1));
 	}
 
 	return NULL;
 }
 
-signature_node signature_at(signature s, size_t index)
+struct signature_node_type *signature_at(struct signature_type *s, size_t index)
 {
-	signature_node node_list = signature_head(s);
+	struct signature_node_type *node_list = signature_head(s);
 
 	if (node_list != NULL && index < s->count)
 	{
@@ -79,9 +78,9 @@ signature_node signature_at(signature s, size_t index)
 	return NULL;
 }
 
-signature signature_create(size_t count)
+struct signature_type *signature_create(size_t count)
 {
-	signature s = malloc(sizeof(struct signature_type) + sizeof(struct signature_node_type) * count);
+	struct signature_type *s = malloc(sizeof(struct signature_type) + sizeof(struct signature_node_type) * count);
 
 	if (s != NULL)
 	{
@@ -104,7 +103,7 @@ signature signature_create(size_t count)
 
 		for (index = 0; index < count; ++index)
 		{
-			signature_node node = signature_at(s, index);
+			struct signature_node_type *node = signature_at(s, index);
 
 			if (node != NULL)
 			{
@@ -120,9 +119,9 @@ signature signature_create(size_t count)
 	return NULL;
 }
 
-signature signature_resize(signature s, size_t count)
+struct signature_type *signature_resize(struct signature_type *s, size_t count)
 {
-	signature new_s;
+	struct signature_type *new_s;
 	size_t index;
 
 	if (s == NULL)
@@ -139,7 +138,7 @@ signature signature_resize(signature s, size_t count)
 
 	for (index = new_s->count; index < count; ++index)
 	{
-		signature_node node = signature_at(new_s, index);
+		struct signature_node_type *node = signature_at(new_s, index);
 
 		if (node != NULL)
 		{
@@ -154,7 +153,7 @@ signature signature_resize(signature s, size_t count)
 	return new_s;
 }
 
-size_t signature_count(signature s)
+size_t signature_count(struct signature_type *s)
 {
 	if (s != NULL)
 	{
@@ -164,11 +163,11 @@ size_t signature_count(signature s)
 	return 0;
 }
 
-size_t signature_get_index(signature s, const char *name)
+size_t signature_get_index(struct signature_type *s, const char *name)
 {
 	if (s != NULL && name != NULL)
 	{
-		signature_node node = set_get(s->map, (set_key)name);
+		struct signature_node_type *node = set_get(s->map, (set_key)name);
 
 		if (node != NULL)
 		{
@@ -179,11 +178,11 @@ size_t signature_get_index(signature s, const char *name)
 	return REFLECT_SIGNATURE_INVALID_INDEX;
 }
 
-const char *signature_get_name(signature s, size_t index)
+const char *signature_get_name(struct signature_type *s, size_t index)
 {
 	if (s != NULL && index < s->count)
 	{
-		signature_node node = signature_at(s, index);
+		struct signature_node_type *node = signature_at(s, index);
 
 		return node->name;
 	}
@@ -191,11 +190,11 @@ const char *signature_get_name(signature s, size_t index)
 	return NULL;
 }
 
-type signature_get_type(signature s, size_t index)
+struct type_type *signature_get_type(struct signature_type *s, size_t index)
 {
 	if (s != NULL && index < s->count)
 	{
-		signature_node node = signature_at(s, index);
+		struct signature_node_type *node = signature_at(s, index);
 
 		return node->t;
 	}
@@ -203,7 +202,7 @@ type signature_get_type(signature s, size_t index)
 	return NULL;
 }
 
-type signature_get_return(signature s)
+struct type_type *signature_get_return(struct signature_type *s)
 {
 	if (s != NULL)
 	{
@@ -213,11 +212,11 @@ type signature_get_return(signature s)
 	return NULL;
 }
 
-void signature_set(signature s, size_t index, const char *name, type t)
+void signature_set(struct signature_type *s, size_t index, const char *name, struct type_type *t)
 {
 	if (s != NULL && index < s->count && name != NULL)
 	{
-		signature_node node = signature_at(s, index);
+		struct signature_node_type *node = signature_at(s, index);
 
 		size_t name_size = strlen(name) + 1;
 
@@ -257,7 +256,7 @@ void signature_set(signature s, size_t index, const char *name, type t)
 	}
 }
 
-void signature_set_return(signature s, type t)
+void signature_set_return(struct signature_type *s, struct type_type *t)
 {
 	if (s != NULL)
 	{
@@ -265,7 +264,7 @@ void signature_set_return(signature s, type t)
 	}
 }
 
-int signature_compare(signature s, type_id ret, type_id args[], size_t size)
+int signature_compare(struct signature_type *s, type_id ret, type_id args[], size_t size)
 {
 	size_t iterator;
 
@@ -286,7 +285,7 @@ int signature_compare(signature s, type_id ret, type_id args[], size_t size)
 
 	for (iterator = 0; iterator < size; ++iterator)
 	{
-		type t = signature_get_type(s, iterator);
+		struct type_type *t = signature_get_type(s, iterator);
 
 		if (args[iterator] != type_index(t))
 		{
@@ -297,13 +296,13 @@ int signature_compare(signature s, type_id ret, type_id args[], size_t size)
 	return 0;
 }
 
-value signature_metadata_return(signature s)
+struct value_type *signature_metadata_return(struct signature_type *s)
 {
 	static const char ret_str[] = "ret";
 
-	value ret = value_create_array(NULL, 2);
+	struct value_type *ret = value_create_array(NULL, 2);
 
-	value *ret_array, *ret_map;
+	struct value_type **ret_array, **ret_map;
 
 	if (ret == NULL)
 	{
@@ -344,11 +343,11 @@ value signature_metadata_return(signature s)
 	return ret;
 }
 
-value signature_metadata_args_map_name(const char *name)
+struct value_type *signature_metadata_args_map_name(const char *name)
 {
 	static const char name_str[] = "name";
 
-	value *v_array, v = value_create_array(NULL, 2);
+	struct value_type **v_array, *v = value_create_array(NULL, 2);
 
 	if (v == NULL)
 	{
@@ -378,9 +377,9 @@ value signature_metadata_args_map_name(const char *name)
 	return v;
 }
 
-value signature_metadata_args_map(signature s)
+struct value_type *signature_metadata_args_map(struct signature_type *s)
 {
-	value args = value_create_array(NULL, s->count);
+	struct value_type *args = value_create_array(NULL, s->count);
 
 	if (args == NULL)
 	{
@@ -389,15 +388,15 @@ value signature_metadata_args_map(signature s)
 
 	if (s->count > 0)
 	{
-		value *args_array = value_to_array(args);
+		struct value_type **args_array = value_to_array(args);
 
 		size_t index;
 
 		for (index = 0; index < s->count; ++index)
 		{
-			signature_node node = signature_at(s, index);
+			struct signature_node_type *node = signature_at(s, index);
 
-			value *args_map_ptr;
+			struct value_type **args_map_ptr;
 
 			args_array[index] = value_create_map(NULL, 2);
 
@@ -433,17 +432,17 @@ value signature_metadata_args_map(signature s)
 	return args;
 }
 
-value signature_metadata_args(signature s)
+struct value_type *signature_metadata_args(struct signature_type *s)
 {
 	static const char args_str[] = "args";
 
-	value args_map = signature_metadata_args_map(s);
+	struct value_type *args_map = signature_metadata_args_map(s);
 
 	if (args_map != NULL)
 	{
-		value args = value_create_array(NULL, 2);
+		struct value_type *args = value_create_array(NULL, 2);
 
-		value *args_array;
+		struct value_type **args_array;
 
 		if (args == NULL)
 		{
@@ -471,10 +470,10 @@ value signature_metadata_args(signature s)
 	return NULL;
 }
 
-value signature_metadata(signature s)
+struct value_type *signature_metadata(struct signature_type *s)
 {
-	value ret, args, sig;
-	value *sig_map;
+	struct value_type *ret, *args, *sig;
+	struct value_type **sig_map;
 
 	/* Create return array */
 	ret = signature_metadata_return(s);
@@ -513,7 +512,7 @@ value signature_metadata(signature s)
 	return sig;
 }
 
-void signature_destroy(signature s)
+void signature_destroy(struct signature_type *s)
 {
 	if (s != NULL)
 	{
@@ -521,7 +520,7 @@ void signature_destroy(signature s)
 
 		for (index = 0; index < s->count; ++index)
 		{
-			signature_node node = signature_at(s, index);
+			struct signature_node_type *node = signature_at(s, index);
 
 			if (node != NULL && node->name != NULL)
 			{

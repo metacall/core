@@ -41,16 +41,16 @@
 struct py_loader_impl_class_type
 {
 	PyHeapTypeObject heap_type;
-	loader_impl impl;
-	value cls;
+	struct loader_impl_type *impl;
+	struct value_type *cls;
 };
 
 /* Callable that forwards to a static method of a MetaCall class */
 struct py_loader_impl_class_method_type
 {
 	PyObject_HEAD
-	loader_impl impl;
-	value cls;
+	struct loader_impl_type *impl;
+	struct value_type *cls;
 	PyObject *name;
 #if PY_LOADER_IMPL_VECTORCALL
 	vectorcallfunc vectorcall;
@@ -58,7 +58,7 @@ struct py_loader_impl_class_method_type
 };
 
 /* Cache of generated types indexed by klass, it holds borrowed references, each type removes itself on dealloc */
-static set py_loader_impl_class_cache = NULL;
+static struct set_type *py_loader_impl_class_cache = NULL;
 
 union py_loader_impl_class_cast
 {
@@ -163,7 +163,7 @@ static PyTypeObject py_loader_impl_class_method_type = {
 #endif
 };
 
-static PyObject *py_loader_impl_class_method_new(loader_impl impl, value cls, PyObject *name)
+static PyObject *py_loader_impl_class_method_new(struct loader_impl_type *impl, struct value_type *cls, PyObject *name)
 {
 	struct py_loader_impl_class_method_type *wrapped = PyObject_New(struct py_loader_impl_class_method_type, &py_loader_impl_class_method_type);
 
@@ -214,7 +214,7 @@ static PyObject *py_loader_impl_class_call(PyObject *self, PyObject *args, PyObj
 		return PyTypeTypePtr()->tp_call(self, args, kwds);
 	}
 
-	klass cls = value_to_class(wrapped->cls);
+	struct class_type *cls = value_to_class(wrapped->cls);
 
 	if (kwds != NULL && PyDict_Size(kwds) > 0)
 	{
@@ -223,14 +223,14 @@ static PyObject *py_loader_impl_class_call(PyObject *self, PyObject *args, PyObj
 	}
 
 	size_t argc = (size_t)PyTuple_GET_SIZE(args);
-	void *stack_args[PY_LOADER_IMPL_CLASS_ARGS_STACK_SIZE];
+	struct value_type *stack_args[PY_LOADER_IMPL_CLASS_ARGS_STACK_SIZE];
 	type_id stack_ids[PY_LOADER_IMPL_CLASS_ARGS_STACK_SIZE];
-	void **value_args = stack_args;
+	struct value_type **value_args = stack_args;
 	type_id *ids = stack_ids;
 
 	if (argc > PY_LOADER_IMPL_CLASS_ARGS_STACK_SIZE)
 	{
-		value_args = malloc(sizeof(void *) * argc);
+		value_args = malloc(sizeof(struct value_type *) * argc);
 		ids = malloc(sizeof(type_id) * argc);
 
 		if (value_args == NULL || ids == NULL)
@@ -254,9 +254,9 @@ static PyObject *py_loader_impl_class_call(PyObject *self, PyObject *args, PyObj
 	py_loader_thread_release();
 
 	/* Construct the object in its own runtime */
-	constructor ctor = class_constructor(cls, ids, argc);
-	object o = class_new(cls, class_name(cls), ctor, value_args, argc);
-	value obj = NULL;
+	struct constructor_type *ctor = class_constructor(cls, ids, argc);
+	struct object_type *o = class_new(cls, class_name(cls), ctor, value_args, argc);
+	struct value_type *obj = NULL;
 
 	if (o != NULL)
 	{
@@ -307,14 +307,14 @@ static PyObject *py_loader_impl_class_getattro(PyObject *self, PyObject *name)
 		return NULL;
 	}
 
-	klass cls = value_to_class(wrapped->cls);
+	struct class_type *cls = value_to_class(wrapped->cls);
 
 	/* Static attributes are forwarded first, so the value is always up to date and the type lookup miss is avoided */
 	if (class_static_attribute(cls, key) != NULL)
 	{
 		py_loader_thread_release();
 
-		value v = class_static_get(cls, key);
+		struct value_type *v = class_static_get(cls, key);
 
 		py_loader_thread_acquire();
 
@@ -350,7 +350,7 @@ static int py_loader_impl_class_setattro(PyObject *self, PyObject *name, PyObjec
 			return -1;
 		}
 
-		klass cls = value_to_class(wrapped->cls);
+		struct class_type *cls = value_to_class(wrapped->cls);
 
 		if (class_static_attribute(cls, key) != NULL)
 		{
@@ -361,7 +361,7 @@ static int py_loader_impl_class_setattro(PyObject *self, PyObject *name, PyObjec
 			}
 
 			type_id id = py_loader_impl_capi_to_value_type(wrapped->impl, v_obj);
-			value v = py_loader_impl_capi_to_value(wrapped->impl, v_obj, id);
+			struct value_type *v = py_loader_impl_capi_to_value(wrapped->impl, v_obj, id);
 
 			if (v == NULL)
 			{
@@ -488,8 +488,8 @@ static PyObject *py_loader_impl_class_dict_method(PyObject *name, void *data)
 
 struct py_loader_impl_class_dict_static_method_data
 {
-	loader_impl impl;
-	value cls;
+	struct loader_impl_type *impl;
+	struct value_type *cls;
 };
 
 static PyObject *py_loader_impl_class_dict_static_method(PyObject *name, void *data)
@@ -499,7 +499,7 @@ static PyObject *py_loader_impl_class_dict_static_method(PyObject *name, void *d
 	return py_loader_impl_class_method_new(static_method_data->impl, static_method_data->cls, name);
 }
 
-static PyObject *py_loader_impl_class_dict(loader_impl impl, klass c, value cls)
+static PyObject *py_loader_impl_class_dict(struct loader_impl_type *impl, struct class_type *c, struct value_type *cls)
 {
 	PyObject *dict = PyDict_New();
 	struct set_iterator_type attribute_it;
@@ -514,7 +514,7 @@ static PyObject *py_loader_impl_class_dict(loader_impl impl, klass c, value cls)
 	/* The generic attribute lookup has no hook for a miss, so all the descriptors are created at once */
 	for (class_attributes_begin(c, &attribute_it); set_iterator_end(&attribute_it) != 0; set_iterator_next(&attribute_it))
 	{
-		attribute attr = set_iterator_value(&attribute_it);
+		struct attribute_type *attr = set_iterator_value(&attribute_it);
 
 		if (py_loader_impl_class_dict_set(dict, attribute_name(attr), &py_loader_impl_class_dict_attribute, NULL) != 0)
 		{
@@ -524,7 +524,7 @@ static PyObject *py_loader_impl_class_dict(loader_impl impl, klass c, value cls)
 
 	for (class_methods_begin(c, &method_it); map_iterator_end(&method_it) != 0; map_iterator_next(&method_it))
 	{
-		method m = map_iterator_value(&method_it);
+		struct method_type *m = map_iterator_value(&method_it);
 
 		if (py_loader_impl_class_dict_set(dict, method_name(m), &py_loader_impl_class_dict_method, NULL) != 0)
 		{
@@ -534,7 +534,7 @@ static PyObject *py_loader_impl_class_dict(loader_impl impl, klass c, value cls)
 
 	for (class_static_methods_begin(c, &method_it); map_iterator_end(&method_it) != 0; map_iterator_next(&method_it))
 	{
-		method m = map_iterator_value(&method_it);
+		struct method_type *m = map_iterator_value(&method_it);
 
 		if (py_loader_impl_class_dict_set(dict, method_name(m), &py_loader_impl_class_dict_static_method, &static_method_data) != 0)
 		{
@@ -563,7 +563,7 @@ error:
 	return NULL;
 }
 
-static PyObject *py_loader_impl_class_type_create(loader_impl impl, klass c, value cls)
+static PyObject *py_loader_impl_class_type_create(struct loader_impl_type *impl, struct class_type *c, struct value_type *cls)
 {
 	const char *name = class_name(c);
 	PyObject *args = PyTuple_New(3);
@@ -666,7 +666,7 @@ int py_loader_impl_class_check(PyObject *obj)
 	return PyObject_TypeCheck(obj, &py_loader_impl_class_type) && ((struct py_loader_impl_class_type *)obj)->cls != NULL;
 }
 
-void *py_loader_impl_class_copy(PyObject *obj)
+struct value_type *py_loader_impl_class_copy(PyObject *obj)
 {
 	struct py_loader_impl_class_type *wrapped = (struct py_loader_impl_class_type *)obj;
 
@@ -678,7 +678,7 @@ void *py_loader_impl_class_copy(PyObject *obj)
 	return metacall_value_copy(wrapped->cls);
 }
 
-PyObject *py_loader_impl_class_type_get(loader_impl impl, klass cls)
+PyObject *py_loader_impl_class_type_get(struct loader_impl_type *impl, struct class_type *cls)
 {
 	/* Reuse the generated type, so the identity of the class is preserved in Python */
 	PyObject *type = (PyObject *)set_get(py_loader_impl_class_cache, (set_key)cls);
@@ -689,7 +689,7 @@ PyObject *py_loader_impl_class_type_get(loader_impl impl, klass cls)
 		return type;
 	}
 
-	value v = value_create_class(cls);
+	struct value_type *v = value_create_class(cls);
 
 	if (v == NULL)
 	{
@@ -699,9 +699,9 @@ PyObject *py_loader_impl_class_type_get(loader_impl impl, klass cls)
 	return py_loader_impl_class_type_create(impl, cls, v);
 }
 
-PyObject *py_loader_impl_class_new(loader_impl impl, value cls)
+PyObject *py_loader_impl_class_new(struct loader_impl_type *impl, struct value_type *cls)
 {
-	klass c = value_to_class(cls);
+	struct class_type *c = value_to_class(cls);
 
 	/* Reuse the generated type, so the identity of the class is preserved in Python */
 	PyObject *type = (PyObject *)set_get(py_loader_impl_class_cache, (set_key)c);

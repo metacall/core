@@ -41,11 +41,9 @@ struct log_policy_format_impl_type;
 
 /* -- Type Definitions -- */
 
-typedef struct log_policy_format_impl_type *log_policy_format_impl;
-
-typedef size_t (*log_policy_format_size)(log_policy, const log_record);
-typedef size_t (*log_policy_format_serialize)(log_policy, const log_record, void *, const size_t);
-typedef size_t (*log_policy_format_deserialize)(log_policy, log_record, const void *, const size_t);
+typedef size_t (*log_policy_format_size)(struct log_policy_type *, struct log_record_type *const);
+typedef size_t (*log_policy_format_serialize)(struct log_policy_type *, struct log_record_type *const, void *, const size_t);
+typedef size_t (*log_policy_format_deserialize)(struct log_policy_type *, struct log_record_type *, const void *, const size_t);
 
 /* -- Member Data -- */
 
@@ -58,15 +56,15 @@ struct log_policy_format_impl_type
 
 /* -- Methods -- */
 
-LOG_API log_policy_interface log_policy_format(const log_policy_id policy_format_id);
+LOG_API struct log_policy_interface_type *log_policy_format(const log_policy_id policy_format_id);
 
-LOG_API log_policy log_policy_format_binary(void);
+LOG_API struct log_policy_type *log_policy_format_binary(void);
 
-LOG_API log_policy log_policy_format_text(void);
+LOG_API struct log_policy_type *log_policy_format_text(void);
 
-LOG_API log_policy log_policy_format_text_flags(unsigned int flags);
+LOG_API struct log_policy_type *log_policy_format_text_flags(unsigned int flags);
 
-LOG_API log_policy log_policy_format_custom(void *context, log_policy_format_custom_size_ptr format_size, log_policy_format_custom_serialize_ptr format_serialize, log_policy_format_custom_deserialize_ptr format_deserialize);
+LOG_API struct log_policy_type *log_policy_format_custom(void *context, log_policy_format_custom_size_ptr format_size, log_policy_format_custom_serialize_ptr format_serialize, log_policy_format_custom_deserialize_ptr format_deserialize);
 
 #ifdef __cplusplus
 }

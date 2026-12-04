@@ -33,10 +33,6 @@ extern "C" {
 
 struct detour_handle_type;
 
-/* -- Type Definitions -- */
-
-typedef struct detour_handle_type *detour_handle;
-
 #ifdef __cplusplus
 }
 #endif

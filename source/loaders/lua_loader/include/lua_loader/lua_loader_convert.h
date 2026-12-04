@@ -32,9 +32,9 @@
 extern "C" {
 #endif
 
-LUA_LOADER_API int loader_impl_lua_value_to_lua(lua_State *L, value v);
+LUA_LOADER_API int loader_impl_lua_value_to_lua(lua_State *L, struct value_type *v);
 
-LUA_LOADER_API value loader_impl_lua_lua_to_value(lua_State *L, int index);
+LUA_LOADER_API struct value_type *loader_impl_lua_lua_to_value(lua_State *L, int index);
 
 LUA_LOADER_API type_id loader_impl_lua_type_from_lua(lua_State *L, int index);
 

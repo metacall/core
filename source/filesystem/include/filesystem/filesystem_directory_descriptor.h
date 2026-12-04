@@ -39,10 +39,6 @@ extern "C" {
 
 struct directory_descriptor_type;
 
-/* -- Type Definitions -- */
-
-typedef struct directory_descriptor_type *directory_descriptor;
-
 /* -- Methods -- */
 
 /**
@@ -58,7 +54,7 @@ typedef struct directory_descriptor_type *directory_descriptor;
 *  @return
 *    A pointer to the directory descriptor if success, null pointer otherwhise
 */
-FILESYSTEM_API directory_descriptor directory_descriptor_create(directory_descriptor parent, const char *path);
+FILESYSTEM_API struct directory_descriptor_type *directory_descriptor_create(struct directory_descriptor_type *parent, const char *path);
 
 /**
 *  @brief
@@ -70,7 +66,7 @@ FILESYSTEM_API directory_descriptor directory_descriptor_create(directory_descri
 *  @return
 *    A pointer to the parent directory descriptor
 */
-FILESYSTEM_API directory_descriptor directory_descriptor_parent(directory_descriptor d);
+FILESYSTEM_API struct directory_descriptor_type *directory_descriptor_parent(struct directory_descriptor_type *d);
 
 /**
 *  @brief
@@ -82,7 +78,7 @@ FILESYSTEM_API directory_descriptor directory_descriptor_parent(directory_descri
 *  @return
 *    A constant string pointer to the path of @d
 */
-FILESYSTEM_API const char *directory_descriptor_path(directory_descriptor d);
+FILESYSTEM_API const char *directory_descriptor_path(struct directory_descriptor_type *d);
 
 /**
 *  @brief
@@ -94,7 +90,7 @@ FILESYSTEM_API const char *directory_descriptor_path(directory_descriptor d);
 *  @return
 *    A vector of files contained in directory
 */
-FILESYSTEM_API vector directory_descriptor_files(directory_descriptor d);
+FILESYSTEM_API struct vector_type *directory_descriptor_files(struct directory_descriptor_type *d);
 
 /**
 *  @brief
@@ -103,7 +99,7 @@ FILESYSTEM_API vector directory_descriptor_files(directory_descriptor d);
 *  @param[in] d
 *    Directory descriptor pointer
 */
-FILESYSTEM_API void directory_descriptor_destroy(directory_descriptor d);
+FILESYSTEM_API void directory_descriptor_destroy(struct directory_descriptor_type *d);
 
 #ifdef __cplusplus
 }

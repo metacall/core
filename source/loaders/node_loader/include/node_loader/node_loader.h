@@ -29,7 +29,7 @@
 extern "C" {
 #endif
 
-NODE_LOADER_API loader_impl_interface node_loader_impl_interface_singleton(void);
+NODE_LOADER_API struct loader_impl_interface_type *node_loader_impl_interface_singleton(void);
 
 NODE_LOADER_API const char *node_loader_print_info(void);
 

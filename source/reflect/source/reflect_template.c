@@ -36,37 +36,37 @@
 
 struct template_instance_type
 {
-	template_argument *args;
+	struct template_argument_type *args;
 	size_t size;
-	value v;
+	struct value_type *v;
 };
 
-struct reflect_template_type
+struct template_type
 {
 	char *name;
 	type_id kind;
-	vector parameters;
-	vector instances;
+	struct vector_type *parameters;
+	struct vector_type *instances;
 	template_impl impl;
-	template_interface interface;
-	threading_atomic_ref_count_type ref;
+	struct template_interface_type *interface;
+	struct threading_atomic_ref_count_type ref;
 };
 
-static int template_arguments_validate(reflect_template tpl, template_argument args[], size_t size);
+static int template_arguments_validate(struct template_type *tpl, struct template_argument_type args[], size_t size);
 
-static int template_arguments_equal(template_argument left[], template_argument right[], size_t size);
+static int template_arguments_equal(struct template_argument_type left[], struct template_argument_type right[], size_t size);
 
-static value template_instance_get(reflect_template tpl, template_argument args[], size_t size);
+static struct value_type *template_instance_get(struct template_type *tpl, struct template_argument_type args[], size_t size);
 
-static template_argument *template_instance_arguments_copy(reflect_template tpl, template_argument args[], size_t size);
+static struct template_argument_type *template_instance_arguments_copy(struct template_type *tpl, struct template_argument_type args[], size_t size);
 
-static void template_instances_destroy(reflect_template tpl);
+static void template_instances_destroy(struct template_type *tpl);
 
 reflect_memory_tracker(template_stats);
 
-reflect_template template_create(const char *name, type_id kind, template_impl impl, template_impl_interface_singleton singleton)
+struct template_type *template_create(const char *name, type_id kind, template_impl impl, template_impl_interface_singleton singleton)
 {
-	reflect_template tpl;
+	struct template_type *tpl;
 	size_t name_size;
 
 	if (name == NULL)
@@ -83,7 +83,7 @@ reflect_template template_create(const char *name, type_id kind, template_impl i
 		return NULL;
 	}
 
-	tpl = malloc(sizeof(struct reflect_template_type));
+	tpl = malloc(sizeof(struct template_type));
 
 	if (tpl == NULL)
 	{
@@ -161,7 +161,7 @@ error_name:
 	return NULL;
 }
 
-int template_increment_reference(reflect_template tpl)
+int template_increment_reference(struct template_type *tpl)
 {
 	if (tpl == NULL)
 	{
@@ -178,7 +178,7 @@ int template_increment_reference(reflect_template tpl)
 	return 0;
 }
 
-int template_decrement_reference(reflect_template tpl)
+int template_decrement_reference(struct template_type *tpl)
 {
 	if (tpl == NULL)
 	{
@@ -195,7 +195,7 @@ int template_decrement_reference(reflect_template tpl)
 	return 0;
 }
 
-const char *template_name(reflect_template tpl)
+const char *template_name(struct template_type *tpl)
 {
 	if (tpl == NULL)
 	{
@@ -205,7 +205,7 @@ const char *template_name(reflect_template tpl)
 	return tpl->name;
 }
 
-type_id template_type(reflect_template tpl)
+type_id template_type(struct template_type *tpl)
 {
 	if (tpl == NULL)
 	{
@@ -215,7 +215,7 @@ type_id template_type(reflect_template tpl)
 	return tpl->kind;
 }
 
-int template_add_parameter(reflect_template tpl, const char *parameter)
+int template_add_parameter(struct template_type *tpl, const char *parameter)
 {
 	char *copy;
 	size_t parameter_size, iterator, size;
@@ -258,7 +258,7 @@ int template_add_parameter(reflect_template tpl, const char *parameter)
 	return 0;
 }
 
-size_t template_parameter_count(reflect_template tpl)
+size_t template_parameter_count(struct template_type *tpl)
 {
 	if (tpl == NULL)
 	{
@@ -268,7 +268,7 @@ size_t template_parameter_count(reflect_template tpl)
 	return vector_size(tpl->parameters);
 }
 
-const char *template_parameter(reflect_template tpl, size_t index)
+const char *template_parameter(struct template_type *tpl, size_t index)
 {
 	if (tpl == NULL)
 	{
@@ -283,7 +283,7 @@ const char *template_parameter(reflect_template tpl, size_t index)
 	return vector_at_type(tpl->parameters, index, char *);
 }
 
-static int template_arguments_validate(reflect_template tpl, template_argument args[], size_t size)
+static int template_arguments_validate(struct template_type *tpl, struct template_argument_type args[], size_t size)
 {
 	size_t iterator;
 
@@ -365,7 +365,7 @@ static int template_arguments_validate(reflect_template tpl, template_argument a
 	return 0;
 }
 
-static int template_arguments_equal(template_argument left[], template_argument right[], size_t size)
+static int template_arguments_equal(struct template_argument_type left[], struct template_argument_type right[], size_t size)
 {
 	size_t iterator;
 
@@ -402,7 +402,7 @@ static int template_arguments_equal(template_argument left[], template_argument 
 	return 0;
 }
 
-static value template_instance_get(reflect_template tpl, template_argument args[], size_t size)
+static struct value_type *template_instance_get(struct template_type *tpl, struct template_argument_type args[], size_t size)
 {
 	size_t iterator, instances_size = vector_size(tpl->instances);
 
@@ -419,9 +419,9 @@ static value template_instance_get(reflect_template tpl, template_argument args[
 	return NULL;
 }
 
-static template_argument *template_instance_arguments_copy(reflect_template tpl, template_argument args[], size_t size)
+static struct template_argument_type *template_instance_arguments_copy(struct template_type *tpl, struct template_argument_type args[], size_t size)
 {
-	template_argument *copy = malloc(sizeof(template_argument) * size);
+	struct template_argument_type *copy = malloc(sizeof(struct template_argument_type) * size);
 	size_t iterator;
 
 	if (copy == NULL)
@@ -441,7 +441,7 @@ static template_argument *template_instance_arguments_copy(reflect_template tpl,
 	return copy;
 }
 
-value template_instantiate(reflect_template tpl, template_argument args[], size_t size)
+struct value_type *template_instantiate(struct template_type *tpl, struct template_argument_type args[], size_t size)
 {
 	struct template_instance_type instance;
 
@@ -501,7 +501,7 @@ error_instantiate:
 	return NULL;
 }
 
-static void template_instances_destroy(reflect_template tpl)
+static void template_instances_destroy(struct template_type *tpl)
 {
 	size_t iterator, instances_size = vector_size(tpl->instances);
 
@@ -518,7 +518,7 @@ static void template_instances_destroy(reflect_template tpl)
 	vector_destroy(tpl->instances);
 }
 
-void template_destroy(reflect_template tpl)
+void template_destroy(struct template_type *tpl)
 {
 	size_t iterator;
 

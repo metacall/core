@@ -31,11 +31,9 @@
 extern "C" {
 #endif
 
-struct reflect_template_type;
+struct template_type;
 
 typedef void *template_impl;
-
-typedef struct reflect_template_type *reflect_template;
 
 enum template_argument_id
 {
@@ -44,53 +42,51 @@ enum template_argument_id
 	TEMPLATE_ARGUMENT_TEMPLATE = 2
 };
 
-typedef struct template_argument_type
+struct template_argument_type
 {
 	const char *name;
 	enum template_argument_id kind;
 
 	union
 	{
-		type t;
-		klass cls;
-		reflect_template tpl;
+		struct type_type *t;
+		struct class_type *cls;
+		struct template_type *tpl;
 	} data;
+};
 
-} template_argument;
-
-typedef int (*template_impl_interface_create)(reflect_template, template_impl);
+typedef int (*template_impl_interface_create)(struct template_type *, template_impl);
 
 /* Returns a value of the type of the template (function, class...), which
 holds the reference to the instance, the template owns the value afterwards */
-typedef value (*template_impl_interface_instantiate)(reflect_template, template_impl, template_argument[], size_t);
+typedef struct value_type *(*template_impl_interface_instantiate)(struct template_type *, template_impl, struct template_argument_type[], size_t);
 
-typedef void (*template_impl_interface_destroy)(reflect_template, template_impl);
+typedef void (*template_impl_interface_destroy)(struct template_type *, template_impl);
 
-typedef struct template_interface_type
+struct template_interface_type
 {
 	template_impl_interface_create create;
 	template_impl_interface_instantiate instantiate;
 	template_impl_interface_destroy destroy;
+};
 
-} *template_interface;
+typedef struct template_interface_type *(*template_impl_interface_singleton)(void);
 
-typedef template_interface (*template_impl_interface_singleton)(void);
+REFLECT_API struct template_type *template_create(const char *name, type_id kind, template_impl impl, template_impl_interface_singleton singleton);
 
-REFLECT_API reflect_template template_create(const char *name, type_id kind, template_impl impl, template_impl_interface_singleton singleton);
+REFLECT_API int template_increment_reference(struct template_type *tpl);
 
-REFLECT_API int template_increment_reference(reflect_template tpl);
+REFLECT_API int template_decrement_reference(struct template_type *tpl);
 
-REFLECT_API int template_decrement_reference(reflect_template tpl);
+REFLECT_API const char *template_name(struct template_type *tpl);
 
-REFLECT_API const char *template_name(reflect_template tpl);
+REFLECT_API type_id template_type(struct template_type *tpl);
 
-REFLECT_API type_id template_type(reflect_template tpl);
+REFLECT_API int template_add_parameter(struct template_type *tpl, const char *parameter);
 
-REFLECT_API int template_add_parameter(reflect_template tpl, const char *parameter);
+REFLECT_API size_t template_parameter_count(struct template_type *tpl);
 
-REFLECT_API size_t template_parameter_count(reflect_template tpl);
-
-REFLECT_API const char *template_parameter(reflect_template tpl, size_t index);
+REFLECT_API const char *template_parameter(struct template_type *tpl, size_t index);
 
 /**
  *  @brief
@@ -112,7 +108,7 @@ REFLECT_API const char *template_parameter(reflect_template tpl, size_t index);
  *    template (it holds a reference until the template is destroyed),
  *    or NULL on error
  */
-REFLECT_API value template_instantiate(reflect_template tpl, template_argument args[], size_t size);
+REFLECT_API struct value_type *template_instantiate(struct template_type *tpl, struct template_argument_type args[], size_t size);
 
 /**
  *  @brief
@@ -124,7 +120,7 @@ REFLECT_API value template_instantiate(reflect_template tpl, template_argument a
  */
 REFLECT_API void template_stats_debug(void);
 
-REFLECT_API void template_destroy(reflect_template tpl);
+REFLECT_API void template_destroy(struct template_type *tpl);
 
 #ifdef __cplusplus
 }

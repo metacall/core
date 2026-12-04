@@ -21,8 +21,8 @@ set(target zig_port)
 message(STATUS "Port ${target}")
 
 # Generate bindings
-add_custom_target(TARGET ${target}
-	COMMAND ${Zig_COMPILER_EXECUTABLE} translate-c metacall.h > metacall-bindings.zig -lc -I ${CMAKE_SOURCE_DIR}/source/metacall/include -I ${CMAKE_BINARY_DIR}/source/metacall/include -I ${CMAKE_BINARY_DIR}/source/include
+add_custom_target(${target}_bindings
+	COMMAND ${Zig_COMPILER_EXECUTABLE} translate-c -lc -I ${CMAKE_SOURCE_DIR}/source/metacall/include -I ${CMAKE_BINARY_DIR}/source/metacall/include -I ${CMAKE_BINARY_DIR}/source/include ${CMAKE_SOURCE_DIR}/source/metacall/include/metacall/metacall.h > src/metacall-bindings.zig
 	WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
@@ -31,7 +31,7 @@ add_custom_target(TARGET ${target}
 #
 
 add_test(NAME ${target}
-	COMMAND ${Zig_COMPILER_EXECUTABLE} build test
+	COMMAND ${Zig_COMPILER_EXECUTABLE} build test --cache-dir ${CMAKE_CURRENT_BINARY_DIR}/.zig-cache -Dmetacall-library=$<TARGET_FILE:${META_PROJECT_NAME}::metacall>
 	WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
@@ -41,7 +41,9 @@ set_property(TEST ${target}
 
 include(TestEnvironmentVariables)
 
+# The test scripts are loaded by name from the tests directory
 test_environment_variables(${target}
 	""
 	${TESTS_ENVIRONMENT_VARIABLES}
+	"LOADER_SCRIPT_PATH=${CMAKE_CURRENT_SOURCE_DIR}/src/tests"
 )

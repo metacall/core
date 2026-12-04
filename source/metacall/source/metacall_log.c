@@ -31,7 +31,7 @@ int metacall_log(enum metacall_log_id log_id, void *ctx)
 	switch (log_id)
 	{
 		case METACALL_LOG_STDIO: {
-			metacall_log_stdio stdio_ctx = (metacall_log_stdio)ctx;
+			metacall_log_stdio_t *stdio_ctx = (metacall_log_stdio_t *)ctx;
 
 			return log_configure("metacall",
 				log_policy_format_text_flags(LOG_POLICY_FORMAT_TEXT_NEWLINE),
@@ -41,7 +41,7 @@ int metacall_log(enum metacall_log_id log_id, void *ctx)
 		}
 
 		case METACALL_LOG_FILE: {
-			metacall_log_file file_ctx = (metacall_log_file)ctx;
+			metacall_log_file_t *file_ctx = (metacall_log_file_t *)ctx;
 
 			return log_configure("metacall",
 				log_policy_format_text_flags(LOG_POLICY_FORMAT_TEXT_NEWLINE),
@@ -51,7 +51,7 @@ int metacall_log(enum metacall_log_id log_id, void *ctx)
 		}
 
 		case METACALL_LOG_SOCKET: {
-			metacall_log_socket socket_ctx = (metacall_log_socket)ctx;
+			metacall_log_socket_t *socket_ctx = (metacall_log_socket_t *)ctx;
 
 			return log_configure("metacall",
 				log_policy_format_text_flags(LOG_POLICY_FORMAT_TEXT_EMPTY),
@@ -61,7 +61,7 @@ int metacall_log(enum metacall_log_id log_id, void *ctx)
 		}
 
 		case METACALL_LOG_SYSLOG: {
-			metacall_log_syslog syslog_ctx = (metacall_log_syslog)ctx;
+			metacall_log_syslog_t *syslog_ctx = (metacall_log_syslog_t *)ctx;
 
 			return log_configure("metacall",
 				log_policy_format_text_flags(LOG_POLICY_FORMAT_TEXT_NEWLINE),
@@ -71,7 +71,7 @@ int metacall_log(enum metacall_log_id log_id, void *ctx)
 		}
 
 		case METACALL_LOG_NGINX: {
-			metacall_log_nginx nginx_ctx = (metacall_log_nginx)ctx;
+			metacall_log_nginx_t *nginx_ctx = (metacall_log_nginx_t *)ctx;
 
 			return log_configure("metacall",
 				log_policy_format_text_flags(LOG_POLICY_FORMAT_TEXT_EMPTY),
@@ -81,7 +81,7 @@ int metacall_log(enum metacall_log_id log_id, void *ctx)
 		}
 
 		case METACALL_LOG_CUSTOM: {
-			metacall_log_custom custom_ctx = (metacall_log_custom)ctx;
+			metacall_log_custom_t *custom_ctx = (metacall_log_custom_t *)ctx;
 
 			return log_configure("metacall",
 				log_policy_format_custom(custom_ctx->context, (log_policy_format_custom_size_ptr)custom_ctx->format_size, (log_policy_format_custom_serialize_ptr)custom_ctx->format_serialize, (log_policy_format_custom_deserialize_ptr)custom_ctx->format_deserialize),

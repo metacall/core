@@ -66,7 +66,7 @@ CONFIGURATION_API int configuration_initialize(const char *reader, const char *p
 *    Returns object containing all configuration data
 *
 */
-CONFIGURATION_API configuration configuration_create(const char *scope, const char *path, const char *parent, void *allocator);
+CONFIGURATION_API struct configuration_type *configuration_create(const char *scope, const char *path, const char *parent, void *allocator);
 
 /**
 *  @brief
@@ -79,7 +79,7 @@ CONFIGURATION_API configuration configuration_create(const char *scope, const ch
 *    Returns object containing all configuration data
 *
 */
-CONFIGURATION_API configuration configuration_scope(const char *scope);
+CONFIGURATION_API struct configuration_type *configuration_scope(const char *scope);
 
 /**
 *  @brief
@@ -95,7 +95,7 @@ CONFIGURATION_API configuration configuration_scope(const char *scope);
 *    Returns value containing data related to @key or null if value or type @id are invalid
 *
 */
-CONFIGURATION_API value configuration_value(configuration config, const char *key);
+CONFIGURATION_API struct value_type *configuration_value(struct configuration_type *config, const char *key);
 
 /**
 *  @brief
@@ -114,7 +114,7 @@ CONFIGURATION_API value configuration_value(configuration config, const char *ke
 *    Returns value containing data related to @key or null if value or type @id is the wrong one
 *
 */
-CONFIGURATION_API value configuration_value_type(configuration config, const char *key, type_id id);
+CONFIGURATION_API struct value_type *configuration_value_type(struct configuration_type *config, const char *key, type_id id);
 
 /**
 *  @brief
@@ -135,7 +135,7 @@ CONFIGURATION_API value configuration_value_type(configuration config, const cha
 *    Returns zero on correct configuration define, distinct from zero otherwise
 *
 */
-CONFIGURATION_API int configuration_define(configuration config, const char *key, value v);
+CONFIGURATION_API int configuration_define(struct configuration_type *config, const char *key, struct value_type *v);
 
 /**
 *  @brief
@@ -152,7 +152,7 @@ CONFIGURATION_API int configuration_define(configuration config, const char *key
 *    Returns zero on correct configuration undefine, distinct from zero otherwise
 *
 */
-CONFIGURATION_API int configuration_undefine(configuration config, const char *key);
+CONFIGURATION_API int configuration_undefine(struct configuration_type *config, const char *key);
 
 /**
 *  @brief
@@ -165,7 +165,7 @@ CONFIGURATION_API int configuration_undefine(configuration config, const char *k
 *    Returns zero on correct configuration clearing, distinct from zero otherwise
 *
 */
-CONFIGURATION_API int configuration_clear(configuration config);
+CONFIGURATION_API int configuration_clear(struct configuration_type *config);
 
 /**
 *  @brief

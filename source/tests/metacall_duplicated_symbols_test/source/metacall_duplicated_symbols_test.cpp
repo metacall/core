@@ -74,7 +74,7 @@ TEST_F(metacall_duplicated_symbols_test, DefaultConstructor)
 
 		EXPECT_EQ((int)1, (int)metacall_load_from_file("rb", rb_second_scripts, sizeof(rb_second_scripts) / sizeof(rb_second_scripts[0]), NULL));
 
-		void *handleA = NULL;
+		metacall_handle_t *handleA = NULL;
 
 		static const char bufferA[] =
 			"def get_second(first, second)\n"
@@ -82,7 +82,7 @@ TEST_F(metacall_duplicated_symbols_test, DefaultConstructor)
 			"	return 4\n"
 			"end\n";
 
-		void *handleB = NULL;
+		metacall_handle_t *handleB = NULL;
 
 		static const char bufferB[] =
 			"def get_second(first, second)\n"
@@ -96,7 +96,7 @@ TEST_F(metacall_duplicated_symbols_test, DefaultConstructor)
 
 		/* Test global scope get_second which belongs to ducktype.rb */
 
-		void *ret = metacallt("get_second", say_multiply_int_ids, 5, 7);
+		metacall_value_t *ret = metacallt("get_second", say_multiply_int_ids, 5, 7);
 
 		EXPECT_EQ((long)7, (long)metacall_value_to_long(ret));
 
@@ -106,7 +106,7 @@ TEST_F(metacall_duplicated_symbols_test, DefaultConstructor)
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_memory("rb", bufferB, sizeof(bufferB), &handleB));
 
-		void *args[2] = {
+		metacall_value_t *args[2] = {
 			metacall_value_create_long(234),
 			metacall_value_create_long(432)
 		};

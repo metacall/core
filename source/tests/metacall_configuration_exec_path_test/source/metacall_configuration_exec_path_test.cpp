@@ -41,7 +41,7 @@ TEST_F(metacall_configuration_exec_path_test, DefaultConstructor)
 			"main.py"
 		};
 
-		void *ret = NULL;
+		metacall_value_t *ret = NULL;
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_file("py", py_scripts, sizeof(py_scripts) / sizeof(py_scripts[0]), NULL));
 

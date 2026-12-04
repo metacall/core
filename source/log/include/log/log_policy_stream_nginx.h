@@ -33,8 +33,6 @@ struct log_policy_stream_nginx_ctor_type;
 
 typedef struct ngx_log_s ngx_log_t;
 
-typedef struct log_policy_stream_nginx_ctor_type *log_policy_stream_nginx_ctor;
-
 /* -- Member Data -- */
 
 struct log_policy_stream_nginx_ctor_type
@@ -46,7 +44,7 @@ struct log_policy_stream_nginx_ctor_type
 
 /* -- Methods -- */
 
-LOG_API log_policy_interface log_policy_stream_nginx_interface(void);
+LOG_API struct log_policy_interface_type *log_policy_stream_nginx_interface(void);
 
 #ifdef __cplusplus
 }

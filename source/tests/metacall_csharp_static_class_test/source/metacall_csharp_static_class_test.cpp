@@ -44,7 +44,7 @@ TEST_F(metacall_csharp_static_class_test, DefaultConstructor)
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_file("cs", cs_scripts, sizeof(cs_scripts) / sizeof(cs_scripts[0]), NULL));
 
-		void *ret = metacall("Said", "Hello World");
+		metacall_value_t *ret = metacall("Said", "Hello World");
 
 		EXPECT_EQ((void *)NULL, (void *)ret); // TODO: NULL_TYPE not implemented yet
 
@@ -62,7 +62,7 @@ TEST_F(metacall_csharp_static_class_test, DefaultConstructor)
 	{
 		size_t size = 0;
 
-		struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+		metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 		void *allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 

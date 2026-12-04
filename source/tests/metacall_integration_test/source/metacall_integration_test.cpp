@@ -39,7 +39,7 @@ TEST_F(metacall_integration_test, CsSayAny)
 
 TEST_F(metacall_integration_test, PyMultiply)
 {
-	void *ret = NULL;
+	metacall_value_t *ret = NULL;
 
 	ret = metacall("multiply", 5, 15);
 
@@ -52,7 +52,7 @@ TEST_F(metacall_integration_test, PyMultiply)
 
 TEST_F(metacall_integration_test, Sum)
 {
-	void *ret = NULL;
+	metacall_value_t *ret = NULL;
 
 	ret = metacall("Sum", 5, 10);
 

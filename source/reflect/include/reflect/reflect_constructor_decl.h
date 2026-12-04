@@ -27,8 +27,6 @@ extern "C" {
 
 struct constructor_type;
 
-typedef struct constructor_type *constructor;
-
 #ifdef __cplusplus
 }
 #endif

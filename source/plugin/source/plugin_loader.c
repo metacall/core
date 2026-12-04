@@ -33,7 +33,7 @@
 
 struct plugin_loader_type
 {
-	plugin_manager manager;
+	struct plugin_manager_type *manager;
 	char *library_suffix;
 	char *symbol_iface_suffix;
 };
@@ -44,14 +44,14 @@ typedef void *(*plugin_interface_singleton)(void);
 
 /* -- Private Methods -- */
 
-static int plugin_loader_library_suffix(plugin_loader l, const char *name, size_t name_length);
-static int plugin_loader_symbol_iface_suffix(plugin_loader l, const char *name, size_t name_length);
+static int plugin_loader_library_suffix(struct plugin_loader_type *l, const char *name, size_t name_length);
+static int plugin_loader_symbol_iface_suffix(struct plugin_loader_type *l, const char *name, size_t name_length);
 static char *plugin_loader_generate_library_name(const char *name, char *suffix);
 static char *plugin_loader_generate_symbol_iface_name(const char *name, char *suffix);
 
 /* -- Methods -- */
 
-int plugin_loader_library_suffix(plugin_loader l, const char *name, size_t name_length)
+int plugin_loader_library_suffix(struct plugin_loader_type *l, const char *name, size_t name_length)
 {
 	/* This generates a suffix string for the library name */
 	/* They are in the form of: <plugin_name>_<manager_name>[d] */
@@ -88,7 +88,7 @@ int plugin_loader_library_suffix(plugin_loader l, const char *name, size_t name_
 	return 0;
 }
 
-int plugin_loader_symbol_iface_suffix(plugin_loader l, const char *name, size_t name_length)
+int plugin_loader_symbol_iface_suffix(struct plugin_loader_type *l, const char *name, size_t name_length)
 {
 	/* This generates a suffix string for accessing the entry point of a plugin (the interface symbol) */
 	/* They are in the form of: [dynlink_symbol_]<plugin_name>_<manager_name>_impl_interface_singleton */
@@ -117,7 +117,7 @@ int plugin_loader_symbol_iface_suffix(plugin_loader l, const char *name, size_t 
 	return 0;
 }
 
-plugin_loader plugin_loader_create(plugin_manager manager)
+struct plugin_loader_type *plugin_loader_create(struct plugin_manager_type *manager)
 {
 	if (manager == NULL)
 	{
@@ -125,7 +125,7 @@ plugin_loader plugin_loader_create(plugin_manager manager)
 		return NULL;
 	}
 
-	plugin_loader l = malloc(sizeof(struct plugin_loader_type));
+	struct plugin_loader_type *l = malloc(sizeof(struct plugin_loader_type));
 
 	if (l == NULL)
 	{
@@ -195,7 +195,7 @@ char *plugin_loader_generate_symbol_iface_name(const char *name, char *suffix)
 	return symbol_iface_name;
 }
 
-plugin plugin_loader_load(plugin_loader l, const char *name, void *impl, void (*dtor)(plugin))
+struct plugin_type *plugin_loader_load(struct plugin_loader_type *l, const char *name, void *impl, void (*dtor)(struct plugin_type *))
 {
 	char *library_name = plugin_loader_generate_library_name(name, l->library_suffix);
 
@@ -214,7 +214,7 @@ plugin plugin_loader_load(plugin_loader l, const char *name, void *impl, void (*
 		return NULL;
 	}
 
-	plugin_descriptor descriptor = plugin_descriptor_create(l->manager->library_path, library_name, symbol_iface_name);
+	struct plugin_descriptor_type *descriptor = plugin_descriptor_create(l->manager->library_path, library_name, symbol_iface_name);
 
 	if (descriptor == NULL)
 	{
@@ -225,7 +225,7 @@ plugin plugin_loader_load(plugin_loader l, const char *name, void *impl, void (*
 	return plugin_create(name, descriptor, descriptor->iface_singleton(), impl, dtor);
 }
 
-void plugin_loader_destroy(plugin_loader l)
+void plugin_loader_destroy(struct plugin_loader_type *l)
 {
 	if (l != NULL)
 	{

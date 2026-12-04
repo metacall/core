@@ -41,8 +41,8 @@
 struct py_loader_impl_object_type
 {
 	PyObject_HEAD
-	loader_impl impl;
-	value obj;
+	struct loader_impl_type *impl;
+	struct value_type *obj;
 };
 
 /* Data descriptor that forwards an attribute of the instance to the MetaCall object */
@@ -63,9 +63,9 @@ struct py_loader_impl_object_method_type
 };
 
 /* Cache of wrappers indexed by object, it holds borrowed references, each wrapper removes itself on dealloc */
-static set py_loader_impl_object_cache = NULL;
+static struct set_type *py_loader_impl_object_cache = NULL;
 
-PyObject *py_loader_impl_method_invoke(loader_impl impl, void *target, PyObject *name, py_loader_impl_reflect_invoke_ptr invoke, PyObject *const *args, size_t argc)
+PyObject *py_loader_impl_method_invoke(struct loader_impl_type *impl, void *target, PyObject *name, py_loader_impl_reflect_invoke_ptr invoke, PyObject *const *args, size_t argc)
 {
 	const char *key = PyUnicode_AsUTF8(name);
 
@@ -74,8 +74,8 @@ PyObject *py_loader_impl_method_invoke(loader_impl impl, void *target, PyObject 
 		return NULL;
 	}
 
-	void *stack_args[PY_LOADER_IMPL_OBJECT_ARGS_STACK_SIZE];
-	void **value_args = argc <= PY_LOADER_IMPL_OBJECT_ARGS_STACK_SIZE ? stack_args : malloc(sizeof(void *) * argc);
+	struct value_type *stack_args[PY_LOADER_IMPL_OBJECT_ARGS_STACK_SIZE];
+	struct value_type **value_args = argc <= PY_LOADER_IMPL_OBJECT_ARGS_STACK_SIZE ? stack_args : malloc(sizeof(struct value_type *) * argc);
 
 	if (value_args == NULL)
 	{
@@ -93,7 +93,7 @@ PyObject *py_loader_impl_method_invoke(loader_impl impl, void *target, PyObject 
 	py_loader_thread_release();
 
 	/* Execute the method */
-	value ret = (value)invoke(target, key, value_args, argc);
+	struct value_type *ret = (struct value_type *)invoke(target, key, value_args, argc);
 
 	/* Destroy argument values */
 	for (size_t args_count = 0; args_count < argc; ++args_count)
@@ -238,7 +238,7 @@ static PyObject *py_loader_impl_object_attribute_get(PyObject *self, PyObject *i
 
 	py_loader_thread_release();
 
-	value v = object_get(value_to_object(wrapped->obj), key);
+	struct value_type *v = object_get(value_to_object(wrapped->obj), key);
 
 	py_loader_thread_acquire();
 
@@ -282,7 +282,7 @@ static int py_loader_impl_object_attribute_set(PyObject *self, PyObject *instanc
 	}
 
 	type_id id = py_loader_impl_capi_to_value_type(wrapped->impl, v_obj);
-	value v = py_loader_impl_capi_to_value(wrapped->impl, v_obj, id);
+	struct value_type *v = py_loader_impl_capi_to_value(wrapped->impl, v_obj, id);
 
 	if (v == NULL)
 	{
@@ -540,7 +540,7 @@ int py_loader_impl_object_check(PyObject *obj)
 	return PyObject_TypeCheck(obj, &py_loader_impl_object_type) && ((struct py_loader_impl_object_type *)obj)->obj != NULL;
 }
 
-void *py_loader_impl_object_copy(PyObject *obj)
+struct value_type *py_loader_impl_object_copy(PyObject *obj)
 {
 	struct py_loader_impl_object_type *wrapped = (struct py_loader_impl_object_type *)obj;
 
@@ -552,7 +552,7 @@ void *py_loader_impl_object_copy(PyObject *obj)
 	return metacall_value_copy(wrapped->obj);
 }
 
-PyObject *py_loader_impl_object_wrap(PyTypeObject *type, loader_impl impl, value obj)
+PyObject *py_loader_impl_object_wrap(PyTypeObject *type, struct loader_impl_type *impl, struct value_type *obj)
 {
 	/* The object already exists in its runtime, so the instance is allocated without calling tp_new nor __init__ */
 	PyObject *instance = type->tp_alloc(type, 0);
@@ -576,9 +576,9 @@ PyObject *py_loader_impl_object_wrap(PyTypeObject *type, loader_impl impl, value
 	return instance;
 }
 
-PyObject *py_loader_impl_object_new(loader_impl impl, value obj)
+PyObject *py_loader_impl_object_new(struct loader_impl_type *impl, struct value_type *obj)
 {
-	object o = value_to_object(obj);
+	struct object_type *o = value_to_object(obj);
 
 	/* Reuse the wrapper, so the identity of the object is preserved in Python */
 	PyObject *instance = (PyObject *)set_get(py_loader_impl_object_cache, (set_key)o);
@@ -589,7 +589,7 @@ PyObject *py_loader_impl_object_new(loader_impl impl, value obj)
 		return instance;
 	}
 
-	klass cls = object_class_get(o);
+	struct class_type *cls = object_class_get(o);
 
 	if (cls == NULL)
 	{

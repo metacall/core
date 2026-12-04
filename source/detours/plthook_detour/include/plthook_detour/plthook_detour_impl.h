@@ -65,7 +65,7 @@ PLTHOOK_DETOUR_API int plthook_detour_impl_initialize_file(detour_impl_handle *h
 *    Returns zero on success, different from zero otherwise
 *
 */
-PLTHOOK_DETOUR_API int plthook_detour_impl_initialize_handle(detour_impl_handle *handle, dynlink library);
+PLTHOOK_DETOUR_API int plthook_detour_impl_initialize_handle(detour_impl_handle *handle, struct dynlink_type *library);
 
 /**
 *  @brief

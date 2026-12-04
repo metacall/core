@@ -21,16 +21,16 @@
 
 struct log_singleton_type
 {
-	log_map map;
+	struct log_map_type *map;
 };
 
 /* -- Private Methods -- */
 
-static log_singleton log_singleton_create(void);
+static struct log_singleton_type *log_singleton_create(void);
 
 static int log_singleton_destroy(void);
 
-static log_singleton log_singleton_instance_impl(void);
+static struct log_singleton_type *log_singleton_instance_impl(void);
 
 /* -- Methods -- */
 
@@ -41,9 +41,9 @@ static void log_atexit_callback(void)
 	(void)result;
 }
 
-log_singleton log_singleton_create(void)
+struct log_singleton_type *log_singleton_create(void)
 {
-	log_singleton s = malloc(sizeof(struct log_singleton_type));
+	struct log_singleton_type *s = malloc(sizeof(struct log_singleton_type));
 
 	if (s == NULL)
 	{
@@ -64,7 +64,7 @@ log_singleton log_singleton_create(void)
 
 int log_singleton_destroy(void)
 {
-	log_singleton *s = log_singleton_instance();
+	struct log_singleton_type **s = log_singleton_instance();
 
 	if (*s == NULL)
 	{
@@ -87,9 +87,9 @@ int log_singleton_destroy(void)
 	return 0;
 }
 
-log_singleton log_singleton_instance_impl(void)
+struct log_singleton_type *log_singleton_instance_impl(void)
 {
-	log_singleton *singleton_ptr = log_singleton_instance();
+	struct log_singleton_type **singleton_ptr = log_singleton_instance();
 
 	if (*singleton_ptr == NULL)
 	{
@@ -117,16 +117,16 @@ log_singleton log_singleton_instance_impl(void)
 	return *singleton_ptr;
 }
 
-log_singleton *log_singleton_instance(void)
+struct log_singleton_type **log_singleton_instance(void)
 {
-	static log_singleton s = NULL;
+	static struct log_singleton_type *s = NULL;
 
 	return &s;
 }
 
-void log_singleton_initialize(log_singleton singleton)
+void log_singleton_initialize(struct log_singleton_type *singleton)
 {
-	log_singleton *s = log_singleton_instance();
+	struct log_singleton_type **s = log_singleton_instance();
 
 	if (*s == NULL)
 	{
@@ -136,35 +136,35 @@ void log_singleton_initialize(log_singleton singleton)
 
 size_t log_singleton_size(void)
 {
-	log_singleton s = log_singleton_instance_impl();
+	struct log_singleton_type *s = log_singleton_instance_impl();
 
 	return log_map_size(s->map);
 }
 
-int log_singleton_insert(const char *name, log_impl impl)
+int log_singleton_insert(const char *name, struct log_impl_type *impl)
 {
-	log_singleton s = log_singleton_instance_impl();
+	struct log_singleton_type *s = log_singleton_instance_impl();
 
 	return log_map_insert(s->map, name, impl);
 }
 
-log_impl log_singleton_get(const char *name)
+struct log_impl_type *log_singleton_get(const char *name)
 {
-	log_singleton s = log_singleton_instance_impl();
+	struct log_singleton_type *s = log_singleton_instance_impl();
 
-	return (log_impl)log_map_get(s->map, name);
+	return (struct log_impl_type *)log_map_get(s->map, name);
 }
 
-log_impl log_singleton_remove(const char *name)
+struct log_impl_type *log_singleton_remove(const char *name)
 {
-	log_singleton s = log_singleton_instance_impl();
+	struct log_singleton_type *s = log_singleton_instance_impl();
 
-	return (log_impl)log_map_remove(s->map, name);
+	return (struct log_impl_type *)log_map_remove(s->map, name);
 }
 
 void log_singleton_clear(void)
 {
-	log_singleton s = log_singleton_instance_impl();
+	struct log_singleton_type *s = log_singleton_instance_impl();
 
 	if (log_map_clear(s->map) != 0)
 	{

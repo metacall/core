@@ -37,25 +37,25 @@ extern "C" {
 
 struct loader_impl_type;
 
-typedef struct loader_impl_type *loader_impl;
+struct loader_handle_impl_type;
 
-typedef loader_impl_data (*loader_impl_interface_initialize)(loader_impl, configuration);
+typedef loader_impl_data (*loader_impl_interface_initialize)(struct loader_impl_type *, struct configuration_type *);
 
-typedef int (*loader_impl_interface_execution_path)(loader_impl, const loader_path);
+typedef int (*loader_impl_interface_execution_path)(struct loader_impl_type *, const loader_path);
 
-typedef loader_handle (*loader_impl_interface_load_from_file)(loader_impl, const loader_path[], size_t, void *);
+typedef loader_handle (*loader_impl_interface_load_from_file)(struct loader_impl_type *, const loader_path[], size_t, struct value_type *);
 
-typedef loader_handle (*loader_impl_interface_load_from_memory)(loader_impl, const loader_name, const char *, size_t, void *);
+typedef loader_handle (*loader_impl_interface_load_from_memory)(struct loader_impl_type *, const loader_name, const char *, size_t, struct value_type *);
 
-typedef loader_handle (*loader_impl_interface_load_from_package)(loader_impl, const loader_path, void *);
+typedef loader_handle (*loader_impl_interface_load_from_package)(struct loader_impl_type *, const loader_path, struct value_type *);
 
-typedef int (*loader_impl_interface_clear)(loader_impl, loader_handle);
+typedef int (*loader_impl_interface_clear)(struct loader_impl_type *, loader_handle);
 
-typedef int (*loader_impl_interface_discover)(loader_impl, loader_handle, context);
+typedef int (*loader_impl_interface_discover)(struct loader_impl_type *, loader_handle, struct context_type *);
 
-typedef int (*loader_impl_interface_destroy)(loader_impl);
+typedef int (*loader_impl_interface_destroy)(struct loader_impl_type *);
 
-typedef struct loader_impl_interface_type
+struct loader_impl_interface_type
 {
 	loader_impl_interface_initialize initialize;
 	loader_impl_interface_execution_path execution_path;
@@ -65,10 +65,9 @@ typedef struct loader_impl_interface_type
 	loader_impl_interface_clear clear;
 	loader_impl_interface_discover discover;
 	loader_impl_interface_destroy destroy;
+};
 
-} *loader_impl_interface;
-
-typedef loader_impl_interface (*loader_impl_interface_singleton)(void);
+typedef struct loader_impl_interface_type *(*loader_impl_interface_singleton)(void);
 
 #ifdef __cplusplus
 }

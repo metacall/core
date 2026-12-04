@@ -15,45 +15,45 @@
 
 struct log_aspect_format_size_type
 {
-	log_record record;
+	struct log_record_type *record;
 	size_t size;
 };
 
 struct log_aspect_format_serialize_type
 {
-	log_record record;
+	struct log_record_type *record;
 	void *buffer;
 	size_t size;
 };
 
 struct log_aspect_format_deserialize_type
 {
-	log_record record;
+	struct log_record_type *record;
 	const void *buffer;
 	size_t size;
 };
 
 /* -- Private Methods -- */
 
-static log_aspect_data log_aspect_format_create(log_aspect aspect, const log_aspect_ctor ctor);
+static log_aspect_data log_aspect_format_create(struct log_aspect_type *aspect, const log_aspect_ctor ctor);
 
-static int log_aspect_format_impl_size_cb(log_aspect aspect, log_policy policy, log_aspect_notify_data notify_data);
+static int log_aspect_format_impl_size_cb(struct log_aspect_type *aspect, struct log_policy_type *policy, log_aspect_notify_data notify_data);
 
-static size_t log_aspect_format_impl_size(log_aspect aspect, log_record record);
+static size_t log_aspect_format_impl_size(struct log_aspect_type *aspect, struct log_record_type *record);
 
-static int log_aspect_format_impl_serialize_cb(log_aspect aspect, log_policy policy, log_aspect_notify_data notify_data);
+static int log_aspect_format_impl_serialize_cb(struct log_aspect_type *aspect, struct log_policy_type *policy, log_aspect_notify_data notify_data);
 
-static int log_aspect_format_impl_serialize(log_aspect aspect, log_record record, void *buffer, const size_t size);
+static int log_aspect_format_impl_serialize(struct log_aspect_type *aspect, struct log_record_type *record, void *buffer, const size_t size);
 
-static int log_aspect_format_impl_deserialize_cb(log_aspect aspect, log_policy policy, log_aspect_notify_data notify_data);
+static int log_aspect_format_impl_deserialize_cb(struct log_aspect_type *aspect, struct log_policy_type *policy, log_aspect_notify_data notify_data);
 
-static int log_aspect_format_impl_deserialize(log_aspect aspect, log_record record, const void *buffer, const size_t size);
+static int log_aspect_format_impl_deserialize(struct log_aspect_type *aspect, struct log_record_type *record, const void *buffer, const size_t size);
 
-static int log_aspect_format_destroy(log_aspect aspect);
+static int log_aspect_format_destroy(struct log_aspect_type *aspect);
 
 /* -- Methods -- */
 
-log_aspect_interface log_aspect_format_interface(void)
+struct log_aspect_interface_type *log_aspect_format_interface(void)
 {
 	static struct log_aspect_format_impl_type log_aspect_format_impl_obj = {
 		&log_aspect_format_impl_size,
@@ -70,7 +70,7 @@ log_aspect_interface log_aspect_format_interface(void)
 	return &aspect_interface_format;
 }
 
-static log_aspect_data log_aspect_format_create(log_aspect aspect, const log_aspect_ctor ctor)
+static log_aspect_data log_aspect_format_create(struct log_aspect_type *aspect, const log_aspect_ctor ctor)
 {
 	/* TODO */
 	(void)aspect;
@@ -79,11 +79,11 @@ static log_aspect_data log_aspect_format_create(log_aspect aspect, const log_asp
 	return NULL;
 }
 
-static int log_aspect_format_impl_size_cb(log_aspect aspect, log_policy policy, log_aspect_notify_data notify_data)
+static int log_aspect_format_impl_size_cb(struct log_aspect_type *aspect, struct log_policy_type *policy, log_aspect_notify_data notify_data)
 {
 	struct log_aspect_format_size_type *size_args = notify_data;
 
-	log_policy_format_impl format_impl = log_policy_derived(policy);
+	struct log_policy_format_impl_type *format_impl = log_policy_derived(policy);
 
 	size_args->size = format_impl->size(policy, size_args->record);
 
@@ -97,7 +97,7 @@ static int log_aspect_format_impl_size_cb(log_aspect aspect, log_policy policy, 
 	return 0;
 }
 
-static size_t log_aspect_format_impl_size(log_aspect aspect, log_record record)
+static size_t log_aspect_format_impl_size(struct log_aspect_type *aspect, struct log_record_type *record)
 {
 	struct log_aspect_format_size_type notify_data;
 
@@ -113,11 +113,11 @@ static size_t log_aspect_format_impl_size(log_aspect aspect, log_record record)
 	return notify_data.size;
 }
 
-static int log_aspect_format_impl_serialize_cb(log_aspect aspect, log_policy policy, log_aspect_notify_data notify_data)
+static int log_aspect_format_impl_serialize_cb(struct log_aspect_type *aspect, struct log_policy_type *policy, log_aspect_notify_data notify_data)
 {
 	struct log_aspect_format_serialize_type *serialize_args = notify_data;
 
-	log_policy_format_impl format_impl = log_policy_derived(policy);
+	struct log_policy_format_impl_type *format_impl = log_policy_derived(policy);
 
 	size_t written_size = format_impl->serialize(policy, serialize_args->record, serialize_args->buffer, serialize_args->size);
 
@@ -126,7 +126,7 @@ static int log_aspect_format_impl_serialize_cb(log_aspect aspect, log_policy pol
 	return (written_size != serialize_args->size);
 }
 
-static int log_aspect_format_impl_serialize(log_aspect aspect, log_record record, void *buffer, const size_t size)
+static int log_aspect_format_impl_serialize(struct log_aspect_type *aspect, struct log_record_type *record, void *buffer, const size_t size)
 {
 	struct log_aspect_format_serialize_type notify_data;
 
@@ -137,11 +137,11 @@ static int log_aspect_format_impl_serialize(log_aspect aspect, log_record record
 	return log_aspect_notify_all(aspect, &log_aspect_format_impl_serialize_cb, (log_aspect_notify_data)&notify_data);
 }
 
-static int log_aspect_format_impl_deserialize_cb(log_aspect aspect, log_policy policy, log_aspect_notify_data notify_data)
+static int log_aspect_format_impl_deserialize_cb(struct log_aspect_type *aspect, struct log_policy_type *policy, log_aspect_notify_data notify_data)
 {
 	struct log_aspect_format_deserialize_type *deserialize_args = notify_data;
 
-	log_policy_format_impl format_impl = log_policy_derived(policy);
+	struct log_policy_format_impl_type *format_impl = log_policy_derived(policy);
 
 	size_t size = format_impl->deserialize(policy, deserialize_args->record, deserialize_args->buffer, deserialize_args->size);
 
@@ -150,7 +150,7 @@ static int log_aspect_format_impl_deserialize_cb(log_aspect aspect, log_policy p
 	return (deserialize_args->size != size);
 }
 
-static int log_aspect_format_impl_deserialize(log_aspect aspect, log_record record, const void *buffer, const size_t size)
+static int log_aspect_format_impl_deserialize(struct log_aspect_type *aspect, struct log_record_type *record, const void *buffer, const size_t size)
 {
 	struct log_aspect_format_deserialize_type notify_data;
 
@@ -161,7 +161,7 @@ static int log_aspect_format_impl_deserialize(log_aspect aspect, log_record reco
 	return log_aspect_notify_all(aspect, &log_aspect_format_impl_deserialize_cb, (log_aspect_notify_data)&notify_data);
 }
 
-static int log_aspect_format_destroy(log_aspect aspect)
+static int log_aspect_format_destroy(struct log_aspect_type *aspect)
 {
 	/* TODO */
 	(void)aspect;

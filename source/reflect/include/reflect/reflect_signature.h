@@ -32,31 +32,29 @@ extern "C" {
 
 struct signature_type;
 
-typedef struct signature_type *signature;
+REFLECT_API struct signature_type *signature_create(size_t count);
 
-REFLECT_API signature signature_create(size_t count);
+REFLECT_API struct signature_type *signature_resize(struct signature_type *s, size_t count);
 
-REFLECT_API signature signature_resize(signature s, size_t count);
+REFLECT_API size_t signature_count(struct signature_type *s);
 
-REFLECT_API size_t signature_count(signature s);
+REFLECT_API size_t signature_get_index(struct signature_type *s, const char *name);
 
-REFLECT_API size_t signature_get_index(signature s, const char *name);
+REFLECT_API const char *signature_get_name(struct signature_type *s, size_t index);
 
-REFLECT_API const char *signature_get_name(signature s, size_t index);
+REFLECT_API struct type_type *signature_get_type(struct signature_type *s, size_t index);
 
-REFLECT_API type signature_get_type(signature s, size_t index);
+REFLECT_API struct type_type *signature_get_return(struct signature_type *s);
 
-REFLECT_API type signature_get_return(signature s);
+REFLECT_API void signature_set(struct signature_type *s, size_t index, const char *name, struct type_type *t);
 
-REFLECT_API void signature_set(signature s, size_t index, const char *name, type t);
+REFLECT_API void signature_set_return(struct signature_type *s, struct type_type *t);
 
-REFLECT_API void signature_set_return(signature s, type t);
+REFLECT_API int signature_compare(struct signature_type *s, type_id ret, type_id args[], size_t size);
 
-REFLECT_API int signature_compare(signature s, type_id ret, type_id args[], size_t size);
+REFLECT_API struct value_type *signature_metadata(struct signature_type *s);
 
-REFLECT_API value signature_metadata(signature s);
-
-REFLECT_API void signature_destroy(signature s);
+REFLECT_API void signature_destroy(struct signature_type *s);
 
 #ifdef __cplusplus
 }

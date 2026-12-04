@@ -37,54 +37,52 @@
 
 #include <jni.h>
 
-typedef struct loader_impl_java_type
+struct loader_impl_java_type
 {
 	JavaVM *jvm; // Pointer to the JVM (Java Virtual Machine)
 	JNIEnv *env; // Pointer to native interface
+};
 
-} *loader_impl_java;
-
-typedef struct loader_impl_java_handle_type
+struct loader_impl_java_handle_type
 {
 	jobjectArray handle; // Pointer to the handle JNI object
 	size_t size;		 // Size of the jobject array
+};
 
-} *loader_impl_java_handle;
-
-typedef struct loader_impl_java_class_type
+struct loader_impl_java_class_type
 {
 	const char *name;
 	jobject cls;
 	jclass concls;
-	loader_impl impl;
-	loader_impl_java java_impl;
-} *loader_impl_java_class;
+	struct loader_impl_type *impl;
+	struct loader_impl_java_type *java_impl;
+};
 
-typedef struct loader_impl_java_object_type
+struct loader_impl_java_object_type
 {
 	const char *name;
 	jobject conObj;
 	jclass concls;
-	loader_impl_java java_impl;
-} *loader_impl_java_object;
+	struct loader_impl_java_type *java_impl;
+};
 
-typedef struct loader_impl_java_field_type
+struct loader_impl_java_field_type
 {
 	const char *fieldName;
 	jobject fieldObj;
-} *loader_impl_java_field;
+};
 
-typedef struct loader_impl_java_method_type
+struct loader_impl_java_method_type
 {
 	jobject methodObj;
 	const char *methodSignature;
-} *loader_impl_java_method;
+};
 
-static type_interface type_java_singleton(void);
+static struct type_interface_type *type_java_singleton(void);
 
-static type java_loader_impl_type(loader_impl impl, const char *type_str, const char *type_signature)
+static struct type_type *java_loader_impl_type(struct loader_impl_type *impl, const char *type_str, const char *type_signature)
 {
-	type t = loader_impl_type(impl, type_str);
+	struct type_type *t = loader_impl_type(impl, type_str);
 
 	if (t != NULL)
 	{
@@ -141,7 +139,7 @@ static std::string array_get_subtype(const char *array_signature)
 	return subtype;
 }
 
-static void getJNISignatureArgs(std::string &sig, class_args args, size_t argc)
+static void getJNISignatureArgs(std::string &sig, struct value_type *args[], size_t argc)
 {
 	// TODO: I think that inspected constructors must be done, and we should avoid this
 	// Maybe this does not fit properly with dynamic languages but at least, we must
@@ -180,7 +178,7 @@ static void getJNISignatureArgs(std::string &sig, class_args args, size_t argc)
 			sig += "[";
 
 			// Only arrays of same type of elements are supported
-			void *v = args[i];
+			struct value_type *v = args[i];
 			size_t size = value_type_count(v);
 
 			if (size == 0)
@@ -192,7 +190,7 @@ static void getJNISignatureArgs(std::string &sig, class_args args, size_t argc)
 				continue;
 			}
 
-			void **arr = value_to_array(v);
+			struct value_type **arr = value_to_array(v);
 			type_id arr_id = value_type_id(arr[0]);
 
 			for (size_t arr_it = 1; arr_it < size; ++arr_it)
@@ -218,7 +216,7 @@ static void getJNISignatureArgs(std::string &sig, class_args args, size_t argc)
 	}
 }
 
-static std::string getJNISignature(class_args args, size_t argc, const char *returnType)
+static std::string getJNISignature(struct value_type *args[], size_t argc, const char *returnType)
 {
 	// TODO: I think that inspected constructors must be done, and we should avoid this
 	// Maybe this does not fit properly with dynamic languages but at least, we must
@@ -235,7 +233,7 @@ static std::string getJNISignature(class_args args, size_t argc, const char *ret
 	return sig;
 }
 
-void getJValArray(jvalue *constructorArgs, class_args args, size_t argc, JNIEnv *env)
+void getJValArray(jvalue *constructorArgs, struct value_type *args[], size_t argc, JNIEnv *env)
 {
 	for (size_t i = 0; i < argc; i++)
 	{
@@ -277,7 +275,7 @@ void getJValArray(jvalue *constructorArgs, class_args args, size_t argc, JNIEnv 
 		}
 		else if (id == TYPE_ARRAY)
 		{
-			value *array_value = value_to_array(args[i]);
+			struct value_type **array_value = value_to_array(args[i]);
 			size_t array_size = (size_t)value_type_count(args[i]);
 
 			if (array_size == 0)
@@ -396,7 +394,7 @@ void getJValArray(jvalue *constructorArgs, class_args args, size_t argc, JNIEnv 
 	}
 }
 
-int type_java_interface_create(type t, type_impl impl)
+int type_java_interface_create(struct type_type *t, type_impl impl)
 {
 	(void)t;
 	(void)impl;
@@ -404,7 +402,7 @@ int type_java_interface_create(type t, type_impl impl)
 	return 0;
 }
 
-void type_java_interface_destroy(type t, type_impl impl)
+void type_java_interface_destroy(struct type_type *t, type_impl impl)
 {
 	std::string *sig = static_cast<std::string *>(impl);
 
@@ -416,7 +414,7 @@ void type_java_interface_destroy(type t, type_impl impl)
 	}
 }
 
-type_interface type_java_singleton(void)
+struct type_interface_type *type_java_singleton(void)
 {
 	static struct type_interface_type java_type_interface = {
 		&type_java_interface_create,
@@ -426,7 +424,7 @@ type_interface type_java_singleton(void)
 	return &java_type_interface;
 }
 
-int java_object_interface_create(object obj, object_impl impl)
+int java_object_interface_create(struct object_type *obj, object_impl impl)
 {
 	(void)obj;
 	(void)impl;
@@ -434,16 +432,16 @@ int java_object_interface_create(object obj, object_impl impl)
 	return 0;
 }
 
-value java_object_interface_get(object obj, object_impl impl, struct accessor_type *accessor)
+struct value_type *java_object_interface_get(struct object_type *obj, object_impl impl, struct accessor_type *accessor)
 {
 	(void)obj;
 
-	attribute attr = accessor->data.attr;
+	struct attribute_type *attr = accessor->data.attr;
 	const char *key = (const char *)attribute_name(attr);
-	type fieldType = (type)attribute_type(attr);
+	struct type_type *fieldType = (struct type_type *)attribute_type(attr);
 
-	loader_impl_java_object java_obj = static_cast<loader_impl_java_object>(impl);
-	loader_impl_java java_impl = java_obj->java_impl;
+	struct loader_impl_java_object_type *java_obj = static_cast<struct loader_impl_java_object_type *>(impl);
+	struct loader_impl_java_type *java_impl = java_obj->java_impl;
 
 	jobject clsObj = java_obj->conObj;
 	jclass clscls = java_obj->concls;
@@ -507,8 +505,8 @@ value java_object_interface_get(object obj, object_impl impl, struct accessor_ty
 						jbooleanArray gotVal = (jbooleanArray)java_impl->env->GetObjectField(clsObj, fID);
 						size_t array_size = (size_t)java_impl->env->GetArrayLength(gotVal);
 
-						void *v = value_create_array(NULL, (size_t)array_size);
-						value *array_value = value_to_array(v);
+						struct value_type *v = value_create_array(NULL, (size_t)array_size);
+						struct value_type **array_value = value_to_array(v);
 
 						jboolean *body = java_impl->env->GetBooleanArrayElements(gotVal, 0);
 						for (size_t i = 0; i < array_size; i++)
@@ -521,8 +519,8 @@ value java_object_interface_get(object obj, object_impl impl, struct accessor_ty
 						jcharArray gotVal = (jcharArray)java_impl->env->GetObjectField(clsObj, fID);
 						size_t array_size = (size_t)java_impl->env->GetArrayLength(gotVal);
 
-						void *v = value_create_array(NULL, (size_t)array_size);
-						value *array_value = value_to_array(v);
+						struct value_type *v = value_create_array(NULL, (size_t)array_size);
+						struct value_type **array_value = value_to_array(v);
 
 						jchar *body = java_impl->env->GetCharArrayElements(gotVal, 0);
 						for (size_t i = 0; i < array_size; i++)
@@ -535,8 +533,8 @@ value java_object_interface_get(object obj, object_impl impl, struct accessor_ty
 						jshortArray gotVal = (jshortArray)java_impl->env->GetObjectField(clsObj, fID);
 						size_t array_size = (size_t)java_impl->env->GetArrayLength(gotVal);
 
-						void *v = value_create_array(NULL, (size_t)array_size);
-						value *array_value = value_to_array(v);
+						struct value_type *v = value_create_array(NULL, (size_t)array_size);
+						struct value_type **array_value = value_to_array(v);
 
 						jshort *body = java_impl->env->GetShortArrayElements(gotVal, 0);
 						for (size_t i = 0; i < array_size; i++)
@@ -549,8 +547,8 @@ value java_object_interface_get(object obj, object_impl impl, struct accessor_ty
 						jintArray gotVal = (jintArray)java_impl->env->GetObjectField(clsObj, fID);
 						size_t array_size = (size_t)java_impl->env->GetArrayLength(gotVal);
 
-						void *v = value_create_array(NULL, (size_t)array_size);
-						value *array_value = value_to_array(v);
+						struct value_type *v = value_create_array(NULL, (size_t)array_size);
+						struct value_type **array_value = value_to_array(v);
 
 						jint *body = java_impl->env->GetIntArrayElements(gotVal, 0);
 						for (size_t i = 0; i < array_size; i++)
@@ -563,8 +561,8 @@ value java_object_interface_get(object obj, object_impl impl, struct accessor_ty
 						jlongArray gotVal = (jlongArray)java_impl->env->GetObjectField(clsObj, fID);
 						size_t array_size = (size_t)java_impl->env->GetArrayLength(gotVal);
 
-						void *v = value_create_array(NULL, (size_t)array_size);
-						value *array_value = value_to_array(v);
+						struct value_type *v = value_create_array(NULL, (size_t)array_size);
+						struct value_type **array_value = value_to_array(v);
 
 						jlong *body = java_impl->env->GetLongArrayElements(gotVal, 0);
 						for (size_t i = 0; i < array_size; i++)
@@ -577,8 +575,8 @@ value java_object_interface_get(object obj, object_impl impl, struct accessor_ty
 						jfloatArray gotVal = (jfloatArray)java_impl->env->GetObjectField(clsObj, fID);
 						size_t array_size = (size_t)java_impl->env->GetArrayLength(gotVal);
 
-						void *v = value_create_array(NULL, (size_t)array_size);
-						value *array_value = value_to_array(v);
+						struct value_type *v = value_create_array(NULL, (size_t)array_size);
+						struct value_type **array_value = value_to_array(v);
 
 						jfloat *body = java_impl->env->GetFloatArrayElements(gotVal, 0);
 						for (size_t i = 0; i < array_size; i++)
@@ -591,8 +589,8 @@ value java_object_interface_get(object obj, object_impl impl, struct accessor_ty
 						jdoubleArray gotVal = (jdoubleArray)java_impl->env->GetObjectField(clsObj, fID);
 						size_t array_size = (size_t)java_impl->env->GetArrayLength(gotVal);
 
-						void *v = value_create_array(NULL, (size_t)array_size);
-						value *array_value = value_to_array(v);
+						struct value_type *v = value_create_array(NULL, (size_t)array_size);
+						struct value_type **array_value = value_to_array(v);
 
 						jdouble *body = java_impl->env->GetDoubleArrayElements(gotVal, 0);
 						for (size_t i = 0; i < array_size; i++)
@@ -605,8 +603,8 @@ value java_object_interface_get(object obj, object_impl impl, struct accessor_ty
 						jobjectArray gotVal = (jobjectArray)java_impl->env->GetObjectField(clsObj, fID);
 						size_t array_size = (size_t)java_impl->env->GetArrayLength(gotVal);
 
-						void *v = value_create_array(NULL, (size_t)array_size);
-						value *array_value = value_to_array(v);
+						struct value_type *v = value_create_array(NULL, (size_t)array_size);
+						struct value_type **array_value = value_to_array(v);
 
 						for (size_t i = 0; i < array_size; i++)
 						{
@@ -635,16 +633,16 @@ value java_object_interface_get(object obj, object_impl impl, struct accessor_ty
 	return NULL;
 }
 
-int java_object_interface_set(object obj, object_impl impl, struct accessor_type *accessor, value v)
+int java_object_interface_set(struct object_type *obj, object_impl impl, struct accessor_type *accessor, struct value_type *v)
 {
 	(void)obj;
 
-	attribute attr = accessor->data.attr;
+	struct attribute_type *attr = accessor->data.attr;
 	const char *key = (const char *)attribute_name(attr);
-	type fieldType = (type)attribute_type(attr);
+	struct type_type *fieldType = (struct type_type *)attribute_type(attr);
 
-	loader_impl_java_object java_obj = static_cast<loader_impl_java_object>(impl);
-	loader_impl_java java_impl = java_obj->java_impl;
+	struct loader_impl_java_object_type *java_obj = static_cast<struct loader_impl_java_object_type *>(impl);
+	struct loader_impl_java_type *java_impl = java_obj->java_impl;
 
 	jobject conObj = java_obj->conObj;
 	jclass clscls = java_obj->concls;
@@ -710,7 +708,7 @@ int java_object_interface_set(object obj, object_impl impl, struct accessor_type
 				}
 
 				case TYPE_ARRAY: {
-					value *array_value = value_to_array(v);
+					struct value_type **array_value = value_to_array(v);
 					size_t array_size = (size_t)value_type_count(v);
 
 					if (!strcmp(fType, "[Z"))
@@ -823,22 +821,22 @@ int java_object_interface_set(object obj, object_impl impl, struct accessor_type
 	return 1;
 }
 
-value java_object_interface_method_invoke(object obj, object_impl impl, method m, object_args args, size_t argc)
+struct value_type *java_object_interface_method_invoke(struct object_type *obj, object_impl impl, struct method_type *m, struct value_type *args[], size_t argc)
 {
 	(void)obj;
 
-	loader_impl_java_object java_obj = static_cast<loader_impl_java_object>(impl);
-	loader_impl_java java_impl = java_obj->java_impl;
+	struct loader_impl_java_object_type *java_obj = static_cast<struct loader_impl_java_object_type *>(impl);
+	struct loader_impl_java_type *java_impl = java_obj->java_impl;
 	jobject clsObj = java_obj->conObj;
 	jclass clscls = java_obj->concls;
 
-	loader_impl_java_method java_method = (loader_impl_java_method)method_data(m);
+	struct loader_impl_java_method_type *java_method = (struct loader_impl_java_method_type *)method_data(m);
 	const char *methodSignature = java_method->methodSignature;
 
 	char *methodName = (char *)method_name(m);
 
-	signature sg = method_signature(m);
-	type t = signature_get_return(sg);
+	struct signature_type *sg = method_signature(m);
+	struct type_type *t = signature_get_return(sg);
 
 	jvalue *constructorArgs = nullptr;
 	if (argc > 0)
@@ -904,7 +902,7 @@ value java_object_interface_method_invoke(object obj, object_impl impl, method m
 	return NULL;
 }
 
-value java_object_interface_method_await(object obj, object_impl impl, method m, object_args args, size_t size, object_resolve_callback resolve, object_reject_callback reject, void *ctx)
+struct value_type *java_object_interface_method_await(struct object_type *obj, object_impl impl, struct method_type *m, struct value_type *args[], size_t size, object_resolve_callback resolve, object_reject_callback reject, void *ctx)
 {
 	// Java doesnt support await
 	(void)obj;
@@ -919,7 +917,7 @@ value java_object_interface_method_await(object obj, object_impl impl, method m,
 	return NULL;
 }
 
-int java_object_interface_destructor(object obj, object_impl impl)
+int java_object_interface_destructor(struct object_type *obj, object_impl impl)
 {
 	(void)obj;
 	(void)impl;
@@ -927,9 +925,9 @@ int java_object_interface_destructor(object obj, object_impl impl)
 	return 0;
 }
 
-void java_object_interface_destroy(object obj, object_impl impl)
+void java_object_interface_destroy(struct object_type *obj, object_impl impl)
 {
-	loader_impl_java_object java_obj = static_cast<loader_impl_java_object>(impl);
+	struct loader_impl_java_object_type *java_obj = static_cast<struct loader_impl_java_object_type *>(impl);
 
 	(void)obj;
 
@@ -937,7 +935,7 @@ void java_object_interface_destroy(object obj, object_impl impl)
 		delete java_obj;
 }
 
-object_interface java_object_interface_singleton(void)
+struct object_interface_type *java_object_interface_singleton(void)
 {
 	static struct object_interface_type java_object_interface = {
 		&java_object_interface_create,
@@ -952,7 +950,7 @@ object_interface java_object_interface_singleton(void)
 	return &java_object_interface;
 }
 
-int java_class_interface_create(klass cls, class_impl impl)
+int java_class_interface_create(struct class_type *cls, class_impl impl)
 {
 	(void)cls;
 	(void)impl;
@@ -960,15 +958,15 @@ int java_class_interface_create(klass cls, class_impl impl)
 	return 0;
 }
 
-object java_class_interface_constructor(klass cls, class_impl impl, const char *name, constructor ctor, class_args args, size_t argc)
+struct object_type *java_class_interface_constructor(struct class_type *cls, class_impl impl, const char *name, struct constructor_type *ctor, struct value_type *args[], size_t argc)
 {
 	(void)cls;
 	(void)ctor;
 
-	loader_impl_java_class java_cls = static_cast<loader_impl_java_class>(impl);
-	loader_impl_java_object java_obj = new loader_impl_java_object_type();
+	struct loader_impl_java_class_type *java_cls = static_cast<struct loader_impl_java_class_type *>(impl);
+	struct loader_impl_java_object_type *java_obj = new loader_impl_java_object_type();
 
-	object obj = object_create(name, ACCESSOR_TYPE_STATIC, java_obj, &java_object_interface_singleton, cls);
+	struct object_type *obj = object_create(name, ACCESSOR_TYPE_STATIC, java_obj, &java_object_interface_singleton, cls);
 
 	if (obj == NULL)
 		return NULL;
@@ -1022,15 +1020,15 @@ object java_class_interface_constructor(klass cls, class_impl impl, const char *
 	return obj;
 }
 
-value java_class_interface_static_get(klass cls, class_impl impl, struct accessor_type *accessor)
+struct value_type *java_class_interface_static_get(struct class_type *cls, class_impl impl, struct accessor_type *accessor)
 {
 	(void)cls;
 
-	attribute attr = accessor->data.attr;
+	struct attribute_type *attr = accessor->data.attr;
 	const char *key = (const char *)attribute_name(attr);
-	type fieldType = (type)attribute_type(attr);
-	loader_impl_java_class java_cls = static_cast<loader_impl_java_class>(impl);
-	loader_impl_java java_impl = java_cls->java_impl;
+	struct type_type *fieldType = (struct type_type *)attribute_type(attr);
+	struct loader_impl_java_class_type *java_cls = static_cast<struct loader_impl_java_class_type *>(impl);
+	struct loader_impl_java_type *java_impl = java_cls->java_impl;
 	jclass clscls = java_cls->concls;
 
 	if (clscls != nullptr)
@@ -1104,7 +1102,7 @@ value java_class_interface_static_get(klass cls, class_impl impl, struct accesso
 					jmethodID mid_getName = java_impl->env->GetMethodID(cls, "getName", "()Ljava/lang/String;");
 					jstring name = (jstring)java_impl->env->CallObjectMethod(gotVal, mid_getName);
 					const char *cls_name = java_impl->env->GetStringUTFChars(name, NULL);
-					value cls_val = loader_impl_get_value(java_cls->impl, cls_name);
+					struct value_type *cls_val = loader_impl_get_value(java_cls->impl, cls_name);
 					return value_type_copy(cls_val);
 				}
 
@@ -1116,8 +1114,8 @@ value java_class_interface_static_get(klass cls, class_impl impl, struct accesso
 						jbooleanArray gotVal = (jbooleanArray)java_impl->env->GetStaticObjectField(clscls, fID);
 						size_t array_size = (size_t)java_impl->env->GetArrayLength(gotVal);
 
-						void *v = value_create_array(NULL, (size_t)array_size);
-						value *array_value = value_to_array(v);
+						struct value_type *v = value_create_array(NULL, (size_t)array_size);
+						struct value_type **array_value = value_to_array(v);
 
 						jboolean *body = java_impl->env->GetBooleanArrayElements(gotVal, 0);
 						for (size_t i = 0; i < array_size; i++)
@@ -1130,8 +1128,8 @@ value java_class_interface_static_get(klass cls, class_impl impl, struct accesso
 						jcharArray gotVal = (jcharArray)java_impl->env->GetStaticObjectField(clscls, fID);
 						size_t array_size = (size_t)java_impl->env->GetArrayLength(gotVal);
 
-						void *v = value_create_array(NULL, (size_t)array_size);
-						value *array_value = value_to_array(v);
+						struct value_type *v = value_create_array(NULL, (size_t)array_size);
+						struct value_type **array_value = value_to_array(v);
 
 						jchar *body = java_impl->env->GetCharArrayElements(gotVal, 0);
 						for (size_t i = 0; i < array_size; i++)
@@ -1144,8 +1142,8 @@ value java_class_interface_static_get(klass cls, class_impl impl, struct accesso
 						jshortArray gotVal = (jshortArray)java_impl->env->GetStaticObjectField(clscls, fID);
 						size_t array_size = (size_t)java_impl->env->GetArrayLength(gotVal);
 
-						void *v = value_create_array(NULL, (size_t)array_size);
-						value *array_value = value_to_array(v);
+						struct value_type *v = value_create_array(NULL, (size_t)array_size);
+						struct value_type **array_value = value_to_array(v);
 
 						jshort *body = java_impl->env->GetShortArrayElements(gotVal, 0);
 						for (size_t i = 0; i < array_size; i++)
@@ -1158,8 +1156,8 @@ value java_class_interface_static_get(klass cls, class_impl impl, struct accesso
 						jintArray gotVal = (jintArray)java_impl->env->GetStaticObjectField(clscls, fID);
 						size_t array_size = (size_t)java_impl->env->GetArrayLength(gotVal);
 
-						void *v = value_create_array(NULL, (size_t)array_size);
-						value *array_value = value_to_array(v);
+						struct value_type *v = value_create_array(NULL, (size_t)array_size);
+						struct value_type **array_value = value_to_array(v);
 
 						jint *body = java_impl->env->GetIntArrayElements(gotVal, 0);
 						for (size_t i = 0; i < array_size; i++)
@@ -1172,8 +1170,8 @@ value java_class_interface_static_get(klass cls, class_impl impl, struct accesso
 						jlongArray gotVal = (jlongArray)java_impl->env->GetStaticObjectField(clscls, fID);
 						size_t array_size = (size_t)java_impl->env->GetArrayLength(gotVal);
 
-						void *v = value_create_array(NULL, (size_t)array_size);
-						value *array_value = value_to_array(v);
+						struct value_type *v = value_create_array(NULL, (size_t)array_size);
+						struct value_type **array_value = value_to_array(v);
 
 						jlong *body = java_impl->env->GetLongArrayElements(gotVal, 0);
 						for (size_t i = 0; i < array_size; i++)
@@ -1186,8 +1184,8 @@ value java_class_interface_static_get(klass cls, class_impl impl, struct accesso
 						jfloatArray gotVal = (jfloatArray)java_impl->env->GetStaticObjectField(clscls, fID);
 						size_t array_size = (size_t)java_impl->env->GetArrayLength(gotVal);
 
-						void *v = value_create_array(NULL, (size_t)array_size);
-						value *array_value = value_to_array(v);
+						struct value_type *v = value_create_array(NULL, (size_t)array_size);
+						struct value_type **array_value = value_to_array(v);
 
 						jfloat *body = java_impl->env->GetFloatArrayElements(gotVal, 0);
 						for (size_t i = 0; i < array_size; i++)
@@ -1200,8 +1198,8 @@ value java_class_interface_static_get(klass cls, class_impl impl, struct accesso
 						jdoubleArray gotVal = (jdoubleArray)java_impl->env->GetStaticObjectField(clscls, fID);
 						size_t array_size = (size_t)java_impl->env->GetArrayLength(gotVal);
 
-						void *v = value_create_array(NULL, (size_t)array_size);
-						value *array_value = value_to_array(v);
+						struct value_type *v = value_create_array(NULL, (size_t)array_size);
+						struct value_type **array_value = value_to_array(v);
 
 						jdouble *body = java_impl->env->GetDoubleArrayElements(gotVal, 0);
 						for (size_t i = 0; i < array_size; i++)
@@ -1214,10 +1212,10 @@ value java_class_interface_static_get(klass cls, class_impl impl, struct accesso
 						jobjectArray gotVal = (jobjectArray)java_impl->env->GetStaticObjectField(clscls, fID);
 						size_t array_size = (size_t)java_impl->env->GetArrayLength(gotVal);
 						std::string subtype_str = array_get_subtype(fType);
-						type subtype = java_loader_impl_type(java_cls->impl, subtype_str.c_str(), fType);
+						struct type_type *subtype = java_loader_impl_type(java_cls->impl, subtype_str.c_str(), fType);
 
-						void *v = value_create_array(NULL, (size_t)array_size);
-						value *array_value = value_to_array(v);
+						struct value_type *v = value_create_array(NULL, (size_t)array_size);
+						struct value_type **array_value = value_to_array(v);
 
 						switch (type_index(subtype))
 						{
@@ -1256,7 +1254,7 @@ value java_class_interface_static_get(klass cls, class_impl impl, struct accesso
 									jmethodID mid_getName = java_impl->env->GetMethodID(cls, "getName", "()Ljava/lang/String;");
 									jstring name = (jstring)java_impl->env->CallObjectMethod(cur_ele, mid_getName);
 									const char *cls_name = java_impl->env->GetStringUTFChars(name, NULL);
-									value cls_val = loader_impl_get_value(java_cls->impl, cls_name);
+									struct value_type *cls_val = loader_impl_get_value(java_cls->impl, cls_name);
 									array_value[i] = value_type_copy(cls_val);
 								}
 
@@ -1289,15 +1287,15 @@ value java_class_interface_static_get(klass cls, class_impl impl, struct accesso
 	return NULL;
 }
 
-int java_class_interface_static_set(klass cls, class_impl impl, struct accessor_type *accessor, value v)
+int java_class_interface_static_set(struct class_type *cls, class_impl impl, struct accessor_type *accessor, struct value_type *v)
 {
 	(void)cls;
 
-	attribute attr = accessor->data.attr;
+	struct attribute_type *attr = accessor->data.attr;
 	const char *key = (const char *)attribute_name(attr);
-	type fieldType = (type)attribute_type(attr);
-	loader_impl_java_class java_cls = static_cast<loader_impl_java_class>(impl);
-	loader_impl_java java_impl = java_cls->java_impl;
+	struct type_type *fieldType = (struct type_type *)attribute_type(attr);
+	struct loader_impl_java_class_type *java_cls = static_cast<struct loader_impl_java_class_type *>(impl);
+	struct loader_impl_java_type *java_impl = java_cls->java_impl;
 	jclass clscls = java_cls->concls;
 
 	if (clscls != nullptr)
@@ -1361,7 +1359,7 @@ int java_class_interface_static_set(klass cls, class_impl impl, struct accessor_
 				}
 
 				case TYPE_ARRAY: {
-					value *array_value = value_to_array(v);
+					struct value_type **array_value = value_to_array(v);
 					size_t array_size = (size_t)value_type_count(v);
 
 					if (!strcmp(fType, "[Z"))
@@ -1473,21 +1471,21 @@ int java_class_interface_static_set(klass cls, class_impl impl, struct accessor_
 	return 1;
 }
 
-value java_class_interface_static_invoke(klass cls, class_impl impl, method m, class_args args, size_t argc)
+struct value_type *java_class_interface_static_invoke(struct class_type *cls, class_impl impl, struct method_type *m, struct value_type *args[], size_t argc)
 {
 	(void)cls;
 
-	loader_impl_java_class java_cls = static_cast<loader_impl_java_class>(impl);
-	loader_impl_java java_impl = java_cls->java_impl;
+	struct loader_impl_java_class_type *java_cls = static_cast<struct loader_impl_java_class_type *>(impl);
+	struct loader_impl_java_type *java_impl = java_cls->java_impl;
 	jclass clscls = java_cls->concls;
 
-	loader_impl_java_method java_method = (loader_impl_java_method)method_data(m);
+	struct loader_impl_java_method_type *java_method = (struct loader_impl_java_method_type *)method_data(m);
 	const char *methodSignature = java_method->methodSignature;
 
 	char *methodName = (char *)method_name(m);
 
-	signature sg = method_signature(m);
-	type t = signature_get_return(sg);
+	struct signature_type *sg = method_signature(m);
+	struct type_type *t = signature_get_return(sg);
 
 	jvalue *constructorArgs = nullptr;
 	if (argc > 0)
@@ -1553,7 +1551,7 @@ value java_class_interface_static_invoke(klass cls, class_impl impl, method m, c
 	return NULL;
 }
 
-value java_class_interface_static_await(klass cls, class_impl impl, method m, class_args args, size_t size, class_resolve_callback resolve, class_reject_callback reject, void *ctx)
+struct value_type *java_class_interface_static_await(struct class_type *cls, class_impl impl, struct method_type *m, struct value_type *args[], size_t size, class_resolve_callback resolve, class_reject_callback reject, void *ctx)
 {
 	// Java doesnt support await so skip this
 	(void)cls;
@@ -1568,9 +1566,9 @@ value java_class_interface_static_await(klass cls, class_impl impl, method m, cl
 	return NULL;
 }
 
-void java_class_interface_destroy(klass cls, class_impl impl)
+void java_class_interface_destroy(struct class_type *cls, class_impl impl)
 {
-	loader_impl_java_class java_cls = static_cast<loader_impl_java_class>(impl);
+	struct loader_impl_java_class_type *java_cls = static_cast<struct loader_impl_java_class_type *>(impl);
 
 	(void)cls;
 
@@ -1578,7 +1576,7 @@ void java_class_interface_destroy(klass cls, class_impl impl)
 		delete java_cls;
 }
 
-class_interface java_class_interface_singleton(void)
+struct class_interface_type *java_class_interface_singleton(void)
 {
 	static struct class_interface_type java_class_interface = {
 		&java_class_interface_create,
@@ -1593,16 +1591,16 @@ class_interface java_class_interface_singleton(void)
 	return &java_class_interface;
 }
 
-loader_impl_data java_loader_impl_initialize(loader_impl impl, configuration config)
+loader_impl_data java_loader_impl_initialize(struct loader_impl_type *impl, struct configuration_type *config)
 {
-	loader_impl_java java_impl;
+	struct loader_impl_java_type *java_impl;
 
 	(void)impl;
 	(void)config;
 
 	java_impl = new loader_impl_java_type();
 
-	value loader_library_path_value = configuration_value_type(config, "loader_library_path", TYPE_STRING);
+	struct value_type *loader_library_path_value = configuration_value_type(config, "loader_library_path", TYPE_STRING);
 	const char *loader_library_path = loader_library_path_value != NULL ? value_to_string(loader_library_path_value) :
 																		  NULL;
 
@@ -1664,7 +1662,7 @@ loader_impl_data java_loader_impl_initialize(loader_impl impl, configuration con
 
 		for (size_t i = 0; i < size; i++)
 		{
-			type t = type_create(type_id_name_sig[i].id, type_id_name_sig[i].name, (type_impl) new std::string(type_id_name_sig[i].jni_signature), &type_java_singleton);
+			struct type_type *t = type_create(type_id_name_sig[i].id, type_id_name_sig[i].name, (type_impl) new std::string(type_id_name_sig[i].jni_signature), &type_java_singleton);
 
 			if (t != NULL && loader_impl_type_define(impl, type_name(t), t) != 0)
 			{
@@ -1682,9 +1680,9 @@ loader_impl_data java_loader_impl_initialize(loader_impl impl, configuration con
 	return NULL;
 }
 
-int java_loader_impl_execution_path(loader_impl impl, const loader_path path)
+int java_loader_impl_execution_path(struct loader_impl_type *impl, const loader_path path)
 {
-	loader_impl_java java_impl = static_cast<loader_impl_java>(loader_impl_get(impl));
+	struct loader_impl_java_type *java_impl = static_cast<struct loader_impl_java_type *>(loader_impl_get(impl));
 	if (java_impl != NULL)
 	{
 		jclass classPtr = java_impl->env->FindClass("bootstrap");
@@ -1702,15 +1700,15 @@ int java_loader_impl_execution_path(loader_impl impl, const loader_path path)
 	return 1;
 }
 
-loader_handle java_loader_impl_load_from_file(loader_impl impl, const loader_path paths[], size_t size, void *data)
+loader_handle java_loader_impl_load_from_file(struct loader_impl_type *impl, const loader_path paths[], size_t size, struct value_type *data)
 {
-	loader_impl_java_handle java_handle = new loader_impl_java_handle_type();
+	struct loader_impl_java_handle_type *java_handle = new loader_impl_java_handle_type();
 
 	(void)data;
 
 	if (java_handle != nullptr)
 	{
-		loader_impl_java java_impl = static_cast<loader_impl_java>(loader_impl_get(impl));
+		struct loader_impl_java_type *java_impl = static_cast<struct loader_impl_java_type *>(loader_impl_get(impl));
 		jobjectArray arr = java_impl->env->NewObjectArray((jsize)size, java_impl->env->FindClass("java/lang/String"), java_impl->env->NewStringUTF(""));
 
 		for (size_t i = 0; i < size; i++) // Create JNI compatible array of paths
@@ -1748,9 +1746,9 @@ loader_handle java_loader_impl_load_from_file(loader_impl impl, const loader_pat
 	return NULL;
 }
 
-loader_handle java_loader_impl_load_from_memory(loader_impl impl, const loader_name name, const char *buffer, size_t size, void *data)
+loader_handle java_loader_impl_load_from_memory(struct loader_impl_type *impl, const loader_name name, const char *buffer, size_t size, struct value_type *data)
 {
-	loader_impl_java_handle java_handle = new loader_impl_java_handle_type();
+	struct loader_impl_java_handle_type *java_handle = new loader_impl_java_handle_type();
 
 	(void)impl;
 	(void)size;
@@ -1758,7 +1756,7 @@ loader_handle java_loader_impl_load_from_memory(loader_impl impl, const loader_n
 
 	if (java_handle != nullptr)
 	{
-		loader_impl_java java_impl = static_cast<loader_impl_java>(loader_impl_get(impl));
+		struct loader_impl_java_type *java_impl = static_cast<struct loader_impl_java_type *>(loader_impl_get(impl));
 
 		jclass classPtr = java_impl->env->FindClass("bootstrap");
 		if (classPtr != nullptr)
@@ -1779,9 +1777,9 @@ loader_handle java_loader_impl_load_from_memory(loader_impl impl, const loader_n
 	return NULL;
 }
 
-loader_handle java_loader_impl_load_from_package(loader_impl impl, const loader_path path, void *data)
+loader_handle java_loader_impl_load_from_package(struct loader_impl_type *impl, const loader_path path, struct value_type *data)
 {
-	loader_impl_java_handle java_handle = new loader_impl_java_handle_type();
+	struct loader_impl_java_handle_type *java_handle = new loader_impl_java_handle_type();
 
 	(void)impl;
 	(void)path;
@@ -1789,7 +1787,7 @@ loader_handle java_loader_impl_load_from_package(loader_impl impl, const loader_
 
 	if (java_handle != nullptr)
 	{
-		loader_impl_java java_impl = static_cast<loader_impl_java>(loader_impl_get(impl));
+		struct loader_impl_java_type *java_impl = static_cast<struct loader_impl_java_type *>(loader_impl_get(impl));
 
 		jclass classPtr = java_impl->env->FindClass("bootstrap");
 		if (classPtr != nullptr)
@@ -1816,9 +1814,9 @@ loader_handle java_loader_impl_load_from_package(loader_impl impl, const loader_
 	return NULL;
 }
 
-int java_loader_impl_clear(loader_impl impl, loader_handle handle)
+int java_loader_impl_clear(struct loader_impl_type *impl, loader_handle handle)
 {
-	loader_impl_java_handle java_handle = static_cast<loader_impl_java_handle>(handle);
+	struct loader_impl_java_handle_type *java_handle = static_cast<struct loader_impl_java_handle_type *>(handle);
 
 	(void)impl;
 
@@ -1844,10 +1842,10 @@ class_visibility_id getFieldVisibility(const char *v)
 	return VISIBILITY_PUBLIC; // Public by default
 }
 
-int java_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx)
+int java_loader_impl_discover(struct loader_impl_type *impl, loader_handle handle, struct context_type *ctx)
 {
-	loader_impl_java_handle java_handle = static_cast<loader_impl_java_handle>(handle);
-	loader_impl_java java_impl = static_cast<loader_impl_java>(loader_impl_get(impl));
+	struct loader_impl_java_handle_type *java_handle = static_cast<struct loader_impl_java_handle_type *>(handle);
+	struct loader_impl_java_type *java_impl = static_cast<struct loader_impl_java_type *>(loader_impl_get(impl));
 
 	if (java_handle == NULL || java_impl == NULL || ctx == NULL)
 	{
@@ -1879,14 +1877,14 @@ int java_loader_impl_discover(loader_impl impl, loader_handle handle, context ct
 					jstring result = (jstring)java_impl->env->CallStaticObjectMethod(classPtr, cls_name_bootstrap, r);
 					const char *cls_name = java_impl->env->GetStringUTFChars(result, NULL);
 
-					loader_impl_java_class java_cls = new loader_impl_java_class_type();
+					struct loader_impl_java_class_type *java_cls = new loader_impl_java_class_type();
 
 					java_cls->name = cls_name;
 					java_cls->cls = r;
 					java_cls->impl = impl;
 					java_cls->java_impl = java_impl;
 
-					klass c = class_create(cls_name, ACCESSOR_TYPE_STATIC, java_cls, &java_class_interface_singleton);
+					struct class_type *c = class_create(cls_name, ACCESSOR_TYPE_STATIC, java_cls, &java_class_interface_singleton);
 
 					jmethodID cls_field_array = java_impl->env->GetStaticMethodID(classPtr, "java_bootstrap_discover_fields", "(Ljava/lang/Class;)[Ljava/lang/reflect/Field;");
 					if (cls_field_array != nullptr)
@@ -1916,15 +1914,15 @@ int java_loader_impl_discover(loader_impl impl, loader_handle handle, context ct
 							jstring fSignature = (jstring)java_impl->env->GetObjectArrayElement(fieldDetails, 4);
 							const char *field_signature = java_impl->env->GetStringUTFChars(fSignature, NULL);
 
-							loader_impl_java_field java_field = new loader_impl_java_field_type();
+							struct loader_impl_java_field_type *java_field = new loader_impl_java_field_type();
 							java_field->fieldName = field_name;
 							java_field->fieldObj = curField;
 
-							type t = java_loader_impl_type(impl, field_type, field_signature);
+							struct type_type *t = java_loader_impl_type(impl, field_type, field_signature);
 
 							if (t != NULL)
 							{
-								attribute attr = attribute_create(c, field_name, t, java_field, getFieldVisibility(field_visibility), NULL);
+								struct attribute_type *attr = attribute_create(c, field_name, t, java_field, getFieldVisibility(field_visibility), NULL);
 
 								if (!strcmp(field_static, "static"))
 									class_register_static_attribute(c, attr);
@@ -1973,15 +1971,15 @@ int java_loader_impl_discover(loader_impl impl, loader_handle handle, context ct
 							jmethodID cls_method_args_size = java_impl->env->GetStaticMethodID(classPtr, "java_bootstrap_discover_method_args_size", "(Ljava/lang/reflect/Method;)I");
 							jint args_count = (jint)java_impl->env->CallStaticIntMethod(classPtr, cls_method_args_size, curMethod);
 
-							loader_impl_java_method java_method = new loader_impl_java_method_type();
+							struct loader_impl_java_method_type *java_method = new loader_impl_java_method_type();
 							java_method->methodObj = curMethod;
 							java_method->methodSignature = m_sig;
 
 							// CREATING A NEW METHOD
-							method m = method_create(c, m_name, (size_t)args_count, java_method, getFieldVisibility(m_visibility), SYNCHRONOUS, NULL);
+							struct method_type *m = method_create(c, m_name, (size_t)args_count, java_method, getFieldVisibility(m_visibility), SYNCHRONOUS, NULL);
 
 							// REGISTERING THE METHOD PARAMETER WITH INDEX
-							signature s = method_signature(m);
+							struct signature_type *s = method_signature(m);
 
 							jmethodID cls_method_parameter_list = java_impl->env->GetStaticMethodID(classPtr, "java_bootstrap_discover_method_parameters", "(Ljava/lang/reflect/Method;)[[Ljava/lang/String;");
 							jobjectArray methodParameterList = (jobjectArray)java_impl->env->CallStaticObjectMethod(classPtr, cls_method_parameter_list, curMethod);
@@ -2000,7 +1998,7 @@ int java_loader_impl_discover(loader_impl impl, loader_handle handle, context ct
 									jstring pSig = (jstring)java_impl->env->GetObjectArrayElement(cparameter, 1);
 									const char *p_sig = java_impl->env->GetStringUTFChars(pSig, NULL);
 
-									type pt = java_loader_impl_type(impl, p_name, p_sig);
+									struct type_type *pt = java_loader_impl_type(impl, p_name, p_sig);
 
 									if (pt != NULL)
 									{
@@ -2015,7 +2013,7 @@ int java_loader_impl_discover(loader_impl impl, loader_handle handle, context ct
 							}
 
 							// REGISTERING THE METHOD RETURN PARAMETER
-							type rt = java_loader_impl_type(impl, m_return_type, m_return_type_sig);
+							struct type_type *rt = java_loader_impl_type(impl, m_return_type, m_return_type_sig);
 
 							if (rt != NULL)
 							{
@@ -2041,8 +2039,8 @@ int java_loader_impl_discover(loader_impl impl, loader_handle handle, context ct
 						// TODO: Implement constructors
 					}
 
-					scope sp = context_scope(ctx);
-					value v = value_create_class(c);
+					struct scope_type *sp = context_scope(ctx);
+					struct value_type *v = value_create_class(c);
 
 					if (scope_define(sp, cls_name, v) != 0)
 					{
@@ -2059,9 +2057,9 @@ int java_loader_impl_discover(loader_impl impl, loader_handle handle, context ct
 	return 0;
 }
 
-int java_loader_impl_destroy(loader_impl impl)
+int java_loader_impl_destroy(struct loader_impl_type *impl)
 {
-	loader_impl_java java_impl = static_cast<loader_impl_java>(loader_impl_get(impl));
+	struct loader_impl_java_type *java_impl = static_cast<struct loader_impl_java_type *>(loader_impl_get(impl));
 
 	if (java_impl != NULL)
 	{

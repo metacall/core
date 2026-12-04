@@ -15,10 +15,6 @@
 
 struct log_policy_format_binary_data_type;
 
-/* -- Type Definitions -- */
-
-typedef struct log_policy_format_binary_data_type *log_policy_format_binary_data;
-
 /* -- Member Data -- */
 
 struct log_policy_format_binary_data_type
@@ -28,19 +24,19 @@ struct log_policy_format_binary_data_type
 
 /* -- Private Methods -- */
 
-static int log_policy_format_binary_create(log_policy policy, const log_policy_ctor ctor);
+static int log_policy_format_binary_create(struct log_policy_type *policy, const log_policy_ctor ctor);
 
-static size_t log_policy_format_binary_size(log_policy policy, const log_record record);
+static size_t log_policy_format_binary_size(struct log_policy_type *policy, struct log_record_type *const record);
 
-static size_t log_policy_format_binary_serialize(log_policy policy, const log_record record, void *buffer, const size_t size);
+static size_t log_policy_format_binary_serialize(struct log_policy_type *policy, struct log_record_type *const record, void *buffer, const size_t size);
 
-static size_t log_policy_format_binary_deserialize(log_policy policy, log_record record, const void *buffer, const size_t size);
+static size_t log_policy_format_binary_deserialize(struct log_policy_type *policy, struct log_record_type *record, const void *buffer, const size_t size);
 
-static int log_policy_format_binary_destroy(log_policy policy);
+static int log_policy_format_binary_destroy(struct log_policy_type *policy);
 
 /* -- Methods -- */
 
-log_policy_interface log_policy_format_binary_interface(void)
+struct log_policy_interface_type *log_policy_format_binary_interface(void)
 {
 	static struct log_policy_format_impl_type log_policy_format_binary_impl_obj = {
 		&log_policy_format_binary_size,
@@ -57,9 +53,9 @@ log_policy_interface log_policy_format_binary_interface(void)
 	return &policy_interface_format;
 }
 
-static int log_policy_format_binary_create(log_policy policy, const log_policy_ctor ctor)
+static int log_policy_format_binary_create(struct log_policy_type *policy, const log_policy_ctor ctor)
 {
-	log_policy_format_binary_data binary_data = malloc(sizeof(struct log_policy_format_binary_data_type));
+	struct log_policy_format_binary_data_type *binary_data = malloc(sizeof(struct log_policy_format_binary_data_type));
 
 	(void)ctor;
 
@@ -73,7 +69,7 @@ static int log_policy_format_binary_create(log_policy policy, const log_policy_c
 	return 0;
 }
 
-static size_t log_policy_format_binary_size(log_policy policy, const log_record record)
+static size_t log_policy_format_binary_size(struct log_policy_type *policy, struct log_record_type *const record)
 {
 	const size_t mock_binary_size = 1;
 
@@ -84,9 +80,9 @@ static size_t log_policy_format_binary_size(log_policy policy, const log_record 
 	return mock_binary_size;
 }
 
-static size_t log_policy_format_binary_serialize(log_policy policy, const log_record record, void *buffer, const size_t size)
+static size_t log_policy_format_binary_serialize(struct log_policy_type *policy, struct log_record_type *const record, void *buffer, const size_t size)
 {
-	log_policy_format_binary_data binary_data = log_policy_instance(policy);
+	struct log_policy_format_binary_data_type *binary_data = log_policy_instance(policy);
 
 	(void)binary_data;
 	(void)record;
@@ -98,9 +94,9 @@ static size_t log_policy_format_binary_serialize(log_policy policy, const log_re
 	return size;
 }
 
-static size_t log_policy_format_binary_deserialize(log_policy policy, log_record record, const void *buffer, const size_t size)
+static size_t log_policy_format_binary_deserialize(struct log_policy_type *policy, struct log_record_type *record, const void *buffer, const size_t size)
 {
-	log_policy_format_binary_data binary_data = log_policy_instance(policy);
+	struct log_policy_format_binary_data_type *binary_data = log_policy_instance(policy);
 
 	(void)binary_data;
 	(void)record;
@@ -110,9 +106,9 @@ static size_t log_policy_format_binary_deserialize(log_policy policy, log_record
 	return size;
 }
 
-static int log_policy_format_binary_destroy(log_policy policy)
+static int log_policy_format_binary_destroy(struct log_policy_type *policy)
 {
-	log_policy_format_binary_data binary_data = log_policy_instance(policy);
+	struct log_policy_format_binary_data_type *binary_data = log_policy_instance(policy);
 
 	if (binary_data != NULL)
 	{

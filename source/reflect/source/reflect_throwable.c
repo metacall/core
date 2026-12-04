@@ -26,12 +26,12 @@
 
 struct throwable_type
 {
-	value v;
+	struct value_type *v;
 };
 
-throwable throwable_create(value v)
+struct throwable_type *throwable_create(struct value_type *v)
 {
-	throwable th = malloc(sizeof(struct throwable_type));
+	struct throwable_type *th = malloc(sizeof(struct throwable_type));
 
 	if (th == NULL)
 	{
@@ -46,7 +46,7 @@ throwable throwable_create(value v)
 	else if (value_type_id(v) == TYPE_THROWABLE)
 	{
 		/* This will flatten the type so it does not enter into a recursive state */
-		throwable inner = value_to_throwable(v);
+		struct throwable_type *inner = value_to_throwable(v);
 
 		/* Copy the the value from the throwable passed in the constructor */
 		th->v = value_type_copy(inner->v);
@@ -66,7 +66,7 @@ throwable throwable_create(value v)
 	return th;
 }
 
-value throwable_value(throwable th)
+struct value_type *throwable_value(struct throwable_type *th)
 {
 	if (th == NULL)
 	{
@@ -76,7 +76,7 @@ value throwable_value(throwable th)
 	return th->v;
 }
 
-void throwable_destroy(throwable th)
+void throwable_destroy(struct throwable_type *th)
 {
 	if (th != NULL)
 	{

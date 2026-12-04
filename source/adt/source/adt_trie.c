@@ -43,20 +43,6 @@ struct trie_node_append_iterator_args_type;
 
 struct trie_node_suffixes_iterator_args_type;
 
-/* -- Type Definitions -- */
-
-typedef struct trie_node_ref_type *trie_node_ref;
-
-typedef struct trie_node_free_type *trie_node_free;
-
-typedef struct trie_node_type *trie_node;
-
-typedef struct trie_node_set_iterator_args_type *trie_node_set_iterator_args;
-
-typedef struct trie_node_append_iterator_args_type *trie_node_append_iterator_args;
-
-typedef struct trie_node_suffixes_iterator_args_type *trie_node_suffixes_iterator_args;
-
 /* -- Member Data -- */
 
 struct trie_node_ref_type
@@ -67,81 +53,81 @@ struct trie_node_ref_type
 
 struct trie_node_free_type
 {
-	trie_node_free next; /**< Reference to the next node in the list */
-	size_t index;		 /**< Reference to node in trie set */
+	struct trie_node_free_type *next; /**< Reference to the next node in the list */
+	size_t index;					  /**< Reference to node in trie set */
 };
 
 struct trie_node_type
 {
-	size_t parent_index; /**< Reference to parent trie node */
-	size_t self_index;	 /**< Reference to itself inside trie node list */
-	trie_key key;		 /**< Pointer to key of the node */
-	trie_value value;	 /**< Pointer to data of the node */
-	set childs;			 /**< Set with references to child trie nodes (trie_key -> trie_node_ref) */
+	size_t parent_index;	 /**< Reference to parent trie node */
+	size_t self_index;		 /**< Reference to itself inside trie node list */
+	trie_key key;			 /**< Pointer to key of the node */
+	trie_value value;		 /**< Pointer to data of the node */
+	struct set_type *childs; /**< Set with references to child trie nodes (trie_key -> trie_node_ref) */
 };
 
 struct trie_type
 {
-	trie_node root;				   /**< Trie root node */
-	trie_node node_list;		   /**< Array of trie nodes */
-	size_t size;				   /**< Size of current nodes inside node list */
-	size_t capacity;			   /**< Size of allocated nodes in memory */
-	trie_node_free free_node_list; /**< List of free nodes in array (size_t) */
-	size_t key_limit;			   /**< Maximum number of childs per trie node (0 == disabled) */
-	size_t depth_limit;			   /**< Maximum number of depth levels in a trie (0 == disabled) */
-	trie_cb_hash hash_cb;		   /**< Hash callback for node insertion */
-	trie_cb_compare compare_cb;	   /**< Compare callback for value comparison */
+	struct trie_node_type *root;				/**< Trie root node */
+	struct trie_node_type *node_list;			/**< Array of trie nodes */
+	size_t size;								/**< Size of current nodes inside node list */
+	size_t capacity;							/**< Size of allocated nodes in memory */
+	struct trie_node_free_type *free_node_list; /**< List of free nodes in array (size_t) */
+	size_t key_limit;							/**< Maximum number of childs per trie node (0 == disabled) */
+	size_t depth_limit;							/**< Maximum number of depth levels in a trie (0 == disabled) */
+	trie_cb_hash hash_cb;						/**< Hash callback for node insertion */
+	trie_cb_compare compare_cb;					/**< Compare callback for value comparison */
 };
 
 struct trie_node_set_iterator_args_type
 {
-	trie t;						/**< Pointer to trie */
+	struct trie_type *t;		/**< Pointer to trie */
 	trie_cb_iterate iterate_cb; /**< Pointer to iterator callback */
 	trie_cb_iterate_args args;	/**< Pointer to iterator arguments */
 };
 
 struct trie_node_append_iterator_args_type
 {
-	trie dest;		 /**< Pointer to destination trie */
-	vector prefixes; /**< Vector containing prefixes for each iteration */
+	struct trie_type *dest;		  /**< Pointer to destination trie */
+	struct vector_type *prefixes; /**< Vector containing prefixes for each iteration */
 };
 
 struct trie_node_suffixes_iterator_args_type
 {
-	trie suffix_trie; /**< Pointer to new suffix trie */
-	vector prefixes;  /**< Vector containing prefixes for each iteration */
+	struct trie_type *suffix_trie; /**< Pointer to new suffix trie */
+	struct vector_type *prefixes;  /**< Vector containing prefixes for each iteration */
 };
 
 /* -- Private Methods -- */
 
-static trie_node trie_node_get(trie t, vector keys);
+static struct trie_node_type *trie_node_get(struct trie_type *t, struct vector_type *keys);
 
-static trie_node trie_node_insert(trie t, trie_node parent, trie_key key, trie_value value);
+static struct trie_node_type *trie_node_insert(struct trie_type *t, struct trie_node_type *parent, trie_key key, trie_value value);
 
-static int trie_node_childs_cb_iterator(set s, set_key key, set_value value, set_cb_iterate_args args);
+static int trie_node_childs_cb_iterator(struct set_type *s, set_key key, set_value value, set_cb_iterate_args args);
 
-static void trie_node_iterate_recursive(trie t, trie_node n, trie_cb_iterate iterate_cb, trie_cb_iterate_args args);
+static void trie_node_iterate_recursive(struct trie_type *t, struct trie_node_type *n, trie_cb_iterate iterate_cb, trie_cb_iterate_args args);
 
-static void trie_node_iterate(trie t, trie_node n, trie_cb_iterate iterate_cb, trie_cb_iterate_args args);
+static void trie_node_iterate(struct trie_type *t, struct trie_node_type *n, trie_cb_iterate iterate_cb, trie_cb_iterate_args args);
 
-static int trie_node_append_cb_iterator(trie t, trie_key key, trie_value value, trie_cb_iterate_args args);
+static int trie_node_append_cb_iterator(struct trie_type *t, trie_key key, trie_value value, trie_cb_iterate_args args);
 
-static int trie_node_clear(trie t, trie_node n);
+static int trie_node_clear(struct trie_type *t, struct trie_node_type *n);
 
-static trie_node trie_node_find(trie t, trie_key key);
+static struct trie_node_type *trie_node_find(struct trie_type *t, trie_key key);
 
-static int trie_node_suffixes_cb_iterator(trie t, trie_key key, trie_value value, trie_cb_iterate_args args);
+static int trie_node_suffixes_cb_iterator(struct trie_type *t, trie_key key, trie_value value, trie_cb_iterate_args args);
 
 /* -- Methods -- */
 
-trie trie_create(trie_cb_hash hash_cb, trie_cb_compare compare_cb)
+struct trie_type *trie_create(trie_cb_hash hash_cb, trie_cb_compare compare_cb)
 {
 	return trie_create_reserve(TRIE_CAPACITY_MIN, 0, 0, hash_cb, compare_cb);
 }
 
-trie trie_create_reserve(size_t capacity, size_t key_limit, size_t depth_limit, trie_cb_hash hash_cb, trie_cb_compare compare_cb)
+struct trie_type *trie_create_reserve(size_t capacity, size_t key_limit, size_t depth_limit, trie_cb_hash hash_cb, trie_cb_compare compare_cb)
 {
-	trie t;
+	struct trie_type *t;
 
 	size_t iterator;
 
@@ -181,7 +167,7 @@ trie trie_create_reserve(size_t capacity, size_t key_limit, size_t depth_limit, 
 
 	for (iterator = 0; iterator < t->capacity; ++iterator)
 	{
-		trie_node n = &t->node_list[iterator];
+		struct trie_node_type *n = &t->node_list[iterator];
 
 		n->parent_index = 0;
 		n->self_index = 0;
@@ -197,7 +183,7 @@ trie trie_create_reserve(size_t capacity, size_t key_limit, size_t depth_limit, 
 	return t;
 }
 
-size_t trie_size(trie t)
+size_t trie_size(struct trie_type *t)
 {
 	if (t != NULL)
 	{
@@ -207,7 +193,7 @@ size_t trie_size(trie t)
 	return 0;
 }
 
-size_t trie_capacity(trie t)
+size_t trie_capacity(struct trie_type *t)
 {
 	if (t != NULL)
 	{
@@ -217,10 +203,10 @@ size_t trie_capacity(trie t)
 	return 0;
 }
 
-trie_node trie_node_insert(trie t, trie_node parent, trie_key key, trie_value value)
+struct trie_node_type *trie_node_insert(struct trie_type *t, struct trie_node_type *parent, trie_key key, trie_value value)
 {
-	trie_node child;
-	trie_node_ref child_ref;
+	struct trie_node_type *child;
+	struct trie_node_ref_type *child_ref;
 
 	if (t == NULL || parent == NULL || key == NULL)
 	{
@@ -256,7 +242,7 @@ trie_node trie_node_insert(trie t, trie_node parent, trie_key key, trie_value va
 
 	if (t->free_node_list != NULL)
 	{
-		trie_node_free node_free = t->free_node_list;
+		struct trie_node_free_type *node_free = t->free_node_list;
 
 		t->free_node_list = node_free->next;
 
@@ -297,7 +283,7 @@ trie_node trie_node_insert(trie t, trie_node parent, trie_key key, trie_value va
 
 			for (iterator = t->size + 1; iterator < t->capacity; ++iterator)
 			{
-				trie_node n = &t->node_list[iterator];
+				struct trie_node_type *n = &t->node_list[iterator];
 
 				n->parent_index = 0;
 				n->self_index = 0;
@@ -339,23 +325,23 @@ trie_node trie_node_insert(trie t, trie_node parent, trie_key key, trie_value va
 	return NULL;
 }
 
-int trie_insert(trie t, vector keys, trie_value value)
+int trie_insert(struct trie_type *t, struct vector_type *keys, trie_value value)
 {
 	if (t != NULL)
 	{
 		size_t iterator, size = vector_size(keys);
 
-		trie_node current_node = t->root;
+		struct trie_node_type *current_node = t->root;
 
 		for (iterator = 0; current_node != NULL && iterator < size; ++iterator)
 		{
 			trie_key *key_ptr = vector_at(keys, iterator);
 
-			trie_node next_node = NULL;
+			struct trie_node_type *next_node = NULL;
 
 			if (current_node->childs != NULL)
 			{
-				trie_node_ref node_ref = set_get(current_node->childs, *key_ptr);
+				struct trie_node_ref_type *node_ref = set_get(current_node->childs, *key_ptr);
 
 				if (node_ref != NULL)
 				{
@@ -391,23 +377,23 @@ int trie_insert(trie t, vector keys, trie_value value)
 	return 1;
 }
 
-trie_node trie_node_get(trie t, vector keys)
+struct trie_node_type *trie_node_get(struct trie_type *t, struct vector_type *keys)
 {
 	if (t != NULL)
 	{
 		size_t iterator, size = vector_size(keys);
 
-		trie_node current_node = t->root;
+		struct trie_node_type *current_node = t->root;
 
 		for (iterator = 0; current_node != NULL && iterator < size; ++iterator)
 		{
 			trie_key *key_ptr = vector_at(keys, iterator);
 
-			trie_node next_node = NULL;
+			struct trie_node_type *next_node = NULL;
 
 			if (current_node->childs != NULL)
 			{
-				trie_node_ref node_ref = set_get(current_node->childs, *key_ptr);
+				struct trie_node_ref_type *node_ref = set_get(current_node->childs, *key_ptr);
 
 				if (node_ref != NULL)
 				{
@@ -427,11 +413,11 @@ trie_node trie_node_get(trie t, vector keys)
 	return NULL;
 }
 
-trie_value trie_get(trie t, vector keys)
+trie_value trie_get(struct trie_type *t, struct vector_type *keys)
 {
 	if (t != NULL)
 	{
-		trie_node n = trie_node_get(t, keys);
+		struct trie_node_type *n = trie_node_get(t, keys);
 
 		if (n != NULL)
 		{
@@ -442,11 +428,11 @@ trie_value trie_get(trie t, vector keys)
 	return NULL;
 }
 
-trie_value trie_remove(trie t, vector keys)
+trie_value trie_remove(struct trie_type *t, struct vector_type *keys)
 {
 	if (t != NULL)
 	{
-		trie_node n = trie_node_get(t, keys);
+		struct trie_node_type *n = trie_node_get(t, keys);
 
 		if (n != NULL)
 		{
@@ -462,15 +448,15 @@ trie_value trie_remove(trie t, vector keys)
 	return NULL;
 }
 
-int trie_node_childs_cb_iterator(set s, set_key key, set_value value, set_cb_iterate_args args)
+int trie_node_childs_cb_iterator(struct set_type *s, set_key key, set_value value, set_cb_iterate_args args)
 {
 	if (s != NULL && key != NULL && value != NULL && args != NULL)
 	{
-		trie_node_set_iterator_args iterator_args = args;
+		struct trie_node_set_iterator_args_type *iterator_args = args;
 
-		trie_node_ref ref_node = value;
+		struct trie_node_ref_type *ref_node = value;
 
-		trie_node current_node = &iterator_args->t->node_list[ref_node->index];
+		struct trie_node_type *current_node = &iterator_args->t->node_list[ref_node->index];
 
 		trie_node_iterate(iterator_args->t, current_node, iterator_args->iterate_cb, iterator_args->args);
 
@@ -480,7 +466,7 @@ int trie_node_childs_cb_iterator(set s, set_key key, set_value value, set_cb_ite
 	return 1;
 }
 
-void trie_node_iterate_recursive(trie t, trie_node n, trie_cb_iterate iterate_cb, trie_cb_iterate_args args)
+void trie_node_iterate_recursive(struct trie_type *t, struct trie_node_type *n, trie_cb_iterate iterate_cb, trie_cb_iterate_args args)
 {
 	if (t != NULL && n != NULL && iterate_cb != NULL)
 	{
@@ -496,7 +482,7 @@ void trie_node_iterate_recursive(trie t, trie_node n, trie_cb_iterate iterate_cb
 	}
 }
 
-void trie_iterate_recursive(trie t, trie_cb_iterate iterate_cb, trie_cb_iterate_args args)
+void trie_iterate_recursive(struct trie_type *t, trie_cb_iterate iterate_cb, trie_cb_iterate_args args)
 {
 	if (t != NULL && iterate_cb != NULL)
 	{
@@ -504,17 +490,17 @@ void trie_iterate_recursive(trie t, trie_cb_iterate iterate_cb, trie_cb_iterate_
 	}
 }
 
-void trie_node_iterate(trie t, trie_node n, trie_cb_iterate iterate_cb, trie_cb_iterate_args args)
+void trie_node_iterate(struct trie_type *t, struct trie_node_type *n, trie_cb_iterate iterate_cb, trie_cb_iterate_args args)
 {
 	if (t != NULL && n != NULL && iterate_cb != NULL)
 	{
-		vector node_stack = vector_create(sizeof(trie_node));
+		struct vector_type *node_stack = vector_create(sizeof(struct trie_node_type *));
 
 		vector_push_back(node_stack, &n);
 
 		while (vector_size(node_stack) > 0)
 		{
-			trie_node back = vector_back_type(node_stack, trie_node);
+			struct trie_node_type *back = vector_back_type(node_stack, struct trie_node_type *);
 
 			vector_pop_back(node_stack);
 
@@ -526,9 +512,9 @@ void trie_node_iterate(trie t, trie_node n, trie_cb_iterate iterate_cb, trie_cb_
 
 					for (set_iterator_begin(&it, back->childs); set_iterator_end(&it) > 0; set_iterator_next(&it))
 					{
-						trie_node_ref ref_node = set_iterator_value(&it);
+						struct trie_node_ref_type *ref_node = set_iterator_value(&it);
 
-						trie_node current_node = &t->node_list[ref_node->index];
+						struct trie_node_type *current_node = &t->node_list[ref_node->index];
 
 						vector_push_back(node_stack, &current_node);
 					}
@@ -542,7 +528,7 @@ void trie_node_iterate(trie t, trie_node n, trie_cb_iterate iterate_cb, trie_cb_
 	}
 }
 
-void trie_iterate(trie t, trie_cb_iterate iterate_cb, trie_cb_iterate_args args)
+void trie_iterate(struct trie_type *t, trie_cb_iterate iterate_cb, trie_cb_iterate_args args)
 {
 	if (t != NULL && iterate_cb != NULL)
 	{
@@ -550,11 +536,11 @@ void trie_iterate(trie t, trie_cb_iterate iterate_cb, trie_cb_iterate_args args)
 	}
 }
 
-int trie_node_append_cb_iterator(trie t, trie_key key, trie_value value, trie_cb_iterate_args args)
+int trie_node_append_cb_iterator(struct trie_type *t, trie_key key, trie_value value, trie_cb_iterate_args args)
 {
 	if (t != NULL && key != NULL && value != NULL && args != NULL)
 	{
-		trie_node_append_iterator_args iterator_args = args;
+		struct trie_node_append_iterator_args_type *iterator_args = args;
 
 		vector_clear(iterator_args->prefixes);
 
@@ -567,7 +553,7 @@ int trie_node_append_cb_iterator(trie t, trie_key key, trie_value value, trie_cb
 	return 1;
 }
 
-int trie_append(trie dest, trie src)
+int trie_append(struct trie_type *dest, struct trie_type *src)
 {
 	if (dest != NULL && src != NULL)
 	{
@@ -586,23 +572,23 @@ int trie_append(trie dest, trie src)
 	return 1;
 }
 
-int trie_node_clear(trie t, trie_node n)
+int trie_node_clear(struct trie_type *t, struct trie_node_type *n)
 {
 	if (t != NULL && n != NULL)
 	{
-		vector node_stack = vector_create(sizeof(trie_node));
+		struct vector_type *node_stack = vector_create(sizeof(struct trie_node_type *));
 
 		vector_push_back(node_stack, &n);
 
 		while (vector_size(node_stack) > 0)
 		{
-			trie_node back = vector_back_type(node_stack, trie_node);
+			struct trie_node_type *back = vector_back_type(node_stack, struct trie_node_type *);
 
 			vector_pop_back(node_stack);
 
 			if (back != NULL)
 			{
-				trie_node_free free_node;
+				struct trie_node_free_type *free_node;
 
 				if (back->childs != NULL)
 				{
@@ -610,9 +596,9 @@ int trie_node_clear(trie t, trie_node n)
 
 					for (set_iterator_begin(&it, back->childs); set_iterator_end(&it) > 0; set_iterator_next(&it))
 					{
-						trie_node_ref ref_node = set_iterator_value(&it);
+						struct trie_node_ref_type *ref_node = set_iterator_value(&it);
 
-						trie_node current_node = &t->node_list[ref_node->index];
+						struct trie_node_type *current_node = &t->node_list[ref_node->index];
 
 						vector_push_back(node_stack, &current_node);
 
@@ -651,7 +637,7 @@ int trie_node_clear(trie t, trie_node n)
 	return 1;
 }
 
-int trie_clear(trie t)
+int trie_clear(struct trie_type *t)
 {
 	if (t != NULL && t->root != NULL)
 	{
@@ -661,17 +647,17 @@ int trie_clear(trie t)
 	return 1;
 }
 
-trie_node trie_node_find(trie t, trie_key key)
+struct trie_node_type *trie_node_find(struct trie_type *t, trie_key key)
 {
 	if (t != NULL && key != NULL)
 	{
-		vector node_stack = vector_create(sizeof(trie_node));
+		struct vector_type *node_stack = vector_create(sizeof(struct trie_node_type *));
 
 		vector_push_back(node_stack, &t->root);
 
 		while (vector_size(node_stack) > 0)
 		{
-			trie_node back = vector_back_type(node_stack, trie_node);
+			struct trie_node_type *back = vector_back_type(node_stack, struct trie_node_type *);
 
 			vector_pop_back(node_stack);
 
@@ -683,9 +669,9 @@ trie_node trie_node_find(trie t, trie_key key)
 				{
 					for (set_iterator_begin(&it, back->childs); set_iterator_end(&it) > 0; set_iterator_next(&it))
 					{
-						trie_node_ref ref_node = set_iterator_value(&it);
+						struct trie_node_ref_type *ref_node = set_iterator_value(&it);
 
-						trie_node current_node = &t->node_list[ref_node->index];
+						struct trie_node_type *current_node = &t->node_list[ref_node->index];
 
 						vector_push_back(node_stack, &current_node);
 					}
@@ -712,11 +698,11 @@ trie_node trie_node_find(trie t, trie_key key)
 	return NULL;
 }
 
-int trie_prefixes(trie t, trie_key key, vector prefixes)
+int trie_prefixes(struct trie_type *t, trie_key key, struct vector_type *prefixes)
 {
 	if (t != NULL && key != NULL && prefixes != NULL)
 	{
-		trie_node node_iterator = trie_node_find(t, key);
+		struct trie_node_type *node_iterator = trie_node_find(t, key);
 
 		if (node_iterator != NULL)
 		{
@@ -736,11 +722,11 @@ int trie_prefixes(trie t, trie_key key, vector prefixes)
 	return 1;
 }
 
-int trie_node_suffixes_cb_iterator(trie t, trie_key key, trie_value value, trie_cb_iterate_args args)
+int trie_node_suffixes_cb_iterator(struct trie_type *t, trie_key key, trie_value value, trie_cb_iterate_args args)
 {
 	if (t != NULL && key != NULL && value != NULL && args != NULL)
 	{
-		trie_node_suffixes_iterator_args iterator_args = args;
+		struct trie_node_suffixes_iterator_args_type *iterator_args = args;
 
 		vector_clear(iterator_args->prefixes);
 
@@ -753,15 +739,15 @@ int trie_node_suffixes_cb_iterator(trie t, trie_key key, trie_value value, trie_
 	return 1;
 }
 
-trie trie_suffixes(trie t, trie_key key)
+struct trie_type *trie_suffixes(struct trie_type *t, trie_key key)
 {
 	if (t != NULL && key != NULL)
 	{
-		trie_node node_iterator = trie_node_find(t, key);
+		struct trie_node_type *node_iterator = trie_node_find(t, key);
 
 		if (node_iterator != NULL)
 		{
-			trie suffix_trie = trie_create(t->hash_cb, t->compare_cb);
+			struct trie_type *suffix_trie = trie_create(t->hash_cb, t->compare_cb);
 
 			struct trie_node_suffixes_iterator_args_type suffix_args;
 
@@ -796,7 +782,7 @@ trie trie_suffixes(trie t, trie_key key)
 	return NULL;
 }
 
-void trie_destroy(trie t)
+void trie_destroy(struct trie_type *t)
 {
 	if (t != NULL)
 	{
@@ -812,7 +798,7 @@ void trie_destroy(trie t)
 
 		while (t->free_node_list != NULL)
 		{
-			trie_node_free free_node = t->free_node_list;
+			struct trie_node_free_type *free_node = t->free_node_list;
 
 			t->free_node_list = t->free_node_list->next;
 

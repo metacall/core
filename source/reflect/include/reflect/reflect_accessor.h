@@ -54,19 +54,19 @@ struct accessor_type
 	union
 	{
 		const char *key;
-		constructor ctor;
-		attribute attr;
-		method m;
+		struct constructor_type *ctor;
+		struct attribute_type *attr;
+		struct method_type *m;
 	} data;
 };
 
 REFLECT_API const char *accessor_key(struct accessor_type *accessor);
 
-REFLECT_API constructor accessor_constructor(struct accessor_type *accessor);
+REFLECT_API struct constructor_type *accessor_constructor(struct accessor_type *accessor);
 
-REFLECT_API attribute accessor_attribute(struct accessor_type *accessor);
+REFLECT_API struct attribute_type *accessor_attribute(struct accessor_type *accessor);
 
-REFLECT_API method accessor_method(struct accessor_type *accessor);
+REFLECT_API struct method_type *accessor_method(struct accessor_type *accessor);
 
 #ifdef __cplusplus
 }

@@ -34,7 +34,7 @@ struct test_type
 	unsigned char r, g, b;
 };
 
-void *native_set_value(size_t argc, void *args[], void *data)
+metacall_value_t *native_set_value(size_t argc, metacall_value_t *args[], void *data)
 {
 	struct test_type *t = (struct test_type *)metacall_value_to_ptr(args[0]);
 	long value = metacall_value_to_long(args[1]);
@@ -54,11 +54,11 @@ void *native_set_value(size_t argc, void *args[], void *data)
 	return metacall_value_create_ptr((void *)t);
 }
 
-void *native_get_value(size_t argc, void *args[], void *data)
+metacall_value_t *native_get_value(size_t argc, metacall_value_t *args[], void *data)
 {
 	struct test_type *t = (struct test_type *)metacall_value_to_ptr(args[0]);
 
-	const void *array[] = {
+	metacall_value_t *array[] = {
 		metacall_value_create_char(t->r),
 		metacall_value_create_char(t->g),
 		metacall_value_create_char(t->b)
@@ -74,7 +74,7 @@ void *native_get_value(size_t argc, void *args[], void *data)
 	return metacall_value_create_array(array, size);
 }
 
-void *native_ret_null_ptr(size_t argc, void *args[], void *data)
+metacall_value_t *native_ret_null_ptr(size_t argc, metacall_value_t *args[], void *data)
 {
 	void *ptr = metacall_value_to_ptr(args[0]);
 
@@ -114,7 +114,7 @@ TEST_F(metacall_python_pointer_test, DefaultConstructor)
 			"pointer.py"
 		};
 
-		void *ret = NULL;
+		metacall_value_t *ret = NULL;
 
 		struct test_type t = { 0L, 0U, 0U, 0U };
 
@@ -143,7 +143,7 @@ TEST_F(metacall_python_pointer_test, DefaultConstructor)
 
 		metacall_value_destroy(ret);
 
-		void *args[] = {
+		metacall_value_t *args[] = {
 			metacall_value_create_ptr(NULL)
 		};
 
