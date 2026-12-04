@@ -1564,11 +1564,29 @@ PyObject *py_loader_impl_value_to_capi(struct loader_impl_type *impl, type_id id
 
 		return py_loader_impl_value_to_capi(impl, value_type_id(inner), inner);
 	}
+	else if (id == TYPE_TYPE)
+	{
+		/* TODO: Implement types in Python, meanwhile return an exception instance with the error */
+		PyObject *args = PyTuple_New(1);
+		PyObject *msg = PyUnicode_FromString("Python Loader type is not implemented");
+		PyTuple_SetItem(args, 0, msg);
+
+		PyObject *exc_instance = PyObject_CallObject(PyExc_TypeErrorPtr(), args);
+		Py_DecRef(args);
+
+		return exc_instance;
+	}
 	else if (id == TYPE_TEMPLATE)
 	{
-		/* TODO */
-		log_write("metacall", LOG_LEVEL_ERROR, "TODO: Python template not implemented yet for arguments");
-		return Py_ReturnNone();
+		/* TODO: Implement templates in Python, meanwhile return an exception instance with the error */
+		PyObject *args = PyTuple_New(1);
+		PyObject *msg = PyUnicode_FromString("Python Loader template is not implemented");
+		PyTuple_SetItem(args, 0, msg);
+
+		PyObject *exc_instance = PyObject_CallObject(PyExc_TypeErrorPtr(), args);
+		Py_DecRef(args);
+
+		return exc_instance;
 	}
 	else
 	{
@@ -1947,13 +1965,12 @@ int py_loader_impl_get_builtin_type(struct loader_impl_type *impl, struct loader
 
 	if (loader_impl_type_define(impl, type_name(builtin_type), builtin_type) != 0)
 	{
-		goto error_define_type;
+		type_destroy(builtin_type);
+		return 1;
 	}
 
 	return 0;
 
-error_define_type:
-	type_destroy(builtin_type);
 error_create_type:
 	Py_DecRef(builtin);
 error_get_builtin:

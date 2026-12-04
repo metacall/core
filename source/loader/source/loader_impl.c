@@ -25,6 +25,7 @@
 
 #include <reflect/reflect_context.h>
 #include <reflect/reflect_type.h>
+#include <reflect/reflect_value_type.h>
 
 #include <adt/adt_hash.h>
 #include <adt/adt_set.h>
@@ -79,7 +80,7 @@ struct loader_impl_type
 	struct vector_type *handle_impl_init_order; /* Stores the order of handle initialization, so it can be destroyed in LIFO manner, for avoiding memory bugs when destroying them */
 	loader_impl_data data;						/* Derived metadata provided by the loader, usually contains the data of the VM, Interpreter or JIT */
 	struct context_type *ctx;					/* Contains the objects, classes and functions loaded in the global scope of each loader */
-	struct set_type *type_info_map;				/* Stores a set indexed by type name of all of the types existing in the loader (global scope (TODO: may need refactor per handle)) */
+	struct set_type *type_info_map;				/* Stores a set indexed by type name of the values of all of the types existing in the loader (global scope (TODO: may need refactor per handle)) */
 	struct value_type *options;					/* Additional initialization options passed in the initialize phase */
 	struct set_type *exec_path_map;				/* Set of execution paths passed by the end user */
 	struct configuration_type *config;			/* Reference to the loader configuration, it contains execution_paths, dependencies and additional info */
@@ -949,7 +950,12 @@ struct type_type *loader_impl_type(struct loader_impl_type *impl, const char *na
 {
 	if (impl != NULL && impl->type_info_map != NULL && name != NULL)
 	{
-		return (struct type_type *)set_get(impl->type_info_map, (const set_key)name);
+		struct value_type *v = set_get(impl->type_info_map, (const set_key)name);
+
+		if (v != NULL)
+		{
+			return value_to_type(v);
+		}
 	}
 
 	return NULL;
@@ -957,17 +963,26 @@ struct type_type *loader_impl_type(struct loader_impl_type *impl, const char *na
 
 int loader_impl_type_define(struct loader_impl_type *impl, const char *name, struct type_type *t)
 {
-	if (impl != NULL && impl->type_info_map != NULL && name != NULL && t != NULL)
-	{
-		if (set_contains(impl->type_info_map, (const set_key)name) == 0)
-		{
-			return 1;
-		}
+	struct value_type *v;
 
-		return set_insert(impl->type_info_map, (const set_key)name, (set_value)t);
+	if (impl == NULL || impl->type_info_map == NULL || name == NULL || t == NULL)
+	{
+		return 1;
 	}
 
-	return 1;
+	if (set_contains(impl->type_info_map, (const set_key)name) == 0)
+	{
+		return 1;
+	}
+
+	v = value_create_type(t);
+
+	if (v == NULL)
+	{
+		return 1;
+	}
+
+	return set_insert(impl->type_info_map, (const set_key)name, (set_value)v);
 }
 
 struct set_type *loader_impl_types(struct loader_impl_type *impl)
@@ -1866,9 +1881,9 @@ void loader_impl_destroy_objects(struct loader_impl_type *impl)
 
 			for (set_iterator_begin(&it, impl->type_info_map); set_iterator_end(&it) != 0; set_iterator_next(&it))
 			{
-				struct type_type *t = set_iterator_value(&it);
+				struct value_type *v = set_iterator_value(&it);
 
-				type_destroy(t);
+				value_type_destroy(v);
 			}
 		}
 

@@ -36,8 +36,7 @@
 
 struct template_instance_type
 {
-	struct template_argument_type *args;
-	size_t size;
+	struct vector_type *args;
 	struct value_type *v;
 };
 
@@ -58,7 +57,9 @@ static int template_arguments_equal(struct template_argument_type left[], struct
 
 static struct value_type *template_instance_get(struct template_type *tpl, struct template_argument_type args[], size_t size);
 
-static struct template_argument_type *template_instance_arguments_copy(struct template_type *tpl, struct template_argument_type args[], size_t size);
+static struct vector_type *template_instance_arguments_copy(struct template_type *tpl, struct template_argument_type args[], size_t size);
+
+static void template_instance_arguments_destroy(struct vector_type *args);
 
 static void template_instances_destroy(struct template_type *tpl);
 
@@ -327,36 +328,10 @@ static int template_arguments_validate(struct template_type *tpl, struct templat
 			return 1;
 		}
 
-		if (args[iterator].kind == TEMPLATE_ARGUMENT_TYPE)
+		/* The kinds of values accepted as arguments are decided by the implementation of the template */
+		if (args[iterator].v == NULL)
 		{
-			if (args[iterator].data.t == NULL)
-			{
-				log_write("metacall", LOG_LEVEL_ERROR, "Invalid template (%s) instantiation, argument %s has a NULL type", tpl->name, parameter);
-
-				return 1;
-			}
-		}
-		else if (args[iterator].kind == TEMPLATE_ARGUMENT_TEMPLATE)
-		{
-			if (args[iterator].data.tpl == NULL)
-			{
-				log_write("metacall", LOG_LEVEL_ERROR, "Invalid template (%s) instantiation, argument %s has a NULL template", tpl->name, parameter);
-
-				return 1;
-			}
-		}
-		else if (args[iterator].kind == TEMPLATE_ARGUMENT_CLASS)
-		{
-			if (args[iterator].data.cls == NULL)
-			{
-				log_write("metacall", LOG_LEVEL_ERROR, "Invalid template (%s) instantiation, argument %s has a NULL class", tpl->name, parameter);
-
-				return 1;
-			}
-		}
-		else
-		{
-			log_write("metacall", LOG_LEVEL_ERROR, "Invalid template (%s) instantiation, argument %s has an invalid kind %d", tpl->name, parameter, (int)args[iterator].kind);
+			log_write("metacall", LOG_LEVEL_ERROR, "Invalid template (%s) instantiation, argument %s has a NULL value", tpl->name, parameter);
 
 			return 1;
 		}
@@ -371,31 +346,9 @@ static int template_arguments_equal(struct template_argument_type left[], struct
 
 	for (iterator = 0; iterator < size; ++iterator)
 	{
-		if (left[iterator].kind != right[iterator].kind)
+		if (value_type_equal(left[iterator].v, right[iterator].v) != 0)
 		{
 			return 1;
-		}
-
-		if (left[iterator].kind == TEMPLATE_ARGUMENT_TYPE)
-		{
-			if (left[iterator].data.t != right[iterator].data.t)
-			{
-				return 1;
-			}
-		}
-		else if (left[iterator].kind == TEMPLATE_ARGUMENT_TEMPLATE)
-		{
-			if (left[iterator].data.tpl != right[iterator].data.tpl)
-			{
-				return 1;
-			}
-		}
-		else if (left[iterator].kind == TEMPLATE_ARGUMENT_CLASS)
-		{
-			if (left[iterator].data.cls != right[iterator].data.cls)
-			{
-				return 1;
-			}
 		}
 	}
 
@@ -410,7 +363,7 @@ static struct value_type *template_instance_get(struct template_type *tpl, struc
 	{
 		struct template_instance_type *instance = vector_at(tpl->instances, iterator);
 
-		if (instance->size == size && template_arguments_equal(instance->args, args, size) == 0)
+		if (vector_size(instance->args) == size && template_arguments_equal(vector_front(instance->args), args, size) == 0)
 		{
 			return instance->v;
 		}
@@ -419,9 +372,9 @@ static struct value_type *template_instance_get(struct template_type *tpl, struc
 	return NULL;
 }
 
-static struct template_argument_type *template_instance_arguments_copy(struct template_type *tpl, struct template_argument_type args[], size_t size)
+static struct vector_type *template_instance_arguments_copy(struct template_type *tpl, struct template_argument_type args[], size_t size)
 {
-	struct template_argument_type *copy = malloc(sizeof(struct template_argument_type) * size);
+	struct vector_type *copy = vector_create_reserve_type(struct template_argument_type, size);
 	size_t iterator;
 
 	if (copy == NULL)
@@ -431,14 +384,42 @@ static struct template_argument_type *template_instance_arguments_copy(struct te
 		return NULL;
 	}
 
-	/* The names point to the parameters of the template, so they live as long as the instance */
+	/* The names point to the parameters of the template, so they live as long as the instance, the values are
+	copied so the instance holds a reference to the types, classes or templates used as arguments */
 	for (iterator = 0; iterator < size; ++iterator)
 	{
-		copy[iterator] = args[iterator];
-		copy[iterator].name = template_parameter(tpl, iterator);
+		struct template_argument_type arg;
+
+		arg.name = template_parameter(tpl, iterator);
+		arg.v = value_type_copy(args[iterator].v);
+
+		if (arg.v == NULL)
+		{
+			log_write("metacall", LOG_LEVEL_ERROR, "Invalid template (%s) instance argument %s copy", tpl->name, arg.name);
+
+			template_instance_arguments_destroy(copy);
+
+			return NULL;
+		}
+
+		vector_push_back(copy, &arg);
 	}
 
 	return copy;
+}
+
+static void template_instance_arguments_destroy(struct vector_type *args)
+{
+	size_t iterator, size = vector_size(args);
+
+	for (iterator = 0; iterator < size; ++iterator)
+	{
+		struct template_argument_type *arg = vector_at(args, iterator);
+
+		value_type_destroy(arg->v);
+	}
+
+	vector_destroy(args);
 }
 
 struct value_type *template_instantiate(struct template_type *tpl, struct template_argument_type args[], size_t size)
@@ -471,7 +452,7 @@ struct value_type *template_instantiate(struct template_type *tpl, struct templa
 		return NULL;
 	}
 
-	instance.v = tpl->interface->instantiate(tpl, tpl->impl, args, size);
+	instance.v = tpl->interface->instantiate(tpl, tpl->impl, vector_front(instance.args), size);
 
 	if (instance.v == NULL)
 	{
@@ -488,8 +469,6 @@ struct value_type *template_instantiate(struct template_type *tpl, struct templa
 	}
 
 	/* The template owns the value, which holds the reference to the instance until the template is destroyed */
-	instance.size = size;
-
 	vector_push_back(tpl->instances, &instance);
 
 	return instance.v;
@@ -497,7 +476,7 @@ struct value_type *template_instantiate(struct template_type *tpl, struct templa
 error_instance_type:
 	value_type_destroy(instance.v);
 error_instantiate:
-	free(instance.args);
+	template_instance_arguments_destroy(instance.args);
 	return NULL;
 }
 
@@ -509,10 +488,9 @@ static void template_instances_destroy(struct template_type *tpl)
 	{
 		struct template_instance_type *instance = vector_at(tpl->instances, iterator);
 
-		/* Release the reference of the template, the instance survives if someone else holds a reference */
 		value_type_destroy(instance->v);
 
-		free(instance->args);
+		template_instance_arguments_destroy(instance->args);
 	}
 
 	vector_destroy(tpl->instances);

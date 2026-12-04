@@ -66,6 +66,30 @@ REFLECT_API struct type_type *type_create(type_id id, const char *name, type_imp
 
 /**
 *  @brief
+*    Increment the reference counter of the type
+*
+*  @param[in] t
+*    Pointer to the type
+*
+*  @return
+*    Zero if success, different from zero otherwise
+*/
+REFLECT_API int type_increment_reference(struct type_type *t);
+
+/**
+*  @brief
+*    Decrement the reference counter of the type
+*
+*  @param[in] t
+*    Pointer to the type
+*
+*  @return
+*    Zero if success, different from zero otherwise
+*/
+REFLECT_API int type_decrement_reference(struct type_type *t);
+
+/**
+*  @brief
 *    Get the numeric identifier of a type
 *
 *  @param[in] t
@@ -117,7 +141,8 @@ REFLECT_API struct value_type *type_metadata(struct type_type *t);
 
 /**
 *  @brief
-*    Destroy a type and free all associated resources
+*    Release a reference of the type, it is destroyed with all its
+*    resources when no references are left
 *
 *  @param[in] t
 *    Pointer to the type to destroy

@@ -65,11 +65,14 @@ TEST_F(metacall_rust_conversion_test, DefaultConstructor)
 	{
 		SCOPED_TRACE(types[i].name);
 
-		struct metacall_template_argument args[] = {
-			{ METACALL_TEMPLATE_ARGUMENT_TYPE, types[i].t }
+		/* The argument is borrowed by the template, which keeps its own copy */
+		metacall_value_t *args[] = {
+			metacall_value_create_type(types[i].t)
 		};
 
 		metacall_value_t *fn_val = metacall_template_instantiate(identity_tpl, args, sizeof(args) / sizeof(args[0]));
+
+		metacall_value_destroy(args[0]);
 
 		if (fn_val == nullptr || metacall_value_id(fn_val) != METACALL_FUNCTION)
 		{

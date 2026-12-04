@@ -21,6 +21,10 @@
 #include <reflect/reflect_type.h>
 #include <reflect/reflect_value_type.h>
 
+#include <threading/threading_atomic_ref_count.h>
+
+#include <log/log.h>
+
 #include <stdlib.h>
 #include <string.h>
 
@@ -30,6 +34,7 @@ struct type_type
 	char *name;
 	type_impl impl;
 	struct type_interface_type *interface;
+	struct threading_atomic_ref_count_type ref;
 };
 
 static struct value_type *type_metadata_impl(struct type_type *t);
@@ -70,6 +75,8 @@ struct type_type *type_create(type_id id, const char *name, type_impl impl, type
 				t->interface = NULL;
 			}
 
+			threading_atomic_ref_count_initialize(&t->ref);
+
 			if (t->interface != NULL && t->interface->create != NULL)
 			{
 				if (t->interface->create(t, impl) == 0)
@@ -82,11 +89,45 @@ struct type_type *type_create(type_id id, const char *name, type_impl impl, type
 				return t;
 			}
 
+			threading_atomic_ref_count_destroy(&t->ref);
+
+			free(t->name);
+
 			free(t);
 		}
 	}
 
 	return NULL;
+}
+
+int type_increment_reference(struct type_type *t)
+{
+	if (t == NULL)
+	{
+		return 1;
+	}
+
+	if (threading_atomic_ref_count_increment(&t->ref) == 1)
+	{
+		return 1;
+	}
+
+	return 0;
+}
+
+int type_decrement_reference(struct type_type *t)
+{
+	if (t == NULL)
+	{
+		return 1;
+	}
+
+	if (threading_atomic_ref_count_decrement(&t->ref) == 1)
+	{
+		return 1;
+	}
+
+	return 0;
 }
 
 type_id type_index(struct type_type *t)
@@ -253,13 +294,23 @@ void type_destroy(struct type_type *t)
 {
 	if (t != NULL)
 	{
-		if (t->interface != NULL && t->interface->destroy != NULL)
+		if (type_decrement_reference(t) != 0)
 		{
-			t->interface->destroy(t, t->impl);
+			log_write("metacall", LOG_LEVEL_ERROR, "Invalid reference counter in type: %s", t->name);
 		}
 
-		free(t->name);
+		if (threading_atomic_ref_count_load(&t->ref) == 0)
+		{
+			if (t->interface != NULL && t->interface->destroy != NULL)
+			{
+				t->interface->destroy(t, t->impl);
+			}
 
-		free(t);
+			threading_atomic_ref_count_destroy(&t->ref);
+
+			free(t->name);
+
+			free(t);
+		}
 	}
 }

@@ -35,24 +35,16 @@ struct template_type;
 
 typedef void *template_impl;
 
-enum template_argument_id
-{
-	TEMPLATE_ARGUMENT_TYPE = 0,
-	TEMPLATE_ARGUMENT_CLASS = 1,
-	TEMPLATE_ARGUMENT_TEMPLATE = 2
-};
-
+/* The argument is a value of any type:
+ *   1) a type (TYPE_TYPE),
+ *   2) a class (TYPE_CLASS),
+ *   3) a template (TYPE_TEMPLATE),
+ *   4) or a constant (TYPE_INT, TYPE_STRING...)
+ */
 struct template_argument_type
 {
 	const char *name;
-	enum template_argument_id kind;
-
-	union
-	{
-		struct type_type *t;
-		struct class_type *cls;
-		struct template_type *tpl;
-	} data;
+	struct value_type *v;
 };
 
 typedef int (*template_impl_interface_create)(struct template_type *, template_impl);
@@ -98,7 +90,8 @@ REFLECT_API const char *template_parameter(struct template_type *tpl, size_t ind
  *    Pointer to the template
  *
  *  @param[in] args
- *    Array of arguments, one per parameter, in the same order
+ *    Array of arguments, one per parameter, in the same order, they are
+ *    borrowed, the template keeps a copy of the values of each instance
  *
  *  @param[in] size
  *    Number of arguments

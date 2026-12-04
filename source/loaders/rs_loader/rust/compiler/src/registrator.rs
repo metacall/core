@@ -2,9 +2,10 @@ use crate::api::{
     add_template_parameter, class_rs_singleton, create_class, create_template,
     function_rs_singleton, instance_types, register_existing_class, register_existing_function,
     register_function, register_template, resolve_return_type, resolve_type, template_instantiate,
-    template_rs_singleton, value_to_class, value_to_function, ClassCreate, FunctionCreate,
-    FunctionInputSignature, FunctionRegistration, OpaqueType, TemplateArgument, TemplateImpl,
-    TemplateItem, TEMPLATE_ARGUMENT_CLASS, TEMPLATE_ARGUMENT_TYPE, TYPE_CLASS, TYPE_FUNCTION,
+    template_rs_singleton, value_create_class, value_create_type, value_to_class,
+    value_to_function, value_type_destroy, ClassCreate, FunctionCreate, FunctionInputSignature,
+    FunctionRegistration, OpaqueType, TemplateArgument, TemplateImpl, TemplateItem, TYPE_CLASS,
+    TYPE_FUNCTION,
 };
 use crate::wrapper::class;
 use crate::{Class, CompilerState, DynlinkLibrary, Function, FunctionType, Instance};
@@ -73,28 +74,41 @@ fn instantiate_template(
                 instance.args[index].rust_type
             );
 
-            match &instance.args[index].ty {
-                FunctionType::Class(name) => TemplateArgument {
-                    name: names[index].as_ptr(),
-                    kind: TEMPLATE_ARGUMENT_CLASS,
-                    value: *classes.get(name).unwrap_or_else(|| {
+            let value = match &instance.args[index].ty {
+                FunctionType::Class(name) => unsafe {
+                    value_create_class(*classes.get(name).unwrap_or_else(|| {
                         panic!(
                             "The class {} of the instantiation of {} is not loaded",
                             name,
                             template.name()
                         )
-                    }),
+                    }))
                 },
-                _ => TemplateArgument {
-                    name: names[index].as_ptr(),
-                    kind: TEMPLATE_ARGUMENT_TYPE,
-                    value: types[index],
-                },
+                _ => unsafe { value_create_type(types[index]) },
+            };
+
+            assert!(
+                !value.is_null(),
+                "failed to create the argument {} of the instantiation of {}",
+                instance.args[index].rust_type,
+                template.name()
+            );
+
+            TemplateArgument {
+                name: names[index].as_ptr(),
+                value,
             }
         })
         .collect::<Vec<_>>();
 
-    unsafe { template_instantiate(tpl, args.as_mut_ptr(), args.len()) }
+    let v = unsafe { template_instantiate(tpl, args.as_mut_ptr(), args.len()) };
+
+    // The template keeps its own copy of the arguments
+    for arg in args {
+        unsafe { value_type_destroy(arg.value) };
+    }
+
+    v
 }
 
 fn class_create(class: &Class, dynlink: &DynlinkLibrary, crate_name: &str) -> ClassCreate {

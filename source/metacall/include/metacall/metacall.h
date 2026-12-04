@@ -90,19 +90,6 @@ struct metacall_loader_type
 	metacall_type_t *t;
 };
 
-enum metacall_template_argument_id
-{
-	METACALL_TEMPLATE_ARGUMENT_TYPE = 0,	/* Type obtained from metacall_loader_type(s) (field t) */
-	METACALL_TEMPLATE_ARGUMENT_CLASS = 1,	/* Class obtained from metacall_class or metacall_handle_class */
-	METACALL_TEMPLATE_ARGUMENT_TEMPLATE = 2 /* Template obtained from metacall_template or metacall_handle_template */
-};
-
-struct metacall_template_argument
-{
-	enum metacall_template_argument_id kind;
-	void *data;
-};
-
 /* -- Global Variables -- */
 
 METACALL_API extern metacall_value_t *metacall_null_args[1];
@@ -846,7 +833,11 @@ METACALL_API const char *metacall_template_parameter(metacall_template_t *tpl, s
 *    Template reference
 *
 *  @param[in] args
-*    Array of arguments, one per parameter of the template, in the same order
+*    Array of arguments, one per parameter of the template, in the same order, each one
+*    is a value: a type (METACALL_TYPE, created from metacall_loader_type(s) with
+*    metacall_value_create_type), a class (METACALL_CLASS), a template (METACALL_TEMPLATE)
+*    or a constant (i.e: METACALL_INT), which ones are accepted depends on the loader of the
+*    template, the arguments are borrowed (the caller keeps the ownership and destroys them)
 *
 *  @param[in] size
 *    Number of arguments
@@ -856,7 +847,7 @@ METACALL_API const char *metacall_template_parameter(metacall_template_t *tpl, s
 *    owned by the template (it must not be destroyed), null if the arguments are not valid
 *    or the instantiation fails
 */
-METACALL_API metacall_value_t *metacall_template_instantiate(metacall_template_t *tpl, struct metacall_template_argument args[], size_t size);
+METACALL_API metacall_value_t *metacall_template_instantiate(metacall_template_t *tpl, metacall_value_t *args[], size_t size);
 
 /**
 *  @brief

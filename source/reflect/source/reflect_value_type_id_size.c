@@ -43,6 +43,7 @@ static const size_t type_id_size_list[] = {
 	sizeof(struct object_type *),	 /* TYPE_OBJECT */
 	sizeof(struct exception_type *), /* TYPE_EXCEPTION */
 	sizeof(struct throwable_type *), /* TYPE_THROWABLE */
+	sizeof(struct type_type *),		 /* TYPE_TYPE */
 	sizeof(struct template_type *)	 /* TYPE_TEMPLATE */
 };
 

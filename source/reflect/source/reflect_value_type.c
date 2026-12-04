@@ -25,6 +25,7 @@
 #include <log/log.h>
 
 #include <stdint.h>
+#include <string.h>
 
 /* -- Methods -- */
 
@@ -125,6 +126,19 @@ struct value_type *value_type_copy(struct value_type *v)
 
 			return cpy;
 		}
+		else if (type_id_type(id) == 0)
+		{
+			struct value_type *cpy = value_copy(v);
+
+			if (cpy != NULL)
+			{
+				struct type_type *t = value_to_type(v);
+
+				type_increment_reference(t);
+			}
+
+			return cpy;
+		}
 		else if (type_id_template(id) == 0)
 		{
 			struct value_type *cpy = value_copy(v);
@@ -192,6 +206,62 @@ struct value_type *value_type_copy(struct value_type *v)
 	}
 
 	return NULL;
+}
+
+int value_type_equal(struct value_type *left, struct value_type *right)
+{
+	type_id id;
+
+	if (left == right)
+	{
+		return 0;
+	}
+
+	if (left == NULL || right == NULL)
+	{
+		return 1;
+	}
+
+	id = value_type_id(left);
+
+	if (id != value_type_id(right))
+	{
+		return 1;
+	}
+
+	if (type_id_array(id) == 0 || type_id_map(id) == 0)
+	{
+		/* The pairs of the map are arrays of two elements, so they are compared recursively too */
+		size_t iterator, size = value_type_count(left);
+		struct value_type **left_values, **right_values;
+
+		if (size != value_type_count(right))
+		{
+			return 1;
+		}
+
+		left_values = type_id_array(id) == 0 ? value_to_array(left) : value_to_map(left);
+		right_values = type_id_array(id) == 0 ? value_to_array(right) : value_to_map(right);
+
+		for (iterator = 0; iterator < size; ++iterator)
+		{
+			if (value_type_equal(left_values[iterator], right_values[iterator]) != 0)
+			{
+				return 1;
+			}
+		}
+
+		return 0;
+	}
+
+	/* The data is stored in place, so the content of scalars, strings and buffers is compared,
+	and the pointer for the rest of types (functions, classes, objects, types, templates...) */
+	if (value_type_size(left) != value_type_size(right))
+	{
+		return 1;
+	}
+
+	return memcmp(value_data(left), value_data(right), value_type_size(left)) != 0;
 }
 
 struct value_type *value_type_reference(struct value_type *v)
@@ -397,6 +467,18 @@ struct value_type *value_create_throwable(struct throwable_type *th)
 	return value_type_create(&th, sizeof(struct throwable_type *), TYPE_THROWABLE);
 }
 
+struct value_type *value_create_type(struct type_type *t)
+{
+	struct value_type *v = value_type_create(&t, sizeof(struct type_type *), TYPE_TYPE);
+
+	if (v != NULL)
+	{
+		type_increment_reference(t);
+	}
+
+	return v;
+}
+
 struct value_type *value_create_template(struct template_type *tpl)
 {
 	struct value_type *v = value_type_create(&tpl, sizeof(struct template_type *), TYPE_TEMPLATE);
@@ -546,6 +628,13 @@ struct throwable_type *value_to_throwable(struct value_type *v)
 	uintptr_t *uint_throwable = value_data(v);
 
 	return (struct throwable_type *)(*uint_throwable);
+}
+
+struct type_type *value_to_type(struct value_type *v)
+{
+	uintptr_t *uint_type = value_data(v);
+
+	return (struct type_type *)(*uint_type);
 }
 
 struct template_type *value_to_template(struct value_type *v)
@@ -702,6 +791,11 @@ struct value_type *value_from_throwable(struct value_type *v, struct throwable_t
 	return value_from(v, &th, sizeof(struct throwable_type *));
 }
 
+struct value_type *value_from_type(struct value_type *v, struct type_type *t)
+{
+	return value_from(v, &t, sizeof(struct type_type *));
+}
+
 struct value_type *value_from_template(struct value_type *v, struct template_type *tpl)
 {
 	return value_from(v, &tpl, sizeof(struct template_type *));
@@ -786,6 +880,12 @@ void value_type_destroy(struct value_type *v)
 			*/
 
 			class_destroy(c);
+		}
+		else if (type_id_type(id) == 0)
+		{
+			struct type_type *t = value_to_type(v);
+
+			type_destroy(t);
 		}
 		else if (type_id_template(id) == 0)
 		{

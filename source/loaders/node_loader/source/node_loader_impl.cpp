@@ -1766,10 +1766,37 @@ napi_value node_loader_impl_value_to_napi(struct loader_impl_node_type *node_imp
 
 		return node_loader_impl_value_to_napi(node_impl, env, throwable_value(th));
 	}
+	else if (id == TYPE_TYPE)
+	{
+		/* TODO: Implement types in NodeJS, meanwhile return an error with the message */
+		napi_value error_code, error_message;
+
+		status = napi_create_string_utf8(env, "NodeJSLoader", NAPI_AUTO_LENGTH, &error_code);
+
+		node_loader_impl_exception(env, status);
+
+		status = napi_create_string_utf8(env, "NodeJS Loader type is not implemented", NAPI_AUTO_LENGTH, &error_message);
+
+		node_loader_impl_exception(env, status);
+
+		status = napi_create_error(env, error_code, error_message, &v);
+
+		node_loader_impl_exception(env, status);
+	}
 	else if (id == TYPE_TEMPLATE)
 	{
-		/* TODO: Implement templates in NodeJS */
-		status = napi_get_undefined(env, &v);
+		/* TODO: Implement templates in NodeJS, meanwhile return an error with the message */
+		napi_value error_code, error_message;
+
+		status = napi_create_string_utf8(env, "NodeJSLoader", NAPI_AUTO_LENGTH, &error_code);
+
+		node_loader_impl_exception(env, status);
+
+		status = napi_create_string_utf8(env, "NodeJS Loader template is not implemented", NAPI_AUTO_LENGTH, &error_message);
+
+		node_loader_impl_exception(env, status);
+
+		status = napi_create_error(env, error_code, error_message, &v);
 
 		node_loader_impl_exception(env, status);
 	}

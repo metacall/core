@@ -54,6 +54,7 @@ static const enum metacall_value_id value_id_map[] = {
 	METACALL_OBJECT,
 	METACALL_EXCEPTION,
 	METACALL_THROWABLE,
+	METACALL_TYPE,
 	METACALL_TEMPLATE
 };
 
@@ -81,6 +82,7 @@ portability_static_assert(((int)TYPE_BOOL == (int)METACALL_BOOL) &&
 							  ((int)TYPE_OBJECT == (int)METACALL_OBJECT) &&
 							  ((int)TYPE_EXCEPTION == (int)METACALL_EXCEPTION) &&
 							  ((int)TYPE_THROWABLE == (int)METACALL_THROWABLE) &&
+							  ((int)TYPE_TYPE == (int)METACALL_TYPE) &&
 							  ((int)TYPE_TEMPLATE == (int)METACALL_TEMPLATE) &&
 							  ((int)TYPE_SIZE == (int)METACALL_SIZE) &&
 							  ((int)TYPE_INVALID == (int)METACALL_INVALID),
@@ -438,6 +440,9 @@ metacall_value_t *metacall_value_create(enum metacall_value_id id)
 		case METACALL_THROWABLE:
 			return value_create_throwable(throwable_create(metacall_value_create(METACALL_EXCEPTION)));
 
+		case METACALL_TYPE:
+			return value_create_type(type_create(TYPE_NULL, "", NULL, NULL));
+
 		case METACALL_TEMPLATE:
 			return value_create_template(template_create("", TYPE_FUNCTION, NULL, &metacall_template_singleton));
 
@@ -546,6 +551,11 @@ metacall_value_t *metacall_value_create_exception(metacall_exception_t *ex)
 metacall_value_t *metacall_value_create_throwable(metacall_throwable_t *th)
 {
 	return value_create_throwable(th);
+}
+
+metacall_value_t *metacall_value_create_type(metacall_type_t *t)
+{
+	return value_create_type(t);
 }
 
 metacall_value_t *metacall_value_create_template(metacall_template_t *tpl)
@@ -740,6 +750,13 @@ metacall_throwable_t *metacall_value_to_throwable(metacall_value_t *v)
 	return value_to_throwable(v);
 }
 
+metacall_type_t *metacall_value_to_type(metacall_value_t *v)
+{
+	portability_assert(value_type_id(v) == TYPE_TYPE);
+
+	return value_to_type(v);
+}
+
 metacall_template_t *metacall_value_to_template(metacall_value_t *v)
 {
 	portability_assert(value_type_id(v) == TYPE_TEMPLATE);
@@ -840,6 +857,11 @@ metacall_value_t *metacall_value_from_exception(metacall_value_t *v, metacall_ex
 metacall_value_t *metacall_value_from_throwable(metacall_value_t *v, metacall_throwable_t *th)
 {
 	return value_from_throwable(v, th);
+}
+
+metacall_value_t *metacall_value_from_type(metacall_value_t *v, metacall_type_t *t)
+{
+	return value_from_type(v, t);
 }
 
 metacall_value_t *metacall_value_from_template(metacall_value_t *v, metacall_template_t *tpl)
@@ -1135,6 +1157,21 @@ metacall_throwable_t *metacall_value_cast_throwable(metacall_value_t **v)
 	}
 
 	return value_to_throwable(*v);
+}
+
+metacall_type_t *metacall_value_cast_type(metacall_value_t **v)
+{
+	if (value_type_id(*v) != TYPE_TYPE)
+	{
+		struct value_type *v_cast = value_type_cast(*v, TYPE_TYPE);
+
+		if (v_cast != NULL)
+		{
+			*v = v_cast;
+		}
+	}
+
+	return value_to_type(*v);
 }
 
 metacall_template_t *metacall_value_cast_template(metacall_value_t **v)

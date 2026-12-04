@@ -69,6 +69,7 @@ LOADER_API struct type_type *loader_impl_type(struct loader_impl_type *impl, con
 
 LOADER_API int loader_impl_type_define(struct loader_impl_type *impl, const char *name, struct type_type *t);
 
+/* Returns the set indexed by name of the values (TYPE_TYPE) of the types of the loader */
 LOADER_API struct set_type *loader_impl_types(struct loader_impl_type *impl);
 
 LOADER_API int loader_impl_execution_path(struct plugin_type *p, struct loader_impl_type *impl, const loader_path path);

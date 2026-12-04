@@ -74,6 +74,25 @@ REFLECT_API struct value_type *value_type_copy(struct value_type *v);
 
 /**
 *  @brief
+*    Compare two values, they are equal if they have the same type and:
+*    arrays and maps have equal elements in the same order, scalars, strings
+*    and buffers have the same content and the rest of types (pointers, futures,
+*    functions, classes, objects, exceptions, throwables, types and templates)
+*    point to the same instance
+*
+*  @param[in] left
+*    Reference to the first value
+*
+*  @param[in] right
+*    Reference to the second value
+*
+*  @return
+*    Zero if the values are equal, different from zero otherwise
+*/
+REFLECT_API int value_type_equal(struct value_type *left, struct value_type *right);
+
+/**
+*  @brief
 *    Creates a new pointer value, with a reference to the
 *    data contained inside the value @v. For example:
 *
@@ -404,6 +423,18 @@ REFLECT_API struct value_type *value_create_throwable(struct throwable_type *th)
 
 /**
 *  @brief
+*    Create a value from type @t
+*
+*  @param[in] t
+*    Pointer to type will be copied into value
+*
+*  @return
+*    Pointer to value if success, null otherwise
+*/
+REFLECT_API struct value_type *value_create_type(struct type_type *t);
+
+/**
+*  @brief
 *    Create a value from template @tpl
 *
 *  @param[in] tpl
@@ -641,6 +672,18 @@ REFLECT_API struct exception_type *value_to_exception(struct value_type *v);
 *    Value converted to throwable
 */
 REFLECT_API struct throwable_type *value_to_throwable(struct value_type *v);
+
+/**
+*  @brief
+*    Convert value @v to type
+*
+*  @param[in] v
+*    Reference to the value
+*
+*  @return
+*    Value converted to type
+*/
+REFLECT_API struct type_type *value_to_type(struct value_type *v);
 
 /**
 *  @brief
@@ -948,6 +991,21 @@ REFLECT_API struct value_type *value_from_exception(struct value_type *v, struct
 *    Value with throwable @th assigned to it
 */
 REFLECT_API struct value_type *value_from_throwable(struct value_type *v, struct throwable_type *th);
+
+/**
+*  @brief
+*    Assign type reference @t to value @v
+*
+*  @param[in] v
+*    Reference to the value
+*
+*  @param[in] t
+*    Type to be assigned to value @v
+*
+*  @return
+*    Value with type @t assigned to it
+*/
+REFLECT_API struct value_type *value_from_type(struct value_type *v, struct type_type *t);
 
 /**
 *  @brief

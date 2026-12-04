@@ -401,18 +401,30 @@ extern "C" fn template_rs_interface_instantiate(
     let mut types = Vec::with_capacity(size);
 
     for arg in args {
-        let argument = match arg.kind {
-            TEMPLATE_ARGUMENT_TYPE => unsafe { c_string(type_name(arg.value)) }
-                .map(|name| (InstanceArgument::Type(name), arg.value)),
-            TEMPLATE_ARGUMENT_CLASS => template_impl.class_argument(arg.value),
-            TEMPLATE_ARGUMENT_TEMPLATE => {
+        // The values are copies owned by the instance, so the types and classes outlive it
+        let argument = match unsafe { value_type_id(arg.value) } {
+            TYPE_TYPE => {
+                let t = unsafe { value_to_type(arg.value) };
+
+                unsafe { c_string(type_name(t)) }.map(|name| (InstanceArgument::Type(name), t))
+            }
+            TYPE_CLASS => template_impl.class_argument(unsafe { value_to_class(arg.value) }),
+            TYPE_TEMPLATE => {
                 eprintln!(
                     "Rust Loader: The template {} cannot be instantiated with a template, Rust has no higher-kinded types",
                     template_impl.template.name()
                 );
                 None
             }
-            _ => None,
+            id => {
+                // TODO: Constants for const generics
+                eprintln!(
+                    "Rust Loader: The template {} cannot be instantiated with a value of type {}, only types and classes are supported",
+                    template_impl.template.name(),
+                    unsafe { c_string(type_id_name(id)) }.unwrap_or_default()
+                );
+                None
+            }
         };
 
         match argument {

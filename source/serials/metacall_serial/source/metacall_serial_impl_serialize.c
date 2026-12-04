@@ -78,6 +78,8 @@ static void metacall_serial_impl_serialize_exception(struct value_type *v, char 
 
 static void metacall_serial_impl_serialize_throwable(struct value_type *v, char *dest, size_t size, const char *format, size_t *length);
 
+static void metacall_serial_impl_serialize_type(struct value_type *v, char *dest, size_t size, const char *format, size_t *length);
+
 static void metacall_serial_impl_serialize_template(struct value_type *v, char *dest, size_t size, const char *format, size_t *length);
 
 /* -- Definitions -- */
@@ -102,6 +104,7 @@ static const char *metacall_serialize_format[] = {
 	NULL, /* TODO: Object */
 	NULL, /* TODO: Exception */
 	NULL, /* TODO: Throwable */
+	NULL, /* TODO: Type */
 	NULL  /* TODO: Template */
 };
 
@@ -128,6 +131,7 @@ static metacall_serialize_impl_ptr serialize_func[] = {
 	&metacall_serial_impl_serialize_object,
 	&metacall_serial_impl_serialize_exception,
 	&metacall_serial_impl_serialize_throwable,
+	&metacall_serial_impl_serialize_type,
 	&metacall_serial_impl_serialize_template
 };
 
@@ -389,6 +393,16 @@ void metacall_serial_impl_serialize_throwable(struct value_type *v, char *dest, 
 	*length = 0;
 }
 
+void metacall_serial_impl_serialize_type(struct value_type *v, char *dest, size_t size, const char *format, size_t *length)
+{
+	/* TODO: Implement type serialization */
+	(void)v;
+	(void)dest;
+	(void)size;
+	(void)format;
+
+	*length = 0;
+}
 void metacall_serial_impl_serialize_template(struct value_type *v, char *dest, size_t size, const char *format, size_t *length)
 {
 	/* TODO: Implement template serialization */

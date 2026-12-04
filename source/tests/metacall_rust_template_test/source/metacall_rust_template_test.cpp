@@ -23,13 +23,48 @@
 #include <metacall/metacall.hpp>
 
 #include <cstdlib>
+#include <initializer_list>
 #include <iostream>
 #include <string>
+#include <vector>
 
 using namespace metacall;
 
 /* Templates to instantiate at load time, each element is { "<template>": [ "<type>", ... ] } */
 using template_map = metacall::map_typed<std::string, metacall::array>;
+
+/* The arguments of an instantiation are values borrowed by the template, so they are destroyed at the end of the scope */
+class template_arguments
+{
+public:
+	template_arguments(std::initializer_list<metacall_value_t *> list) :
+		values(list) {}
+
+	template_arguments(const template_arguments &) = delete;
+
+	template_arguments &operator=(const template_arguments &) = delete;
+
+	~template_arguments()
+	{
+		for (metacall_value_t *v : values)
+		{
+			metacall_value_destroy(v);
+		}
+	}
+
+	metacall_value_t **data()
+	{
+		return values.data();
+	}
+
+	size_t size() const
+	{
+		return values.size();
+	}
+
+private:
+	std::vector<metacall_value_t *> values;
+};
 
 /* The instance is a value owned by the template, so it is only unwrapped (not destroyed) */
 static metacall_function_t *metacall_rust_template_function(metacall_value_t *v)
@@ -146,26 +181,26 @@ TEST_F(metacall_rust_template_test, DefaultConstructor)
 	ASSERT_EQ(0, metacall_loader_type("rs", "i32", &i32_type));
 	ASSERT_EQ(0, metacall_loader_type("rs", "f32", &f32_type));
 
-	struct metacall_template_argument identity_args[] = {
-		{ METACALL_TEMPLATE_ARGUMENT_TYPE, f64_type.t }
+	template_arguments identity_args = {
+		metacall_value_create_type(f64_type.t)
 	};
 
-	struct metacall_template_argument pair_args[] = {
-		{ METACALL_TEMPLATE_ARGUMENT_TYPE, i32_type.t },
-		{ METACALL_TEMPLATE_ARGUMENT_TYPE, f64_type.t }
+	template_arguments pair_args = {
+		metacall_value_create_type(i32_type.t),
+		metacall_value_create_type(f64_type.t)
 	};
 
 	/* The instantiations done at load time are cached in the template, so the same function is returned */
-	EXPECT_EQ(identity, metacall_rust_template_function(metacall_template_instantiate(identity_tpl, identity_args, sizeof(identity_args) / sizeof(identity_args[0]))));
-	EXPECT_EQ(identity, metacall_rust_template_function(metacall_template_instantiate(identity_tpl, identity_args, sizeof(identity_args) / sizeof(identity_args[0]))));
-	EXPECT_EQ(pair, metacall_rust_template_function(metacall_template_instantiate(pair_tpl, pair_args, sizeof(pair_args) / sizeof(pair_args[0]))));
+	EXPECT_EQ(identity, metacall_rust_template_function(metacall_template_instantiate(identity_tpl, identity_args.data(), identity_args.size())));
+	EXPECT_EQ(identity, metacall_rust_template_function(metacall_template_instantiate(identity_tpl, identity_args.data(), identity_args.size())));
+	EXPECT_EQ(pair, metacall_rust_template_function(metacall_template_instantiate(pair_tpl, pair_args.data(), pair_args.size())));
 
 	{
 		metacall_value_t *args[] = {
 			metacall_value_create_double(7.5)
 		};
 
-		metacall_value_t *ret = metacallfv_s(metacall_rust_template_function(metacall_template_instantiate(identity_tpl, identity_args, sizeof(identity_args) / sizeof(identity_args[0]))), args, sizeof(args) / sizeof(args[0]));
+		metacall_value_t *ret = metacallfv_s(metacall_rust_template_function(metacall_template_instantiate(identity_tpl, identity_args.data(), identity_args.size())), args, sizeof(args) / sizeof(args[0]));
 
 		ASSERT_NE(ret, nullptr);
 		EXPECT_EQ((double)metacall_value_to_double(ret), 7.5);
@@ -175,16 +210,16 @@ TEST_F(metacall_rust_template_test, DefaultConstructor)
 	}
 
 	/* The instantiations not compiled at load time are compiled into a new crate */
-	struct metacall_template_argument f32_args[] = {
-		{ METACALL_TEMPLATE_ARGUMENT_TYPE, f32_type.t }
+	template_arguments f32_args = {
+		metacall_value_create_type(f32_type.t)
 	};
 
-	metacall_function_t *identity_f32 = metacall_rust_template_function(metacall_template_instantiate(identity_tpl, f32_args, sizeof(f32_args) / sizeof(f32_args[0])));
+	metacall_function_t *identity_f32 = metacall_rust_template_function(metacall_template_instantiate(identity_tpl, f32_args.data(), f32_args.size()));
 
 	ASSERT_NE(identity_f32, nullptr);
 
 	/* The instantiation is cached in the template, it is not compiled again */
-	EXPECT_EQ(identity_f32, metacall_rust_template_function(metacall_template_instantiate(identity_tpl, f32_args, sizeof(f32_args) / sizeof(f32_args[0]))));
+	EXPECT_EQ(identity_f32, metacall_rust_template_function(metacall_template_instantiate(identity_tpl, f32_args.data(), f32_args.size())));
 
 	{
 		metacall_value_t *args[] = {
@@ -205,11 +240,11 @@ TEST_F(metacall_rust_template_test, DefaultConstructor)
 
 	ASSERT_NE(add_tpl, nullptr);
 
-	struct metacall_template_argument add_i32_args[] = {
-		{ METACALL_TEMPLATE_ARGUMENT_TYPE, i32_type.t }
+	template_arguments add_i32_args = {
+		metacall_value_create_type(i32_type.t)
 	};
 
-	metacall_function_t *add_i32 = metacall_rust_template_function(metacall_template_instantiate(add_tpl, add_i32_args, sizeof(add_i32_args) / sizeof(add_i32_args[0])));
+	metacall_function_t *add_i32 = metacall_rust_template_function(metacall_template_instantiate(add_tpl, add_i32_args.data(), add_i32_args.size()));
 
 	ASSERT_NE(add_i32, nullptr);
 
@@ -234,19 +269,19 @@ TEST_F(metacall_rust_template_test, DefaultConstructor)
 
 	ASSERT_EQ(0, metacall_loader_type("rs", "std::string::String", &string_type));
 
-	struct metacall_template_argument add_string_args[] = {
-		{ METACALL_TEMPLATE_ARGUMENT_TYPE, string_type.t }
+	template_arguments add_string_args = {
+		metacall_value_create_type(string_type.t)
 	};
 
-	EXPECT_EQ(nullptr, metacall_template_instantiate(add_tpl, add_string_args, sizeof(add_string_args) / sizeof(add_string_args[0])));
+	EXPECT_EQ(nullptr, metacall_template_instantiate(add_tpl, add_string_args.data(), add_string_args.size()));
 
 	/* The failed instantiation is not cached, the valid ones still work */
-	EXPECT_EQ(add_i32, metacall_rust_template_function(metacall_template_instantiate(add_tpl, add_i32_args, sizeof(add_i32_args) / sizeof(add_i32_args[0]))));
+	EXPECT_EQ(add_i32, metacall_rust_template_function(metacall_template_instantiate(add_tpl, add_i32_args.data(), add_i32_args.size())));
 
 	/* Invalid instantiations */
-	EXPECT_EQ(nullptr, metacall_template_instantiate(identity_tpl, pair_args, sizeof(pair_args) / sizeof(pair_args[0])));
+	EXPECT_EQ(nullptr, metacall_template_instantiate(identity_tpl, pair_args.data(), pair_args.size()));
 	EXPECT_EQ(nullptr, metacall_template_instantiate(identity_tpl, NULL, 0));
-	EXPECT_EQ(nullptr, metacall_template_instantiate(NULL, identity_args, sizeof(identity_args) / sizeof(identity_args[0])));
+	EXPECT_EQ(nullptr, metacall_template_instantiate(NULL, identity_args.data(), identity_args.size()));
 
 	/* Templates in a private handle */
 	const char handle_script[] =
@@ -272,11 +307,11 @@ TEST_F(metacall_rust_template_test, DefaultConstructor)
 
 	ASSERT_EQ(0, metacall_loader_type("rs", "i64", &i64_type));
 
-	struct metacall_template_argument wrap_args[] = {
-		{ METACALL_TEMPLATE_ARGUMENT_TYPE, i64_type.t }
+	template_arguments wrap_args = {
+		metacall_value_create_type(i64_type.t)
 	};
 
-	metacall_function_t *wrap_i64 = metacall_rust_template_function(metacall_template_instantiate(wrap_tpl, wrap_args, sizeof(wrap_args) / sizeof(wrap_args[0])));
+	metacall_function_t *wrap_i64 = metacall_rust_template_function(metacall_template_instantiate(wrap_tpl, wrap_args.data(), wrap_args.size()));
 
 	ASSERT_NE(wrap_i64, nullptr);
 
@@ -394,11 +429,11 @@ TEST_F(metacall_rust_template_test, FileTemplateInOneFile)
 
 			ASSERT_EQ(0, metacall_loader_type("rs", "f64", &f64_type));
 
-			struct metacall_template_argument args[] = {
-				{ METACALL_TEMPLATE_ARGUMENT_TYPE, f64_type.t }
+			template_arguments args = {
+				metacall_value_create_type(f64_type.t)
 			};
 
-			metacall::function<double, double> identity_f64("identity::<f64>", metacall_template_instantiate(metacall_handle_template(handle, "identity"), args, sizeof(args) / sizeof(args[0])));
+			metacall::function<double, double> identity_f64("identity::<f64>", metacall_template_instantiate(metacall_handle_template(handle, "identity"), args.data(), args.size()));
 
 			EXPECT_EQ(2.5, identity_f64(2.5).to_value());
 		}
@@ -532,13 +567,13 @@ TEST_F(metacall_rust_template_test, ContainerInstantiation)
 
 	ASSERT_EQ(0, metacall_loader_type("rs", "i32", &i32_type));
 
-	struct metacall_template_argument i32_args[] = {
-		{ METACALL_TEMPLATE_ARGUMENT_TYPE, i32_type.t }
+	template_arguments i32_args = {
+		metacall_value_create_type(i32_type.t)
 	};
 
 	enum metacall_value_id id;
 
-	metacall_function_t *first = metacall_rust_template_function(metacall_template_instantiate(metacall_handle_template(handle, "first"), i32_args, sizeof(i32_args) / sizeof(i32_args[0])));
+	metacall_function_t *first = metacall_rust_template_function(metacall_template_instantiate(metacall_handle_template(handle, "first"), i32_args.data(), i32_args.size()));
 
 	ASSERT_NE(first, nullptr);
 
@@ -548,7 +583,7 @@ TEST_F(metacall_rust_template_test, ContainerInstantiation)
 	ASSERT_EQ(0, metacall_function_return_type(first, &id));
 	EXPECT_EQ(METACALL_INT, id);
 
-	metacall_function_t *wrap = metacall_rust_template_function(metacall_template_instantiate(metacall_handle_template(handle, "wrap"), i32_args, sizeof(i32_args) / sizeof(i32_args[0])));
+	metacall_function_t *wrap = metacall_rust_template_function(metacall_template_instantiate(metacall_handle_template(handle, "wrap"), i32_args.data(), i32_args.size()));
 
 	ASSERT_NE(wrap, nullptr);
 
@@ -583,11 +618,11 @@ TEST_F(metacall_rust_template_test, ContainerInstantiation)
 
 	ASSERT_EQ(0, metacall_loader_type("rs", "std::vec::Vec<i32>", &vec_type));
 
-	struct metacall_template_argument vec_args[] = {
-		{ METACALL_TEMPLATE_ARGUMENT_TYPE, vec_type.t }
+	template_arguments vec_args = {
+		metacall_value_create_type(vec_type.t)
 	};
 
-	metacall_function_t *identity = metacall_rust_template_function(metacall_template_instantiate(metacall_handle_template(handle, "identity"), vec_args, sizeof(vec_args) / sizeof(vec_args[0])));
+	metacall_function_t *identity = metacall_rust_template_function(metacall_template_instantiate(metacall_handle_template(handle, "identity"), vec_args.data(), vec_args.size()));
 
 	ASSERT_NE(identity, nullptr);
 
@@ -647,11 +682,11 @@ TEST_F(metacall_rust_template_test, ContainerLoadData)
 
 	ASSERT_EQ(0, metacall_loader_type("rs", "std::vec::Vec<i32>", &vec_type));
 
-	struct metacall_template_argument vec_args[] = {
-		{ METACALL_TEMPLATE_ARGUMENT_TYPE, vec_type.t }
+	template_arguments vec_args = {
+		metacall_value_create_type(vec_type.t)
 	};
 
-	EXPECT_EQ(loaded, metacall_rust_template_function(metacall_template_instantiate(metacall_handle_template(handle, "identity"), vec_args, sizeof(vec_args) / sizeof(vec_args[0]))));
+	EXPECT_EQ(loaded, metacall_rust_template_function(metacall_template_instantiate(metacall_handle_template(handle, "identity"), vec_args.data(), vec_args.size())));
 
 	EXPECT_EQ(0, metacall_clear(handle));
 }
@@ -731,11 +766,11 @@ TEST_F(metacall_rust_template_test, OptionType)
 	}
 
 	/* An optional value can be the argument of a template */
-	struct metacall_template_argument option_args[] = {
-		{ METACALL_TEMPLATE_ARGUMENT_TYPE, option_type.t }
+	template_arguments option_args = {
+		metacall_value_create_type(option_type.t)
 	};
 
-	metacall_function_t *identity = metacall_rust_template_function(metacall_template_instantiate(metacall_handle_template(handle, "identity"), option_args, sizeof(option_args) / sizeof(option_args[0])));
+	metacall_function_t *identity = metacall_rust_template_function(metacall_template_instantiate(metacall_handle_template(handle, "identity"), option_args.data(), option_args.size()));
 
 	ASSERT_NE(identity, nullptr);
 
@@ -826,11 +861,11 @@ TEST_F(metacall_rust_template_test, PointerType)
 	}
 
 	/* A pointer can be the argument of a template */
-	struct metacall_template_argument pointer_args[] = {
-		{ METACALL_TEMPLATE_ARGUMENT_TYPE, pointer_type.t }
+	template_arguments pointer_args = {
+		metacall_value_create_type(pointer_type.t)
 	};
 
-	metacall_function_t *identity = metacall_rust_template_function(metacall_template_instantiate(metacall_handle_template(handle, "identity"), pointer_args, sizeof(pointer_args) / sizeof(pointer_args[0])));
+	metacall_function_t *identity = metacall_rust_template_function(metacall_template_instantiate(metacall_handle_template(handle, "identity"), pointer_args.data(), pointer_args.size()));
 
 	ASSERT_NE(identity, nullptr);
 
@@ -888,17 +923,17 @@ TEST_F(metacall_rust_template_test, ClassTemplate)
 
 	ASSERT_EQ(0, metacall_loader_type("rs", "i32", &i32_type));
 
-	struct metacall_template_argument args[] = {
-		{ METACALL_TEMPLATE_ARGUMENT_TYPE, i32_type.t }
+	template_arguments args = {
+		metacall_value_create_type(i32_type.t)
 	};
 
-	metacall_value_t *point_v = metacall_template_instantiate(point_tpl, args, sizeof(args) / sizeof(args[0]));
+	metacall_value_t *point_v = metacall_template_instantiate(point_tpl, args.data(), args.size());
 
 	ASSERT_NE(point_v, nullptr);
 	ASSERT_EQ(METACALL_CLASS, metacall_value_id(point_v));
 
 	/* The instantiation is cached in the template, it is not compiled again */
-	EXPECT_EQ(point_v, metacall_template_instantiate(point_tpl, args, sizeof(args) / sizeof(args[0])));
+	EXPECT_EQ(point_v, metacall_template_instantiate(point_tpl, args.data(), args.size()));
 
 	metacall_class_t *point = metacall_value_to_class(point_v);
 
@@ -1062,11 +1097,11 @@ TEST_F(metacall_rust_template_test, ClassTemplateLoadData)
 
 	ASSERT_EQ(0, metacall_loader_type("rs", "i32", &i32_type));
 
-	struct metacall_template_argument args[] = {
-		{ METACALL_TEMPLATE_ARGUMENT_TYPE, i32_type.t }
+	template_arguments args = {
+		metacall_value_create_type(i32_type.t)
 	};
 
-	metacall_value_t *vector_v = metacall_template_instantiate(metacall_template("Vector"), args, sizeof(args) / sizeof(args[0]));
+	metacall_value_t *vector_v = metacall_template_instantiate(metacall_template("Vector"), args.data(), args.size());
 
 	ASSERT_NE(vector_v, nullptr);
 	ASSERT_EQ(METACALL_CLASS, metacall_value_id(vector_v));
@@ -1155,19 +1190,19 @@ TEST_F(metacall_rust_template_test, ClassTemplateField)
 
 	ASSERT_EQ(0, metacall_loader_type("rs", "i64", &i64_type));
 
-	struct metacall_template_argument args[] = {
-		{ METACALL_TEMPLATE_ARGUMENT_TYPE, i64_type.t }
+	template_arguments args = {
+		metacall_value_create_type(i64_type.t)
 	};
 
 	metacall_template_t *cell_tpl = metacall_handle_template(handle, "Cell");
 	ASSERT_NE(cell_tpl, nullptr);
 
-	ASSERT_NE(nullptr, metacall_template_instantiate(cell_tpl, args, 1));
+	ASSERT_NE(nullptr, metacall_template_instantiate(cell_tpl, args.data(), args.size()));
 
 	metacall_template_t *duo_tpl = metacall_handle_template(handle, "Duo");
 	ASSERT_NE(duo_tpl, nullptr);
 
-	metacall_value_t *duo_class_v = metacall_template_instantiate(duo_tpl, args, 1);
+	metacall_value_t *duo_class_v = metacall_template_instantiate(duo_tpl, args.data(), args.size());
 	ASSERT_NE(duo_class_v, nullptr);
 	ASSERT_EQ(METACALL_CLASS, metacall_value_id(duo_class_v));
 
@@ -1231,15 +1266,15 @@ TEST_F(metacall_rust_template_test, ClassArgument)
 	metacall_value_destroy(inner_args[0]);
 	ASSERT_NE(inner_v, nullptr);
 
-	struct metacall_template_argument inner_arg[] = {
-		{ METACALL_TEMPLATE_ARGUMENT_CLASS, inner_class }
+	template_arguments inner_arg = {
+		metacall_value_create_class(inner_class)
 	};
 
 	/* Function templates, the object is cloned by value and borrowed by reference */
 	metacall_template_t *identity_tpl = metacall_handle_template(handle, "identity");
 	ASSERT_NE(identity_tpl, nullptr);
 
-	metacall_value_t *identity_v = metacall_template_instantiate(identity_tpl, inner_arg, 1);
+	metacall_value_t *identity_v = metacall_template_instantiate(identity_tpl, inner_arg.data(), inner_arg.size());
 	ASSERT_NE(identity_v, nullptr);
 	ASSERT_EQ(METACALL_FUNCTION, metacall_value_id(identity_v));
 
@@ -1257,7 +1292,7 @@ TEST_F(metacall_rust_template_test, ClassArgument)
 	metacall_template_t *peek_tpl = metacall_handle_template(handle, "peek");
 	ASSERT_NE(peek_tpl, nullptr);
 
-	metacall_value_t *peek_v = metacall_template_instantiate(peek_tpl, inner_arg, 1);
+	metacall_value_t *peek_v = metacall_template_instantiate(peek_tpl, inner_arg.data(), inner_arg.size());
 	ASSERT_NE(peek_v, nullptr);
 
 	ret = metacallfv_s(metacall_value_to_function(peek_v), call_args, 1);
@@ -1273,7 +1308,7 @@ TEST_F(metacall_rust_template_test, ClassArgument)
 	metacall_template_t *cell_tpl = metacall_handle_template(handle, "Cell");
 	ASSERT_NE(cell_tpl, nullptr);
 
-	metacall_value_t *cell_class_v = metacall_template_instantiate(cell_tpl, inner_arg, 1);
+	metacall_value_t *cell_class_v = metacall_template_instantiate(cell_tpl, inner_arg.data(), inner_arg.size());
 	ASSERT_NE(cell_class_v, nullptr);
 	ASSERT_EQ(METACALL_CLASS, metacall_value_id(cell_class_v));
 
@@ -1302,11 +1337,11 @@ TEST_F(metacall_rust_template_test, ClassArgument)
 	metacall_value_destroy(ret);
 
 	/* An instantiation is a class of the crate too (i.e: Cell<Cell<Inner>>) */
-	struct metacall_template_argument cell_arg[] = {
-		{ METACALL_TEMPLATE_ARGUMENT_CLASS, cell_class }
+	template_arguments cell_arg = {
+		metacall_value_create_class(cell_class)
 	};
 
-	metacall_value_t *nested_class_v = metacall_template_instantiate(cell_tpl, cell_arg, 1);
+	metacall_value_t *nested_class_v = metacall_template_instantiate(cell_tpl, cell_arg.data(), cell_arg.size());
 	ASSERT_NE(nested_class_v, nullptr);
 
 	metacall_value_t *nested_args[] = { cell_v };
@@ -1328,21 +1363,21 @@ TEST_F(metacall_rust_template_test, ClassArgument)
 	metacall_value_destroy(field_v);
 
 	/* A class which does not implement Clone cannot be passed by value */
-	void *handle_class = metacall_handle_class(handle, "Handle");
+	metacall_class_t *handle_class = metacall_handle_class(handle, "Handle");
 	ASSERT_NE(handle_class, nullptr);
 
-	struct metacall_template_argument handle_arg[] = {
-		{ METACALL_TEMPLATE_ARGUMENT_CLASS, handle_class }
+	template_arguments handle_arg = {
+		metacall_value_create_class(handle_class)
 	};
 
-	EXPECT_EQ(nullptr, metacall_template_instantiate(identity_tpl, handle_arg, 1));
+	EXPECT_EQ(nullptr, metacall_template_instantiate(identity_tpl, handle_arg.data(), handle_arg.size()));
 
 	/* Rust has no higher-kinded types, a template cannot be an argument */
-	struct metacall_template_argument template_arg[] = {
-		{ METACALL_TEMPLATE_ARGUMENT_TEMPLATE, cell_tpl }
+	template_arguments template_arg = {
+		metacall_value_create_template(cell_tpl)
 	};
 
-	EXPECT_EQ(nullptr, metacall_template_instantiate(identity_tpl, template_arg, 1));
+	EXPECT_EQ(nullptr, metacall_template_instantiate(identity_tpl, template_arg.data(), template_arg.size()));
 
 	/* The instantiations are owned by their template */
 	metacall_value_destroy(nested_v);
@@ -1376,14 +1411,14 @@ TEST_F(metacall_rust_template_test, ClassArgumentOtherHandle)
 	metacall_template_t *identity_tpl = metacall_handle_template(template_handle, "identity");
 	ASSERT_NE(identity_tpl, nullptr);
 
-	void *other_class = metacall_handle_class(class_handle, "Other");
+	metacall_class_t *other_class = metacall_handle_class(class_handle, "Other");
 	ASSERT_NE(other_class, nullptr);
 
-	struct metacall_template_argument args[] = {
-		{ METACALL_TEMPLATE_ARGUMENT_CLASS, other_class }
+	template_arguments args = {
+		metacall_value_create_class(other_class)
 	};
 
-	EXPECT_EQ(nullptr, metacall_template_instantiate(identity_tpl, args, 1));
+	EXPECT_EQ(nullptr, metacall_template_instantiate(identity_tpl, args.data(), args.size()));
 
 	EXPECT_EQ(0, metacall_clear(class_handle));
 	EXPECT_EQ(0, metacall_clear(template_handle));
@@ -1522,21 +1557,21 @@ TEST_F(metacall_rust_template_test, Recursive)
 	ASSERT_EQ(0, metacall_loader_type("rs", "i32", &i32_type));
 	ASSERT_EQ(0, metacall_loader_type("rs", "i64", &i64_type));
 
-	struct metacall_template_argument inner_types[] = {
-		{ METACALL_TEMPLATE_ARGUMENT_TYPE, i64_type.t },
-		{ METACALL_TEMPLATE_ARGUMENT_TYPE, i64_type.t }
+	template_arguments inner_types = {
+		metacall_value_create_type(i64_type.t),
+		metacall_value_create_type(i64_type.t)
 	};
 
-	metacall_value_t *inner_class_v = metacall_template_instantiate(metacall_handle_template(handle, "Inner"), inner_types, 2);
+	metacall_value_t *inner_class_v = metacall_template_instantiate(metacall_handle_template(handle, "Inner"), inner_types.data(), inner_types.size());
 	ASSERT_NE(inner_class_v, nullptr);
 	EXPECT_EQ(inner_class, metacall_value_to_class(inner_class_v));
 
-	struct metacall_template_argument recursive_types[] = {
-		{ METACALL_TEMPLATE_ARGUMENT_TYPE, i32_type.t },
-		{ METACALL_TEMPLATE_ARGUMENT_CLASS, inner_class }
+	template_arguments recursive_types = {
+		metacall_value_create_type(i32_type.t),
+		metacall_value_create_class(inner_class)
 	};
 
-	metacall_value_t *recursive_class_v = metacall_template_instantiate(metacall_handle_template(handle, "Recursive"), recursive_types, 2);
+	metacall_value_t *recursive_class_v = metacall_template_instantiate(metacall_handle_template(handle, "Recursive"), recursive_types.data(), recursive_types.size());
 	ASSERT_NE(recursive_class_v, nullptr);
 	EXPECT_EQ(recursive_class, metacall_value_to_class(recursive_class_v));
 

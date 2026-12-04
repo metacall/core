@@ -224,6 +224,13 @@ void simd_json_serial_impl_serialize_value(struct value_type *v, simdjson::build
 
 		builder.append_raw(str, sizeof(str) - 1);
 	}
+	else if (id == TYPE_TYPE)
+	{
+		/* TODO: Improve type serialization */
+		static const char str[] = "\"[Type]\"";
+
+		builder.append_raw(str, sizeof(str) - 1);
+	}
 	else if (id == TYPE_TEMPLATE)
 	{
 		/* TODO: Improve template serialization */

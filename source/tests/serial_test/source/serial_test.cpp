@@ -133,6 +133,7 @@ public:
 			NULL, /* TODO: Object */
 			NULL, /* TODO: Exception */
 			NULL, /* TODO: Throwable */
+			NULL, /* TODO: Type */
 			NULL  /* TODO: Template */
 		};
 
@@ -214,6 +215,8 @@ public:
 			*/
 			/* TODO: Implement exception properly */
 			NULL,
+			NULL,
+			/* TODO: Implement type properly */
 			NULL,
 			/* TODO: Implement template properly */
 			NULL

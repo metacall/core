@@ -63,7 +63,8 @@ enum metacall_value_id
 	METACALL_OBJECT = 16,
 	METACALL_EXCEPTION = 17,
 	METACALL_THROWABLE = 18,
-	METACALL_TEMPLATE = 19,
+	METACALL_TYPE = 19,
+	METACALL_TEMPLATE = 20,
 
 	METACALL_SIZE,
 	METACALL_INVALID
@@ -334,6 +335,18 @@ METACALL_API metacall_value_t *metacall_value_create_exception(metacall_exceptio
 *    Pointer to value if success, null otherwise
 */
 METACALL_API metacall_value_t *metacall_value_create_throwable(metacall_throwable_t *th);
+
+/**
+*  @brief
+*    Create a value from type @t, it holds a reference to the type
+*
+*  @param[in] t
+*    Pointer to the type obtained from metacall_loader_type(s)
+*
+*  @return
+*    Pointer to value if success, null otherwise
+*/
+METACALL_API metacall_value_t *metacall_value_create_type(metacall_type_t *t);
 
 /**
 *  @brief
@@ -705,6 +718,18 @@ METACALL_API metacall_throwable_t *metacall_value_to_throwable(metacall_value_t 
 
 /**
 *  @brief
+*    Convert value @v to type
+*
+*  @param[in] v
+*    Reference to the value
+*
+*  @return
+*    Value converted to type
+*/
+METACALL_API metacall_type_t *metacall_value_to_type(metacall_value_t *v);
+
+/**
+*  @brief
 *    Convert value @v to template
 *
 *  @param[in] v
@@ -1012,6 +1037,21 @@ METACALL_API metacall_value_t *metacall_value_from_throwable(metacall_value_t *v
 
 /**
 *  @brief
+*    Assign type @t to value @v
+*
+*  @param[in] v
+*    Reference to the value
+*
+*  @param[in] t
+*    Type to be assigned to value @v
+*
+*  @return
+*    Value with type @t assigned to it
+*/
+METACALL_API metacall_value_t *metacall_value_from_type(metacall_value_t *v, metacall_type_t *t);
+
+/**
+*  @brief
 *    Assign template @tpl to value @v
 *
 *  @param[in] v
@@ -1267,6 +1307,18 @@ METACALL_API metacall_exception_t *metacall_value_cast_exception(metacall_value_
 *    Value converted to throwable
 */
 METACALL_API metacall_throwable_t *metacall_value_cast_throwable(metacall_value_t **v);
+
+/**
+*  @brief
+*    Convert value @v implicitly to type
+*
+*  @param[in] v
+*    Reference to the reference of the value
+*
+*  @return
+*    Value converted to type
+*/
+METACALL_API metacall_type_t *metacall_value_cast_type(metacall_value_t **v);
 
 /**
 *  @brief

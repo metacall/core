@@ -11,16 +11,13 @@ mod object;
 mod template;
 mod types;
 
+/// Argument of a template instantiation, the value can be a type, a class,
+/// a template or a constant, the template keeps its own copy of the value
 #[repr(C)]
 pub struct TemplateArgument {
     pub name: *const c_char,
-    pub kind: c_int,
     pub value: OpaqueType,
 }
-
-pub const TEMPLATE_ARGUMENT_TYPE: c_int = 0;
-pub const TEMPLATE_ARGUMENT_CLASS: c_int = 1;
-pub const TEMPLATE_ARGUMENT_TEMPLATE: c_int = 2;
 
 pub use function::{
     create_function_with_signature, function_rs_singleton, register_existing_function,
@@ -73,6 +70,8 @@ extern "C" {
 
     fn type_index(t: OpaqueType) -> c_int;
 
+    fn type_id_name(id: c_int) -> *const c_char;
+
     fn function_create(
         name: *const c_char,
         args_count: usize,
@@ -96,7 +95,11 @@ extern "C" {
 
     pub fn value_to_class(v: OpaqueType) -> OpaqueType;
 
-    fn value_type_destroy(v: OpaqueType);
+    pub fn value_type_destroy(v: OpaqueType);
+
+    pub fn value_create_type(t: OpaqueType) -> OpaqueType;
+
+    fn value_to_type(v: OpaqueType) -> OpaqueType;
 
     fn signature_set_return(signature: OpaqueType, t: OpaqueType);
 
@@ -109,7 +112,7 @@ extern "C" {
         class_impl: OpaqueType,
         singleton: OpaqueType,
     ) -> OpaqueType;
-    fn value_create_class(class: OpaqueType) -> OpaqueType;
+    pub fn value_create_class(class: OpaqueType) -> OpaqueType;
 
     fn class_destroy(class: OpaqueType);
     fn class_name(class: OpaqueType) -> *mut c_char;
@@ -181,9 +184,11 @@ extern "C" {
     fn value_create_template(tpl: OpaqueType) -> OpaqueType;
 }
 
-// Values of enum type_primitive_id used as template types
+// Values of enum type_primitive_id used as template types and template arguments
 pub const TYPE_FUNCTION: c_int = 13;
 pub const TYPE_CLASS: c_int = 15;
+pub const TYPE_TYPE: c_int = 19;
+pub const TYPE_TEMPLATE: c_int = 20;
 
 /// # Safety
 /// `template_impl` and `singleton` must be valid for the template interface.

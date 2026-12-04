@@ -37,7 +37,6 @@
 
 #include <environment/environment_variable.h>
 
-#include <portability/portability_assert.h>
 #include <portability/portability_atexit.h>
 #include <portability/portability_constructor.h>
 
@@ -54,13 +53,6 @@
 /* -- Type Definitions -- */
 
 typedef struct value_type *(*method_invoke_ptr)(void *, struct method_type *, struct value_type *[], size_t);
-
-/* -- Static Assertions -- */
-
-portability_static_assert(((int)TEMPLATE_ARGUMENT_TYPE == (int)METACALL_TEMPLATE_ARGUMENT_TYPE) &&
-							  ((int)TEMPLATE_ARGUMENT_CLASS == (int)METACALL_TEMPLATE_ARGUMENT_CLASS) &&
-							  ((int)TEMPLATE_ARGUMENT_TEMPLATE == (int)METACALL_TEMPLATE_ARGUMENT_TEMPLATE),
-	"Internal reflect template argument kinds do not match with public metacall API template argument kinds");
 
 /* -- Global Variables -- */
 
@@ -428,7 +420,7 @@ int metacall_loader_types(const char *tag, struct metacall_loader_type **out_arr
 
 	for (set_iterator_begin(&it, types); set_iterator_end(&it) != 0; set_iterator_next(&it), ++type_it)
 	{
-		struct type_type *t = (struct type_type *)set_iterator_value(&it);
+		struct type_type *t = value_to_type((struct value_type *)set_iterator_value(&it));
 
 		(*out_array)[type_it].name = type_name(t);
 		(*out_array)[type_it].id = type_index(t);
@@ -447,6 +439,7 @@ args_error:
 int metacall_loader_type(const char *tag, const char *name, struct metacall_loader_type *out)
 {
 	struct set_type *types;
+	struct value_type *v;
 	struct type_type *t;
 
 	if (out == NULL)
@@ -466,12 +459,14 @@ int metacall_loader_type(const char *tag, const char *name, struct metacall_load
 		goto type_error;
 	}
 
-	t = (struct type_type *)set_get(types, (const set_key)name);
+	v = (struct value_type *)set_get(types, (const set_key)name);
 
-	if (t == NULL)
+	if (v == NULL)
 	{
 		goto type_error;
 	}
+
+	t = value_to_type(v);
 
 	out->name = type_name(t);
 	out->id = type_index(t);
@@ -1249,7 +1244,7 @@ const char *metacall_template_parameter(metacall_template_t *tpl, size_t index)
 	return template_parameter((struct template_type *)tpl, index);
 }
 
-static struct template_argument_type *metacall_template_arguments(struct template_type *tpl, struct metacall_template_argument args[], size_t size)
+static struct template_argument_type *metacall_template_arguments(struct template_type *tpl, metacall_value_t *args[], size_t size)
 {
 	struct template_argument_type *template_args;
 	size_t iterator;
@@ -1272,33 +1267,13 @@ static struct template_argument_type *metacall_template_arguments(struct templat
 	for (iterator = 0; iterator < size; ++iterator)
 	{
 		template_args[iterator].name = template_parameter(tpl, iterator);
-		template_args[iterator].kind = (enum template_argument_id)args[iterator].kind;
-
-		switch (args[iterator].kind)
-		{
-			case METACALL_TEMPLATE_ARGUMENT_TYPE:
-				template_args[iterator].data.t = (struct type_type *)args[iterator].data;
-				break;
-
-			case METACALL_TEMPLATE_ARGUMENT_CLASS:
-				template_args[iterator].data.cls = (struct class_type *)args[iterator].data;
-				break;
-
-			case METACALL_TEMPLATE_ARGUMENT_TEMPLATE:
-				template_args[iterator].data.tpl = (struct template_type *)args[iterator].data;
-				break;
-
-			default:
-				/* The invalid kind is rejected by the validation */
-				template_args[iterator].data.t = NULL;
-				break;
-		}
+		template_args[iterator].v = args[iterator];
 	}
 
 	return template_args;
 }
 
-metacall_value_t *metacall_template_instantiate(metacall_template_t *tpl, struct metacall_template_argument args[], size_t size)
+metacall_value_t *metacall_template_instantiate(metacall_template_t *tpl, metacall_value_t *args[], size_t size)
 {
 	struct template_argument_type *template_args = metacall_template_arguments((struct template_type *)tpl, args, size);
 	struct value_type *v;

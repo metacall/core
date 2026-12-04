@@ -254,6 +254,17 @@ void rapid_json_serial_impl_serialize_value(struct value_type *v, rapidjson::Val
 
 		json_v->SetString(str, length);
 	}
+	else if (id == TYPE_TYPE)
+	{
+		/* TODO: Improve type serialization */
+		static const char str[] = "[Type]";
+
+		size_t size = sizeof(str);
+
+		rapidjson::SizeType length = size > 0 ? static_cast<rapidjson::SizeType>(size - 1) : 0;
+
+		json_v->SetString(str, length);
+	}
 	else if (id == TYPE_TEMPLATE)
 	{
 		/* TODO: Improve template serialization */
