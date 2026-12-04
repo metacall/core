@@ -253,6 +253,15 @@ fn test_function() {
         },
     );
 }
+fn test_function_with_args() {
+    let function =
+        metacall::metacall_no_arg::<MetaCallFunction>("test_function_with_args").unwrap();
+    let ret = function
+        .call::<String, String>([String::from("hi "), String::from("there!")])
+        .unwrap();
+
+    assert_eq!(ret, "hi there!");
+}
 fn test_null() {
     metacall::metacall::<MetaCallNull>("return_the_argument_py", [MetaCallNull()]).unwrap();
 }
@@ -384,6 +393,7 @@ fn metacall() {
         test_map();
         test_string();
         test_null();
+        test_function_with_args();
     }
     if load::from_single_file(load::Tag::C, c_test_file, None).is_ok() {
         test_char();
