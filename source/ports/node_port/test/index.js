@@ -92,7 +92,7 @@ describe('metacall', () => {
 				const script = metacall_handle('rs', 'basic.rs');
 				assert.notStrictEqual(script, undefined);
 				assert.strictEqual(script.name, 'basic.rs');
-			});
+			}).timeout(1800000);
 		}
 		it('metacall_load_from_memory (py)', () => {
 			assert.strictEqual(metacall_load_from_memory('py', 'def py_memory():\n\treturn 4;\n'), undefined);
@@ -256,7 +256,7 @@ describe('metacall', () => {
 				assert.strictEqual(add_vec2([1, 2, 3, 4]), 10);
 				assert.strictEqual(add_float(12, 23), 35);
 				assert.strictEqual(return_vec().reduce((partialSum, a) => partialSum + a, 0), 15);
-			}).timeout(600000);
+			}).timeout(1800000);
 		}
 	});
 

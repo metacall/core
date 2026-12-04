@@ -3,8 +3,7 @@ use crate::metacall_value_t;
 use crate::{
     bindings::{
         metacall_error_exception, metacall_error_from_value, metacall_error_t,
-        metacall_throwable_value, metacall_value_create_exception, metacall_value_destroy,
-        metacall_value_to_throwable,
+        metacall_throwable_value, metacall_value_destroy, metacall_value_to_throwable,
     },
     cast, cstring,
 };
@@ -49,12 +48,7 @@ impl MetaCallException {
         let label = cstring!(label)?;
         let stacktrace = cstring!(stacktrace)?;
         let value = unsafe {
-            metacall_value_create_exception(metacall_error_exception(
-                message.as_ptr(),
-                label.as_ptr(),
-                code,
-                stacktrace.as_ptr(),
-            ))
+            metacall_error_exception(message.as_ptr(), label.as_ptr(), code, stacktrace.as_ptr())
         };
 
         Ok(Self { leak: false, value })

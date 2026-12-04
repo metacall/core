@@ -28,9 +28,24 @@
 
 /* -- Methods -- */
 
-metacall_exception_t *metacall_error_exception(const char *message, const char *label, int64_t code, const char *stacktrace)
+metacall_value_t *metacall_error_exception(const char *message, const char *label, int64_t code, const char *stacktrace)
 {
-	return exception_create_const(message, label, code, stacktrace);
+	struct exception_type *ex = exception_create_const(message, label, code, stacktrace);
+	struct value_type *v;
+
+	if (ex == NULL)
+	{
+		return NULL;
+	}
+
+	v = value_create_exception(ex);
+
+	if (v == NULL)
+	{
+		exception_destroy(ex);
+	}
+
+	return v;
 }
 
 metacall_value_t *metacall_error_throw(const char *label, int64_t code, const char *stacktrace, const char *message, ...)

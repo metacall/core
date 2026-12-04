@@ -52,7 +52,7 @@ typedef struct metacall_exception_type metacall_error_t;
 
 /**
 *  @brief
-*    Create an exception, the strings are copied into it
+*    Create a value of type exception, the strings are copied into it
 *
 *  @param[in] message
 *    Message of the exception
@@ -67,9 +67,9 @@ typedef struct metacall_exception_type metacall_error_t;
 *    Stack trace of the exception
 *
 *  @return
-*    Pointer to the exception if success, null otherwise
+*    The value of type exception if success, null otherwise
 */
-METACALL_API metacall_exception_t *metacall_error_exception(const char *message, const char *label, int64_t code, const char *stacktrace);
+METACALL_API metacall_value_t *metacall_error_exception(const char *message, const char *label, int64_t code, const char *stacktrace);
 
 /**
 *  @brief
