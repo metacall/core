@@ -1,3 +1,4 @@
+use compiler::api::PrimitiveMetacallProtocolTypes;
 use compiler::{TemplateArgument, TemplateInstantiation};
 use metacall::MetaCallValue;
 use std::os::raw::c_void;
@@ -6,6 +7,9 @@ use std::os::raw::c_void;
 /// { "templates": [ { "identity": [ "i64" ] }, { "pair": [ "i32", "i64" ] } ] }
 /// an argument can be the instantiation of a class template with the same format:
 /// { "templates": [ { "Recursive": [ "i32", { "Inner": [ "i64", "i64" ] } ] } ] }
+/// or a constant, whose value must have the type registered for the type of its parameter
+/// (i.e: a long for usize or an int with the code point for char):
+/// { "templates": [ { "Buffer": [ 4 ] } ] }
 pub fn instantiations_from_data(data: *mut c_void) -> Result<Vec<TemplateInstantiation>, String> {
     if data.is_null() {
         return Ok(Vec::new());
@@ -65,7 +69,8 @@ fn arguments_from_value(
         .collect()
 }
 
-/// An argument is a type (i.e: "i64") or a nested template (i.e: { "Inner": [ "i64", "i64" ] })
+/// An argument is a type (i.e: "i64"), a nested template (i.e: { "Inner": [ "i64", "i64" ] }) or a
+/// constant with the MetaCall type of its value (i.e: 4)
 fn argument_from_value(
     template: &str,
     value: &(dyn MetaCallValue + 'static),
@@ -90,8 +95,39 @@ fn argument_from_value(
         });
     }
 
+    let constant = |id: PrimitiveMetacallProtocolTypes, value: i64| {
+        Ok(TemplateArgument::Const {
+            id: id.into(),
+            value,
+        })
+    };
+
+    if let Some(value) = value.downcast_ref::<bool>() {
+        return constant(PrimitiveMetacallProtocolTypes::Bool, i64::from(*value));
+    }
+
+    // The char of the port is the byte of the MetaCall char, which is signed
+    if let Some(value) = value.downcast_ref::<char>() {
+        return constant(
+            PrimitiveMetacallProtocolTypes::Char,
+            i64::from(*value as u8 as i8),
+        );
+    }
+
+    if let Some(value) = value.downcast_ref::<i16>() {
+        return constant(PrimitiveMetacallProtocolTypes::Short, i64::from(*value));
+    }
+
+    if let Some(value) = value.downcast_ref::<i32>() {
+        return constant(PrimitiveMetacallProtocolTypes::Int, i64::from(*value));
+    }
+
+    if let Some(value) = value.downcast_ref::<i64>() {
+        return constant(PrimitiveMetacallProtocolTypes::Long, *value);
+    }
+
     Err(format!(
-        "Template '{}' has an argument that is not a string.",
+        "Template '{}' has an argument that is not a type, a template or a constant.",
         template
     ))
 }

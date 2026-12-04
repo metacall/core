@@ -25,6 +25,8 @@ pub struct ObjectInterface {
 pub struct Object {
     pub instance: Instance,
     pub class: *mut Class,
+    // Loader where the class of the object is loaded
+    pub loader_impl: OpaqueType,
     // Values of the child objects of the fields whose type is a class (i.e: the field inner of
     // Outer), they view the field in the instance of the object
     pub children: HashMap<&'static str, OpaqueType>,
@@ -45,6 +47,7 @@ struct ObjectClass {
     klass: OpaqueType,
     class: *mut Class,
     crate_name: String,
+    loader_impl: OpaqueType,
 }
 
 // The classes are only accessed from the thread of MetaCall, the map is guarded by a mutex
@@ -58,6 +61,7 @@ static OBJECT_CLASSES: LazyLock<Mutex<HashMap<TypeId, ObjectClass>>> =
 
 /// Registers the class of a Rust type, @class is the class built by the wrapper
 pub fn register_object_class(
+    loader_impl: OpaqueType,
     type_id: TypeId,
     klass: OpaqueType,
     class: *mut Class,
@@ -72,6 +76,7 @@ pub fn register_object_class(
                 klass,
                 class,
                 crate_name,
+                loader_impl,
             },
         );
 }
@@ -111,8 +116,10 @@ pub fn class_crate(klass: OpaqueType) -> Option<String> {
 /// are created (recursively) as child objects which view the field in the instance
 ///
 /// # Safety
-/// `class` must be a valid class implementation and `klass` the MetaCall class created from it.
+/// `loader_impl` must be the loader where the class is loaded, `class` a valid class
+/// implementation and `klass` the MetaCall class created from it.
 pub unsafe fn object_new(
+    loader_impl: OpaqueType,
     name: *const c_char,
     instance: Instance,
     class: *mut Class,
@@ -132,6 +139,7 @@ pub unsafe fn object_new(
 
         let child = unsafe {
             object_new(
+                field_class.loader_impl,
                 std::ptr::null(),
                 object_field.instance(&instance),
                 field_class.class,
@@ -147,6 +155,7 @@ pub unsafe fn object_new(
     let object = Box::into_raw(Box::new(Object {
         instance,
         class,
+        loader_impl,
         children,
     }));
 
@@ -190,6 +199,7 @@ pub unsafe fn return_value(ret: MetacallReturn) -> OpaqueType {
 
     let obj = unsafe {
         object_new(
+            object_class.loader_impl,
             std::ptr::null(),
             instance,
             object_class.class,
@@ -394,7 +404,9 @@ extern "C" fn object_rs_interface_destructor(
 
 #[no_mangle]
 extern "C" fn object_rs_interface_destroy(_object: OpaqueType, object_impl: OpaqueType) {
-    if !rs_loader_destroyed() && !object_impl.is_null() {
+    if !object_impl.is_null()
+        && !rs_loader_destroyed(unsafe { (*(object_impl as *const Object)).loader_impl })
+    {
         unsafe {
             let object = Box::from_raw(object_impl as *mut Object);
             drop(object);

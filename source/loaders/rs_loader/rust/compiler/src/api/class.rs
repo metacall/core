@@ -29,6 +29,13 @@ pub struct ClassInterface {
     destroy: extern "C" fn(OpaqueType, OpaqueType),
 }
 
+/// Implementation of a class, the class built by the wrapper of its crate and the loader where it
+/// is loaded
+struct ClassImpl {
+    loader_impl: OpaqueType,
+    class: *mut class::Class,
+}
+
 #[no_mangle]
 extern "C" fn class_rs_interface_create(_klass: OpaqueType, _class_impl: OpaqueType) -> c_int {
     0
@@ -43,15 +50,19 @@ extern "C" fn class_rs_interface_constructor(
     size: usize,
 ) -> OpaqueType {
     unsafe {
-        let class_impl_ptr = class_impl as *mut class::Class;
-        let class = Box::from_raw(class_impl_ptr);
+        let class_impl = &*(class_impl as *const ClassImpl);
         let args = object_args(std::slice::from_raw_parts(class_args, size));
-        let instance = class.init(args);
-        std::mem::forget(class);
+        let instance = (*class_impl.class).init(args);
 
         // TODO: Return the error as a MetaCall exception (throwable)
         match instance {
-            Ok(instance) => object_new(name, instance, class_impl_ptr, klass),
+            Ok(instance) => object_new(
+                class_impl.loader_impl,
+                name,
+                instance,
+                class_impl.class,
+                klass,
+            ),
             Err(_) => {
                 eprintln!("Rust Loader: Invalid arguments when calling a constructor");
                 std::ptr::null_mut()
@@ -89,15 +100,12 @@ extern "C" fn class_rs_interface_static_invoke(
     size: usize,
 ) -> OpaqueType {
     let ret = unsafe {
-        let class_impl_ptr = class_impl as *mut class::Class;
-        let class = Box::from_raw(class_impl_ptr);
+        let class = &*(*(class_impl as *const ClassImpl)).class;
         let args = object_args(std::slice::from_raw_parts(args_p, size));
         let name = CStr::from_ptr(method_name(method))
             .to_str()
             .expect("Unable to get method name");
-        let ret = class.call(name, args);
-        std::mem::forget(class);
-        ret
+        class.call(name, args)
     };
     match ret {
         Ok(ret) => unsafe { return_value(ret) },
@@ -119,12 +127,16 @@ extern "C" fn class_rs_interface_static_await(
 
 #[no_mangle]
 extern "C" fn class_rs_interface_destroy(klass: OpaqueType, class_impl: OpaqueType) {
-    if !rs_loader_destroyed() && !class_impl.is_null() {
-        unsafe {
-            let class = Box::from_raw(class_impl as *mut class::Class);
-            unregister_object_class(class.type_id, klass);
-            drop(class);
-        }
+    if class_impl.is_null() {
+        return;
+    }
+
+    let class_impl = unsafe { Box::from_raw(class_impl as *mut ClassImpl) };
+
+    if !rs_loader_destroyed(class_impl.loader_impl) {
+        let class = unsafe { Box::from_raw(class_impl.class) };
+        unregister_object_class(class.type_id, klass);
+        drop(class);
     }
 }
 
@@ -165,13 +177,20 @@ pub unsafe fn create_class(loader_impl: OpaqueType, create: ClassCreate) -> Opaq
         class_info,
     } = create;
     let name = CString::new(name).expect("Failed to convert function name to C string");
-    let class = unsafe { class_create(name.as_ptr(), 0, class_impl, singleton) };
+    let class_impl = class_impl as *mut class::Class;
+    let wrapper = Box::into_raw(Box::new(ClassImpl {
+        loader_impl,
+        class: class_impl,
+    }));
+    let class = unsafe { class_create(name.as_ptr(), 0, wrapper as OpaqueType, singleton) };
 
     // The values of the struct returned by the runtime are converted into objects of this class
-    if !class.is_null() {
-        let class_impl = class_impl as *mut class::Class;
-
+    if class.is_null() {
+        // The class interface is not called if the creation fails, so the implementation must be released here
+        drop(unsafe { Box::from_raw(wrapper) });
+    } else {
         register_object_class(
+            loader_impl,
             unsafe { (*class_impl).type_id },
             class,
             class_impl,

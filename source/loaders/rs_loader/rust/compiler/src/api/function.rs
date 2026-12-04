@@ -18,6 +18,13 @@ pub struct FunctionInterface {
     destroy: extern "C" fn(OpaqueType, OpaqueType),
 }
 
+/// Implementation of a function, the function built by the wrapper of its crate and the loader
+/// where it is loaded
+struct FunctionImpl {
+    loader_impl: OpaqueType,
+    function: *mut class::Function,
+}
+
 #[no_mangle]
 extern "C" fn function_rs_interface_create(_func: OpaqueType, _func_impl: OpaqueType) -> c_int {
     0
@@ -32,10 +39,8 @@ extern "C" fn function_rs_interface_invoke(
 ) -> OpaqueType {
     unsafe {
         let args = object::object_args(std::slice::from_raw_parts(args_p, size));
-        let nf = Box::from_raw(func_impl as *mut class::Function);
-        let res = nf.invoke(args);
-
-        std::mem::forget(nf);
+        let function = &*(*(func_impl as *const FunctionImpl)).function;
+        let res = function.invoke(args);
 
         // TODO: Return the error as a MetaCall exception (throwable)
         match res {
@@ -64,11 +69,14 @@ extern "C" fn function_rs_interface_await(
 
 #[no_mangle]
 extern "C" fn function_rs_interface_destroy(_func: OpaqueType, func_impl: OpaqueType) {
-    if !rs_loader_destroyed() && !func_impl.is_null() {
-        unsafe {
-            let func_ptr = Box::from_raw(func_impl as *mut class::Function);
-            drop(func_ptr);
-        }
+    if func_impl.is_null() {
+        return;
+    }
+
+    let function_impl = unsafe { Box::from_raw(func_impl as *mut FunctionImpl) };
+
+    if !rs_loader_destroyed(function_impl.loader_impl) {
+        drop(unsafe { Box::from_raw(function_impl.function) });
     }
 }
 
@@ -88,7 +96,9 @@ pub struct FunctionCreate {
     pub name: String,
     pub args_count: usize,
     pub singleton: OpaqueType,
+    // Function built by the wrapper of the crate (class::Function)
     pub function_impl: OpaqueType,
+    pub loader_impl: OpaqueType,
 }
 pub struct FunctionInputSignature {
     pub name: String,
@@ -118,11 +128,25 @@ pub unsafe fn create_function_with_signature(
         args_count,
         function_impl,
         singleton,
+        loader_impl,
     } = create;
     let name = CString::new(name).expect("Failed to convert function name to C string");
-    let f = unsafe { function_create(name.as_ptr(), args_count, function_impl, singleton) };
+    let function_impl = Box::into_raw(Box::new(FunctionImpl {
+        loader_impl,
+        function: function_impl as *mut class::Function,
+    }));
+    let f = unsafe {
+        function_create(
+            name.as_ptr(),
+            args_count,
+            function_impl as OpaqueType,
+            singleton,
+        )
+    };
 
     if f.is_null() {
+        // The function interface is not called if the creation fails, so the implementation must be released here
+        drop(unsafe { Box::from_raw(function_impl) });
         return f;
     }
 

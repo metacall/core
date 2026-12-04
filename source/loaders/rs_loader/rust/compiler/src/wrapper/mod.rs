@@ -408,7 +408,7 @@ fn generate_class_wrapper_for_package(classes: &[crate::Class]) -> String {
 }
 pub fn generate_wrapper(
     callbacks: CompilerCallbacks,
-    instantiations: &[(TemplateInstantiation, TemplateItem)],
+    instantiations: &[(TemplateInstantiation, TemplateItem, Vec<String>)],
 ) -> std::io::Result<CompilerCallbacks> {
     match callbacks.source.source {
         Source::Package { ref path } => {
@@ -457,12 +457,10 @@ pub fn generate_wrapper(
 
             // The index of the wrapper is the position of the instantiation in the list, the
             // templates have the type parameters whose argument is a class substituted
-            for (index, (instantiation, template)) in instantiations.iter().enumerate() {
-                let types = instantiation.type_names();
-
+            for (index, (_, template, types)) in instantiations.iter().enumerate() {
                 match template {
                     TemplateItem::Function(function) => content.push_str(
-                        &generate_instantiated_function_wrapper(function, &types, index),
+                        &generate_instantiated_function_wrapper(function, types, index),
                     ),
                     // The instantiation of a class template (i.e: Point::<i32>) is built from the
                     // struct of the instantiation, so only the template arguments are written

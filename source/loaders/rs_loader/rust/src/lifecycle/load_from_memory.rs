@@ -7,7 +7,7 @@ use std::os::raw::{c_char, c_void};
 /// # Safety
 #[no_mangle]
 pub unsafe extern "C" fn rs_loader_impl_load_from_memory(
-    _loader_impl: *mut c_void,
+    loader_impl: *mut c_void,
     name: *const c_char,
     buffer: *const c_char,
     _size: usize,
@@ -34,8 +34,8 @@ pub unsafe extern "C" fn rs_loader_impl_load_from_memory(
         Ok(instantiations) => instantiations,
         Err(error) => return loader::load_on_error(error),
     };
-    let instance =
-        LoadingMethod::Memory(match MemoryRegistration::new(name, code, &instantiations) {
+    let instance = LoadingMethod::Memory(
+        match MemoryRegistration::new(loader_impl, name, code, &instantiations) {
             Ok(instance) => instance,
             Err(error) => match error {
                 RegistrationError::CompilationError(analysis_error) => {
@@ -45,6 +45,7 @@ pub unsafe extern "C" fn rs_loader_impl_load_from_memory(
                     return loader::load_on_error(dynlink_error);
                 }
             },
-        });
+        },
+    );
     Box::into_raw(Box::new(vec![instance])) as *mut c_void
 }

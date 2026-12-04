@@ -1,10 +1,12 @@
 use super::rustc_ast;
 use super::rustc_hir::def_id::DefId;
 use super::rustc_middle::ty::{
-    print::with_no_trimmed_paths, tls, AdtDef, AssocKind, FloatTy, GenericArgKind, GenericArgsRef,
-    IntTy, PolyFnSig, Ty, TyCtxt, TyKind, UintTy,
+    print::with_no_trimmed_paths, tls, AdtDef, AssocKind, Const, FloatTy, GenericArgKind,
+    GenericArgsRef, GenericParamDefKind, IntTy, PolyFnSig, Ty, TyCtxt, TyKind, UintTy,
 };
-use super::{Function, FunctionParameter, FunctionType, Mutability, Reference};
+use super::{
+    ConstValue, Function, FunctionParameter, FunctionType, Generic, Mutability, Reference,
+};
 
 pub fn handle_ty(ty: &Ty) -> FunctionParameter {
     let mut result = FunctionParameter {
@@ -112,7 +114,7 @@ pub fn handle_ty(ty: &Ty) -> FunctionParameter {
 /// Name of the class of a struct (i.e: Inner or Inner<i64, i64>), it is relative to the crate of the
 /// struct, so it is the same in the crate of a template and in the crates of its instantiations
 /// (where the compiler prints it with the path of the dependency), it is None for the structs of
-/// the standard library and for the generic arguments which are not types (const generics)
+/// the standard library and for the constants which are not values
 fn class_name<'tcx>(def: AdtDef<'tcx>, args: GenericArgsRef<'tcx>) -> Option<String> {
     let name = tls::with(|tcx| match tcx.crate_name(def.did().krate).as_str() {
         "std" | "core" | "alloc" => None,
@@ -126,7 +128,7 @@ fn class_name<'tcx>(def: AdtDef<'tcx>, args: GenericArgsRef<'tcx>) -> Option<Str
             GenericArgKind::Type(ty) => types.push(type_name(ty)),
             // The lifetimes are inferred where the class is used
             GenericArgKind::Lifetime(_) => {}
-            GenericArgKind::Const(_) => return None,
+            GenericArgKind::Const(ct) => types.push(handle_const(ct)?.to_string()),
         }
     }
 
@@ -147,18 +149,49 @@ fn type_name(ty: Ty<'_>) -> String {
     }
 }
 
+/// Constant argument of an instantiation (i.e: the 4 of Buffer<4>), it is None if it is not a
+/// value of a type supported by the constant parameters (integers, bool and char)
+pub fn handle_const(ct: Const<'_>) -> Option<ConstValue> {
+    let value = ct.try_to_value()?;
+    let scalar = value.try_to_leaf()?;
+
+    match value.ty.kind() {
+        TyKind::Bool => scalar.try_to_bool().ok().map(ConstValue::Bool),
+        TyKind::Char => Some(ConstValue::Char(scalar.to_u32())),
+        TyKind::Int(_) => Some(ConstValue::Int(scalar.to_int(scalar.size()))),
+        TyKind::Uint(_) => i128::try_from(scalar.to_uint(scalar.size()))
+            .ok()
+            .map(ConstValue::Int),
+        _ => None,
+    }
+}
+
 /// Function (or method) from its definition in the type checked crate
 pub fn handle_fn(tcx: TyCtxt<'_>, def_id: DefId) -> Function {
     let mut function = handle_signature(tcx, def_id, tcx.fn_sig(def_id).instantiate_identity());
 
-    function.generics = tcx
-        .generics_of(def_id)
-        .own_params
-        .iter()
-        .map(|param| param.name.to_string())
-        .collect();
+    function.generics = handle_generics(tcx, def_id);
 
     function
+}
+
+/// Parameters of a template (generic function or struct), the types and the constants with their
+/// type, the lifetimes are skipped as they are inferred by the compiler where the template is used
+pub fn handle_generics(tcx: TyCtxt<'_>, def_id: DefId) -> Vec<Generic> {
+    tcx.generics_of(def_id)
+        .own_params
+        .iter()
+        .filter_map(|param| match param.kind {
+            GenericParamDefKind::Lifetime => None,
+            GenericParamDefKind::Type { .. } => Some(Generic::Type {
+                name: param.name.to_string(),
+            }),
+            GenericParamDefKind::Const { .. } => Some(Generic::Const {
+                name: param.name.to_string(),
+                ty: handle_ty(&tcx.type_of(param.def_id).instantiate_identity()),
+            }),
+        })
+        .collect()
 }
 
 /// Function from a signature of a definition, the signature can be the one of an instantiation

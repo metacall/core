@@ -1,3 +1,4 @@
+use crate::api::OpaqueType;
 use crate::{compile, CompilerState, RegistrationError, Source, TemplateInstantiation};
 
 use std::{ffi::c_void, path::PathBuf};
@@ -12,10 +13,12 @@ pub struct FileRegistration {
 }
 impl FileRegistration {
     pub fn new(
+        loader_impl: OpaqueType,
         path_to_file: PathBuf,
         instantiations: &[TemplateInstantiation],
     ) -> Result<FileRegistration, RegistrationError> {
         let state = match compile(
+            loader_impl,
             Source::build(Source::File {
                 path: path_to_file.clone(),
             }),
@@ -44,7 +47,7 @@ impl FileRegistration {
     pub fn discover(&self, loader_impl: *mut c_void, ctx: *mut c_void) -> Result<(), String> {
         match &self.dynlink {
             Some(dl) => {
-                registrator::register(&self.state, dl, loader_impl, ctx);
+                registrator::register(loader_impl, &self.state, dl, ctx);
                 Ok(())
             }
             None => Err(String::from("The Dynlink library is None")),

@@ -1,19 +1,26 @@
 use crate::api::{
-    add_template_parameter, class_rs_singleton, create_class, create_template,
-    function_rs_singleton, instance_types, register_existing_class, register_existing_function,
-    register_function, register_template, resolve_return_type, resolve_type, template_instantiate,
+    add_template_parameter, class_rs_singleton, const_value, create_class, create_template,
+    function_rs_singleton, register_existing_class, register_existing_function, register_function,
+    register_template, resolve_return_type, resolve_type, template_instantiate,
     template_rs_singleton, value_create_class, value_create_type, value_to_class,
     value_to_function, value_type_destroy, ClassCreate, FunctionCreate, FunctionInputSignature,
     FunctionRegistration, OpaqueType, TemplateArgument, TemplateImpl, TemplateItem, TYPE_CLASS,
     TYPE_FUNCTION,
 };
 use crate::wrapper::class;
-use crate::{Class, CompilerState, DynlinkLibrary, Function, FunctionType, Instance};
+use crate::{
+    Class, CompilerState, DynlinkLibrary, Function, FunctionType, Generic, Instance,
+    InstanceParameter,
+};
 use std::collections::HashMap;
 use std::ffi::CString;
 use std::os::raw::c_int;
 
-fn function_create(func: &Function, dynlink: &DynlinkLibrary) -> FunctionCreate {
+fn function_create(
+    loader_impl: OpaqueType,
+    func: &Function,
+    dynlink: &DynlinkLibrary,
+) -> FunctionCreate {
     let name = func.name.clone();
     let args_count = func.args.len();
     let register_func_name = format!("rs_loader_impl_register_fn_{}", name);
@@ -31,71 +38,87 @@ fn function_create(func: &Function, dynlink: &DynlinkLibrary) -> FunctionCreate 
         args_count,
         function_impl,
         singleton: function_rs_singleton as OpaqueType,
+        loader_impl,
     }
 }
 
 /// Instantiates a template through the template interface, the instantiation
 /// itself (name, implementation and signature) is done by TemplateImpl, it returns
-/// a value owned by the template (cached), so it must not be destroyed, the types
-/// are the arguments of the instantiation obtained from the compiler, the arguments whose type
-/// is a class are passed as the class (@classes), as it is done when instantiating after load
+/// a value owned by the template (cached), so it must not be destroyed, the arguments are the
+/// ones of the instantiation obtained from the compiler, the arguments whose type is a class are
+/// passed as the class (@classes), as it is done when instantiating after load, and the constants
+/// as values of the type registered for the type of their parameter
 fn instantiate_template(
+    loader_impl: OpaqueType,
     template: &TemplateItem,
     instance: &Instance,
     tpl: OpaqueType,
-    loader_impl: OpaqueType,
     classes: &HashMap<String, OpaqueType>,
 ) -> OpaqueType {
-    let types = unsafe { instance_types(loader_impl, instance) };
-
     assert_eq!(
         template.generics().len(),
-        types.len(),
-        "Template {} expects {} types, got {}",
+        instance.args.len(),
+        "Template {} expects {} arguments, got {}",
         template.name(),
         template.generics().len(),
-        types.len()
+        instance.args.len()
     );
 
     let names: Vec<CString> = template
         .generics()
         .iter()
-        .map(|generic| CString::new(generic.as_str()).unwrap())
+        .map(|generic| CString::new(generic.name()).unwrap())
         .collect();
 
     let mut args = template
         .generics()
         .iter()
-        .enumerate()
-        .map(|(index, _)| {
-            assert!(
-                !types[index].is_null(),
-                "failed to resolve metacall type {}",
-                instance.args[index].rust_type
-            );
+        .zip(&instance.args)
+        .zip(&names)
+        .map(|((generic, arg), name)| {
+            let value = match (generic, arg) {
+                (Generic::Type { .. }, InstanceParameter::Type(param)) => match &param.ty {
+                    FunctionType::Class(class) => unsafe {
+                        value_create_class(*classes.get(class).unwrap_or_else(|| {
+                            panic!(
+                                "The class {} of the instantiation of {} is not loaded",
+                                class,
+                                template.name()
+                            )
+                        }))
+                    },
+                    _ => {
+                        let t = unsafe { resolve_type(loader_impl, param) };
 
-            let value = match &instance.args[index].ty {
-                FunctionType::Class(name) => unsafe {
-                    value_create_class(*classes.get(name).unwrap_or_else(|| {
-                        panic!(
-                            "The class {} of the instantiation of {} is not loaded",
-                            name,
-                            template.name()
-                        )
-                    }))
+                        assert!(
+                            !t.is_null(),
+                            "failed to resolve metacall type {}",
+                            param.rust_type
+                        );
+
+                        unsafe { value_create_type(t) }
+                    }
                 },
-                _ => unsafe { value_create_type(types[index]) },
+                (Generic::Const { ty, .. }, InstanceParameter::Const(value)) => unsafe {
+                    const_value(loader_impl, ty, value)
+                },
+                _ => panic!(
+                    "The argument {} of the instantiation of {} does not match its parameter {}",
+                    arg.name(),
+                    template.name(),
+                    generic.name()
+                ),
             };
 
             assert!(
                 !value.is_null(),
                 "failed to create the argument {} of the instantiation of {}",
-                instance.args[index].rust_type,
+                arg.name(),
                 template.name()
             );
 
             TemplateArgument {
-                name: names[index].as_ptr(),
+                name: name.as_ptr(),
                 value,
             }
         })
@@ -135,8 +158,8 @@ fn class_create(class: &Class, dynlink: &DynlinkLibrary, crate_name: &str) -> Cl
 /// Registers the template of a generic function or struct (class) in the context, the
 /// template value registered in the context owns the template
 fn register_generic(
-    ctx: OpaqueType,
     loader_impl: OpaqueType,
+    ctx: OpaqueType,
     dynlink: &DynlinkLibrary,
     state: &CompilerState,
     item: TemplateItem,
@@ -146,7 +169,7 @@ fn register_generic(
     let generics = item.generics().to_vec();
 
     let template_impl = Box::into_raw(Box::new(unsafe {
-        TemplateImpl::new(item, loader_impl, dynlink, state)
+        TemplateImpl::new(loader_impl, item, dynlink, state)
     })) as OpaqueType;
 
     let tpl = unsafe {
@@ -166,12 +189,14 @@ fn register_generic(
     }
 
     for generic in &generics {
-        let result = unsafe { add_template_parameter(tpl, generic) };
+        let result = unsafe { add_template_parameter(tpl, generic.name()) };
 
         assert_eq!(
-            result, 0,
+            result,
+            0,
             "Failed to add generic parameter {} to {}",
-            generic, name
+            generic.name(),
+            name
         );
     }
 
@@ -187,8 +212,8 @@ fn register_generic(
 /// of the list, where the nested instantiations go first (i.e: Inner<i64, i64> before
 /// Recursive<i32, Inner<i64, i64>>), so the classes of the arguments exist (@classes)
 fn instantiate_loaded(
-    ctx: OpaqueType,
     loader_impl: OpaqueType,
+    ctx: OpaqueType,
     state: &CompilerState,
     templates: &HashMap<String, (TemplateItem, OpaqueType)>,
     classes: &mut HashMap<String, OpaqueType>,
@@ -213,7 +238,7 @@ fn instantiate_loaded(
                 )
             });
 
-        let instance_value = instantiate_template(template, instance, *tpl, loader_impl, classes);
+        let instance_value = instantiate_template(loader_impl, template, instance, *tpl, classes);
 
         assert!(
             !instance_value.is_null(),
@@ -236,7 +261,7 @@ fn instantiate_loaded(
                 let args = instance
                     .args
                     .iter()
-                    .map(|arg| arg.rust_type.as_str())
+                    .map(InstanceParameter::name)
                     .collect::<Vec<_>>();
 
                 classes.insert(format!("{}<{}>", template.name(), args.join(", ")), klass);
@@ -246,15 +271,15 @@ fn instantiate_loaded(
 }
 
 pub fn register(
+    loader_impl: OpaqueType,
     state: &CompilerState,
     dynlink: &DynlinkLibrary,
-    loader_impl: OpaqueType,
     ctx: OpaqueType,
 ) {
     for func in state.functions.iter() {
         let function_registration = FunctionRegistration {
             ctx,
-            function_create: function_create(func, dynlink),
+            function_create: function_create(loader_impl, func, dynlink),
             ret: unsafe { resolve_return_type(loader_impl, func.ret.as_ref()) },
             input: func
                 .args
@@ -289,8 +314,8 @@ pub fn register(
     for template in state.templates.iter() {
         let item = TemplateItem::Function(template.clone());
         let tpl = register_generic(
-            ctx,
             loader_impl,
+            ctx,
             dynlink,
             state,
             item.clone(),
@@ -302,10 +327,10 @@ pub fn register(
 
     for class in state.class_templates.iter() {
         let item = TemplateItem::Class(class.clone());
-        let tpl = register_generic(ctx, loader_impl, dynlink, state, item.clone(), TYPE_CLASS);
+        let tpl = register_generic(loader_impl, ctx, dynlink, state, item.clone(), TYPE_CLASS);
 
         templates.insert(class.name.clone(), (item, tpl));
     }
 
-    instantiate_loaded(ctx, loader_impl, state, &templates, &mut classes);
+    instantiate_loaded(loader_impl, ctx, state, &templates, &mut classes);
 }

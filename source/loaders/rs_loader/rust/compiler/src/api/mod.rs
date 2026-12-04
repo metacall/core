@@ -1,6 +1,6 @@
 use std::{
     ffi::{c_void, CString},
-    os::raw::{c_char, c_int},
+    os::raw::{c_char, c_int, c_long, c_short, c_uchar},
     path::PathBuf,
 };
 pub type OpaqueType = *mut c_void;
@@ -27,7 +27,8 @@ pub use function::{
 pub use class::{class_rs_singleton, create_class, register_existing_class, ClassCreate};
 
 pub use template::{
-    instance_types, register_template, template_rs_singleton, TemplateImpl, TemplateItem,
+    const_type_check, const_value, instance_keys, register_template, template_rs_singleton,
+    TemplateImpl, TemplateItem,
 };
 
 pub use types::{class_type, resolve_return_type, resolve_type};
@@ -101,6 +102,26 @@ extern "C" {
 
     fn value_to_type(v: OpaqueType) -> OpaqueType;
 
+    fn value_to_bool(v: OpaqueType) -> c_uchar;
+
+    fn value_to_char(v: OpaqueType) -> c_char;
+
+    fn value_to_short(v: OpaqueType) -> c_short;
+
+    fn value_to_int(v: OpaqueType) -> c_int;
+
+    fn value_to_long(v: OpaqueType) -> c_long;
+
+    fn value_create_bool(b: c_uchar) -> OpaqueType;
+
+    fn value_create_char(c: c_char) -> OpaqueType;
+
+    fn value_create_short(s: c_short) -> OpaqueType;
+
+    fn value_create_int(i: c_int) -> OpaqueType;
+
+    fn value_create_long(l: c_long) -> OpaqueType;
+
     fn signature_set_return(signature: OpaqueType, t: OpaqueType);
 
     fn loader_impl_type(loader_impl: OpaqueType, name: *const c_char) -> OpaqueType;
@@ -159,7 +180,6 @@ extern "C" {
     fn value_type_copy(v: OpaqueType) -> OpaqueType;
     fn class_interface_get(klass: OpaqueType) -> OpaqueType;
 
-    fn metacall_loader(tag: *const c_char) -> OpaqueType;
     fn loader_is_destroyed(loader_impl: OpaqueType) -> i32;
 
     fn template_create(
@@ -185,6 +205,11 @@ extern "C" {
 }
 
 // Values of enum type_primitive_id used as template types and template arguments
+pub const TYPE_BOOL: c_int = 0;
+pub const TYPE_CHAR: c_int = 1;
+pub const TYPE_SHORT: c_int = 2;
+pub const TYPE_INT: c_int = 3;
+pub const TYPE_LONG: c_int = 4;
 pub const TYPE_FUNCTION: c_int = 13;
 pub const TYPE_CLASS: c_int = 15;
 pub const TYPE_TYPE: c_int = 19;
@@ -226,19 +251,11 @@ pub unsafe fn get_loader_lifecycle_state(loader_impl: OpaqueType) -> *mut Loader
     (unsafe { loader_impl_get(loader_impl) }) as *mut LoaderLifecycleState
 }
 
-static mut RS_LOADER_PTR: *mut c_void = std::ptr::null_mut();
-
 /// # Safety
 /// `loader_impl` must be valid and remain alive during registration.
 pub unsafe fn loader_lifecycle_register(loader_impl: OpaqueType) {
-    let tag = c"rs";
     unsafe {
         loader_initialization_register(loader_impl);
-
-        // Get rust loader pointer
-        if RS_LOADER_PTR.is_null() {
-            RS_LOADER_PTR = metacall_loader(tag.as_ptr());
-        }
     }
 }
 
@@ -306,6 +323,8 @@ pub unsafe fn define_type(
     }
 }
 
-pub fn rs_loader_destroyed() -> bool {
-    unsafe { loader_is_destroyed(RS_LOADER_PTR) == 0 }
+/// The loader has been destroyed, so the implementations of its functions, classes, objects and
+/// templates are not released anymore, the code of their crates may not be loaded
+pub(crate) fn rs_loader_destroyed(loader_impl: OpaqueType) -> bool {
+    unsafe { loader_is_destroyed(loader_impl) == 0 }
 }

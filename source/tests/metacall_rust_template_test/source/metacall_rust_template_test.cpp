@@ -372,7 +372,7 @@ TEST_F(metacall_rust_template_test, MemoryLoadData)
 	/* The types of a template are not an array */
 	EXPECT_NE(0, load(template_map{ { "templates", metacall::array(metacall::map_typed<std::string, std::string>{ { "identity", "i64" } }) } }.to_raw()));
 
-	/* A type is not a string */
+	/* A type parameter does not accept a constant */
 	EXPECT_NE(0, load(template_map{ { "templates", metacall::array(template_map{ { "identity", metacall::array(64) } }) } }.to_raw()));
 
 	/* The nested template does not exist */
@@ -1617,4 +1617,416 @@ TEST_F(metacall_rust_template_test, StringNames)
 	metacall_value_destroy(ret);
 
 	EXPECT_EQ(0, metacall_clear(handle));
+}
+
+TEST_F(metacall_rust_template_test, ConstFunction)
+{
+	const char script[] =
+		"pub fn scale<const N: i64>(x: i64) -> i64 { x * N }\n"
+		"pub fn flag<const B: bool>() -> bool { B }\n"
+		"pub fn letter<const C: char>() -> char { C }\n";
+
+	metacall_handle_t *handle = NULL;
+
+	ASSERT_EQ(0, metacall_load_from_memory_ex("rs", script, sizeof(script) - 1, &handle, NULL));
+
+	/* The constant must be a value of the type registered for the type of the parameter, a long for i64 */
+	metacall_template_t *scale_tpl = metacall_handle_template(handle, "scale");
+	ASSERT_NE(scale_tpl, nullptr);
+
+	template_arguments three = {
+		metacall_value_create_long(3)
+	};
+
+	metacall_value_t *scale_v = metacall_template_instantiate(scale_tpl, three.data(), three.size());
+	metacall_function_t *scale = metacall_rust_template_function(scale_v);
+	ASSERT_NE(scale, nullptr);
+
+	/* The instance is cached by the value of the constant */
+	EXPECT_EQ(scale_v, metacall_template_instantiate(scale_tpl, three.data(), three.size()));
+
+	{
+		metacall_value_t *args[] = {
+			metacall_value_create_long(5)
+		};
+
+		metacall_value_t *ret = metacallfv_s(scale, args, sizeof(args) / sizeof(args[0]));
+		metacall_value_destroy(args[0]);
+		ASSERT_NE(ret, nullptr);
+		EXPECT_EQ(15L, metacall_value_to_long(ret));
+		metacall_value_destroy(ret);
+	}
+
+	/* Negative constants are valid arguments (i.e: scale::<-2>) */
+	{
+		template_arguments negative = {
+			metacall_value_create_long(-2)
+		};
+
+		metacall_function_t *scale_negative = metacall_rust_template_function(metacall_template_instantiate(scale_tpl, negative.data(), negative.size()));
+		ASSERT_NE(scale_negative, nullptr);
+
+		metacall_value_t *args[] = {
+			metacall_value_create_long(5)
+		};
+
+		metacall_value_t *ret = metacallfv_s(scale_negative, args, sizeof(args) / sizeof(args[0]));
+		metacall_value_destroy(args[0]);
+		ASSERT_NE(ret, nullptr);
+		EXPECT_EQ(-10L, metacall_value_to_long(ret));
+		metacall_value_destroy(ret);
+	}
+
+	/* A constant with another type, or a type, is not accepted */
+	{
+		template_arguments int_arg = {
+			metacall_value_create_int(3)
+		};
+
+		EXPECT_EQ(nullptr, metacall_template_instantiate(scale_tpl, int_arg.data(), int_arg.size()));
+
+		struct metacall_loader_type i64_type;
+
+		ASSERT_EQ(0, metacall_loader_type("rs", "i64", &i64_type));
+
+		template_arguments type_arg = {
+			metacall_value_create_type(i64_type.t)
+		};
+
+		EXPECT_EQ(nullptr, metacall_template_instantiate(scale_tpl, type_arg.data(), type_arg.size()));
+	}
+
+	/* A bool is a bool */
+	{
+		metacall_template_t *flag_tpl = metacall_handle_template(handle, "flag");
+		ASSERT_NE(flag_tpl, nullptr);
+
+		template_arguments yes = {
+			metacall_value_create_bool(1L)
+		};
+
+		metacall_function_t *flag = metacall_rust_template_function(metacall_template_instantiate(flag_tpl, yes.data(), yes.size()));
+		ASSERT_NE(flag, nullptr);
+
+		metacall_value_t *ret = metacallfv_s(flag, metacall_null_args, 0);
+		ASSERT_NE(ret, nullptr);
+		ASSERT_EQ(METACALL_BOOL, metacall_value_id(ret));
+		EXPECT_NE(0, metacall_value_to_bool(ret));
+		metacall_value_destroy(ret);
+	}
+
+	/* A char is an int with the code point */
+	{
+		metacall_template_t *letter_tpl = metacall_handle_template(handle, "letter");
+		ASSERT_NE(letter_tpl, nullptr);
+
+		template_arguments a = {
+			metacall_value_create_int('a')
+		};
+
+		metacall_function_t *letter = metacall_rust_template_function(metacall_template_instantiate(letter_tpl, a.data(), a.size()));
+		ASSERT_NE(letter, nullptr);
+
+		metacall_value_t *ret = metacallfv_s(letter, metacall_null_args, 0);
+		ASSERT_NE(ret, nullptr);
+		ASSERT_EQ(METACALL_INT, metacall_value_id(ret));
+		EXPECT_EQ((int)'a', metacall_value_to_int(ret));
+		metacall_value_destroy(ret);
+	}
+
+	EXPECT_EQ(0, metacall_clear(handle));
+}
+
+TEST_F(metacall_rust_template_test, ConstClass)
+{
+	const char script[] =
+		"pub struct Buffer<const N: usize> { pub len: usize }\n"
+		"impl<const N: usize> Buffer<N> {\n"
+		"    pub fn new() -> Self { Buffer { len: N } }\n"
+		"    pub fn size(&self) -> usize { N }\n"
+		"}\n";
+
+	metacall_handle_t *handle = NULL;
+
+	ASSERT_EQ(0, metacall_load_from_memory_ex("rs", script, sizeof(script) - 1, &handle, NULL));
+
+	metacall_template_t *buffer_tpl = metacall_handle_template(handle, "Buffer");
+	ASSERT_NE(buffer_tpl, nullptr);
+
+	/* A usize is a long */
+	template_arguments four = {
+		metacall_value_create_long(4)
+	};
+
+	metacall_value_t *buffer_class_v = metacall_template_instantiate(buffer_tpl, four.data(), four.size());
+	ASSERT_NE(buffer_class_v, nullptr);
+	ASSERT_EQ(METACALL_CLASS, metacall_value_id(buffer_class_v));
+
+	metacall_value_t *buffer_v = metacall_class_new(metacall_value_to_class(buffer_class_v), "buffer", metacall_null_args, 0);
+	ASSERT_NE(buffer_v, nullptr);
+
+	metacall_value_t *size = metacallv_object(metacall_value_to_object(buffer_v), "size", metacall_null_args, 0);
+	ASSERT_NE(size, nullptr);
+	EXPECT_EQ(4L, metacall_value_to_long(size));
+	metacall_value_destroy(size);
+
+	metacall_value_t *len = metacall_object_get(metacall_value_to_object(buffer_v), "len");
+	ASSERT_NE(len, nullptr);
+	EXPECT_EQ(4L, metacall_value_to_long(len));
+	metacall_value_destroy(len);
+
+	metacall_value_destroy(buffer_v);
+
+	/* The range of the constant is checked by the compiler, a negative number is not a usize */
+	template_arguments negative = {
+		metacall_value_create_long(-1)
+	};
+
+	EXPECT_EQ(nullptr, metacall_template_instantiate(buffer_tpl, negative.data(), negative.size()));
+
+	EXPECT_EQ(0, metacall_clear(handle));
+}
+
+TEST_F(metacall_rust_template_test, ConstMixed)
+{
+	const char script[] =
+		"#[derive(Clone)]\n"
+		"pub struct Inner { pub value: i64 }\n"
+		"impl Inner {\n"
+		"    pub fn new(value: i64) -> Self { Inner { value } }\n"
+		"    pub fn get(&self) -> i64 { self.value }\n"
+		"}\n"
+		"#[derive(Clone)]\n"
+		"pub struct Repeat<T, const N: usize> { pub value: T }\n"
+		"impl<T: Clone, const N: usize> Repeat<T, N> {\n"
+		"    pub fn new(value: T) -> Self { Repeat { value } }\n"
+		"    pub fn get(&self) -> T { self.value.clone() }\n"
+		"    pub fn times(&self) -> usize { N }\n"
+		"}\n"
+		"pub fn fill<T: Clone, const N: usize>(x: T) -> Vec<T> { vec![x; N] }\n"
+		"pub fn count<T, const N: usize>(_x: &T) -> usize { N }\n";
+
+	metacall_handle_t *handle = NULL;
+
+	ASSERT_EQ(0, metacall_load_from_memory_ex("rs", script, sizeof(script) - 1, &handle, NULL));
+
+	metacall_class_t *inner_class = metacall_handle_class(handle, "Inner");
+	ASSERT_NE(inner_class, nullptr);
+
+	metacall_value_t *inner_args[] = {
+		metacall_value_create_long(7)
+	};
+
+	metacall_value_t *inner_v = metacall_class_new(inner_class, "inner", inner_args, sizeof(inner_args) / sizeof(inner_args[0]));
+	metacall_value_destroy(inner_args[0]);
+	ASSERT_NE(inner_v, nullptr);
+
+	/* Type and constant, fill::<i64, 3> */
+	{
+		struct metacall_loader_type i64_type;
+
+		ASSERT_EQ(0, metacall_loader_type("rs", "i64", &i64_type));
+
+		template_arguments args = {
+			metacall_value_create_type(i64_type.t),
+			metacall_value_create_long(3)
+		};
+
+		metacall_function_t *fill = metacall_rust_template_function(metacall_template_instantiate(metacall_handle_template(handle, "fill"), args.data(), args.size()));
+		ASSERT_NE(fill, nullptr);
+
+		metacall_value_t *call_args[] = {
+			metacall_value_create_long(9)
+		};
+
+		metacall_value_t *ret = metacallfv_s(fill, call_args, sizeof(call_args) / sizeof(call_args[0]));
+		metacall_value_destroy(call_args[0]);
+		ASSERT_NE(ret, nullptr);
+		ASSERT_EQ(METACALL_ARRAY, metacall_value_id(ret));
+		ASSERT_EQ((size_t)3, metacall_value_count(ret));
+
+		metacall_value_t **values = metacall_value_to_array(ret);
+
+		for (size_t iterator = 0; iterator < 3; ++iterator)
+		{
+			EXPECT_EQ(9L, metacall_value_to_long(values[iterator]));
+		}
+
+		metacall_value_destroy(ret);
+	}
+
+	/* Class and constant in a function, count::<Inner, 2> */
+	{
+		template_arguments args = {
+			metacall_value_create_class(inner_class),
+			metacall_value_create_long(2)
+		};
+
+		metacall_function_t *count = metacall_rust_template_function(metacall_template_instantiate(metacall_handle_template(handle, "count"), args.data(), args.size()));
+		ASSERT_NE(count, nullptr);
+
+		metacall_value_t *call_args[] = { inner_v };
+		metacall_value_t *ret = metacallfv_s(count, call_args, sizeof(call_args) / sizeof(call_args[0]));
+		ASSERT_NE(ret, nullptr);
+		EXPECT_EQ(2L, metacall_value_to_long(ret));
+		metacall_value_destroy(ret);
+	}
+
+	/* Class and constant in a class, Repeat<Inner, 3> */
+	{
+		template_arguments args = {
+			metacall_value_create_class(inner_class),
+			metacall_value_create_long(3)
+		};
+
+		metacall_value_t *repeat_class_v = metacall_template_instantiate(metacall_handle_template(handle, "Repeat"), args.data(), args.size());
+		ASSERT_NE(repeat_class_v, nullptr);
+		ASSERT_EQ(METACALL_CLASS, metacall_value_id(repeat_class_v));
+
+		metacall_value_t *constructor_args[] = { inner_v };
+		metacall_value_t *repeat_v = metacall_class_new(metacall_value_to_class(repeat_class_v), "repeat", constructor_args, sizeof(constructor_args) / sizeof(constructor_args[0]));
+		ASSERT_NE(repeat_v, nullptr);
+
+		metacall_object_t *repeat = metacall_value_to_object(repeat_v);
+
+		metacall_value_t *times = metacallv_object(repeat, "times", metacall_null_args, 0);
+		ASSERT_NE(times, nullptr);
+		EXPECT_EQ(3L, metacall_value_to_long(times));
+		metacall_value_destroy(times);
+
+		metacall_value_t *value_v = metacallv_object(repeat, "get", metacall_null_args, 0);
+		ASSERT_NE(value_v, nullptr);
+		ASSERT_EQ(METACALL_OBJECT, metacall_value_id(value_v));
+
+		metacall_value_t *value = metacallv_object(metacall_value_to_object(value_v), "get", metacall_null_args, 0);
+		ASSERT_NE(value, nullptr);
+		EXPECT_EQ(7L, metacall_value_to_long(value));
+		metacall_value_destroy(value);
+		metacall_value_destroy(value_v);
+
+		metacall_value_destroy(repeat_v);
+	}
+
+	metacall_value_destroy(inner_v);
+
+	EXPECT_EQ(0, metacall_clear(handle));
+}
+
+TEST_F(metacall_rust_template_test, ConstLoadData)
+{
+	const char script[] =
+		"#[derive(Clone)]\n"
+		"pub struct Inner { pub value: i64 }\n"
+		"impl Inner {\n"
+		"    pub fn new(value: i64) -> Self { Inner { value } }\n"
+		"}\n"
+		"#[derive(Clone)]\n"
+		"pub struct Repeat<T, const N: usize> { pub value: T }\n"
+		"impl<T: Clone, const N: usize> Repeat<T, N> {\n"
+		"    pub fn new(value: T) -> Self { Repeat { value } }\n"
+		"    pub fn times(&self) -> usize { N }\n"
+		"}\n"
+		"pub struct Buffer<const N: usize> { pub len: usize }\n"
+		"impl<const N: usize> Buffer<N> {\n"
+		"    pub fn new() -> Self { Buffer { len: N } }\n"
+		"}\n"
+		"pub fn scale<const N: i64>(x: i64) -> i64 { x * N }\n"
+		"pub fn letter<const C: char>() -> char { C }\n";
+
+	/* The constants have the type registered for the type of their parameter, a long for i64 and usize, an int for char */
+	template_map data{ { "templates", metacall::array(
+										  template_map{ { "scale", metacall::array(2L) } },
+										  template_map{ { "letter", metacall::array((int)'z') } },
+										  template_map{ { "Buffer", metacall::array(4L) } },
+										  template_map{ { "Repeat", metacall::array("Inner", 3L) } }) } };
+
+	metacall_handle_t *handle = NULL;
+
+	ASSERT_EQ(0, metacall_load_from_memory_ex("rs", script, sizeof(script) - 1, &handle, data.to_raw()));
+
+	/* scale::<2> */
+	{
+		metacall_function_t *scale = metacall_handle_function(handle, "scale::<2>");
+		ASSERT_NE(scale, nullptr);
+
+		metacall_value_t *args[] = {
+			metacall_value_create_long(21)
+		};
+
+		metacall_value_t *ret = metacallfv_s(scale, args, sizeof(args) / sizeof(args[0]));
+		metacall_value_destroy(args[0]);
+		ASSERT_NE(ret, nullptr);
+		EXPECT_EQ(42L, metacall_value_to_long(ret));
+		metacall_value_destroy(ret);
+	}
+
+	/* letter::<'z'> */
+	{
+		metacall_function_t *letter = metacall_handle_function(handle, "letter::<'z'>");
+		ASSERT_NE(letter, nullptr);
+
+		metacall_value_t *ret = metacallfv_s(letter, metacall_null_args, 0);
+		ASSERT_NE(ret, nullptr);
+		EXPECT_EQ((int)'z', metacall_value_to_int(ret));
+		metacall_value_destroy(ret);
+	}
+
+	/* Buffer<4>, instantiating it after load returns the class compiled at load time */
+	{
+		metacall_class_t *buffer_class = metacall_handle_class(handle, "Buffer<4>");
+		ASSERT_NE(buffer_class, nullptr);
+
+		template_arguments four = {
+			metacall_value_create_long(4)
+		};
+
+		metacall_value_t *buffer_class_v = metacall_template_instantiate(metacall_handle_template(handle, "Buffer"), four.data(), four.size());
+		ASSERT_NE(buffer_class_v, nullptr);
+		EXPECT_EQ(buffer_class, metacall_value_to_class(buffer_class_v));
+	}
+
+	/* Repeat<Inner, 3> */
+	{
+		metacall_class_t *repeat_class = metacall_handle_class(handle, "Repeat<Inner, 3>");
+		ASSERT_NE(repeat_class, nullptr);
+
+		metacall_value_t *inner_args[] = {
+			metacall_value_create_long(1)
+		};
+
+		metacall_value_t *inner_v = metacall_class_new(metacall_handle_class(handle, "Inner"), "inner", inner_args, sizeof(inner_args) / sizeof(inner_args[0]));
+		metacall_value_destroy(inner_args[0]);
+		ASSERT_NE(inner_v, nullptr);
+
+		metacall_value_t *constructor_args[] = { inner_v };
+		metacall_value_t *repeat_v = metacall_class_new(repeat_class, "repeat", constructor_args, sizeof(constructor_args) / sizeof(constructor_args[0]));
+		ASSERT_NE(repeat_v, nullptr);
+
+		metacall_value_t *times = metacallv_object(metacall_value_to_object(repeat_v), "times", metacall_null_args, 0);
+		ASSERT_NE(times, nullptr);
+		EXPECT_EQ(3L, metacall_value_to_long(times));
+		metacall_value_destroy(times);
+
+		metacall_value_destroy(repeat_v);
+		metacall_value_destroy(inner_v);
+	}
+
+	EXPECT_EQ(0, metacall_clear(handle));
+
+	/* The load fails before compiling if a constant has another type, or a type parameter receives a constant */
+	auto load = [&script](metacall_value_t *data) {
+		metacall_handle_t *handle = NULL;
+		int result = metacall_load_from_memory_ex("rs", script, sizeof(script) - 1, &handle, data);
+
+		if (result == 0)
+		{
+			EXPECT_EQ(0, metacall_clear(handle));
+		}
+
+		return result;
+	};
+
+	EXPECT_NE(0, load(template_map{ { "templates", metacall::array(template_map{ { "scale", metacall::array(2) } }) } }.to_raw()));
+	EXPECT_NE(0, load(template_map{ { "templates", metacall::array(template_map{ { "scale", metacall::array("i64") } }) } }.to_raw()));
+	EXPECT_NE(0, load(template_map{ { "templates", metacall::array(template_map{ { "Repeat", metacall::array(3L, 3L) } }) } }.to_raw()));
 }
