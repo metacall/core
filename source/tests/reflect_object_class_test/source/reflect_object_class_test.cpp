@@ -361,6 +361,12 @@ TEST_F(reflect_object_class_test, DefaultConstructor)
 	ASSERT_NE((struct type_type *)NULL, (struct type_type *)int_type);
 	ASSERT_NE((struct type_type *)NULL, (struct type_type *)float_type);
 
+	EXPECT_EQ((int)type_increment_reference(char_type), (int)0);
+	EXPECT_EQ((int)type_increment_reference(long_type), (int)0);
+	EXPECT_EQ((int)type_increment_reference(str_type), (int)0);
+	EXPECT_EQ((int)type_increment_reference(int_type), (int)0);
+	EXPECT_EQ((int)type_increment_reference(float_type), (int)0);
+
 	constructor_set(custom_ctor, 0, "c", char_type);
 	constructor_set(custom_ctor, 1, "l", long_type);
 

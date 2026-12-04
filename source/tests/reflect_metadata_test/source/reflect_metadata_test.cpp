@@ -137,11 +137,14 @@ TEST_F(reflect_metadata_test, DefaultConstructor)
 	struct type_type *int_type = type_create(TYPE_INT, "int", NULL, NULL);
 	struct type_type *ptr_type = type_create(TYPE_PTR, "ptr", NULL, NULL);
 
-	EXPECT_NE((struct type_type *)char_type, (struct type_type *)NULL);
-	EXPECT_NE((struct type_type *)int_type, (struct type_type *)NULL);
-	EXPECT_NE((struct type_type *)ptr_type, (struct type_type *)NULL);
+	ASSERT_NE((struct type_type *)char_type, (struct type_type *)NULL);
+	ASSERT_NE((struct type_type *)int_type, (struct type_type *)NULL);
+	ASSERT_NE((struct type_type *)ptr_type, (struct type_type *)NULL);
 
-	if (char_type != NULL && int_type != NULL && ptr_type != NULL)
+	EXPECT_EQ((int)type_increment_reference(char_type), (int)0);
+	EXPECT_EQ((int)type_increment_reference(int_type), (int)0);
+	EXPECT_EQ((int)type_increment_reference(ptr_type), (int)0);
+
 	{
 		struct function_type *f;
 

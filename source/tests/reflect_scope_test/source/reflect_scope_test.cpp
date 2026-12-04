@@ -136,17 +136,20 @@ TEST_F(reflect_scope_test, DefaultConstructor)
 
 	struct scope_type *sp = scope_create("test");
 
-	EXPECT_NE((struct scope_type *)sp, (struct scope_type *)NULL);
+	ASSERT_NE((struct scope_type *)sp, (struct scope_type *)NULL);
 
 	struct type_type *char_type = type_create(TYPE_CHAR, "char", NULL, NULL);
 	struct type_type *int_type = type_create(TYPE_INT, "int", NULL, NULL);
 	struct type_type *ptr_type = type_create(TYPE_PTR, "ptr", NULL, NULL);
 
-	EXPECT_NE((struct type_type *)char_type, (struct type_type *)NULL);
-	EXPECT_NE((struct type_type *)int_type, (struct type_type *)NULL);
-	EXPECT_NE((struct type_type *)ptr_type, (struct type_type *)NULL);
+	ASSERT_NE((struct type_type *)char_type, (struct type_type *)NULL);
+	ASSERT_NE((struct type_type *)int_type, (struct type_type *)NULL);
+	ASSERT_NE((struct type_type *)ptr_type, (struct type_type *)NULL);
 
-	if (sp && char_type != NULL && int_type != NULL && ptr_type != NULL)
+	EXPECT_EQ((int)type_increment_reference(char_type), (int)0);
+	EXPECT_EQ((int)type_increment_reference(int_type), (int)0);
+	EXPECT_EQ((int)type_increment_reference(ptr_type), (int)0);
+
 	{
 		struct function_type *f1, *f2, *f3, *f4, *f5, *f6, *f7, *f8, *f9;
 
