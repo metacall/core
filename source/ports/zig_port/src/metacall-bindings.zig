@@ -513,7 +513,7 @@ pub const struct_metacall_exception_type = extern struct {
     stacktrace: [*c]const u8 = @import("std").mem.zeroes([*c]const u8),
 };
 pub const metacall_error_t = struct_metacall_exception_type;
-pub extern fn metacall_error_exception(message: [*c]const u8, label: [*c]const u8, code: i64, stacktrace: [*c]const u8) ?*metacall_exception_t;
+pub extern fn metacall_error_exception(message: [*c]const u8, label: [*c]const u8, code: i64, stacktrace: [*c]const u8) ?*metacall_value_t;
 pub extern fn metacall_error_throw(label: [*c]const u8, code: i64, stacktrace: [*c]const u8, message: [*c]const u8, ...) ?*metacall_value_t;
 pub extern fn metacall_error_from_value(v: ?*metacall_value_t, ex: [*c]metacall_error_t) c_int;
 pub extern fn metacall_error_last(ex: [*c]metacall_error_t) c_int;
@@ -725,9 +725,10 @@ pub const METACALL_CLASS: c_int = 15;
 pub const METACALL_OBJECT: c_int = 16;
 pub const METACALL_EXCEPTION: c_int = 17;
 pub const METACALL_THROWABLE: c_int = 18;
-pub const METACALL_TEMPLATE: c_int = 19;
-pub const METACALL_SIZE: c_int = 20;
-pub const METACALL_INVALID: c_int = 21;
+pub const METACALL_TYPE: c_int = 19;
+pub const METACALL_TEMPLATE: c_int = 20;
+pub const METACALL_SIZE: c_int = 21;
+pub const METACALL_INVALID: c_int = 22;
 pub const enum_metacall_value_id = c_uint;
 pub extern fn metacall_value_create(id: enum_metacall_value_id) ?*metacall_value_t;
 pub extern fn metacall_value_create_bool(b: u8) ?*metacall_value_t;
@@ -750,6 +751,7 @@ pub extern fn metacall_value_create_class(c: ?*metacall_class_t) ?*metacall_valu
 pub extern fn metacall_value_create_object(o: ?*metacall_object_t) ?*metacall_value_t;
 pub extern fn metacall_value_create_exception(ex: ?*metacall_exception_t) ?*metacall_value_t;
 pub extern fn metacall_value_create_throwable(th: ?*metacall_throwable_t) ?*metacall_value_t;
+pub extern fn metacall_value_create_type(t: ?*metacall_type_t) ?*metacall_value_t;
 pub extern fn metacall_value_create_template(tpl: ?*metacall_template_t) ?*metacall_value_t;
 pub extern fn metacall_value_size(v: ?*metacall_value_t) usize;
 pub extern fn metacall_value_count(v: ?*metacall_value_t) usize;
@@ -779,6 +781,7 @@ pub extern fn metacall_value_to_class(v: ?*metacall_value_t) ?*metacall_class_t;
 pub extern fn metacall_value_to_object(v: ?*metacall_value_t) ?*metacall_object_t;
 pub extern fn metacall_value_to_exception(v: ?*metacall_value_t) ?*metacall_exception_t;
 pub extern fn metacall_value_to_throwable(v: ?*metacall_value_t) ?*metacall_throwable_t;
+pub extern fn metacall_value_to_type(v: ?*metacall_value_t) ?*metacall_type_t;
 pub extern fn metacall_value_to_template(v: ?*metacall_value_t) ?*metacall_template_t;
 pub extern fn metacall_value_from_bool(v: ?*metacall_value_t, b: u8) ?*metacall_value_t;
 pub extern fn metacall_value_from_char(v: ?*metacall_value_t, c: u8) ?*metacall_value_t;
@@ -799,6 +802,7 @@ pub extern fn metacall_value_from_class(v: ?*metacall_value_t, c: ?*metacall_cla
 pub extern fn metacall_value_from_object(v: ?*metacall_value_t, o: ?*metacall_object_t) ?*metacall_value_t;
 pub extern fn metacall_value_from_exception(v: ?*metacall_value_t, ex: ?*metacall_exception_t) ?*metacall_value_t;
 pub extern fn metacall_value_from_throwable(v: ?*metacall_value_t, th: ?*metacall_throwable_t) ?*metacall_value_t;
+pub extern fn metacall_value_from_type(v: ?*metacall_value_t, t: ?*metacall_type_t) ?*metacall_value_t;
 pub extern fn metacall_value_from_template(v: ?*metacall_value_t, tpl: ?*metacall_template_t) ?*metacall_value_t;
 pub extern fn metacall_value_cast(v: ?*metacall_value_t, id: enum_metacall_value_id) ?*metacall_value_t;
 pub extern fn metacall_value_cast_bool(v: [*c]?*metacall_value_t) u8;
@@ -820,6 +824,7 @@ pub extern fn metacall_value_cast_class(v: [*c]?*metacall_value_t) ?*metacall_cl
 pub extern fn metacall_value_cast_object(v: [*c]?*metacall_value_t) ?*metacall_object_t;
 pub extern fn metacall_value_cast_exception(v: [*c]?*metacall_value_t) ?*metacall_exception_t;
 pub extern fn metacall_value_cast_throwable(v: [*c]?*metacall_value_t) ?*metacall_throwable_t;
+pub extern fn metacall_value_cast_type(v: [*c]?*metacall_value_t) ?*metacall_type_t;
 pub extern fn metacall_value_cast_template(v: [*c]?*metacall_value_t) ?*metacall_template_t;
 pub extern fn metacall_value_destroy(v: ?*metacall_value_t) void;
 pub const useconds_t = __useconds_t;
@@ -1271,14 +1276,6 @@ pub const struct_metacall_loader_type = extern struct {
     id: enum_metacall_value_id = @import("std").mem.zeroes(enum_metacall_value_id),
     t: ?*metacall_type_t = @import("std").mem.zeroes(?*metacall_type_t),
 };
-pub const METACALL_TEMPLATE_ARGUMENT_TYPE: c_int = 0;
-pub const METACALL_TEMPLATE_ARGUMENT_CLASS: c_int = 1;
-pub const METACALL_TEMPLATE_ARGUMENT_TEMPLATE: c_int = 2;
-pub const enum_metacall_template_argument_id = c_uint;
-pub const struct_metacall_template_argument = extern struct {
-    kind: enum_metacall_template_argument_id = @import("std").mem.zeroes(enum_metacall_template_argument_id),
-    data: ?*anyopaque = @import("std").mem.zeroes(?*anyopaque),
-};
 pub extern var metacall_null_args: [1]?*metacall_value_t;
 pub extern fn metacall_serial() [*c]const u8;
 pub extern fn metacall_detour() [*c]const u8;
@@ -1322,7 +1319,7 @@ pub extern fn metacall_template(name: [*c]const u8) ?*metacall_template_t;
 pub extern fn metacall_handle_template(handle: ?*metacall_handle_t, name: [*c]const u8) ?*metacall_template_t;
 pub extern fn metacall_template_size(tpl: ?*metacall_template_t) usize;
 pub extern fn metacall_template_parameter(tpl: ?*metacall_template_t, index: usize) [*c]const u8;
-pub extern fn metacall_template_instantiate(tpl: ?*metacall_template_t, args: [*c]struct_metacall_template_argument, size: usize) ?*metacall_value_t;
+pub extern fn metacall_template_instantiate(tpl: ?*metacall_template_t, args: [*c]?*metacall_value_t, size: usize) ?*metacall_value_t;
 pub extern fn metacall_handle(tag: [*c]const u8, name: [*c]const u8) ?*metacall_handle_t;
 pub extern fn metacall_handle_id(handle: ?*metacall_handle_t) [*c]const u8;
 pub extern fn metacall_handle_export(handle: ?*metacall_handle_t) ?*metacall_value_t;
@@ -2821,5 +2818,3 @@ pub const metacall_log_custom_type = struct_metacall_log_custom_type;
 pub const metacall_initialize_configuration_type = struct_metacall_initialize_configuration_type;
 pub const metacall_await_callbacks_type = struct_metacall_await_callbacks_type;
 pub const metacall_version_type = struct_metacall_version_type;
-pub const metacall_template_argument_id = enum_metacall_template_argument_id;
-pub const metacall_template_argument = struct_metacall_template_argument;
