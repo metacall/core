@@ -21,6 +21,7 @@
 #include <gtest/gtest.h>
 
 #include <metacall/metacall.h>
+#include <metacall/metacall_error.h>
 #include <metacall/metacall_loaders.h>
 #include <metacall/metacall_value.h>
 
@@ -119,7 +120,22 @@ static metacall_value_t *metacall_rust_conversion_call(const char *name, metacal
 	return metacallfv_s(f, args, size);
 }
 
-/* The integers which do not fit in the type of the argument fail instead of aborting */
+/* Checks that the value is a throwable with the label and the message of the error */
+static void metacall_rust_conversion_throwable(metacall_value_t *v, const char *label, const char *message)
+{
+	ASSERT_NE((void *)NULL, (void *)v);
+	ASSERT_EQ((enum metacall_value_id)METACALL_THROWABLE, (enum metacall_value_id)metacall_value_id(v));
+
+	metacall_error_t ex;
+
+	ASSERT_EQ((int)0, (int)metacall_error_from_value(v, &ex));
+	EXPECT_STREQ(label, ex.label);
+	EXPECT_STREQ(message, ex.message);
+
+	metacall_value_destroy(v);
+}
+
+/* The integers which do not fit in the type of the argument return a throwable instead of aborting */
 TEST_F(metacall_rust_conversion_test, IntegerOutOfRange)
 {
 	const char script[] =
@@ -138,17 +154,17 @@ TEST_F(metacall_rust_conversion_test, IntegerOutOfRange)
 	metacall_value_destroy(ret);
 
 	args[0] = metacall_value_create_long(300);
-	EXPECT_EQ((void *)NULL, (void *)metacall_rust_conversion_call("byte", args, 1));
+	metacall_rust_conversion_throwable(metacall_rust_conversion_call("byte", args, 1), "TypeError", "argument 0: 300 does not fit in u8");
 	metacall_value_destroy(args[0]);
 
 	args[0] = metacall_value_create_long(-1);
-	EXPECT_EQ((void *)NULL, (void *)metacall_rust_conversion_call("word", args, 1));
+	metacall_rust_conversion_throwable(metacall_rust_conversion_call("word", args, 1), "TypeError", "argument 0: -1 does not fit in u32");
 	metacall_value_destroy(args[0]);
 
 	metacall_destroy();
 }
 
-/* The code points which are not a valid char fail instead of aborting */
+/* The code points which are not a valid char return a throwable instead of aborting */
 TEST_F(metacall_rust_conversion_test, InvalidChar)
 {
 	const char script[] =
@@ -166,17 +182,17 @@ TEST_F(metacall_rust_conversion_test, InvalidChar)
 	metacall_value_destroy(ret);
 
 	args[0] = metacall_value_create_int(0xD800);
-	EXPECT_EQ((void *)NULL, (void *)metacall_rust_conversion_call("code", args, 1));
+	metacall_rust_conversion_throwable(metacall_rust_conversion_call("code", args, 1), "TypeError", "argument 0: 55296 is not a valid char");
 	metacall_value_destroy(args[0]);
 
 	args[0] = metacall_value_create_int(-1);
-	EXPECT_EQ((void *)NULL, (void *)metacall_rust_conversion_call("code", args, 1));
+	metacall_rust_conversion_throwable(metacall_rust_conversion_call("code", args, 1), "TypeError", "argument 0: -1 is not a valid char");
 	metacall_value_destroy(args[0]);
 
 	metacall_destroy();
 }
 
-/* The returned values which do not fit in a long fail instead of aborting, also inside containers */
+/* The returned values which do not fit in a long return a throwable instead of aborting, also inside containers */
 TEST_F(metacall_rust_conversion_test, ReturnOutOfRange)
 {
 	const char script[] =
@@ -196,14 +212,17 @@ TEST_F(metacall_rust_conversion_test, ReturnOutOfRange)
 	EXPECT_EQ((size_t)2, (size_t)metacall_value_count(ret));
 	metacall_value_destroy(ret);
 
-	EXPECT_EQ((void *)NULL, (void *)metacall_rust_conversion_call("big", metacall_null_args, 0));
-	EXPECT_EQ((void *)NULL, (void *)metacall_rust_conversion_call("bigs", metacall_null_args, 0));
-	EXPECT_EQ((void *)NULL, (void *)metacall_rust_conversion_call("big_map", metacall_null_args, 0));
+	const char *names[] = { "big", "bigs", "big_map" };
+
+	for (const char *name : names)
+	{
+		metacall_rust_conversion_throwable(metacall_rust_conversion_call(name, metacall_null_args, 0), "TypeError", "18446744073709551615 does not fit in a long");
+	}
 
 	metacall_destroy();
 }
 
-/* The elements of the containers which cannot be converted fail instead of aborting */
+/* The elements of the containers which cannot be converted return a throwable instead of aborting */
 TEST_F(metacall_rust_conversion_test, ContainerArgumentInvalid)
 {
 	const char script[] =
@@ -228,7 +247,7 @@ TEST_F(metacall_rust_conversion_test, ContainerArgumentInvalid)
 	{
 		metacall_value_t *values[] = { metacall_value_create_long(1), metacall_value_create_long(300) };
 		metacall_value_t *args[] = { metacall_value_create_array(values, 2) };
-		EXPECT_EQ((void *)NULL, (void *)metacall_rust_conversion_call("total", args, 1));
+		metacall_rust_conversion_throwable(metacall_rust_conversion_call("total", args, 1), "TypeError", "argument 0: 300 does not fit in u8");
 		metacall_value_destroy(args[0]);
 	}
 
@@ -236,7 +255,7 @@ TEST_F(metacall_rust_conversion_test, ContainerArgumentInvalid)
 		metacall_value_t *pair[] = { metacall_value_create_string("a", 1), metacall_value_create_long(300) };
 		metacall_value_t *tuples[] = { metacall_value_create_array(pair, 2) };
 		metacall_value_t *args[] = { metacall_value_create_map(tuples, 1) };
-		EXPECT_EQ((void *)NULL, (void *)metacall_rust_conversion_call("total_map", args, 1));
+		metacall_rust_conversion_throwable(metacall_rust_conversion_call("total_map", args, 1), "TypeError", "argument 0: 300 does not fit in u8");
 		metacall_value_destroy(args[0]);
 	}
 
@@ -320,7 +339,7 @@ TEST_F(metacall_rust_conversion_test, StringWithNul)
 	metacall_destroy();
 }
 
-/* A call with less arguments than the signature fails instead of aborting */
+/* A call with less arguments than the signature returns a throwable instead of aborting, the constructor returns null */
 TEST_F(metacall_rust_conversion_test, ArgumentCount)
 {
 	const char script[] =
@@ -341,7 +360,7 @@ TEST_F(metacall_rust_conversion_test, ArgumentCount)
 	EXPECT_EQ((long)3, (long)metacall_value_to_long(ret));
 	metacall_value_destroy(ret);
 
-	EXPECT_EQ((void *)NULL, (void *)metacall_rust_conversion_call("add", args, 1));
+	metacall_rust_conversion_throwable(metacall_rust_conversion_call("add", args, 1), "TypeError", "expected at least 2 arguments, got 1");
 
 	metacall_class_t *pair_class = metacall_class("Pair");
 	ASSERT_NE((void *)NULL, (void *)pair_class);
@@ -350,6 +369,31 @@ TEST_F(metacall_rust_conversion_test, ArgumentCount)
 
 	metacall_value_destroy(args[0]);
 	metacall_value_destroy(args[1]);
+
+	metacall_destroy();
+}
+
+/* A panic inside a function is returned as a throwable instead of aborting */
+TEST_F(metacall_rust_conversion_test, PanicThrowable)
+{
+	const char script[] =
+		"pub fn boom(x: i64) -> i64 { if x > 0 { panic!(\"boom {}\", x) } x }\n";
+
+	ASSERT_EQ((int)0, (int)metacall_initialize());
+
+	ASSERT_EQ((int)0, (int)metacall_load_from_memory("rs", script, sizeof(script) - 1, NULL));
+
+	metacall_value_t *args[] = { metacall_value_create_long(3) };
+	metacall_rust_conversion_throwable(metacall_rust_conversion_call("boom", args, 1), "Panic", "boom 3");
+	metacall_value_destroy(args[0]);
+
+	/* The loader keeps working after the panic */
+	args[0] = metacall_value_create_long(0);
+	metacall_value_t *ret = metacall_rust_conversion_call("boom", args, 1);
+	metacall_value_destroy(args[0]);
+	ASSERT_NE((void *)NULL, (void *)ret);
+	EXPECT_EQ((long)0, (long)metacall_value_to_long(ret));
+	metacall_value_destroy(ret);
 
 	metacall_destroy();
 }

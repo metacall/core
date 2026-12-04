@@ -182,6 +182,19 @@ extern "C" {
 
     fn loader_is_destroyed(loader_impl: OpaqueType) -> i32;
 
+    fn exception_create_const(
+        message: *const c_char,
+        label: *const c_char,
+        code: i64,
+        stacktrace: *const c_char,
+    ) -> OpaqueType;
+
+    fn value_create_exception(ex: OpaqueType) -> OpaqueType;
+
+    fn throwable_create(v: OpaqueType) -> OpaqueType;
+
+    fn value_create_throwable(th: OpaqueType) -> OpaqueType;
+
     fn template_create(
         name: *const c_char,
         template_type: c_int,
@@ -332,6 +345,38 @@ pub unsafe fn define_type(
         }
 
         t
+    }
+}
+
+/// Throwable value of an error of the Rust code, the label of the exception is the kind of the
+/// error (TypeError, BorrowError or Panic) and the message describes it, as the other loaders do
+/// with the errors of their runtimes (i.e: rb_loader), it returns null if it cannot be created
+pub fn error_throwable(error: &crate::wrapper::class::Error) -> OpaqueType {
+    // The message cannot have NUL bytes inside, it is copied as a C string
+    let message = CString::new(error.message.replace('\0', "")).unwrap_or_default();
+    let label = CString::new(error.label()).unwrap_or_default();
+
+    unsafe {
+        let ex = exception_create_const(message.as_ptr(), label.as_ptr(), 0, c"".as_ptr());
+
+        if ex.is_null() {
+            return std::ptr::null_mut();
+        }
+
+        let v = value_create_exception(ex);
+
+        if v.is_null() {
+            return std::ptr::null_mut();
+        }
+
+        let th = throwable_create(v);
+
+        if th.is_null() {
+            value_type_destroy(v);
+            return std::ptr::null_mut();
+        }
+
+        value_create_throwable(th)
     }
 }
 

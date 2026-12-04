@@ -54,7 +54,7 @@ extern "C" fn class_rs_interface_constructor(
         let args = object_args(std::slice::from_raw_parts(class_args, size));
         let instance = (*class_impl.class).init(args);
 
-        // TODO: Return the error as a MetaCall exception (throwable)
+        // The constructor returns an object, so the error cannot be returned as a throwable
         match instance {
             Ok(instance) => object_new(
                 class_impl.loader_impl,
@@ -63,9 +63,11 @@ extern "C" fn class_rs_interface_constructor(
                 class_impl.class,
                 klass,
             ),
-            Err(_) => {
+            Err(error) => {
                 eprintln!(
-                    "Rust Loader: Invalid constructor call, the struct has no constructor (new) or the arguments are not valid"
+                    "Rust Loader: Invalid constructor call, {}: {}",
+                    error.label(),
+                    error.message
                 );
                 std::ptr::null_mut()
             }
@@ -111,7 +113,7 @@ extern "C" fn class_rs_interface_static_invoke(
     };
     match ret {
         Ok(ret) => unsafe { return_value(ret) },
-        Err(_) => 0 as OpaqueType,
+        Err(error) => error_throwable(&error),
     }
 }
 

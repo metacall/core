@@ -1,4 +1,4 @@
-use crate::wrapper::class::{Class, Instance, MetacallArg, MetacallReturn};
+use crate::wrapper::class::{Class, Error, Instance, MetacallArg, MetacallReturn};
 
 use super::*;
 use std::{
@@ -272,13 +272,15 @@ unsafe fn object_field_set(
     // The type of the value is checked when cloning it into the field
     let ret = match unsafe { rust_object_instance(value) } {
         Some(instance) => field.set(instance, &object.instance),
-        None => Err(1),
+        None => Err(Error::type_error("expected an object of its class")),
     };
 
-    if ret.is_err() {
+    if let Err(error) = ret {
         eprintln!(
-            "Rust Loader: The attribute {} expects an object of its class",
-            name
+            "Rust Loader: The attribute {} cannot be set, {}: {}",
+            name,
+            error.label(),
+            error.message
         );
         return Some(1);
     }
@@ -306,13 +308,15 @@ extern "C" fn object_rs_interface_set(
             .to_str()
             .expect("Unable to get attr name");
         let ret = object_field_set(&obj, &class, name, value).unwrap_or_else(|| {
+            // The setter returns an integer, so the error cannot be returned as a throwable
             match obj.instance.set_attr(name, value, &class) {
                 Ok(()) => 0,
-                Err(_) => {
-                    // TODO: Return the errors as MetaCall exceptions (throwables)
+                Err(error) => {
                     eprintln!(
-                        "Rust Loader: The attribute {} cannot be set, the value has another type or the object is already borrowed",
-                        name
+                        "Rust Loader: The attribute {} cannot be set, {}: {}",
+                        name,
+                        error.label(),
+                        error.message
                     );
                     1
                 }
@@ -342,13 +346,10 @@ extern "C" fn object_rs_interface_get(
         // the class of the field is not loaded (i.e: Inner<i64> has not been instantiated)
         let ret = match obj.children.get(name) {
             Some(child) => Ok(value_type_copy(*child)),
-            None if class.object_fields().contains_key(name) => {
-                eprintln!(
-                    "Rust Loader: The class of the attribute {} is not loaded",
-                    name
-                );
-                Err(1)
-            }
+            None if class.object_fields().contains_key(name) => Err(Error::type_error(format!(
+                "the class of the attribute {} is not loaded",
+                name
+            ))),
             None => obj.instance.get_attr(name, &class),
         };
 
@@ -356,10 +357,9 @@ extern "C" fn object_rs_interface_get(
         std::mem::forget(obj);
         ret
     };
-    if let Ok(ret) = ret {
-        ret
-    } else {
-        0 as OpaqueType
+    match ret {
+        Ok(ret) => ret,
+        Err(error) => error_throwable(&error),
     }
 }
 
@@ -387,7 +387,7 @@ extern "C" fn object_rs_interface_method_invoke(
     };
     match ret {
         Ok(ret) => unsafe { return_value(ret) },
-        Err(_) => 0 as OpaqueType,
+        Err(error) => error_throwable(&error),
     }
 }
 

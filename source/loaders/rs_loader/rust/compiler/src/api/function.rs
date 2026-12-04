@@ -42,13 +42,9 @@ extern "C" fn function_rs_interface_invoke(
         let function = &*(*(func_impl as *const FunctionImpl)).function;
         let res = function.invoke(args);
 
-        // TODO: Return the error as a MetaCall exception (throwable)
         match res {
             Ok(res) => object::return_value(res),
-            Err(_) => {
-                eprintln!("Rust Loader: Invalid arguments when calling a function");
-                std::ptr::null_mut()
-            }
+            Err(error) => error_throwable(&error),
         }
     }
 }

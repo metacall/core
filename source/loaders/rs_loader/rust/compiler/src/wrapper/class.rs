@@ -9,7 +9,7 @@ use std::convert::TryInto;
 use std::fmt;
 use std::mem::ManuallyDrop;
 use std::sync::Arc;
-type Result<T, E = i32> = core::result::Result<T, E>;
+type Result<T, E = Error> = core::result::Result<T, E>;
 use std::os::raw::{c_char, c_double, c_float, c_int, c_long, c_short, c_void};
 
 unsafe extern "C" {
@@ -42,6 +42,7 @@ unsafe extern "C" {
     fn metacall_value_create_null() -> *mut c_void;
     fn metacall_value_create_ptr(ptr: *const c_void) -> *mut c_void;
     fn metacall_value_destroy(v: *mut c_void);
+    fn type_id_name(id: c_int) -> *const c_char;
 }
 
 // Values of enum type_primitive_id used for checking the type of the values before converting them,
@@ -50,6 +51,100 @@ unsafe extern "C" {
 const TYPE_STRING: c_int = 7;
 const TYPE_ARRAY: c_int = 9;
 const TYPE_MAP: c_int = 10;
+
+/// Kind of an error, it is the label of the exception of the throwable returned to the caller
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ErrorKind {
+    // A value has another type or it does not fit in the type (i.e: a string for an integer)
+    Type,
+    // The object is already borrowed (i.e: a re-entrant call or the receiver passed as argument)
+    Borrow,
+    // The Rust code panicked
+    Panic,
+}
+
+/// Error of a call, a conversion or an access to an attribute, with the message of the exception
+#[derive(Clone, Debug)]
+pub struct Error {
+    pub kind: ErrorKind,
+    pub message: String,
+}
+
+impl Error {
+    pub fn type_error(message: impl Into<String>) -> Self {
+        Self {
+            kind: ErrorKind::Type,
+            message: message.into(),
+        }
+    }
+
+    pub fn borrow_error(message: impl Into<String>) -> Self {
+        Self {
+            kind: ErrorKind::Borrow,
+            message: message.into(),
+        }
+    }
+
+    pub fn panic(message: impl Into<String>) -> Self {
+        Self {
+            kind: ErrorKind::Panic,
+            message: message.into(),
+        }
+    }
+
+    /// The error of the argument @index of a call (i.e: argument 1: expected a number, got String)
+    pub fn argument(self, index: usize) -> Self {
+        Self {
+            kind: self.kind,
+            message: format!("argument {}: {}", index, self.message),
+        }
+    }
+
+    /// Label of the exception (i.e: TypeError)
+    pub fn label(&self) -> &'static str {
+        match self.kind {
+            ErrorKind::Type => "TypeError",
+            ErrorKind::Borrow => "BorrowError",
+            ErrorKind::Panic => "Panic",
+        }
+    }
+}
+
+/// Error of a call with less arguments than the signature
+fn missing_argument(index: usize, count: usize) -> Error {
+    Error::type_error(format!(
+        "expected at least {} arguments, got {}",
+        index + 1,
+        count
+    ))
+}
+
+/// Runs the Rust code of a function, a method, a constructor or an attribute, a panic is returned
+/// as an error instead of unwinding through the C interface (which aborts the process)
+fn catch<R>(call: impl FnOnce() -> R) -> Result<R> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(call)).map_err(|payload| {
+        let message = payload
+            .downcast_ref::<&str>()
+            .map(|message| message.to_string())
+            .or_else(|| payload.downcast_ref::<String>().cloned())
+            .unwrap_or_else(|| String::from("the Rust code panicked"));
+
+        Error::panic(message)
+    })
+}
+
+/// Name of the type of a MetaCall value (i.e: String) for the messages of the errors
+fn value_type_name(val: MetacallValue) -> String {
+    let name = unsafe { type_id_name(value_type_id(val)) };
+
+    if name.is_null() {
+        return String::from("an unknown type");
+    }
+
+    unsafe { std::ffi::CStr::from_ptr(name) }
+        .to_string_lossy()
+        .into_owned()
+}
 
 type Attributes = HashMap<&'static str, AttributeGetter>;
 type AttributeSetters = HashMap<&'static str, AttributeSetter>;
@@ -85,7 +180,10 @@ impl Class {
     /// Creates an instance with the constructor, it fails if the struct has no constructor (new) or
     /// if the arguments are not valid (i.e: an object of another class or less arguments)
     pub fn init(&self, fields: Vec<MetacallArg>) -> Result<Instance> {
-        self.constructor.as_ref().ok_or(1)?.invoke(fields)
+        self.constructor
+            .as_ref()
+            .ok_or_else(|| Error::type_error("the struct has no constructor (new)"))?
+            .invoke(fields)
     }
 
     pub fn call(&self, attr: &str, args: Vec<MetacallArg>) -> Result<MetacallReturn> {
@@ -379,11 +477,18 @@ impl ObjectField {
                 // or if the value or the receiver are already borrowed (i.e: a re-entrant call)
                 let value = value
                     .try_borrow()
-                    .ok_or(1)?
+                    .ok_or_else(|| Error::borrow_error("the value is already borrowed mutably"))?
                     .downcast_ref::<R>()
-                    .ok_or(1)?
+                    .ok_or_else(|| {
+                        Error::type_error(format!(
+                            "expected an object of type {}",
+                            std::any::type_name::<R>()
+                        ))
+                    })?
                     .clone();
-                let mut receiver = receiver.try_borrow_mut().ok_or(1)?;
+                let mut receiver = receiver
+                    .try_borrow_mut()
+                    .ok_or_else(|| Error::borrow_error("the object is already borrowed"))?;
 
                 *(field.get_mut)(&mut *receiver)
                     .downcast_mut::<R>()
@@ -417,7 +522,9 @@ impl ObjectField {
     pub fn set(&self, value: &Instance, receiver: &Instance) -> Result<()> {
         match &self.setter {
             Some(setter) => setter(value, receiver),
-            None => Err(1),
+            None => Err(Error::type_error(
+                "the attribute cannot be set, its class does not implement Clone",
+            )),
         }
     }
 
@@ -647,7 +754,8 @@ impl Constructor {
         F::Result: Send + Sync + 'static,
     {
         Constructor(Arc::new(move |args: Vec<MetacallArg>| {
-            unsafe { Args::from_meta_list(&args) }.map(|args| Instance::new(f.invoke(args)))
+            unsafe { Args::from_meta_list(&args) }
+                .and_then(|args| catch(|| f.invoke(args)).map(Instance::new))
         }))
     }
 
@@ -669,11 +777,13 @@ impl AttributeGetter {
     {
         Self(Arc::new(move |receiver| {
             // The object is borrowed mutably (i.e: a re-entrant call from a method with &mut self)
-            let borrowed_receiver = receiver.try_borrow().ok_or(1)?;
+            let borrowed_receiver = receiver
+                .try_borrow()
+                .ok_or_else(|| Error::borrow_error("the object is already borrowed mutably"))?;
             let receiver = borrowed_receiver
                 .downcast_ref::<T>()
                 .expect("Unable to downcast");
-            f(receiver).to_meta_result()
+            catch(|| f(receiver))?.to_meta_result()
         }))
     }
 
@@ -697,14 +807,14 @@ impl AttributeSetter {
             // The value is converted before borrowing the receiver, it fails if the value has
             // another type or if the object is already borrowed (i.e: a re-entrant call)
             let value = unsafe { FromMeta::from_meta(value) }?;
-            let mut borrowed_receiver = receiver.try_borrow_mut().ok_or(1)?;
+            let mut borrowed_receiver = receiver
+                .try_borrow_mut()
+                .ok_or_else(|| Error::borrow_error("the object is already borrowed"))?;
             let receiver = borrowed_receiver
                 .downcast_mut::<T>()
                 .expect("Unable to downcast");
 
-            f(value, receiver);
-
-            Ok(())
+            catch(|| f(value, receiver))
         }))
     }
 
@@ -727,7 +837,9 @@ impl InstanceMethod {
         Self(Arc::new(
             move |receiver: &Instance, args: Vec<MetacallArg>| {
                 // The object is borrowed mutably (i.e: a re-entrant call from a method with &mut self)
-                let borrowed_receiver = receiver.try_borrow().ok_or(1)?;
+                let borrowed_receiver = receiver
+                    .try_borrow()
+                    .ok_or_else(|| Error::borrow_error("the object is already borrowed mutably"))?;
                 let receiver = Ok(borrowed_receiver
                     .downcast_ref::<T>()
                     .expect("Unable to downcast"));
@@ -735,7 +847,7 @@ impl InstanceMethod {
                 let args = unsafe { Args::from_meta_list(&args) };
 
                 join(receiver, args).and_then(|(receiver, args)| {
-                    f.invoke(receiver, args)
+                    catch(|| f.invoke(receiver, args))?
                         .to_meta_result()
                         .map(MetacallReturn::Value)
                 })
@@ -754,15 +866,18 @@ impl InstanceMethod {
         Self(Arc::new(
             move |receiver: &Instance, args: Vec<MetacallArg>| {
                 // The object is borrowed mutably (i.e: a re-entrant call from a method with &mut self)
-                let borrowed_receiver = receiver.try_borrow().ok_or(1)?;
+                let borrowed_receiver = receiver
+                    .try_borrow()
+                    .ok_or_else(|| Error::borrow_error("the object is already borrowed mutably"))?;
                 let receiver = Ok(borrowed_receiver
                     .downcast_ref::<T>()
                     .expect("Unable to downcast"));
 
                 let args = unsafe { Args::from_meta_list(&args) };
 
-                join(receiver, args).map(|(receiver, args)| {
-                    MetacallReturn::Object(Instance::new(f.invoke(receiver, args)))
+                join(receiver, args).and_then(|(receiver, args)| {
+                    catch(|| f.invoke(receiver, args))
+                        .map(|value| MetacallReturn::Object(Instance::new(value)))
                 })
             },
         ))
@@ -780,14 +895,16 @@ impl InstanceMethod {
     {
         Self(Arc::new(
             move |receiver: &Instance, args: Vec<MetacallArg>| {
-                let mut borrowed_receiver = receiver.try_borrow_mut().ok_or(1)?;
+                let mut borrowed_receiver = receiver
+                    .try_borrow_mut()
+                    .ok_or_else(|| Error::borrow_error("the object is already borrowed"))?;
                 let receiver = borrowed_receiver
                     .downcast_mut::<T>()
                     .expect("Unable to downcast");
 
                 let args = unsafe { Args::from_meta_list(&args) }?;
 
-                f.invoke(receiver, args)
+                catch(|| f.invoke(receiver, args))?
                     .to_meta_result()
                     .map(MetacallReturn::Value)
             },
@@ -805,16 +922,17 @@ impl InstanceMethod {
     {
         Self(Arc::new(
             move |receiver: &Instance, args: Vec<MetacallArg>| {
-                let mut borrowed_receiver = receiver.try_borrow_mut().ok_or(1)?;
+                let mut borrowed_receiver = receiver
+                    .try_borrow_mut()
+                    .ok_or_else(|| Error::borrow_error("the object is already borrowed"))?;
                 let receiver = borrowed_receiver
                     .downcast_mut::<T>()
                     .expect("Unable to downcast");
 
                 let args = unsafe { Args::from_meta_list(&args) }?;
 
-                Ok(MetacallReturn::Object(Instance::new(
-                    f.invoke(receiver, args),
-                )))
+                catch(|| f.invoke(receiver, args))
+                    .map(|value| MetacallReturn::Object(Instance::new(value)))
             },
         ))
     }
@@ -836,8 +954,9 @@ impl ClassMethod {
     {
         Self(Arc::new(move |args: Vec<MetacallArg>| {
             unsafe { Args::from_meta_list(&args) }.and_then(|args| {
-                let res = f.invoke(args);
-                res.to_meta_result().map(MetacallReturn::Value)
+                catch(|| f.invoke(args))?
+                    .to_meta_result()
+                    .map(MetacallReturn::Value)
             })
         }))
     }
@@ -850,8 +969,9 @@ impl ClassMethod {
         F::Result: Send + Sync + 'static,
     {
         Self(Arc::new(move |args: Vec<MetacallArg>| {
-            unsafe { Args::from_meta_list(&args) }
-                .map(|args| MetacallReturn::Object(Instance::new(f.invoke(args))))
+            unsafe { Args::from_meta_list(&args) }.and_then(|args| {
+                catch(|| f.invoke(args)).map(|value| MetacallReturn::Object(Instance::new(value)))
+            })
         }))
     }
 
@@ -873,8 +993,9 @@ impl Function {
     {
         Self(Arc::new(move |args: Vec<MetacallArg>| {
             unsafe { Args::from_meta_list(&args) }.and_then(|args| {
-                let res = f.invoke(args);
-                res.to_meta_result().map(MetacallReturn::Value)
+                catch(|| f.invoke(args))?
+                    .to_meta_result()
+                    .map(MetacallReturn::Value)
             })
         }))
     }
@@ -887,8 +1008,9 @@ impl Function {
         F::Result: Send + Sync + 'static,
     {
         Self(Arc::new(move |args: Vec<MetacallArg>| {
-            unsafe { Args::from_meta_list(&args) }
-                .map(|args| MetacallReturn::Object(Instance::new(f.invoke(args))))
+            unsafe { Args::from_meta_list(&args) }.and_then(|args| {
+                catch(|| f.invoke(args)).map(|value| MetacallReturn::Object(Instance::new(value)))
+            })
         }))
     }
 
@@ -969,7 +1091,9 @@ macro_rules! to_meta_result_long {
     ($($t:ty),*) => {$(
         impl ToMetaResult for $t {
             fn to_meta_result(self) -> Result<MetacallValue> {
-                i64::try_from(self).map_err(|_| 1)?.to_meta_result()
+                i64::try_from(self)
+                    .map_err(|_| Error::type_error(format!("{} does not fit in a long", self)))?
+                    .to_meta_result()
             }
         }
     )*};
@@ -1005,7 +1129,11 @@ impl ToMetaResult for i64 {
         // and not regenerated for each target platform so they will break ABI when using this.
         #[cfg(any(target_pointer_width = "32", windows))]
         {
-            Ok(unsafe { metacall_value_create_long(self.try_into().map_err(|_| 1)?) })
+            let value = self
+                .try_into()
+                .map_err(|_| Error::type_error(format!("{} does not fit in a long", self)))?;
+
+            Ok(unsafe { metacall_value_create_long(value) })
         }
         #[cfg(not(any(target_pointer_width = "32", windows)))]
         {
@@ -1134,7 +1262,7 @@ impl<T: FromMeta> FromMetaArg for T {
     unsafe fn from_arg(arg: &MetacallArg) -> Result<Self> {
         match arg {
             MetacallArg::Value(value) => unsafe { T::from_meta(*value) },
-            MetacallArg::Object(_) => Err(1),
+            MetacallArg::Object(_) => Err(Error::type_error("expected a value, got an object")),
         }
     }
 }
@@ -1152,13 +1280,28 @@ impl<T> ObjectValue<T> {
 impl<T: Clone + 'static> FromMetaArg for ObjectValue<T> {
     unsafe fn from_arg(arg: &MetacallArg) -> Result<Self> {
         let MetacallArg::Object(instance) = arg else {
-            return Err(1);
+            return Err(Error::type_error(format!(
+                "expected an object of type {}",
+                std::any::type_name::<T>()
+            )));
         };
 
         // The object is borrowed mutably (i.e: by another argument) or it is an object of another class
-        let value = instance.try_borrow().ok_or(1)?;
+        let value = instance
+            .try_borrow()
+            .ok_or_else(|| Error::borrow_error("the object is already borrowed mutably"))?;
 
-        Ok(ObjectValue(value.downcast_ref::<T>().ok_or(1)?.clone()))
+        Ok(ObjectValue(
+            value
+                .downcast_ref::<T>()
+                .ok_or_else(|| {
+                    Error::type_error(format!(
+                        "expected an object of type {}",
+                        std::any::type_name::<T>()
+                    ))
+                })?
+                .clone(),
+        ))
     }
 }
 
@@ -1196,16 +1339,24 @@ impl<T: 'static> std::ops::Deref for ObjectRef<T> {
 impl<T: 'static> FromMetaArg for ObjectRef<T> {
     unsafe fn from_arg(arg: &MetacallArg) -> Result<Self> {
         let MetacallArg::Object(instance) = arg else {
-            return Err(1);
+            return Err(Error::type_error(format!(
+                "expected an object of type {}",
+                std::any::type_name::<T>()
+            )));
         };
 
         let instance = instance.clone();
 
         // The object is borrowed mutably (i.e: by another argument) or it is an object of another class
-        let value = Ref::filter_map(instance.try_borrow().ok_or(1)?, |value| {
-            value.downcast_ref::<T>()
-        })
-        .map_err(|_| 1)?;
+        let value = instance
+            .try_borrow()
+            .ok_or_else(|| Error::borrow_error("the object is already borrowed mutably"))?;
+        let value = Ref::filter_map(value, |value| value.downcast_ref::<T>()).map_err(|_| {
+            Error::type_error(format!(
+                "expected an object of type {}",
+                std::any::type_name::<T>()
+            ))
+        })?;
 
         // SAFETY: The instance holds the storage, it is kept with the borrow and dropped after it
         let value = unsafe { std::mem::transmute::<Ref<'_, T>, Ref<'static, T>>(value) };
@@ -1249,17 +1400,25 @@ impl<T: 'static> std::ops::DerefMut for ObjectMut<T> {
 impl<T: 'static> FromMetaArg for ObjectMut<T> {
     unsafe fn from_arg(arg: &MetacallArg) -> Result<Self> {
         let MetacallArg::Object(instance) = arg else {
-            return Err(1);
+            return Err(Error::type_error(format!(
+                "expected an object of type {}",
+                std::any::type_name::<T>()
+            )));
         };
 
         let instance = instance.clone();
 
         // The object is already borrowed (i.e: it is the receiver of the method or another
         // argument) or it is an object of another class
-        let value = RefMut::filter_map(instance.try_borrow_mut().ok_or(1)?, |value| {
-            value.downcast_mut::<T>()
-        })
-        .map_err(|_| 1)?;
+        let value = instance
+            .try_borrow_mut()
+            .ok_or_else(|| Error::borrow_error("the object is already borrowed"))?;
+        let value = RefMut::filter_map(value, |value| value.downcast_mut::<T>()).map_err(|_| {
+            Error::type_error(format!(
+                "expected an object of type {}",
+                std::any::type_name::<T>()
+            ))
+        })?;
 
         // SAFETY: The instance holds the storage, it is kept with the borrow and dropped after it
         let value = unsafe { std::mem::transmute::<RefMut<'_, T>, RefMut<'static, T>>(value) };
@@ -1378,7 +1537,10 @@ macro_rules! convert_to {
                     Ok(metacall_value_to_double($val) as $t)
                 }
                 // The value is not a number (i.e: a string for an integer)
-                Err(_) => Err(1),
+                Err(_) => Err(Error::type_error(format!(
+                    "expected a number, got {}",
+                    value_type_name($val)
+                ))),
             }
         }
     };
@@ -1411,7 +1573,11 @@ macro_rules! from_meta_integer {
     ($($t:ty),*) => {$(
         impl FromMeta for $t {
             unsafe fn from_meta(val: MetacallValue) -> Result<Self> {
-                convert_to!(i64, val).and_then(|v| <$t>::try_from(v).map_err(|_| 1))
+                convert_to!(i64, val).and_then(|v| {
+                    <$t>::try_from(v).map_err(|_| {
+                        Error::type_error(format!("{} does not fit in {}", v, stringify!($t)))
+                    })
+                })
             }
         }
     )*};
@@ -1422,7 +1588,12 @@ from_meta_integer!(u8, u16, u32, u64, u128, usize, i128, isize);
 /// A char is a Unicode scalar value (code point), it fails if the value is not a valid one
 impl FromMeta for char {
     unsafe fn from_meta(val: MetacallValue) -> Result<Self> {
-        convert_to!(i64, val).and_then(|v| u32::try_from(v).ok().and_then(char::from_u32).ok_or(1))
+        convert_to!(i64, val).and_then(|v| {
+            u32::try_from(v)
+                .ok()
+                .and_then(char::from_u32)
+                .ok_or_else(|| Error::type_error(format!("{} is not a valid char", v)))
+        })
     }
 }
 impl FromMeta for f32 {
@@ -1447,7 +1618,10 @@ impl FromMeta for String {
 impl FromMeta for &str {
     unsafe fn from_meta(val: MetacallValue) -> Result<Self> {
         if unsafe { value_type_id(val) } != TYPE_STRING {
-            return Err(1);
+            return Err(Error::type_error(format!(
+                "expected a string, got {}",
+                value_type_name(val)
+            )));
         }
 
         let length = unsafe { value_type_size(val) }.saturating_sub(1);
@@ -1455,7 +1629,7 @@ impl FromMeta for &str {
             std::slice::from_raw_parts(metacall_value_to_string(val) as *const u8, length)
         };
 
-        std::str::from_utf8(bytes).map_err(|_| 1)
+        std::str::from_utf8(bytes).map_err(|_| Error::type_error("the string is not valid UTF-8"))
     }
 }
 
@@ -1465,7 +1639,10 @@ where
 {
     unsafe fn from_meta(val: MetacallValue) -> Result<Self> {
         if unsafe { value_type_id(val) } != TYPE_ARRAY {
-            return Err(1);
+            return Err(Error::type_error(format!(
+                "expected an array, got {}",
+                value_type_name(val)
+            )));
         }
 
         let count = unsafe { value_type_count(val) } as usize;
@@ -1489,7 +1666,10 @@ where
 {
     unsafe fn from_meta(val: MetacallValue) -> Result<Self> {
         if unsafe { value_type_id(val) } != TYPE_MAP {
-            return Err(1);
+            return Err(Error::type_error(format!(
+                "expected a map, got {}",
+                value_type_name(val)
+            )));
         }
 
         let count = unsafe { value_type_count(val) } as usize;
@@ -1537,7 +1717,13 @@ impl FromMetaList for () {
 impl<TupleElement0: FromMetaArg> FromMetaList for (TupleElement0,) {
     unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
-        Ok((unsafe { TupleElement0::from_arg(iter.next().ok_or(1)?)? },))
+        Ok((unsafe {
+            TupleElement0::from_arg(
+                iter.next()
+                    .ok_or_else(|| missing_argument(0, values.len()))?,
+            )
+        }
+        .map_err(|error| error.argument(0))?,))
     }
 }
 #[allow(unused)]
@@ -1547,8 +1733,20 @@ impl<TupleElement0: FromMetaArg, TupleElement1: FromMetaArg> FromMetaList
     unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement1::from_arg(iter.next().ok_or(1)?)? },
+            unsafe {
+                TupleElement0::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(0, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(0))?,
+            unsafe {
+                TupleElement1::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(1, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(1))?,
         ))
     }
 }
@@ -1559,9 +1757,27 @@ impl<TupleElement0: FromMetaArg, TupleElement1: FromMetaArg, TupleElement2: From
     unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement1::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement2::from_arg(iter.next().ok_or(1)?)? },
+            unsafe {
+                TupleElement0::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(0, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(0))?,
+            unsafe {
+                TupleElement1::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(1, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(1))?,
+            unsafe {
+                TupleElement2::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(2, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(2))?,
         ))
     }
 }
@@ -1576,10 +1792,34 @@ impl<
     unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement1::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement2::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement3::from_arg(iter.next().ok_or(1)?)? },
+            unsafe {
+                TupleElement0::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(0, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(0))?,
+            unsafe {
+                TupleElement1::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(1, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(1))?,
+            unsafe {
+                TupleElement2::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(2, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(2))?,
+            unsafe {
+                TupleElement3::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(3, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(3))?,
         ))
     }
 }
@@ -1602,11 +1842,41 @@ impl<
     unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement1::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement2::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement3::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement4::from_arg(iter.next().ok_or(1)?)? },
+            unsafe {
+                TupleElement0::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(0, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(0))?,
+            unsafe {
+                TupleElement1::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(1, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(1))?,
+            unsafe {
+                TupleElement2::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(2, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(2))?,
+            unsafe {
+                TupleElement3::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(3, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(3))?,
+            unsafe {
+                TupleElement4::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(4, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(4))?,
         ))
     }
 }
@@ -1631,12 +1901,48 @@ impl<
     unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement1::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement2::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement3::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement4::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement5::from_arg(iter.next().ok_or(1)?)? },
+            unsafe {
+                TupleElement0::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(0, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(0))?,
+            unsafe {
+                TupleElement1::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(1, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(1))?,
+            unsafe {
+                TupleElement2::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(2, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(2))?,
+            unsafe {
+                TupleElement3::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(3, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(3))?,
+            unsafe {
+                TupleElement4::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(4, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(4))?,
+            unsafe {
+                TupleElement5::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(5, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(5))?,
         ))
     }
 }
@@ -1663,13 +1969,55 @@ impl<
     unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement1::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement2::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement3::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement4::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement5::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement6::from_arg(iter.next().ok_or(1)?)? },
+            unsafe {
+                TupleElement0::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(0, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(0))?,
+            unsafe {
+                TupleElement1::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(1, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(1))?,
+            unsafe {
+                TupleElement2::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(2, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(2))?,
+            unsafe {
+                TupleElement3::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(3, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(3))?,
+            unsafe {
+                TupleElement4::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(4, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(4))?,
+            unsafe {
+                TupleElement5::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(5, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(5))?,
+            unsafe {
+                TupleElement6::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(6, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(6))?,
         ))
     }
 }
@@ -1698,14 +2046,62 @@ impl<
     unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement1::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement2::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement3::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement4::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement5::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement6::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement7::from_arg(iter.next().ok_or(1)?)? },
+            unsafe {
+                TupleElement0::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(0, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(0))?,
+            unsafe {
+                TupleElement1::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(1, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(1))?,
+            unsafe {
+                TupleElement2::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(2, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(2))?,
+            unsafe {
+                TupleElement3::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(3, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(3))?,
+            unsafe {
+                TupleElement4::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(4, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(4))?,
+            unsafe {
+                TupleElement5::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(5, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(5))?,
+            unsafe {
+                TupleElement6::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(6, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(6))?,
+            unsafe {
+                TupleElement7::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(7, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(7))?,
         ))
     }
 }
@@ -1736,15 +2132,69 @@ impl<
     unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement1::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement2::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement3::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement4::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement5::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement6::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement7::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement8::from_arg(iter.next().ok_or(1)?)? },
+            unsafe {
+                TupleElement0::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(0, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(0))?,
+            unsafe {
+                TupleElement1::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(1, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(1))?,
+            unsafe {
+                TupleElement2::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(2, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(2))?,
+            unsafe {
+                TupleElement3::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(3, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(3))?,
+            unsafe {
+                TupleElement4::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(4, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(4))?,
+            unsafe {
+                TupleElement5::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(5, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(5))?,
+            unsafe {
+                TupleElement6::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(6, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(6))?,
+            unsafe {
+                TupleElement7::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(7, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(7))?,
+            unsafe {
+                TupleElement8::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(8, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(8))?,
         ))
     }
 }
@@ -1777,16 +2227,76 @@ impl<
     unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement1::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement2::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement3::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement4::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement5::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement6::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement7::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement8::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement9::from_arg(iter.next().ok_or(1)?)? },
+            unsafe {
+                TupleElement0::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(0, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(0))?,
+            unsafe {
+                TupleElement1::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(1, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(1))?,
+            unsafe {
+                TupleElement2::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(2, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(2))?,
+            unsafe {
+                TupleElement3::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(3, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(3))?,
+            unsafe {
+                TupleElement4::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(4, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(4))?,
+            unsafe {
+                TupleElement5::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(5, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(5))?,
+            unsafe {
+                TupleElement6::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(6, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(6))?,
+            unsafe {
+                TupleElement7::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(7, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(7))?,
+            unsafe {
+                TupleElement8::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(8, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(8))?,
+            unsafe {
+                TupleElement9::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(9, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(9))?,
         ))
     }
 }
@@ -1821,17 +2331,83 @@ impl<
     unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement1::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement2::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement3::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement4::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement5::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement6::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement7::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement8::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement9::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement10::from_arg(iter.next().ok_or(1)?)? },
+            unsafe {
+                TupleElement0::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(0, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(0))?,
+            unsafe {
+                TupleElement1::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(1, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(1))?,
+            unsafe {
+                TupleElement2::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(2, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(2))?,
+            unsafe {
+                TupleElement3::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(3, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(3))?,
+            unsafe {
+                TupleElement4::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(4, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(4))?,
+            unsafe {
+                TupleElement5::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(5, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(5))?,
+            unsafe {
+                TupleElement6::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(6, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(6))?,
+            unsafe {
+                TupleElement7::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(7, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(7))?,
+            unsafe {
+                TupleElement8::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(8, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(8))?,
+            unsafe {
+                TupleElement9::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(9, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(9))?,
+            unsafe {
+                TupleElement10::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(10, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(10))?,
         ))
     }
 }
@@ -1868,18 +2444,90 @@ impl<
     unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement1::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement2::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement3::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement4::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement5::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement6::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement7::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement8::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement9::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement10::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement11::from_arg(iter.next().ok_or(1)?)? },
+            unsafe {
+                TupleElement0::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(0, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(0))?,
+            unsafe {
+                TupleElement1::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(1, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(1))?,
+            unsafe {
+                TupleElement2::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(2, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(2))?,
+            unsafe {
+                TupleElement3::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(3, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(3))?,
+            unsafe {
+                TupleElement4::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(4, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(4))?,
+            unsafe {
+                TupleElement5::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(5, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(5))?,
+            unsafe {
+                TupleElement6::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(6, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(6))?,
+            unsafe {
+                TupleElement7::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(7, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(7))?,
+            unsafe {
+                TupleElement8::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(8, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(8))?,
+            unsafe {
+                TupleElement9::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(9, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(9))?,
+            unsafe {
+                TupleElement10::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(10, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(10))?,
+            unsafe {
+                TupleElement11::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(11, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(11))?,
         ))
     }
 }
@@ -1918,19 +2566,97 @@ impl<
     unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement1::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement2::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement3::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement4::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement5::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement6::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement7::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement8::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement9::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement10::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement11::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement12::from_arg(iter.next().ok_or(1)?)? },
+            unsafe {
+                TupleElement0::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(0, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(0))?,
+            unsafe {
+                TupleElement1::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(1, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(1))?,
+            unsafe {
+                TupleElement2::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(2, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(2))?,
+            unsafe {
+                TupleElement3::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(3, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(3))?,
+            unsafe {
+                TupleElement4::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(4, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(4))?,
+            unsafe {
+                TupleElement5::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(5, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(5))?,
+            unsafe {
+                TupleElement6::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(6, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(6))?,
+            unsafe {
+                TupleElement7::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(7, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(7))?,
+            unsafe {
+                TupleElement8::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(8, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(8))?,
+            unsafe {
+                TupleElement9::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(9, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(9))?,
+            unsafe {
+                TupleElement10::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(10, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(10))?,
+            unsafe {
+                TupleElement11::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(11, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(11))?,
+            unsafe {
+                TupleElement12::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(12, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(12))?,
         ))
     }
 }
@@ -1971,20 +2697,104 @@ impl<
     unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement1::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement2::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement3::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement4::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement5::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement6::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement7::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement8::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement9::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement10::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement11::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement12::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement13::from_arg(iter.next().ok_or(1)?)? },
+            unsafe {
+                TupleElement0::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(0, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(0))?,
+            unsafe {
+                TupleElement1::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(1, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(1))?,
+            unsafe {
+                TupleElement2::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(2, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(2))?,
+            unsafe {
+                TupleElement3::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(3, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(3))?,
+            unsafe {
+                TupleElement4::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(4, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(4))?,
+            unsafe {
+                TupleElement5::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(5, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(5))?,
+            unsafe {
+                TupleElement6::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(6, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(6))?,
+            unsafe {
+                TupleElement7::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(7, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(7))?,
+            unsafe {
+                TupleElement8::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(8, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(8))?,
+            unsafe {
+                TupleElement9::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(9, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(9))?,
+            unsafe {
+                TupleElement10::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(10, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(10))?,
+            unsafe {
+                TupleElement11::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(11, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(11))?,
+            unsafe {
+                TupleElement12::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(12, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(12))?,
+            unsafe {
+                TupleElement13::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(13, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(13))?,
         ))
     }
 }
@@ -2027,21 +2837,111 @@ impl<
     unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement1::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement2::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement3::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement4::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement5::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement6::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement7::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement8::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement9::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement10::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement11::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement12::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement13::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement14::from_arg(iter.next().ok_or(1)?)? },
+            unsafe {
+                TupleElement0::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(0, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(0))?,
+            unsafe {
+                TupleElement1::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(1, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(1))?,
+            unsafe {
+                TupleElement2::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(2, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(2))?,
+            unsafe {
+                TupleElement3::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(3, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(3))?,
+            unsafe {
+                TupleElement4::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(4, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(4))?,
+            unsafe {
+                TupleElement5::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(5, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(5))?,
+            unsafe {
+                TupleElement6::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(6, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(6))?,
+            unsafe {
+                TupleElement7::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(7, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(7))?,
+            unsafe {
+                TupleElement8::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(8, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(8))?,
+            unsafe {
+                TupleElement9::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(9, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(9))?,
+            unsafe {
+                TupleElement10::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(10, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(10))?,
+            unsafe {
+                TupleElement11::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(11, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(11))?,
+            unsafe {
+                TupleElement12::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(12, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(12))?,
+            unsafe {
+                TupleElement13::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(13, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(13))?,
+            unsafe {
+                TupleElement14::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(14, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(14))?,
         ))
     }
 }
@@ -2086,22 +2986,118 @@ impl<
     unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement1::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement2::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement3::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement4::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement5::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement6::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement7::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement8::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement9::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement10::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement11::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement12::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement13::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement14::from_arg(iter.next().ok_or(1)?)? },
-            unsafe { TupleElement15::from_arg(iter.next().ok_or(1)?)? },
+            unsafe {
+                TupleElement0::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(0, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(0))?,
+            unsafe {
+                TupleElement1::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(1, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(1))?,
+            unsafe {
+                TupleElement2::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(2, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(2))?,
+            unsafe {
+                TupleElement3::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(3, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(3))?,
+            unsafe {
+                TupleElement4::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(4, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(4))?,
+            unsafe {
+                TupleElement5::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(5, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(5))?,
+            unsafe {
+                TupleElement6::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(6, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(6))?,
+            unsafe {
+                TupleElement7::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(7, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(7))?,
+            unsafe {
+                TupleElement8::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(8, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(8))?,
+            unsafe {
+                TupleElement9::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(9, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(9))?,
+            unsafe {
+                TupleElement10::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(10, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(10))?,
+            unsafe {
+                TupleElement11::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(11, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(11))?,
+            unsafe {
+                TupleElement12::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(12, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(12))?,
+            unsafe {
+                TupleElement13::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(13, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(13))?,
+            unsafe {
+                TupleElement14::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(14, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(14))?,
+            unsafe {
+                TupleElement15::from_arg(
+                    iter.next()
+                        .ok_or_else(|| missing_argument(15, values.len()))?,
+                )
+            }
+            .map_err(|error| error.argument(15))?,
         ))
     }
 }

@@ -22,6 +22,23 @@
 
 #include <metacall/metacall.h>
 
+#include <cstring>
+
+/* Checks that the value is a throwable with the label of the error and a message which contains @message */
+static void metacall_rust_class_throwable(metacall_value_t *v, const char *label, const char *message)
+{
+	ASSERT_NE((void *)NULL, (void *)v);
+	ASSERT_EQ((enum metacall_value_id)METACALL_THROWABLE, (enum metacall_value_id)metacall_value_id(v));
+
+	metacall_error_t ex;
+
+	ASSERT_EQ((int)0, (int)metacall_error_from_value(v, &ex));
+	EXPECT_STREQ(label, ex.label);
+	EXPECT_NE((const char *)NULL, (const char *)strstr(ex.message, message)) << ex.message;
+
+	metacall_value_destroy(v);
+}
+
 class metacall_rust_class_test : public testing::Test
 {
 protected:
@@ -448,10 +465,10 @@ TEST_F(metacall_rust_class_test, ObjectArgument)
 	metacall_value_destroy(ret);
 
 	/* The same object borrowed mutably and immutably in the same call is a borrow conflict, in both
-	 * orders of the arguments, it fails without modifying it */
+	 * orders of the arguments, it returns a throwable without modifying it */
 	metacall_value_t *alias_args[] = { inner_v, inner_v };
-	EXPECT_EQ((void *)NULL, (void *)metacallv_s("assign", alias_args, 2));
-	EXPECT_EQ((void *)NULL, (void *)metacallv_s("assign_from", alias_args, 2));
+	metacall_rust_class_throwable(metacallv_s("assign", alias_args, 2), "BorrowError", "argument 1: the object is already borrowed mutably");
+	metacall_rust_class_throwable(metacallv_s("assign_from", alias_args, 2), "BorrowError", "argument 1: the object is already borrowed");
 
 	value = metacall_object_get(inner, "value");
 	EXPECT_EQ((int)8, (int)metacall_value_to_int(value));
@@ -513,10 +530,9 @@ TEST_F(metacall_rust_class_test, ObjectArgument)
 	EXPECT_EQ((int)10, (int)metacall_value_to_int(ret));
 	metacall_value_destroy(ret);
 
-	/* A method borrowing its own child mutably is a borrow conflict (the receiver is borrowed), it fails without modifying it */
+	/* A method borrowing its own child mutably is a borrow conflict (the receiver is borrowed), it returns a throwable without modifying it */
 	metacall_value_t *touch_args[] = { child_v };
-	ret = metacallv_object(outer, "touch", touch_args, 1);
-	EXPECT_EQ((void *)NULL, (void *)ret);
+	metacall_rust_class_throwable(metacallv_object(outer, "touch", touch_args, 1), "BorrowError", "argument 0: the object is already borrowed");
 
 	ret = metacallv_object(outer, "inner_value", metacall_null_args, 0);
 	EXPECT_EQ((int)10, (int)metacall_value_to_int(ret));
@@ -524,12 +540,12 @@ TEST_F(metacall_rust_class_test, ObjectArgument)
 
 	metacall_value_destroy(child_v);
 
-	/* An object of another class or a value which is not an object fails */
+	/* An object of another class or a value which is not an object returns a throwable */
 	metacall_value_t *wrong_args[] = { outer_v };
-	EXPECT_EQ((void *)NULL, (void *)metacallv_s("read", wrong_args, 1));
+	metacall_rust_class_throwable(metacallv_s("read", wrong_args, 1), "TypeError", "argument 0: expected an object of type");
 
 	wrong_args[0] = metacall_value_create_int(1);
-	EXPECT_EQ((void *)NULL, (void *)metacallv_s("read", wrong_args, 1));
+	metacall_rust_class_throwable(metacallv_s("read", wrong_args, 1), "TypeError", "argument 0: expected an object of type");
 	metacall_value_destroy(wrong_args[0]);
 
 	metacall_value_destroy(outer_v);
@@ -754,11 +770,11 @@ TEST_F(metacall_rust_class_test, MutableReceiver)
 		metacall_value_destroy(half_v);
 	}
 
-	/* The receiver cannot be an argument of the same call, the call fails instead of aborting */
+	/* The receiver cannot be an argument of the same call, the call returns a throwable instead of aborting */
 	{
 		metacall_value_t *args[] = { counter_v };
 
-		EXPECT_EQ((void *)NULL, (void *)metacallv_object(counter, "absorb", args, 1));
+		metacall_rust_class_throwable(metacallv_object(counter, "absorb", args, 1), "BorrowError", "argument 0: the object is already borrowed mutably");
 
 		ret = metacallv_object(counter, "get", metacall_null_args, 0);
 		ASSERT_NE((void *)NULL, (void *)ret);
