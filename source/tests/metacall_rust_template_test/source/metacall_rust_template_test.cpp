@@ -1582,24 +1582,30 @@ TEST_F(metacall_rust_template_test, Recursive)
 }
 
 /* The types are named by their full path, so the instantiations with a String are named
- * with std::string::String, as the compiler names them in the signatures
- * TODO: Check the name of a class template instantiated with a String (i.e: Inner<std::string::String>)
- * once the attributes of types which are not Copy are supported, a field of type String does not compile */
+ * with std::string::String, as the compiler names them in the signatures (i.e: identity::<std::string::String>
+ * or Inner<std::string::String>) */
 TEST_F(metacall_rust_template_test, StringNames)
 {
 	const char script[] =
-		"pub fn identity<T>(x: T) -> T { x }\n";
+		"pub fn identity<T>(x: T) -> T { x }\n"
+		"#[derive(Clone)]\n"
+		"pub struct Inner<T> { pub value: T }\n"
+		"impl<T: Clone> Inner<T> {\n"
+		"    pub fn new(value: T) -> Self { Inner { value } }\n"
+		"    pub fn get(&self) -> T { self.value.clone() }\n"
+		"}\n";
 
-	template_map data{ { "templates", metacall::array(template_map{ { "identity", metacall::array("String") } }) } };
+	template_map data{ { "templates", metacall::array(template_map{ { "identity", metacall::array("String") } }, template_map{ { "Inner", metacall::array("String") } }) } };
 
 	metacall_handle_t *handle = NULL;
 
 	ASSERT_EQ(0, metacall_load_from_memory_ex("rs", script, sizeof(script) - 1, &handle, data.to_raw()));
 
 	struct metacall_loader_type string_type;
+	struct metacall_loader_type missing_type;
 
 	ASSERT_EQ(0, metacall_loader_type("rs", "std::string::String", &string_type));
-	EXPECT_NE(0, metacall_loader_type("rs", "String", &string_type));
+	EXPECT_NE(0, metacall_loader_type("rs", "String", &missing_type));
 
 	EXPECT_EQ(nullptr, metacall_handle_function(handle, "identity::<String>"));
 
@@ -1615,6 +1621,47 @@ TEST_F(metacall_rust_template_test, StringNames)
 	ASSERT_NE(ret, nullptr);
 	EXPECT_STREQ("hello", metacall_value_to_string(ret));
 	metacall_value_destroy(ret);
+
+	/* The class of the instantiation with a String, its field value is a String */
+	EXPECT_EQ(nullptr, metacall_handle_class(handle, "Inner<String>"));
+
+	metacall_class_t *inner_class = metacall_handle_class(handle, "Inner<std::string::String>");
+	ASSERT_NE(inner_class, nullptr);
+
+	/* Instantiating it after load with the type std::string::String returns the same class */
+	template_arguments string_arg = {
+		metacall_value_create_type(string_type.t)
+	};
+
+	metacall_value_t *inner_class_v = metacall_template_instantiate(metacall_handle_template(handle, "Inner"), string_arg.data(), string_arg.size());
+	ASSERT_NE(inner_class_v, nullptr);
+	EXPECT_EQ(inner_class, metacall_value_to_class(inner_class_v));
+
+	metacall_value_t *constructor_args[] = {
+		metacall_value_create_string("world", sizeof("world") - 1)
+	};
+
+	metacall_value_t *inner_v = metacall_class_new(inner_class, "inner", constructor_args, sizeof(constructor_args) / sizeof(constructor_args[0]));
+	metacall_value_destroy(constructor_args[0]);
+	ASSERT_NE(inner_v, nullptr);
+
+	metacall_object_t *inner = metacall_value_to_object(inner_v);
+
+	metacall_value_t *value = metacall_object_get(inner, "value");
+	ASSERT_NE(value, nullptr);
+	EXPECT_STREQ("world", metacall_value_to_string(value));
+	metacall_value_destroy(value);
+
+	value = metacall_value_create_string("again", sizeof("again") - 1);
+	EXPECT_EQ(0, metacall_object_set(inner, "value", value));
+	metacall_value_destroy(value);
+
+	ret = metacallv_object(inner, "get", metacall_null_args, 0);
+	ASSERT_NE(ret, nullptr);
+	EXPECT_STREQ("again", metacall_value_to_string(ret));
+	metacall_value_destroy(ret);
+
+	metacall_value_destroy(inner_v);
 
 	EXPECT_EQ(0, metacall_clear(handle));
 }

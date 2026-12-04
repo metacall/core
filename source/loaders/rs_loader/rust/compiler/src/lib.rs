@@ -9,10 +9,12 @@ extern crate rustc_errors;
 extern crate rustc_feature;
 extern crate rustc_hashes;
 extern crate rustc_hir;
+extern crate rustc_infer;
 extern crate rustc_interface;
 extern crate rustc_middle;
 extern crate rustc_session;
 extern crate rustc_span;
+extern crate rustc_trait_selection;
 
 use rustc_driver::diagnostics_registry;
 use rustc_driver::Compilation;
@@ -23,18 +25,22 @@ use rustc_errors::DiagCtxt;
 
 use rustc_hir::def::DefKind;
 use rustc_hir::def_id::{CrateNum, DefId, LOCAL_CRATE};
+use rustc_infer::infer::TyCtxtInferExt;
 use rustc_interface::create_and_enter_global_ctxt;
 use rustc_interface::interface;
 use rustc_interface::passes;
 use rustc_interface::Linker;
 use rustc_interface::{interface::Compiler, Config};
 use rustc_middle::ty::AssocKind;
-use rustc_middle::ty::{GenericArgKind, GenericArgs, GenericArgsRef, TyCtxt, TyKind};
+use rustc_middle::ty::{
+    GenericArgKind, GenericArgs, GenericArgsRef, Ty, TyCtxt, TyKind, TypeVisitableExt, TypingMode,
+};
 use rustc_session::config::OutFileName;
 use rustc_session::config::{self, CrateType, ExternEntry, ExternLocation, Externs, Input};
 use rustc_session::search_paths::PathKind;
 use rustc_session::search_paths::SearchPath;
 use rustc_session::utils::CanonicalizedPath;
+use rustc_trait_selection::traits::type_known_to_meet_bound_modulo_regions;
 use std::io::Write;
 use std::iter::{self, FromIterator};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -656,6 +662,10 @@ impl Function {
 pub struct Attribute {
     name: String,
     ty: FunctionParameter,
+    // The type of the field implements Clone, so its value can be read (the getter clones it), the
+    // fields whose type depends on the parameters of a generic struct (i.e: T) are checked when
+    // the instantiation is compiled
+    clone: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -1163,6 +1173,9 @@ enum Unsupported {
     // object is shared (copies of the value, child objects), so it cannot be moved out of it
     // TODO: Move semantics, the object is consumed and the uses after the call fail
     ConsumingSelf,
+    // A field whose type does not implement Clone (i.e: std::sync::Mutex<i64>), its value cannot be
+    // read without moving it out of the object
+    FieldNotClone(String),
 }
 
 impl fmt::Display for Unsupported {
@@ -1179,6 +1192,10 @@ impl fmt::Display for Unsupported {
             Unsupported::ConsumingSelf => write!(
                 fmt,
                 "takes self by value, which would consume the object, it will not be registered (take &self or &mut self)"
+            ),
+            Unsupported::FieldNotClone(rust_type) => write!(
+                fmt,
+                "has type {rust_type}, which does not implement Clone, it will not be registered"
             ),
         }
     }
@@ -1233,15 +1250,38 @@ fn remove_unsupported_class(classes: &[Class], class: &mut Class) {
         });
     }
 
-    class
-        .attributes
-        .retain(|attr| match unsupported_type(&attr.ty) {
+    // The fields whose type is a class are child objects, so they are not cloned when they are read
+    class.attributes.retain(|attr| {
+        let reason = unsupported_type(&attr.ty).or_else(|| {
+            (!attr.clone && !matches!(attr.ty.ty, FunctionType::Class(_)))
+                .then(|| Unsupported::FieldNotClone(attr.ty.rust_type.clone()))
+        });
+
+        match reason {
             Some(reason) => {
                 eprintln!("Rust Loader: Attribute {}.{} {}", name, attr.name, reason);
                 false
             }
             None => true,
-        });
+        }
+    });
+}
+
+/// The type of a field of the struct @def_id implements Clone, the types which depend on the
+/// parameters of a generic struct (i.e: T) are accepted, they are checked by the compiler when the
+/// instantiation is compiled (i.e: Inner<std::string::String>)
+fn field_clone<'tcx>(tcx: TyCtxt<'tcx>, def_id: DefId, ty: Ty<'tcx>) -> bool {
+    if ty.has_param() {
+        return true;
+    }
+
+    let Some(clone) = tcx.lang_items().clone_trait() else {
+        return false;
+    };
+
+    let infcx = tcx.infer_ctxt().build(TypingMode::non_body_analysis());
+
+    type_known_to_meet_bound_modulo_regions(&infcx, tcx.param_env(def_id), ty, clone)
 }
 
 /// Replaces the type parameters of a template whose argument is a class by the class (i.e: T by
@@ -1351,9 +1391,12 @@ fn handle_class<'tcx>(
     });
 
     for field in tcx.adt_def(def_id).all_fields() {
+        let ty = field.ty(tcx, args);
+
         class.attributes.push(Attribute {
             name: field.name.to_string(),
-            ty: middle::handle_ty(&field.ty(tcx, args)),
+            ty: middle::handle_ty(&ty),
+            clone: field_clone(tcx, def_id, ty),
         });
     }
 

@@ -806,3 +806,82 @@ TEST_F(metacall_rust_class_test, MutableReceiver)
 
 	metacall_destroy();
 }
+
+TEST_F(metacall_rust_class_test, NonCopyAttribute)
+{
+	const char script[] =
+		"pub struct Profile { pub name: String, pub scores: Vec<i64>, pub age: i64, pub lock: std::sync::Mutex<i64> }\n"
+		"impl Profile {\n"
+		"    pub fn new(name: String, age: i64) -> Self { Profile { name, scores: vec![1, 2, 3], age, lock: std::sync::Mutex::new(0) } }\n"
+		"    pub fn describe(&self) -> String { format!(\"{} {} {}\", self.name, self.age, self.scores.len()) }\n"
+		"}\n";
+
+	ASSERT_EQ((int)0, (int)metacall_initialize());
+
+	/* The fields which are not Copy (String, Vec) are cloned when they are read, the fields which
+	 * are not Clone (Mutex) are not registered, the rest of the class is loaded */
+	ASSERT_EQ((int)0, (int)metacall_load_from_memory("rs", script, sizeof(script) - 1, NULL));
+
+	metacall_class_t *profile_class = metacall_class("Profile");
+	ASSERT_NE((void *)NULL, (void *)profile_class);
+
+	metacall_value_t *profile_args[] = {
+		metacall_value_create_string("ana", sizeof("ana") - 1),
+		metacall_value_create_long(30)
+	};
+
+	metacall_value_t *profile_v = metacall_class_new(profile_class, "profile", profile_args, sizeof(profile_args) / sizeof(profile_args[0]));
+	metacall_value_destroy(profile_args[0]);
+	metacall_value_destroy(profile_args[1]);
+	ASSERT_NE((void *)NULL, (void *)profile_v);
+
+	metacall_object_t *profile = metacall_value_to_object(profile_v);
+
+	/* String field */
+	metacall_value_t *name = metacall_object_get(profile, "name");
+	ASSERT_NE((void *)NULL, (void *)name);
+	ASSERT_EQ((enum metacall_value_id)METACALL_STRING, (enum metacall_value_id)metacall_value_id(name));
+	EXPECT_STREQ("ana", metacall_value_to_string(name));
+	metacall_value_destroy(name);
+
+	name = metacall_value_create_string("eva", sizeof("eva") - 1);
+	EXPECT_EQ((int)0, (int)metacall_object_set(profile, "name", name));
+	metacall_value_destroy(name);
+
+	/* Vec field */
+	metacall_value_t *scores = metacall_object_get(profile, "scores");
+	ASSERT_NE((void *)NULL, (void *)scores);
+	ASSERT_EQ((enum metacall_value_id)METACALL_ARRAY, (enum metacall_value_id)metacall_value_id(scores));
+	ASSERT_EQ((size_t)3, (size_t)metacall_value_count(scores));
+
+	metacall_value_t **scores_values = metacall_value_to_array(scores);
+
+	for (size_t iterator = 0; iterator < 3; ++iterator)
+	{
+		EXPECT_EQ((long)(iterator + 1), (long)metacall_value_to_long(scores_values[iterator]));
+	}
+
+	metacall_value_destroy(scores);
+
+	metacall_value_t *new_scores[] = {
+		metacall_value_create_long(7),
+		metacall_value_create_long(8)
+	};
+
+	scores = metacall_value_create_array(new_scores, sizeof(new_scores) / sizeof(new_scores[0]));
+	EXPECT_EQ((int)0, (int)metacall_object_set(profile, "scores", scores));
+	metacall_value_destroy(scores);
+
+	/* The method sees the new values of the fields */
+	metacall_value_t *ret = metacallv_object(profile, "describe", metacall_null_args, 0);
+	ASSERT_NE((void *)NULL, (void *)ret);
+	EXPECT_STREQ("eva 30 2", metacall_value_to_string(ret));
+	metacall_value_destroy(ret);
+
+	/* The field which is not Clone is not registered */
+	EXPECT_EQ((void *)NULL, (void *)metacall_object_get(profile, "lock"));
+
+	metacall_value_destroy(profile_v);
+
+	metacall_destroy();
+}

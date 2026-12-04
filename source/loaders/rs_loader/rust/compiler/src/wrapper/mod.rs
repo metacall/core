@@ -234,8 +234,9 @@ fn generate_attribute(attr: &crate::Attribute, classes: &[crate::Class]) -> Stri
             },
             name = attr.name
         ),
+        // The value is cloned, so the fields which are not Copy (i.e: String) can be read
         _ => format!(
-            "\t\t.add_attribute_getter(\"{name}\", |f| f.{name})\n\
+            "\t\t.add_attribute_getter(\"{name}\", |f| ::core::clone::Clone::clone(&f.{name}))\n\
             \t\t.add_attribute_setter(\"{name}\", |val, f| f.{name} = val)\n",
             name = attr.name
         ),
