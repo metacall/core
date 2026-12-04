@@ -64,7 +64,9 @@ extern "C" fn class_rs_interface_constructor(
                 klass,
             ),
             Err(_) => {
-                eprintln!("Rust Loader: Invalid arguments when calling a constructor");
+                eprintln!(
+                    "Rust Loader: Invalid constructor call, the struct has no constructor (new) or the arguments are not valid"
+                );
                 std::ptr::null_mut()
             }
         }

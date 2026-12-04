@@ -306,8 +306,17 @@ extern "C" fn object_rs_interface_set(
             .to_str()
             .expect("Unable to get attr name");
         let ret = object_field_set(&obj, &class, name, value).unwrap_or_else(|| {
-            obj.instance.set_attr(name, value, &class);
-            0
+            match obj.instance.set_attr(name, value, &class) {
+                Ok(()) => 0,
+                Err(_) => {
+                    // TODO: Return the errors as MetaCall exceptions (throwables)
+                    eprintln!(
+                        "Rust Loader: The attribute {} cannot be set, the value has another type or the object is already borrowed",
+                        name
+                    );
+                    1
+                }
+            }
         });
 
         std::mem::forget(class);

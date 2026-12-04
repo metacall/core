@@ -103,3 +103,253 @@ TEST_F(metacall_rust_conversion_test, DefaultConstructor)
 
 	metacall_destroy();
 }
+
+/* Calls a function, the arguments are not destroyed */
+static metacall_value_t *metacall_rust_conversion_call(const char *name, metacall_value_t *args[], size_t size)
+{
+	metacall_function_t *f = metacall_function(name);
+
+	EXPECT_NE((void *)NULL, (void *)f);
+
+	if (f == NULL)
+	{
+		return NULL;
+	}
+
+	return metacallfv_s(f, args, size);
+}
+
+/* The integers which do not fit in the type of the argument fail instead of aborting */
+TEST_F(metacall_rust_conversion_test, IntegerOutOfRange)
+{
+	const char script[] =
+		"pub fn byte(x: u8) -> u32 { x as u32 }\n"
+		"pub fn word(x: u32) -> u32 { x }\n";
+
+	ASSERT_EQ((int)0, (int)metacall_initialize());
+
+	ASSERT_EQ((int)0, (int)metacall_load_from_memory("rs", script, sizeof(script) - 1, NULL));
+
+	metacall_value_t *args[] = { metacall_value_create_long(200) };
+	metacall_value_t *ret = metacall_rust_conversion_call("byte", args, 1);
+	metacall_value_destroy(args[0]);
+	ASSERT_NE((void *)NULL, (void *)ret);
+	EXPECT_EQ((long)200, (long)metacall_value_to_long(ret));
+	metacall_value_destroy(ret);
+
+	args[0] = metacall_value_create_long(300);
+	EXPECT_EQ((void *)NULL, (void *)metacall_rust_conversion_call("byte", args, 1));
+	metacall_value_destroy(args[0]);
+
+	args[0] = metacall_value_create_long(-1);
+	EXPECT_EQ((void *)NULL, (void *)metacall_rust_conversion_call("word", args, 1));
+	metacall_value_destroy(args[0]);
+
+	metacall_destroy();
+}
+
+/* The code points which are not a valid char fail instead of aborting */
+TEST_F(metacall_rust_conversion_test, InvalidChar)
+{
+	const char script[] =
+		"pub fn code(c: char) -> u32 { c as u32 }\n";
+
+	ASSERT_EQ((int)0, (int)metacall_initialize());
+
+	ASSERT_EQ((int)0, (int)metacall_load_from_memory("rs", script, sizeof(script) - 1, NULL));
+
+	metacall_value_t *args[] = { metacall_value_create_int('a') };
+	metacall_value_t *ret = metacall_rust_conversion_call("code", args, 1);
+	metacall_value_destroy(args[0]);
+	ASSERT_NE((void *)NULL, (void *)ret);
+	EXPECT_EQ((long)'a', (long)metacall_value_to_long(ret));
+	metacall_value_destroy(ret);
+
+	args[0] = metacall_value_create_int(0xD800);
+	EXPECT_EQ((void *)NULL, (void *)metacall_rust_conversion_call("code", args, 1));
+	metacall_value_destroy(args[0]);
+
+	args[0] = metacall_value_create_int(-1);
+	EXPECT_EQ((void *)NULL, (void *)metacall_rust_conversion_call("code", args, 1));
+	metacall_value_destroy(args[0]);
+
+	metacall_destroy();
+}
+
+/* The returned values which do not fit in a long fail instead of aborting, also inside containers */
+TEST_F(metacall_rust_conversion_test, ReturnOutOfRange)
+{
+	const char script[] =
+		"use std::collections::HashMap;\n"
+		"pub fn big() -> u64 { u64::MAX }\n"
+		"pub fn bigs() -> Vec<u64> { vec![1, u64::MAX] }\n"
+		"pub fn big_map() -> HashMap<String, u64> { let mut m = HashMap::new(); m.insert(String::from(\"a\"), u64::MAX); m }\n"
+		"pub fn smalls() -> Vec<u64> { vec![1, 2] }\n";
+
+	ASSERT_EQ((int)0, (int)metacall_initialize());
+
+	ASSERT_EQ((int)0, (int)metacall_load_from_memory("rs", script, sizeof(script) - 1, NULL));
+
+	metacall_value_t *ret = metacall_rust_conversion_call("smalls", metacall_null_args, 0);
+	ASSERT_NE((void *)NULL, (void *)ret);
+	ASSERT_EQ((enum metacall_value_id)METACALL_ARRAY, (enum metacall_value_id)metacall_value_id(ret));
+	EXPECT_EQ((size_t)2, (size_t)metacall_value_count(ret));
+	metacall_value_destroy(ret);
+
+	EXPECT_EQ((void *)NULL, (void *)metacall_rust_conversion_call("big", metacall_null_args, 0));
+	EXPECT_EQ((void *)NULL, (void *)metacall_rust_conversion_call("bigs", metacall_null_args, 0));
+	EXPECT_EQ((void *)NULL, (void *)metacall_rust_conversion_call("big_map", metacall_null_args, 0));
+
+	metacall_destroy();
+}
+
+/* The elements of the containers which cannot be converted fail instead of aborting */
+TEST_F(metacall_rust_conversion_test, ContainerArgumentInvalid)
+{
+	const char script[] =
+		"use std::collections::HashMap;\n"
+		"pub fn total(v: Vec<u8>) -> u32 { v.iter().map(|x| *x as u32).sum() }\n"
+		"pub fn total_map(m: HashMap<String, u8>) -> u32 { m.values().map(|x| *x as u32).sum() }\n";
+
+	ASSERT_EQ((int)0, (int)metacall_initialize());
+
+	ASSERT_EQ((int)0, (int)metacall_load_from_memory("rs", script, sizeof(script) - 1, NULL));
+
+	{
+		metacall_value_t *values[] = { metacall_value_create_long(1), metacall_value_create_long(2) };
+		metacall_value_t *args[] = { metacall_value_create_array(values, 2) };
+		metacall_value_t *ret = metacall_rust_conversion_call("total", args, 1);
+		metacall_value_destroy(args[0]);
+		ASSERT_NE((void *)NULL, (void *)ret);
+		EXPECT_EQ((long)3, (long)metacall_value_to_long(ret));
+		metacall_value_destroy(ret);
+	}
+
+	{
+		metacall_value_t *values[] = { metacall_value_create_long(1), metacall_value_create_long(300) };
+		metacall_value_t *args[] = { metacall_value_create_array(values, 2) };
+		EXPECT_EQ((void *)NULL, (void *)metacall_rust_conversion_call("total", args, 1));
+		metacall_value_destroy(args[0]);
+	}
+
+	{
+		metacall_value_t *pair[] = { metacall_value_create_string("a", 1), metacall_value_create_long(300) };
+		metacall_value_t *tuples[] = { metacall_value_create_array(pair, 2) };
+		metacall_value_t *args[] = { metacall_value_create_map(tuples, 1) };
+		EXPECT_EQ((void *)NULL, (void *)metacall_rust_conversion_call("total_map", args, 1));
+		metacall_value_destroy(args[0]);
+	}
+
+	metacall_destroy();
+}
+
+/* A String is only converted from a string, the attributes are set without casting the value */
+TEST_F(metacall_rust_conversion_test, StringFromNonString)
+{
+	const char script[] =
+		"pub struct Named { pub name: String }\n"
+		"impl Named {\n"
+		"    pub fn new() -> Self { Named { name: String::from(\"abc\") } }\n"
+		"}\n";
+
+	ASSERT_EQ((int)0, (int)metacall_initialize());
+
+	ASSERT_EQ((int)0, (int)metacall_load_from_memory("rs", script, sizeof(script) - 1, NULL));
+
+	metacall_class_t *named_class = metacall_class("Named");
+	ASSERT_NE((void *)NULL, (void *)named_class);
+
+	metacall_value_t *named_v = metacall_class_new(named_class, "named", metacall_null_args, 0);
+	ASSERT_NE((void *)NULL, (void *)named_v);
+
+	metacall_object_t *named = metacall_value_to_object(named_v);
+
+	metacall_value_t *value = metacall_value_create_long(12345);
+	EXPECT_NE((int)0, (int)metacall_object_set(named, "name", value));
+	metacall_value_destroy(value);
+
+	metacall_value_t *name = metacall_object_get(named, "name");
+	ASSERT_NE((void *)NULL, (void *)name);
+	EXPECT_STREQ("abc", metacall_value_to_string(name));
+	metacall_value_destroy(name);
+
+	metacall_value_destroy(named_v);
+
+	metacall_destroy();
+}
+
+/* The strings with a NUL byte inside are kept, the size of the MetaCall string is the length plus the terminator */
+TEST_F(metacall_rust_conversion_test, StringWithNul)
+{
+	const char script[] =
+		"pub fn nul() -> String { String::from(\"a\\0b\") }\n"
+		"pub fn nul_str() -> &'static str { \"a\\0b\" }\n"
+		"pub fn text() -> String { String::from(\"ab\") }\n"
+		"pub fn length(s: String) -> usize { s.len() }\n";
+
+	ASSERT_EQ((int)0, (int)metacall_initialize());
+
+	ASSERT_EQ((int)0, (int)metacall_load_from_memory("rs", script, sizeof(script) - 1, NULL));
+
+	metacall_value_t *ret = metacall_rust_conversion_call("text", metacall_null_args, 0);
+	ASSERT_NE((void *)NULL, (void *)ret);
+	EXPECT_STREQ("ab", metacall_value_to_string(ret));
+	EXPECT_EQ((size_t)3, (size_t)metacall_value_size(ret));
+	metacall_value_destroy(ret);
+
+	const char *names[] = { "nul", "nul_str" };
+
+	for (const char *name : names)
+	{
+		ret = metacall_rust_conversion_call(name, metacall_null_args, 0);
+		ASSERT_NE((void *)NULL, (void *)ret);
+		ASSERT_EQ((enum metacall_value_id)METACALL_STRING, (enum metacall_value_id)metacall_value_id(ret));
+		ASSERT_EQ((size_t)4, (size_t)metacall_value_size(ret));
+		EXPECT_EQ((int)0, (int)memcmp("a\0b\0", metacall_value_to_string(ret), 4));
+		metacall_value_destroy(ret);
+	}
+
+	/* The string is read with its size, the NUL byte inside is passed to the function */
+	metacall_value_t *args[] = { metacall_value_create_string("a\0b", 3) };
+	ret = metacall_rust_conversion_call("length", args, 1);
+	metacall_value_destroy(args[0]);
+	ASSERT_NE((void *)NULL, (void *)ret);
+	EXPECT_EQ((long)3, (long)metacall_value_to_long(ret));
+	metacall_value_destroy(ret);
+
+	metacall_destroy();
+}
+
+/* A call with less arguments than the signature fails instead of aborting */
+TEST_F(metacall_rust_conversion_test, ArgumentCount)
+{
+	const char script[] =
+		"pub fn add(a: i64, b: i64) -> i64 { a + b }\n"
+		"pub struct Pair { pub a: i64, pub b: i64 }\n"
+		"impl Pair {\n"
+		"    pub fn new(a: i64, b: i64) -> Self { Pair { a, b } }\n"
+		"}\n";
+
+	ASSERT_EQ((int)0, (int)metacall_initialize());
+
+	ASSERT_EQ((int)0, (int)metacall_load_from_memory("rs", script, sizeof(script) - 1, NULL));
+
+	metacall_value_t *args[] = { metacall_value_create_long(1), metacall_value_create_long(2) };
+
+	metacall_value_t *ret = metacall_rust_conversion_call("add", args, 2);
+	ASSERT_NE((void *)NULL, (void *)ret);
+	EXPECT_EQ((long)3, (long)metacall_value_to_long(ret));
+	metacall_value_destroy(ret);
+
+	EXPECT_EQ((void *)NULL, (void *)metacall_rust_conversion_call("add", args, 1));
+
+	metacall_class_t *pair_class = metacall_class("Pair");
+	ASSERT_NE((void *)NULL, (void *)pair_class);
+
+	EXPECT_EQ((void *)NULL, (void *)metacall_class_new(pair_class, "pair", args, 1));
+
+	metacall_value_destroy(args[0]);
+	metacall_value_destroy(args[1]);
+
+	metacall_destroy();
+}

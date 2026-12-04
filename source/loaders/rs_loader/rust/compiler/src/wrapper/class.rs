@@ -6,7 +6,6 @@ use std::cell::RefCell;
 use std::cell::RefMut;
 use std::collections::HashMap;
 use std::convert::TryInto;
-use std::ffi::{CStr, CString};
 use std::fmt;
 use std::mem::ManuallyDrop;
 use std::sync::Arc;
@@ -16,6 +15,7 @@ use std::os::raw::{c_char, c_double, c_float, c_int, c_long, c_short, c_void};
 unsafe extern "C" {
     fn value_type_count(v: *mut c_void) -> c_int;
     fn value_type_id(v: *mut c_void) -> c_int;
+    fn value_type_size(v: *mut c_void) -> usize;
     // fn metacall_value_id(v: *mut c_void) -> c_int;
     fn metacall_value_to_int(v: *mut c_void) -> c_int;
     fn metacall_value_to_bool(v: *mut c_void) -> c_int;
@@ -41,7 +41,15 @@ unsafe extern "C" {
     fn metacall_value_create_map(tuples: *const *mut c_void, size: usize) -> *mut c_void;
     fn metacall_value_create_null() -> *mut c_void;
     fn metacall_value_create_ptr(ptr: *const c_void) -> *mut c_void;
+    fn metacall_value_destroy(v: *mut c_void);
 }
+
+// Values of enum type_primitive_id used for checking the type of the values before converting them,
+// this file is compiled into the crates of the scripts (metacall_class), so it cannot use the ones
+// of the loader (api/mod.rs)
+const TYPE_STRING: c_int = 7;
+const TYPE_ARRAY: c_int = 9;
+const TYPE_MAP: c_int = 10;
 
 type Attributes = HashMap<&'static str, AttributeGetter>;
 type AttributeSetters = HashMap<&'static str, AttributeSetter>;
@@ -74,13 +82,10 @@ impl Class {
         &self.object_fields
     }
 
-    /// Creates an instance with the constructor, it fails if the arguments are not valid (i.e: an
-    /// object of another class)
+    /// Creates an instance with the constructor, it fails if the struct has no constructor (new) or
+    /// if the arguments are not valid (i.e: an object of another class or less arguments)
     pub fn init(&self, fields: Vec<MetacallArg>) -> Result<Instance> {
-        self.constructor
-            .as_ref()
-            .expect("Unable to get ref of constructor.")
-            .invoke(fields)
+        self.constructor.as_ref().ok_or(1)?.invoke(fields)
     }
 
     pub fn call(&self, attr: &str, args: Vec<MetacallArg>) -> Result<MetacallReturn> {
@@ -371,8 +376,14 @@ impl ObjectField {
                 // The value is cloned before borrowing the receiver, both can share the storage
                 // (i.e: setting the field of an object with the object of the same field), it
                 // fails if the value is an instance of another type (i.e: an object of another class)
-                let value = value.borrow().downcast_ref::<R>().ok_or(1)?.clone();
-                let mut receiver = receiver.borrow_mut();
+                // or if the value or the receiver are already borrowed (i.e: a re-entrant call)
+                let value = value
+                    .try_borrow()
+                    .ok_or(1)?
+                    .downcast_ref::<R>()
+                    .ok_or(1)?
+                    .clone();
+                let mut receiver = receiver.try_borrow_mut().ok_or(1)?;
 
                 *(field.get_mut)(&mut *receiver)
                     .downcast_mut::<R>()
@@ -488,21 +499,13 @@ impl Instance {
             .clone();
         attr.invoke(self)
     }
-    pub fn set_attr(&mut self, name: &str, value: MetacallValue, class: &Class) {
+    pub fn set_attr(&mut self, name: &str, value: MetacallValue, class: &Class) -> Result<()> {
         let attr = class
             .attr_setters
             .get(name)
             .unwrap_or_else(|| panic!("Unable to find attribute {} from {}", name, self.name()))
             .clone();
         attr.invoke(value, self)
-    }
-
-    pub fn borrow(&self) -> Ref<'_, dyn std::any::Any + Send + Sync> {
-        self.path
-            .iter()
-            .fold(self.inner.as_ref().borrow(), |value, projection| {
-                Ref::map(value, |value| (projection.get)(value))
-            })
     }
 
     /// Borrows the value, it returns None if it is borrowed mutably
@@ -521,14 +524,6 @@ impl Instance {
         Some(self.path.iter().fold(value, |value, projection| {
             RefMut::map(value, |value| (projection.get_mut)(value))
         }))
-    }
-
-    pub fn borrow_mut(&self) -> RefMut<'_, dyn std::any::Any + Send + Sync> {
-        self.path
-            .iter()
-            .fold(self.inner.as_ref().borrow_mut(), |value, projection| {
-                RefMut::map(value, |value| (projection.get_mut)(value))
-            })
     }
 
     pub fn call(
@@ -673,11 +668,12 @@ impl AttributeGetter {
         R: ToMetaResult,
     {
         Self(Arc::new(move |receiver| {
-            let borrowed_receiver = receiver.borrow();
-            let receiver = Ok(borrowed_receiver
+            // The object is borrowed mutably (i.e: a re-entrant call from a method with &mut self)
+            let borrowed_receiver = receiver.try_borrow().ok_or(1)?;
+            let receiver = borrowed_receiver
                 .downcast_ref::<T>()
-                .expect("Unable to downcast"));
-            receiver.map(&f).and_then(|v| v.to_meta_result())
+                .expect("Unable to downcast");
+            f(receiver).to_meta_result()
         }))
     }
 
@@ -686,7 +682,7 @@ impl AttributeGetter {
     }
 }
 
-type AttributeSetterFn = dyn Fn(MetacallValue, &mut Instance);
+type AttributeSetterFn = dyn Fn(MetacallValue, &mut Instance) -> Result<()>;
 
 #[derive(Clone)]
 pub struct AttributeSetter(Arc<AttributeSetterFn>);
@@ -698,15 +694,21 @@ impl AttributeSetter {
         F: Fn(Arg, &mut T) + 'static,
     {
         Self(Arc::new(move |value, receiver| {
-            let mut borrowed_receiver = receiver.borrow_mut();
+            // The value is converted before borrowing the receiver, it fails if the value has
+            // another type or if the object is already borrowed (i.e: a re-entrant call)
+            let value = unsafe { FromMeta::from_meta(value) }?;
+            let mut borrowed_receiver = receiver.try_borrow_mut().ok_or(1)?;
             let receiver = borrowed_receiver
                 .downcast_mut::<T>()
                 .expect("Unable to downcast");
-            f(unsafe { FromMeta::from_meta(value) }.unwrap(), receiver)
+
+            f(value, receiver);
+
+            Ok(())
         }))
     }
 
-    pub fn invoke(&self, value: MetacallValue, receiver: &mut Instance) {
+    pub fn invoke(&self, value: MetacallValue, receiver: &mut Instance) -> Result<()> {
         self.0(value, receiver)
     }
 }
@@ -724,7 +726,8 @@ impl InstanceMethod {
     {
         Self(Arc::new(
             move |receiver: &Instance, args: Vec<MetacallArg>| {
-                let borrowed_receiver = receiver.borrow();
+                // The object is borrowed mutably (i.e: a re-entrant call from a method with &mut self)
+                let borrowed_receiver = receiver.try_borrow().ok_or(1)?;
                 let receiver = Ok(borrowed_receiver
                     .downcast_ref::<T>()
                     .expect("Unable to downcast"));
@@ -750,7 +753,8 @@ impl InstanceMethod {
     {
         Self(Arc::new(
             move |receiver: &Instance, args: Vec<MetacallArg>| {
-                let borrowed_receiver = receiver.borrow();
+                // The object is borrowed mutably (i.e: a re-entrant call from a method with &mut self)
+                let borrowed_receiver = receiver.try_borrow().ok_or(1)?;
                 let receiver = Ok(borrowed_receiver
                     .downcast_ref::<T>()
                     .expect("Unable to downcast"));
@@ -960,16 +964,12 @@ impl ToMetaResult for u32 {
 }
 
 /// The integers without an equivalent in MetaCall are converted into a long,
-/// it panics if the value does not fit (same as i64 in 32 bits platforms)
+/// it fails if the value does not fit (same as i64 in 32 bits platforms)
 macro_rules! to_meta_result_long {
     ($($t:ty),*) => {$(
         impl ToMetaResult for $t {
             fn to_meta_result(self) -> Result<MetacallValue> {
-                i64::try_from(self)
-                    .unwrap_or_else(|_| {
-                        panic!("Rust Loader: {} {} does not fit in a long", stringify!($t), self)
-                    })
-                    .to_meta_result()
+                i64::try_from(self).map_err(|_| 1)?.to_meta_result()
             }
         }
     )*};
@@ -1000,12 +1000,12 @@ impl ToMetaResult for i64 {
         // TODO: This issue happens because we do not have a clear type definition in the Core
         // We are not sure yet if we should use fixed sizes in the core, or adapt all the loaders
         // and ports to the standard C int type definition. We should define this but it's not yet.
-        // Meanwhile as a workaround, we just panic if it does not fit.
+        // Meanwhile as a workaround, the conversion fails if it does not fit.
         // Here the error is wrose than in rs_port because the bindings.rs are hardcoded,
         // and not regenerated for each target platform so they will break ABI when using this.
         #[cfg(any(target_pointer_width = "32", windows))]
         {
-            Ok(unsafe { metacall_value_create_long(self.try_into().unwrap()) })
+            Ok(unsafe { metacall_value_create_long(self.try_into().map_err(|_| 1)?) })
         }
         #[cfg(not(any(target_pointer_width = "32", windows)))]
         {
@@ -1026,20 +1026,30 @@ impl ToMetaResult for f64 {
     }
 }
 
+/// A MetaCall string keeps its size (the length plus the terminator), so the NUL bytes inside the
+/// string are kept, the terminator is added because the string is copied with it
 impl ToMetaResult for String {
     fn to_meta_result(self) -> Result<MetacallValue> {
         let length = self.len();
-        let cstring = CString::new(self).expect("Unable to cast String to CString");
-        let ptr = cstring.as_ptr();
-        Ok(unsafe { metacall_value_create_string(ptr, length) })
+        let mut bytes = self.into_bytes();
+
+        bytes.push(0);
+
+        Ok(unsafe { metacall_value_create_string(bytes.as_ptr() as *const c_char, length) })
     }
 }
 
 impl ToMetaResult for &str {
     fn to_meta_result(self) -> Result<MetacallValue> {
-        let cstring = CString::new(self).expect("Unable to cast str to CString");
-        let ptr = cstring.as_ptr();
-        Ok(unsafe { metacall_value_create_string(ptr, self.len()) })
+        self.to_owned().to_meta_result()
+    }
+}
+
+/// Destroys the values converted before an element of a container fails, the containers take
+/// the ownership of their elements, so they are only destroyed when the container is not created
+fn destroy_values(values: Vec<MetacallValue>) {
+    for value in values {
+        unsafe { metacall_value_destroy(value) };
     }
 }
 
@@ -1048,11 +1058,19 @@ where
     T: Clone + ToMetaResult,
 {
     fn to_meta_result(self) -> Result<MetacallValue> {
-        let ret_vec = self
-            .into_iter()
-            .map(|val| val.to_meta_result().unwrap())
-            .collect::<Vec<*mut c_void>>();
-        Ok(unsafe { metacall_value_create_array(ret_vec.as_ptr(), ret_vec.len()) })
+        let mut values = Vec::with_capacity(self.len());
+
+        for value in self {
+            match value.to_meta_result() {
+                Ok(value) => values.push(value),
+                Err(error) => {
+                    destroy_values(values);
+                    return Err(error);
+                }
+            }
+        }
+
+        Ok(unsafe { metacall_value_create_array(values.as_ptr(), values.len()) })
     }
 }
 
@@ -1062,17 +1080,31 @@ where
     V: Clone + ToMetaResult,
 {
     fn to_meta_result(self) -> Result<MetacallValue> {
-        unsafe {
-            let size = self.len();
-            let ret_map = self
-                .into_iter()
-                .map(|(key, val)| {
-                    let pair = [key.to_meta_result().unwrap(), val.to_meta_result().unwrap()];
-                    metacall_value_create_array(pair.as_ptr(), pair.len())
-                })
-                .collect::<Vec<*mut c_void>>();
-            Ok(metacall_value_create_map(ret_map.as_ptr(), size))
+        let mut pairs = Vec::with_capacity(self.len());
+
+        for (key, value) in self {
+            let pair = key
+                .to_meta_result()
+                .and_then(|key| match value.to_meta_result() {
+                    Ok(value) => Ok([key, value]),
+                    Err(error) => {
+                        destroy_values(vec![key]);
+                        Err(error)
+                    }
+                });
+
+            match pair {
+                Ok(pair) => {
+                    pairs.push(unsafe { metacall_value_create_array(pair.as_ptr(), pair.len()) })
+                }
+                Err(error) => {
+                    destroy_values(pairs);
+                    return Err(error);
+                }
+            }
         }
+
+        Ok(unsafe { metacall_value_create_map(pairs.as_ptr(), pairs.len()) })
     }
 }
 pub trait FromMetaList {
@@ -1345,13 +1377,8 @@ macro_rules! convert_to {
                 Ok(PrimitiveMetacallProtocolTypes::Double) => {
                     Ok(metacall_value_to_double($val) as $t)
                 }
-                Err(_) => {
-                    eprintln!(
-                        "Rust Loader: Return type with id #{} is not implemented, ",
-                        id
-                    );
-                    panic!("received mismatch type");
-                }
+                // The value is not a number (i.e: a string for an integer)
+                Err(_) => Err(1),
             }
         }
     };
@@ -1379,16 +1406,12 @@ impl FromMeta for i64 {
 }
 
 /// The integers without an equivalent in MetaCall are converted from the number,
-/// it panics if the value does not fit (i.e: a negative value into an unsigned)
+/// it fails if the value does not fit (i.e: a negative value into an unsigned)
 macro_rules! from_meta_integer {
     ($($t:ty),*) => {$(
         impl FromMeta for $t {
             unsafe fn from_meta(val: MetacallValue) -> Result<Self> {
-                convert_to!(i64, val).map(|v| {
-                    <$t>::try_from(v).unwrap_or_else(|_| {
-                        panic!("Rust Loader: {} does not fit in a {}", v, stringify!($t))
-                    })
-                })
+                convert_to!(i64, val).and_then(|v| <$t>::try_from(v).map_err(|_| 1))
             }
         }
     )*};
@@ -1396,15 +1419,10 @@ macro_rules! from_meta_integer {
 
 from_meta_integer!(u8, u16, u32, u64, u128, usize, i128, isize);
 
-/// A char is a Unicode scalar value (code point), it panics if the value is not a valid one
+/// A char is a Unicode scalar value (code point), it fails if the value is not a valid one
 impl FromMeta for char {
     unsafe fn from_meta(val: MetacallValue) -> Result<Self> {
-        convert_to!(i64, val).map(|v| {
-            u32::try_from(v)
-                .ok()
-                .and_then(char::from_u32)
-                .unwrap_or_else(|| panic!("Rust Loader: {} is not a valid char", v))
-        })
+        convert_to!(i64, val).and_then(|v| u32::try_from(v).ok().and_then(char::from_u32).ok_or(1))
     }
 }
 impl FromMeta for f32 {
@@ -1420,24 +1438,24 @@ impl FromMeta for f64 {
 
 impl FromMeta for String {
     unsafe fn from_meta(val: MetacallValue) -> Result<Self> {
-        Ok(unsafe {
-            let s = metacall_value_to_string(val);
-            CStr::from_ptr(s)
-                .to_str()
-                .expect("Unable to cast Cstr to str")
-                .to_owned()
-        })
+        unsafe { <&str>::from_meta(val) }.map(str::to_owned)
     }
 }
 
+/// The value must be a string in UTF-8, the data of the other types is not a string, the string
+/// is read with its size (without the terminator), so the NUL bytes inside the string are kept
 impl FromMeta for &str {
     unsafe fn from_meta(val: MetacallValue) -> Result<Self> {
-        Ok(unsafe {
-            let s = metacall_value_to_string(val);
-            CStr::from_ptr(s)
-                .to_str()
-                .expect("Unable to cast Cstr to str")
-        })
+        if unsafe { value_type_id(val) } != TYPE_STRING {
+            return Err(1);
+        }
+
+        let length = unsafe { value_type_size(val) }.saturating_sub(1);
+        let bytes = unsafe {
+            std::slice::from_raw_parts(metacall_value_to_string(val) as *const u8, length)
+        };
+
+        std::str::from_utf8(bytes).map_err(|_| 1)
     }
 }
 
@@ -1446,16 +1464,21 @@ where
     T: Clone + FromMeta,
 {
     unsafe fn from_meta(val: MetacallValue) -> Result<Self> {
+        if unsafe { value_type_id(val) } != TYPE_ARRAY {
+            return Err(1);
+        }
+
         let count = unsafe { value_type_count(val) } as usize;
         if count == 0 {
             return Ok(Vec::new());
         }
         let arr = unsafe { metacall_value_to_array(val) };
-        let vec = unsafe { std::slice::from_raw_parts(arr, count) }
+
+        // It fails if an element cannot be converted (i.e: 300 into an u8)
+        unsafe { std::slice::from_raw_parts(arr, count) }
             .iter()
-            .map(|p| unsafe { FromMeta::from_meta(*p).unwrap() })
-            .collect();
-        Ok(vec)
+            .map(|p| unsafe { FromMeta::from_meta(*p) })
+            .collect()
     }
 }
 
@@ -1465,26 +1488,27 @@ where
     V: Clone + FromMeta,
 {
     unsafe fn from_meta(val: MetacallValue) -> Result<Self> {
-        Ok(unsafe {
-            let count = value_type_count(val) as usize;
-            if count == 0 {
-                return Ok(HashMap::new());
-            }
-            let map = metacall_value_to_map(val);
-            let count = value_type_count(val);
-            let map = std::slice::from_raw_parts(map, count as usize);
-            let mut r_map: HashMap<K, V> = HashMap::new();
-            for map_value in map {
-                println!("map_value = {:?}", *map_value);
-                let m_pair = metacall_value_to_array(*map_value);
-                println!("m_pair = {:?}", m_pair);
-                let m_pair = std::slice::from_raw_parts(m_pair, 2);
-                let key = FromMeta::from_meta(m_pair[0]).unwrap();
-                let val = FromMeta::from_meta(m_pair[1]).unwrap();
-                r_map.insert(key, val);
-            }
-            r_map
-        })
+        if unsafe { value_type_id(val) } != TYPE_MAP {
+            return Err(1);
+        }
+
+        let count = unsafe { value_type_count(val) } as usize;
+        if count == 0 {
+            return Ok(HashMap::new());
+        }
+        let map = unsafe { std::slice::from_raw_parts(metacall_value_to_map(val), count) };
+        let mut r_map: HashMap<K, V> = HashMap::new();
+
+        // It fails if a key or a value cannot be converted (i.e: 300 into an u8)
+        for map_value in map {
+            let m_pair =
+                unsafe { std::slice::from_raw_parts(metacall_value_to_array(*map_value), 2) };
+            let key = unsafe { FromMeta::from_meta(m_pair[0]) }?;
+            let val = unsafe { FromMeta::from_meta(m_pair[1]) }?;
+            r_map.insert(key, val);
+        }
+
+        Ok(r_map)
     }
 }
 
@@ -1513,7 +1537,7 @@ impl FromMetaList for () {
 impl<TupleElement0: FromMetaArg> FromMetaList for (TupleElement0,) {
     unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
-        Ok((unsafe { TupleElement0::from_arg(iter.next().unwrap())? },))
+        Ok((unsafe { TupleElement0::from_arg(iter.next().ok_or(1)?)? },))
     }
 }
 #[allow(unused)]
@@ -1523,8 +1547,8 @@ impl<TupleElement0: FromMetaArg, TupleElement1: FromMetaArg> FromMetaList
     unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement1::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement0::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement1::from_arg(iter.next().ok_or(1)?)? },
         ))
     }
 }
@@ -1535,9 +1559,9 @@ impl<TupleElement0: FromMetaArg, TupleElement1: FromMetaArg, TupleElement2: From
     unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement1::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement2::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement0::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement1::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement2::from_arg(iter.next().ok_or(1)?)? },
         ))
     }
 }
@@ -1552,10 +1576,10 @@ impl<
     unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement1::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement2::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement3::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement0::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement1::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement2::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement3::from_arg(iter.next().ok_or(1)?)? },
         ))
     }
 }
@@ -1578,11 +1602,11 @@ impl<
     unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement1::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement2::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement3::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement4::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement0::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement1::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement2::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement3::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement4::from_arg(iter.next().ok_or(1)?)? },
         ))
     }
 }
@@ -1607,12 +1631,12 @@ impl<
     unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement1::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement2::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement3::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement4::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement5::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement0::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement1::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement2::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement3::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement4::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement5::from_arg(iter.next().ok_or(1)?)? },
         ))
     }
 }
@@ -1639,13 +1663,13 @@ impl<
     unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement1::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement2::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement3::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement4::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement5::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement6::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement0::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement1::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement2::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement3::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement4::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement5::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement6::from_arg(iter.next().ok_or(1)?)? },
         ))
     }
 }
@@ -1674,14 +1698,14 @@ impl<
     unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement1::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement2::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement3::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement4::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement5::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement6::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement7::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement0::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement1::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement2::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement3::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement4::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement5::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement6::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement7::from_arg(iter.next().ok_or(1)?)? },
         ))
     }
 }
@@ -1712,15 +1736,15 @@ impl<
     unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement1::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement2::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement3::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement4::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement5::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement6::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement7::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement8::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement0::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement1::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement2::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement3::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement4::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement5::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement6::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement7::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement8::from_arg(iter.next().ok_or(1)?)? },
         ))
     }
 }
@@ -1753,16 +1777,16 @@ impl<
     unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement1::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement2::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement3::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement4::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement5::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement6::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement7::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement8::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement9::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement0::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement1::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement2::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement3::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement4::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement5::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement6::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement7::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement8::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement9::from_arg(iter.next().ok_or(1)?)? },
         ))
     }
 }
@@ -1797,17 +1821,17 @@ impl<
     unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement1::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement2::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement3::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement4::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement5::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement6::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement7::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement8::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement9::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement10::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement0::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement1::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement2::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement3::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement4::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement5::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement6::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement7::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement8::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement9::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement10::from_arg(iter.next().ok_or(1)?)? },
         ))
     }
 }
@@ -1844,18 +1868,18 @@ impl<
     unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement1::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement2::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement3::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement4::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement5::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement6::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement7::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement8::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement9::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement10::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement11::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement0::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement1::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement2::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement3::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement4::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement5::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement6::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement7::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement8::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement9::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement10::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement11::from_arg(iter.next().ok_or(1)?)? },
         ))
     }
 }
@@ -1894,19 +1918,19 @@ impl<
     unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement1::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement2::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement3::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement4::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement5::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement6::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement7::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement8::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement9::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement10::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement11::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement12::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement0::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement1::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement2::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement3::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement4::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement5::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement6::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement7::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement8::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement9::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement10::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement11::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement12::from_arg(iter.next().ok_or(1)?)? },
         ))
     }
 }
@@ -1947,20 +1971,20 @@ impl<
     unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement1::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement2::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement3::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement4::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement5::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement6::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement7::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement8::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement9::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement10::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement11::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement12::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement13::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement0::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement1::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement2::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement3::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement4::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement5::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement6::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement7::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement8::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement9::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement10::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement11::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement12::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement13::from_arg(iter.next().ok_or(1)?)? },
         ))
     }
 }
@@ -2003,21 +2027,21 @@ impl<
     unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement1::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement2::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement3::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement4::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement5::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement6::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement7::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement8::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement9::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement10::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement11::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement12::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement13::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement14::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement0::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement1::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement2::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement3::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement4::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement5::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement6::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement7::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement8::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement9::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement10::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement11::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement12::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement13::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement14::from_arg(iter.next().ok_or(1)?)? },
         ))
     }
 }
@@ -2062,22 +2086,22 @@ impl<
     unsafe fn from_meta_list(values: &[MetacallArg]) -> Result<Self> {
         let mut iter = values.iter();
         Ok((
-            unsafe { TupleElement0::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement1::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement2::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement3::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement4::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement5::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement6::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement7::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement8::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement9::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement10::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement11::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement12::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement13::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement14::from_arg(iter.next().unwrap())? },
-            unsafe { TupleElement15::from_arg(iter.next().unwrap())? },
+            unsafe { TupleElement0::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement1::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement2::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement3::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement4::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement5::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement6::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement7::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement8::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement9::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement10::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement11::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement12::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement13::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement14::from_arg(iter.next().ok_or(1)?)? },
+            unsafe { TupleElement15::from_arg(iter.next().ok_or(1)?)? },
         ))
     }
 }

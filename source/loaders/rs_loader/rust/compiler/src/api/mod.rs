@@ -204,14 +204,26 @@ extern "C" {
     fn value_create_template(tpl: OpaqueType) -> OpaqueType;
 }
 
-// Values of enum type_primitive_id used as template types and template arguments
+// Values of enum type_primitive_id (reflect_type_id.h)
 pub const TYPE_BOOL: c_int = 0;
 pub const TYPE_CHAR: c_int = 1;
 pub const TYPE_SHORT: c_int = 2;
 pub const TYPE_INT: c_int = 3;
 pub const TYPE_LONG: c_int = 4;
+pub const TYPE_FLOAT: c_int = 5;
+pub const TYPE_DOUBLE: c_int = 6;
+pub const TYPE_STRING: c_int = 7;
+pub const TYPE_BUFFER: c_int = 8;
+pub const TYPE_ARRAY: c_int = 9;
+pub const TYPE_MAP: c_int = 10;
+pub const TYPE_PTR: c_int = 11;
+pub const TYPE_FUTURE: c_int = 12;
 pub const TYPE_FUNCTION: c_int = 13;
+pub const TYPE_NULL: c_int = 14;
 pub const TYPE_CLASS: c_int = 15;
+pub const TYPE_OBJECT: c_int = 16;
+pub const TYPE_EXCEPTION: c_int = 17;
+pub const TYPE_THROWABLE: c_int = 18;
 pub const TYPE_TYPE: c_int = 19;
 pub const TYPE_TEMPLATE: c_int = 20;
 

@@ -885,3 +885,70 @@ TEST_F(metacall_rust_class_test, NonCopyAttribute)
 
 	metacall_destroy();
 }
+
+TEST_F(metacall_rust_class_test, AttributeSetWrongType)
+{
+	const char script[] =
+		"pub struct Point { pub x: i64 }\n"
+		"impl Point {\n"
+		"    pub fn new(x: i64) -> Self { Point { x } }\n"
+		"}\n";
+
+	ASSERT_EQ((int)0, (int)metacall_initialize());
+
+	ASSERT_EQ((int)0, (int)metacall_load_from_memory("rs", script, sizeof(script) - 1, NULL));
+
+	metacall_class_t *point_class = metacall_class("Point");
+	ASSERT_NE((void *)NULL, (void *)point_class);
+
+	metacall_value_t *point_args[] = {
+		metacall_value_create_long(3)
+	};
+
+	metacall_value_t *point_v = metacall_class_new(point_class, "point", point_args, 1);
+	metacall_value_destroy(point_args[0]);
+	ASSERT_NE((void *)NULL, (void *)point_v);
+
+	metacall_object_t *point = metacall_value_to_object(point_v);
+
+	/* Setting a field with a value of another type fails instead of aborting, the field is not modified */
+	metacall_value_t *value = metacall_value_create_string("text", sizeof("text") - 1);
+	EXPECT_NE((int)0, (int)metacall_object_set(point, "x", value));
+	metacall_value_destroy(value);
+
+	metacall_value_t *x = metacall_object_get(point, "x");
+	ASSERT_NE((void *)NULL, (void *)x);
+	EXPECT_EQ((long)3, (long)metacall_value_to_long(x));
+	metacall_value_destroy(x);
+
+	metacall_value_destroy(point_v);
+
+	metacall_destroy();
+}
+
+TEST_F(metacall_rust_class_test, NoConstructor)
+{
+	const char script[] =
+		"pub struct Empty { pub x: i64 }\n"
+		"impl Empty {\n"
+		"    pub fn zero() -> i64 { 0 }\n"
+		"}\n";
+
+	ASSERT_EQ((int)0, (int)metacall_initialize());
+
+	ASSERT_EQ((int)0, (int)metacall_load_from_memory("rs", script, sizeof(script) - 1, NULL));
+
+	metacall_class_t *empty_class = metacall_class("Empty");
+	ASSERT_NE((void *)NULL, (void *)empty_class);
+
+	/* The class has no constructor (new), creating an object fails instead of aborting */
+	EXPECT_EQ((void *)NULL, (void *)metacall_class_new(empty_class, "empty", metacall_null_args, 0));
+
+	/* The static methods still work */
+	metacall_value_t *ret = metacallv_class(empty_class, "zero", metacall_null_args, 0);
+	ASSERT_NE((void *)NULL, (void *)ret);
+	EXPECT_EQ((long)0, (long)metacall_value_to_long(ret));
+	metacall_value_destroy(ret);
+
+	metacall_destroy();
+}
