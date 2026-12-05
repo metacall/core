@@ -18,18 +18,12 @@ pub enum LoadingMethod {
 impl LoadingMethod {
     pub fn consume_dlib(self) -> Result<compiler::DynlinkLibrary, String> {
         match self {
-            Self::File(FileRegistration { mut dynlink, .. }) => match dynlink {
-                Some(_) => {
-                    let dl = dynlink.take();
-                    Ok(dl.expect("Unexpected: Dynlink library is None"))
-                }
+            Self::File(mut file) => match file.dynlink.take() {
+                Some(dl) => Ok(dl),
                 None => Err(String::from("consume_dlib was called more than once")),
             },
-            Self::Package(PackageRegistration { mut dynlink, .. }) => match dynlink {
-                Some(_) => {
-                    let dl = dynlink.take();
-                    Ok(dl.expect("Unexpected: Dynlink library is None"))
-                }
+            Self::Package(mut package) => match package.dynlink.take() {
+                Some(dl) => Ok(dl),
                 None => Err(String::from("consume_dlib was called more than once")),
             },
             Self::Memory(mut memory) => {
