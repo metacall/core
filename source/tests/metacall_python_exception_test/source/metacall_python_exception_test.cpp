@@ -44,6 +44,12 @@ TEST_F(metacall_python_exception_test, DefaultConstructor)
 			"\n"
 			"def py_return_error():\n"
 			"	return BaseException('asdf')\n"
+			"\n"
+			"def py_identity(x):\n"
+			"	return x\n"
+			"\n"
+			"def py_is_exception(e):\n"
+			"	return isinstance(e, BaseException) and str(e) == 'asdf'\n"
 			"\n";
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory("py", buffer, sizeof(buffer), NULL));
@@ -68,7 +74,87 @@ TEST_F(metacall_python_exception_test, DefaultConstructor)
 
 		EXPECT_STREQ("BaseException", ex.label);
 
+		/* 1. Valid TYPE_EXCEPTION passed into Python must succeed (status 0) */
+		{
+			metacall_value_t *args[] = { ret };
+			metacall_value_t *check = metacallv_s("py_is_exception", args, 1);
+			ASSERT_NE(nullptr, check);
+			EXPECT_EQ(METACALL_BOOL, metacall_value_id(check));
+			EXPECT_NE(0, metacall_value_to_bool(check));
+			metacall_value_destroy(check);
+		}
+
 		metacall_value_destroy(ret);
+
+		/* 2. Unhashable key in TYPE_MAP -> clean TypeError throwable (no SystemError / dirty PyErr) */
+		{
+			metacall_value_t *key_elems[] = { metacall_value_create_int(1) };
+			metacall_value_t *key_arr = metacall_value_create_array(key_elems, 1);
+			metacall_value_t *pair_elems[] = { key_arr, metacall_value_create_int(2) };
+			metacall_value_t *pair = metacall_value_create_array(pair_elems, 2);
+			metacall_value_t *map_tuples[] = { pair };
+			metacall_value_t *bad_map = metacall_value_create_map(map_tuples, 1);
+			metacall_value_t *args[] = { bad_map };
+
+			ret = metacallv_s("py_identity", args, 1);
+			ASSERT_NE(nullptr, ret);
+			EXPECT_EQ(METACALL_THROWABLE, metacall_value_id(ret));
+			EXPECT_EQ((int)0, (int)metacall_error_from_value(ret, &ex));
+			EXPECT_STREQ("TypeError", ex.label);
+
+			metacall_value_destroy(ret);
+			metacall_value_destroy(bad_map);
+		}
+
+		/* 3. Normal call right after failed conversion -> proves PyErr was not left set */
+		{
+			metacall_value_t *ok_val = metacall_value_create_int(42);
+			metacall_value_t *args[] = { ok_val };
+
+			ret = metacallv_s("py_identity", args, 1);
+			ASSERT_NE(nullptr, ret);
+			EXPECT_EQ(METACALL_LONG, metacall_value_id(ret));
+			EXPECT_EQ(42L, metacall_value_to_long(ret));
+
+			metacall_value_destroy(ret);
+			metacall_value_destroy(ok_val);
+		}
+
+		/* 4. Invalid UTF-8 TYPE_STRING -> clean UnicodeDecodeError throwable (no NULL tuple hole) */
+		{
+			const char bad_utf8[] = { (char)0xff, (char)0xfe, '\0' };
+			metacall_value_t *bad_str = metacall_value_create_string(bad_utf8, 2);
+			metacall_value_t *args[] = { bad_str };
+
+			ret = metacallv_s("py_identity", args, 1);
+			ASSERT_NE(nullptr, ret);
+			EXPECT_EQ(METACALL_THROWABLE, metacall_value_id(ret));
+			EXPECT_EQ((int)0, (int)metacall_error_from_value(ret, &ex));
+			EXPECT_STREQ("UnicodeDecodeError", ex.label);
+
+			metacall_value_destroy(ret);
+			metacall_value_destroy(bad_str);
+		}
+
+		/* 5. Nested invalid UTF-8 in TYPE_ARRAY -> propagates cleanly without leaking prior elements */
+		{
+			const char bad_utf8[] = { (char)0xff, (char)0xfe, '\0' };
+			metacall_value_t *arr_elems[] = {
+				metacall_value_create_string("ok", 2),
+				metacall_value_create_string(bad_utf8, 2)
+			};
+			metacall_value_t *bad_arr = metacall_value_create_array(arr_elems, 2);
+			metacall_value_t *args[] = { bad_arr };
+
+			ret = metacallv_s("py_identity", args, 1);
+			ASSERT_NE(nullptr, ret);
+			EXPECT_EQ(METACALL_THROWABLE, metacall_value_id(ret));
+			EXPECT_EQ((int)0, (int)metacall_error_from_value(ret, &ex));
+			EXPECT_STREQ("UnicodeDecodeError", ex.label);
+
+			metacall_value_destroy(ret);
+			metacall_value_destroy(bad_arr);
+		}
 	}
 #endif /* OPTION_BUILD_LOADERS_PY */
 
