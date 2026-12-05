@@ -198,10 +198,11 @@ struct loader_impl_async_safe_type
 {
 	uv_mutex_t mutex;
 	uv_cond_t cond;
+	bool completed;
 	T &args;
 
 	loader_impl_async_safe_type(T &args) :
-		args(args)
+		completed(false), args(args)
 	{
 		uv_mutex_init(&mutex);
 		uv_cond_init(&cond);
@@ -225,11 +226,15 @@ struct loader_impl_async_safe_type
 
 	void wait()
 	{
-		uv_cond_wait(&cond, &mutex);
+		while (!completed)
+		{
+			uv_cond_wait(&cond, &mutex);
+		}
 	}
 
 	void notify()
 	{
+		completed = true;
 		uv_cond_signal(&cond);
 	}
 };
@@ -1374,6 +1379,11 @@ struct value_type *node_loader_impl_napi_to_value(struct loader_impl_node_type *
 				return static_cast<struct value_type *>(NULL);
 			}
 
+			/* Create reference to promise */
+			node_future->node_impl = node_impl;
+			node_future->impl = node_impl->impl;
+			node_future->promise_ref = nullptr;
+
 			f = future_create(node_future, &future_node_singleton);
 
 			if (f == NULL)
@@ -1388,11 +1398,9 @@ struct value_type *node_loader_impl_napi_to_value(struct loader_impl_node_type *
 			if (ret == NULL)
 			{
 				future_destroy(f);
-			}
 
-			/* Create reference to promise */
-			node_future->node_impl = node_impl;
-			node_future->impl = node_impl->impl;
+				return static_cast<function_return>(NULL);
+			}
 
 			status = napi_create_reference(env, v, 1, &node_future->promise_ref);
 
@@ -4826,16 +4834,11 @@ void node_loader_impl_walk_async_handles_count(uv_handle_t *handle, void *arg)
 {
 	uint64_t *async_count = static_cast<uint64_t *>(arg);
 
-	if (uv_is_active(handle) && !uv_is_closing(handle))
+	/* Unreferenced handles do not keep the event loop alive, even if they become active
+	* after the baseline was recorded. Signals do not prevent shutdown either. */
+	if (uv_is_active(handle) && uv_has_ref(handle) && !uv_is_closing(handle) && handle->type != UV_SIGNAL)
 	{
-		// NOTE: I am not sure if this check for timers is correct, at least for versions
-		// previous from v11.0.0. Now the node loader seems to be working for versions >=v12.
-		// If there is any other error when closing, improve counter for timers and timeouts.
-		// Signals have been added because they do not prevent the event loop from closing.
-		if (/*(!(handle->type == UV_TIMER && !uv_has_ref(handle))) ||*/ handle->type != UV_SIGNAL)
-		{
-			(*async_count)++;
-		}
+		(*async_count)++;
 	}
 }
 #endif
