@@ -123,6 +123,23 @@ static int map_bucket_rehash(struct map_type *m, struct map_type *new_map)
 	return 0;
 }
 
+static void map_buckets_free(struct bucket_type *buckets, size_t capacity)
+{
+	size_t iterator;
+
+	for (iterator = 0; iterator < capacity; ++iterator)
+	{
+		struct bucket_type *b = &buckets[iterator];
+
+		if (b->pairs != NULL)
+		{
+			free(b->pairs);
+		}
+	}
+
+	free(buckets);
+}
+
 static int map_bucket_realloc(struct map_type *m)
 {
 	struct map_type new_map;
@@ -151,24 +168,15 @@ static int map_bucket_realloc(struct map_type *m)
 
 	if (new_map.buckets != NULL)
 	{
-		size_t iterator;
-
 		/* Rehash all the elements into the new map */
-		map_bucket_rehash(m, &new_map);
-
-		/* Destroy all pairs from old map */
-		for (iterator = 0; iterator < m->capacity; ++iterator)
+		if (map_bucket_rehash(m, &new_map) != 0)
 		{
-			struct bucket_type *b = &m->buckets[iterator];
-
-			if (b->pairs != NULL)
-			{
-				free(b->pairs);
-			}
+			map_buckets_free(new_map.buckets, new_map.capacity);
+			return 1;
 		}
 
-		/* Destroy all buckets from old map */
-		free(m->buckets);
+		/* Destroy all pairs and buckets from old map */
+		map_buckets_free(m->buckets, m->capacity);
 
 		m->capacity = new_map.capacity;
 		m->prime = new_map.prime;
