@@ -22,6 +22,10 @@
 
 #include <metacall/metacall.h>
 
+#include <cstdlib>
+#include <filesystem>
+#include <string>
+
 class metacall_rust_test : public testing::Test
 {
 protected:
@@ -198,4 +202,70 @@ TEST_F(metacall_rust_test, DefaultConstructor)
 	}
 
 	metacall_destroy();
+}
+
+static size_t metacall_rust_test_folder_count(const std::filesystem::path &path)
+{
+	size_t count = 0;
+
+	for (const auto &entry : std::filesystem::directory_iterator(path))
+	{
+		if (entry.is_directory())
+		{
+			++count;
+		}
+	}
+
+	return count;
+}
+
+static void metacall_rust_test_set_tmpdir(const char *value)
+{
+#if defined(_WIN32)
+	_putenv_s("TMPDIR", value != NULL ? value : "");
+#else
+	if (value != NULL)
+	{
+		setenv("TMPDIR", value, 1);
+	}
+	else
+	{
+		unsetenv("TMPDIR");
+	}
+#endif
+}
+
+/* When the temp folder cannot be used, the script is compiled in the folder of the script,
+ * and the folder of the compilation is removed when the script is cleared */
+TEST_F(metacall_rust_test, TempFolderFallback)
+{
+	const char *rs_scripts[] = {
+		"basic.rs"
+	};
+
+	const char *script_path = std::getenv("LOADER_SCRIPT_PATH");
+	ASSERT_NE((const char *)NULL, (const char *)script_path);
+
+	const char *tmpdir = std::getenv("TMPDIR");
+	const bool has_tmpdir = tmpdir != NULL;
+	const std::string previous_tmpdir = has_tmpdir ? tmpdir : "";
+
+	const size_t folders = metacall_rust_test_folder_count(script_path);
+
+	metacall_rust_test_set_tmpdir("/metacall-rust-test-nonexistent-folder");
+
+	ASSERT_EQ((int)0, (int)metacall_initialize());
+
+	EXPECT_EQ((int)0, (int)metacall_load_from_file("rs", rs_scripts, sizeof(rs_scripts) / sizeof(rs_scripts[0]), NULL));
+
+	metacall_value_t *ret = metacall("add", 5, 10);
+	ASSERT_NE((metacall_value_t *)NULL, (metacall_value_t *)ret);
+	EXPECT_EQ((int)15, (int)metacall_value_to_int(ret));
+	metacall_value_destroy(ret);
+
+	metacall_destroy();
+
+	metacall_rust_test_set_tmpdir(has_tmpdir ? previous_tmpdir.c_str() : NULL);
+
+	EXPECT_EQ((size_t)folders, (size_t)metacall_rust_test_folder_count(script_path));
 }
