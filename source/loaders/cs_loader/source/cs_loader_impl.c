@@ -122,6 +122,10 @@ struct value_type *function_cs_interface_invoke(struct function_type *func, func
 				v = value_create_string((const char *)result->ptr, strlen((const char *)result->ptr));
 				break;
 			}
+
+			default: {
+				break;
+			}
 		}
 	}
 

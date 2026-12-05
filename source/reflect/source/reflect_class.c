@@ -503,6 +503,11 @@ struct value_type *class_static_get(struct class_type *cls, const char *key)
 
 				case ACCESSOR_TYPE_DYNAMIC: {
 					accessor.data.key = key;
+					break;
+				}
+
+				default: {
+					break;
 				}
 			}
 
@@ -545,6 +550,11 @@ int class_static_set(struct class_type *cls, const char *key, struct value_type 
 
 				case ACCESSOR_TYPE_DYNAMIC: {
 					accessor.data.key = key;
+					break;
+				}
+
+				default: {
+					break;
 				}
 			}
 

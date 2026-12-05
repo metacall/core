@@ -290,6 +290,11 @@ struct value_type *object_get(struct object_type *obj, const char *key)
 
 				case ACCESSOR_TYPE_DYNAMIC: {
 					accessor.data.key = key;
+					break;
+				}
+
+				default: {
+					break;
 				}
 			}
 
@@ -332,6 +337,11 @@ int object_set(struct object_type *obj, const char *key, struct value_type *v)
 
 				case ACCESSOR_TYPE_DYNAMIC: {
 					accessor.data.key = key;
+					break;
+				}
+
+				default: {
+					break;
 				}
 			}
 
