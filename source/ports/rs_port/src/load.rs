@@ -1,11 +1,9 @@
-use crate::metacall_handle_t;
 use crate::{
     bindings::{
-        metacall_clear, metacall_execution_path, metacall_handle_function, metacall_load_from_file,
-        metacall_load_from_memory,
+        metacall_clear, metacall_execution_path, metacall_handle_function, metacall_handle_t,
+        metacall_load_from_file, metacall_load_from_memory,
     },
-    cstring_enum,
-    types::{MetaCallError, MetaCallLoaderError},
+    error::{MetaCallError, MetaCallLoaderError},
 };
 use std::{
     ffi::{c_char, CString},
@@ -121,7 +119,8 @@ impl Handle {
         Self(null_mut())
     }
 
-    pub fn as_mut_raw_ptr(&self) -> *mut metacall_handle_t {
+    /// Returns the raw handle, null if nothing has been loaded into it.
+    pub fn as_raw(&self) -> *mut metacall_handle_t {
         self.0
     }
 
@@ -134,7 +133,7 @@ impl Handle {
             return Ok(false);
         }
 
-        let c_name = cstring_enum!(name, MetaCallError)?;
+        let c_name = CString::new(name.to_string())?;
 
         // SAFETY: `self.0` is non-null and was populated by `metacall_load_*`,
         // so the C API validates it as a handle; `c_name` is NUL-terminated.
@@ -153,6 +152,11 @@ impl Default for Handle {
 
 impl Drop for Handle {
     fn drop(&mut self) {
+        // Nothing has been loaded into the handle
+        if self.0.is_null() {
+            return;
+        }
+
         let result = unsafe { metacall_clear(self.0) };
 
         if result != 0 {
@@ -165,7 +169,7 @@ impl Drop for Handle {
 /// Loads a file from a single file. Usage example: ...
 /// ```
 /// // A Nodejs path
-/// metacall::load::from_single_file(Tag::NodeJS, "index.js", None).unwrap();
+/// metacall::load::from_single_file(metacall::load::Tag::NodeJS, "index.js", None).unwrap();
 /// ```
 pub fn from_single_file(
     tag: Tag,
@@ -178,21 +182,20 @@ pub fn from_single_file(
 /// Loads a path from file. Usage example: ...
 /// ```
 /// // A Nodejs script
-/// metacall::load::from_file(Tag::NodeJS, ["index.js", "main.js"], None).unwrap();
+/// metacall::load::from_file(metacall::load::Tag::NodeJS, ["index.js", "main.js"], None).unwrap();
 /// ```
 pub fn from_file(
     tag: Tag,
     paths: impl IntoIterator<Item = impl AsRef<Path>>,
     handle: Option<&mut Handle>,
 ) -> Result<(), MetaCallLoaderError> {
-    let c_tag = cstring_enum!(tag, MetaCallLoaderError)?;
+    let c_tag = CString::new(tag.to_string())?;
 
     // The strings must outlive the call to metacall_load_from_file, so keep them all alive
     // instead of reusing a single CString, which would free the previous path in each iteration
     let mut c_paths: Vec<CString> = Vec::new();
     for path in paths.into_iter() {
         let path_as_pathbuf = PathBuf::from(path.as_ref());
-        let path_as_str = path_as_pathbuf.to_str().unwrap();
 
         if !path_as_pathbuf.exists() {
             return Err(MetaCallLoaderError::FileNotFound(path_as_pathbuf));
@@ -203,7 +206,11 @@ pub fn from_file(
             ));
         }
 
-        c_paths.push(cstring_enum!(path_as_str, MetaCallLoaderError)?);
+        let Some(path_as_str) = path_as_pathbuf.to_str() else {
+            return Err(MetaCallLoaderError::InvalidPath(path_as_pathbuf));
+        };
+
+        c_paths.push(CString::new(path_as_str)?);
     }
 
     let mut new_paths: Vec<*const c_char> = c_paths.iter().map(|path| path.as_ptr()).collect();
@@ -233,7 +240,7 @@ pub fn from_file(
 /// let script = "function greet() { return 'hi there!' }; module.exports = { greet };";
 ///
 /// // A Nodejs script
-/// metacall::load::from_memory(Tag::NodeJS, script, None).unwrap();
+/// metacall::load::from_memory(metacall::load::Tag::NodeJS, script, None).unwrap();
 /// ```
 pub fn from_memory(
     tag: Tag,
@@ -241,8 +248,8 @@ pub fn from_memory(
     handle: Option<&mut Handle>,
 ) -> Result<(), MetaCallLoaderError> {
     let script = script.to_string();
-    let c_tag = cstring_enum!(tag, MetaCallLoaderError)?;
-    let c_script = cstring_enum!(script, MetaCallLoaderError)?;
+    let c_tag = CString::new(tag.to_string())?;
+    let c_script = CString::new(script.as_str())?;
 
     let handle_ref = match handle {
         Some(handle_ptr) => &mut handle_ptr.0,
@@ -266,8 +273,12 @@ pub fn from_memory(
 
 /// Sets the execution path for the given loader tag.
 pub fn execution_path(tag: Tag, path: impl AsRef<Path>) -> Result<(), MetaCallLoaderError> {
-    let c_tag = cstring_enum!(tag, MetaCallLoaderError)?;
-    let c_path = cstring_enum!(path.as_ref().to_str().unwrap(), MetaCallLoaderError)?;
+    let c_tag = CString::new(tag.to_string())?;
+    let path = path.as_ref();
+    let Some(path_as_str) = path.to_str() else {
+        return Err(MetaCallLoaderError::InvalidPath(path.to_path_buf()));
+    };
+    let c_path = CString::new(path_as_str)?;
 
     if unsafe { metacall_execution_path(c_tag.as_ptr(), c_path.as_ptr()) } != 0 {
         return Err(MetaCallLoaderError::ExecutionPathFailure);

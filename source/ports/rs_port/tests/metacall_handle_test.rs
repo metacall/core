@@ -1,17 +1,20 @@
 use metacall::{
     initialize, is_initialized,
     load::{self, Handle, Tag},
-    metacall_handle_no_arg,
+    metacall_handle, MetaCallError,
 };
 
 #[test]
-fn metacall_handle() {
+fn handles() {
     let _d = initialize().unwrap();
 
     assert!(is_initialized());
 
     const SCRIPT1: &str = "function greet() { return 1 } \nmodule.exports = { greet }";
     const SCRIPT2: &str = "function greet() { return 2 } \nmodule.exports = { greet }";
+
+    // An empty handle is dropped without clearing anything
+    drop(Handle::new());
 
     let mut handle1 = Handle::new();
     let mut handle2 = Handle::new();
@@ -24,7 +27,7 @@ fn metacall_handle() {
 
     // Load first handle
     if result1.is_ok() {
-        let out = metacall_handle_no_arg::<f64>(&mut handle1, "greet").unwrap();
+        let out: f64 = metacall_handle!(&handle1, "greet").unwrap();
         assert_eq!(out, 1.0, "Testing greet 1");
 
         assert!(handle1.has_function("greet").unwrap());
@@ -33,7 +36,7 @@ fn metacall_handle() {
 
     // Load second handle
     if result2.is_ok() {
-        let out = metacall_handle_no_arg::<f64>(&mut handle2, "greet").unwrap();
+        let out: f64 = metacall_handle!(&handle2, "greet").unwrap();
         assert_eq!(out, 2.0, "Testing greet 2");
     }
 
@@ -46,10 +49,14 @@ fn metacall_handle() {
     assert!(result3.is_ok());
 
     if result3.is_ok() {
-        let out = metacall_handle_no_arg::<f64>(&mut handle2, "greet").unwrap();
+        let out: f64 = metacall_handle!(&handle2, "greet").unwrap();
         assert_eq!(out, 2.0, "Testing greet 2");
 
-        let out = metacall_handle_no_arg::<f64>(&mut handle2, "yeet").unwrap();
+        let out: f64 = metacall_handle!(&handle2, "yeet").unwrap();
+
+        // The function of the other handle is not found in this one
+        let result: Result<f64, _> = metacall_handle!(&handle1, "yeet");
+        assert!(matches!(result, Err(MetaCallError::FunctionNotFound(_))));
         assert_eq!(out, 3.0, "Testing yeet 2");
 
         assert!(handle2.has_function("greet").unwrap());
