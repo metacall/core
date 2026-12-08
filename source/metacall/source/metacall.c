@@ -481,6 +481,18 @@ type_error:
 	return 1;
 }
 
+metacall_value_t *metacall_loader_type_value(const char *tag, const char *name)
+{
+	struct metacall_loader_type type;
+
+	if (metacall_loader_type(tag, name, &type) != 0)
+	{
+		return NULL;
+	}
+
+	return value_create_type(type.t);
+}
+
 size_t metacall_args_size(void)
 {
 	static const size_t args_size = METACALL_ARGS_SIZE;
