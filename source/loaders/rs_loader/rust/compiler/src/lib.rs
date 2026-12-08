@@ -238,7 +238,12 @@ impl Source {
         match self {
             Source::File { path } => file_stem(path),
             Source::Memory { name, .. } => file_stem(&PathBuf::from(name)),
-            Source::Package { path } => file_stem(path).trim_start_matches("lib").to_owned(),
+            Source::Package { path } => {
+                let stem = file_stem(path);
+
+                // Remove only the first lib prefix (liblibrary -> library)
+                stem.strip_prefix("lib").map(str::to_owned).unwrap_or(stem)
+            }
         }
     }
 
@@ -1605,8 +1610,8 @@ impl rustc_driver::Callbacks for CompilerCallbacks {
                     .file_stem()
                     .unwrap()
                     .to_str()
-                    .unwrap()
-                    .trim_start_matches("lib");
+                    .unwrap();
+                let crate_name = crate_name.strip_prefix("lib").unwrap_or(crate_name);
 
                 if let Some(krate) = tcx
                     .crates(())
@@ -1793,14 +1798,29 @@ pub fn compile(
     source: SourceImpl,
     instantiations: &[TemplateInstantiation],
 ) -> Result<CompilerState, CompilerError> {
-    let destination = std::env::temp_dir().join(generate_random_string(5));
-    let result = std::fs::create_dir(&destination);
+    let create_folder = |base: &Path| {
+        let folder = base.join(generate_random_string(5));
+        std::fs::create_dir(&folder).map(|_| folder)
+    };
 
-    // Handle the case that tempdir doesn't exist
-    if result.is_err() {
-        let destination = source.input_path.join(generate_random_string(10));
-        std::fs::create_dir(&destination).expect("Unable to create temp folder");
-    }
+    // Use the temp folder, or the folder of the source if the temp folder cannot be used
+    let destination = match create_folder(&std::env::temp_dir()) {
+        Ok(destination) => destination,
+        Err(_) => {
+            let source_folder = source.input_path.parent().unwrap_or(Path::new("."));
+
+            match create_folder(source_folder) {
+                Ok(destination) => destination,
+                Err(error) => {
+                    return Err(CompilerError {
+                        diagnostics: String::new(),
+                        errors: String::new(),
+                        err: format!("Unable to create the output folder: {}", error),
+                    })
+                }
+            }
+        }
+    };
 
     let mut callbacks = CompilerCallbacks {
         source,

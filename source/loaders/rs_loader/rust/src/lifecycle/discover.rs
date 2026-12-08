@@ -13,7 +13,8 @@ pub extern "C" fn rs_loader_impl_discover(
     handle: *mut c_void,
     ctx: *mut c_void,
 ) -> c_int {
-    let handle_shared_objects = unsafe { Box::from_raw(handle as *mut Vec<LoadingMethod>) };
+    // The handle is owned by the core and freed in clear, so only borrow it here
+    let handle_shared_objects = unsafe { &*(handle as *mut Vec<LoadingMethod>) };
 
     for handle_shared_object in handle_shared_objects.iter() {
         match handle_shared_object {
@@ -35,7 +36,5 @@ pub extern "C" fn rs_loader_impl_discover(
         }
     }
 
-    // Avoid dropping handle_shared_objects
-    std::mem::forget(handle_shared_objects);
     0_i32
 }
