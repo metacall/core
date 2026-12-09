@@ -49,7 +49,20 @@ TEST_F(metacall_python_exception_test, DefaultConstructor)
 			"	return x\n"
 			"\n"
 			"def py_is_exception(e):\n"
-			"	return isinstance(e, BaseException) and str(e) == 'asdf'\n"
+			"\treturn isinstance(e, BaseException) and type(e).__name__ == 'Exception' and str(e) == 'asdf'\n"
+			"\n"
+			"def py_pair(a, b):\n"
+			"\treturn (a, b)\n"
+			"\n"
+			"class PyErrBox:\n"
+			"\tval = 1\n"
+			"\tdef __init__(self, x=None):\n"
+			"\t\tself.x = x\n"
+			"\tdef echo(self, x):\n"
+			"\t\treturn x\n"
+			"\t@staticmethod\n"
+			"\tdef static_echo(x):\n"
+			"\t\treturn x\n"
 			"\n";
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory("py", buffer, sizeof(buffer), NULL));
@@ -151,9 +164,94 @@ TEST_F(metacall_python_exception_test, DefaultConstructor)
 			EXPECT_EQ(METACALL_THROWABLE, metacall_value_id(ret));
 			EXPECT_EQ((int)0, (int)metacall_error_from_value(ret, &ex));
 			EXPECT_STREQ("UnicodeDecodeError", ex.label);
+			ASSERT_NE(nullptr, ex.message);
+			EXPECT_NE('\0', ex.message[0]);
 
 			metacall_value_destroy(ret);
 			metacall_value_destroy(bad_arr);
+		}
+
+		/* 6. Nested invalid UTF-8 in TYPE_MAP value -> frees key & dict cleanly with clean PyErr */
+		{
+			const char bad_utf8[] = { (char)0xff, (char)0xfe, '\0' };
+			metacall_value_t *pair_elems[] = {
+				metacall_value_create_string("ok_key", 6),
+				metacall_value_create_string(bad_utf8, 2)
+			};
+			metacall_value_t *pair = metacall_value_create_array(pair_elems, 2);
+			metacall_value_t *map_tuples[] = { pair };
+			metacall_value_t *bad_val_map = metacall_value_create_map(map_tuples, 1);
+			metacall_value_t *args[] = { bad_val_map };
+
+			ret = metacallv_s("py_identity", args, 1);
+			ASSERT_NE(nullptr, ret);
+			EXPECT_EQ(METACALL_THROWABLE, metacall_value_id(ret));
+			EXPECT_EQ((int)0, (int)metacall_error_from_value(ret, &ex));
+			EXPECT_STREQ("UnicodeDecodeError", ex.label);
+
+			metacall_value_destroy(ret);
+			metacall_value_destroy(bad_val_map);
+		}
+
+		/* 7. Multi-arg call where arg 0 succeeds and arg 1 fails -> cleans partial tuple_args */
+		{
+			const char bad_utf8[] = { (char)0xff, (char)0xfe, '\0' };
+			metacall_value_t *ok_str = metacall_value_create_string("first", 5);
+			metacall_value_t *bad_str = metacall_value_create_string(bad_utf8, 2);
+			metacall_value_t *args[] = { ok_str, bad_str };
+
+			ret = metacallv_s("py_pair", args, 2);
+			ASSERT_NE(nullptr, ret);
+			EXPECT_EQ(METACALL_THROWABLE, metacall_value_id(ret));
+			EXPECT_EQ((int)0, (int)metacall_error_from_value(ret, &ex));
+			EXPECT_STREQ("UnicodeDecodeError", ex.label);
+
+			metacall_value_destroy(ret);
+			metacall_value_destroy(ok_str);
+			metacall_value_destroy(bad_str);
+		}
+
+		/* 8. Class static invoke, static set, constructor, and object method invoke with bad arg */
+		{
+			const char bad_utf8[] = { (char)0xff, (char)0xfe, '\0' };
+			metacall_value_t *bad_str = metacall_value_create_string(bad_utf8, 2);
+			metacall_value_t *args[] = { bad_str };
+
+			metacall_class_t *cls = metacall_class("PyErrBox");
+			ASSERT_NE(nullptr, cls);
+
+			/* Static method invoke -> clean throwable */
+			ret = metacallv_class(cls, "static_echo", args, 1);
+			ASSERT_NE(nullptr, ret);
+			EXPECT_EQ(METACALL_THROWABLE, metacall_value_id(ret));
+			EXPECT_EQ((int)0, (int)metacall_error_from_value(ret, &ex));
+			EXPECT_STREQ("UnicodeDecodeError", ex.label);
+			metacall_value_destroy(ret);
+
+			/* Static attribute set with bad value -> fails without deleting existing attribute */
+			EXPECT_NE(0, metacall_class_static_set(cls, "val", bad_str));
+			ret = metacall_class_static_get(cls, "val");
+			ASSERT_NE(nullptr, ret);
+			EXPECT_EQ(METACALL_LONG, metacall_value_id(ret));
+			EXPECT_EQ(1L, metacall_value_to_long(ret));
+			metacall_value_destroy(ret);
+
+			/* Constructor with bad arg -> returns nullptr cleanly without crashing */
+			EXPECT_EQ(nullptr, metacall_class_new(cls, "bad_box", args, 1));
+
+			/* Object method invoke -> clean throwable */
+			metacall_value_t *obj_val = metacall_class_new(cls, "err_box", nullptr, 0);
+			ASSERT_NE(nullptr, obj_val);
+
+			ret = metacallv_object(metacall_value_to_object(obj_val), "echo", args, 1);
+			ASSERT_NE(nullptr, ret);
+			EXPECT_EQ(METACALL_THROWABLE, metacall_value_id(ret));
+			EXPECT_EQ((int)0, (int)metacall_error_from_value(ret, &ex));
+			EXPECT_STREQ("UnicodeDecodeError", ex.label);
+
+			metacall_value_destroy(ret);
+			metacall_value_destroy(obj_val);
+			metacall_value_destroy(bad_str);
 		}
 	}
 #endif /* OPTION_BUILD_LOADERS_PY */
