@@ -110,10 +110,20 @@ static PyObject *py_loader_impl_func_call(PyObject *self, PyObject *args, PyObje
 	/* Transform the return value into a python value */
 	if (ret != NULL)
 	{
+		PyObject *py_ret = NULL;
 		py_loader_thread_acquire();
-		PyObject *py_ret = py_loader_impl_value_to_capi(wrapped->impl, value_type_id(ret), ret);
+		int status = py_loader_impl_value_to_capi(wrapped->impl, value_type_id(ret), ret, &py_ret);
 		py_loader_thread_release();
 		value_type_destroy(ret);
+
+		if (status != 0)
+		{
+			py_loader_thread_acquire();
+			py_loader_impl_exception_raise(py_ret);
+			py_loader_thread_release();
+			return NULL;
+		}
+
 		return py_ret;
 	}
 
