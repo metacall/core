@@ -721,12 +721,15 @@ struct value_type *py_class_interface_static_invoke(struct class_type *cls, clas
 
 	if (args_tuple == NULL)
 	{
+		Py_DecRef(method);
 		goto cleanup;
 	}
 
 	for (size_t i = 0; i < argc; i++)
 	{
-		PyTuple_SET_ITEM(args_tuple, i, py_loader_impl_value_to_capi(cls_impl->impl, value_type_id(args[i]), args[i]));
+		PyObject *arg = py_loader_impl_value_to_capi(cls_impl->impl, value_type_id(args[i]), args[i]);
+
+		PyTuple_SET_ITEM(args_tuple, i, arg != NULL ? arg : Py_ReturnNone());
 	}
 
 	PyObject *python_object = PyObject_Call(method, args_tuple, NULL);
@@ -736,10 +739,11 @@ struct value_type *py_class_interface_static_invoke(struct class_type *cls, clas
 
 	if (python_object == NULL)
 	{
+		ret = py_loader_impl_throwable_value(loader_impl_get(cls_impl->impl));
 		goto cleanup;
 	}
 
-	ret = py_loader_impl_capi_to_value(impl, python_object, py_loader_impl_capi_to_value_type(cls_impl->impl, python_object));
+	ret = py_loader_impl_capi_to_value(cls_impl->impl, python_object, py_loader_impl_capi_to_value_type(cls_impl->impl, python_object));
 
 	Py_DecRef(python_object);
 
