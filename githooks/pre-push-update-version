@@ -11,7 +11,8 @@ fi
 # Get the latest tag version
 LATEST_TAG=$(git rev-list --tags --max-count=1)
 if [ -z "${LATEST_TAG}" ]; then
-    exit 0
+    echo "Error: no git tags found; cannot verify or update VERSION." >&2
+    exit 1
 fi
 
 GIT_TAG_VERSION=$(git describe --tags "${LATEST_TAG}" | cut -c2-)
