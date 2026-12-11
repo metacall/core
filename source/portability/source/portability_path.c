@@ -327,22 +327,22 @@ size_t portability_path_get_directory_inplace(char *path, size_t size)
 
 size_t portability_path_get_relative(const char *base, size_t base_size, const char *path, size_t path_size, char *relative, size_t relative_size)
 {
-	if (base == NULL || path == NULL || relative == NULL)
+	if (base == NULL || path == NULL || relative == NULL || relative_size == 0)
 	{
 		return 0;
 	}
 
 	size_t i, length = 0, size = base_size < path_size ? base_size : path_size;
 
-	for (i = 0; base[i] == path[i] && (base[i] != '\0' || path[i] != '\0') && i < size; ++i)
+	for (i = 0; i < size && base[i] == path[i] && base[i] != '\0'; ++i)
 		;
 
-	if (PORTABILITY_PATH_SEPARATOR(path[i]))
+	if (i < path_size && PORTABILITY_PATH_SEPARATOR(path[i]))
 	{
 		++i;
 	}
 
-	for (; path[i] != '\0' && i < relative_size; ++i)
+	for (; length < relative_size - 1 && i < path_size && path[i] != '\0'; ++i)
 	{
 		relative[length++] = path[i];
 	}

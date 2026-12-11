@@ -377,6 +377,18 @@ TEST_F(portability_path_test, portability_path_test_get_relative_fail)
 	EXPECT_EQ((char)'\0', (char)result[size - 1]);
 }
 
+TEST_F(portability_path_test, portability_path_test_get_relative_exact_fit)
+{
+	static const char base[] = "/one/two/";
+	static const char path[] = "/one/two/abc";
+	char relative[4];
+
+	size_t size = portability_path_get_relative(base, sizeof(base), path, sizeof(path), relative, sizeof(relative));
+
+	EXPECT_STREQ(relative, "abc");
+	EXPECT_EQ((size_t)size, (size_t)4);
+}
+
 TEST_F(portability_path_test, portability_path_test_join_none_slash)
 {
 	static const char left[] = "/a/b/c";
