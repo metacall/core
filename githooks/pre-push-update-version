@@ -1,14 +1,25 @@
 #!/usr/bin/env bash
 
 # Fetch all tags first
-git fetch --tags $1
+git fetch --tags "$1"
+
+# If the target remote has no tags (e.g., a fork), try fetching from upstream if configured
+if [ -z "$(git rev-list --tags --max-count=1)" ] && git remote get-url upstream >/dev/null 2>&1; then
+    git fetch --tags upstream
+fi
 
 # Get the latest tag version
-GIT_TAG_VERSION=$(git describe --tags `git rev-list --tags --max-count=1` | cut -c2-)
+LATEST_TAG=$(git rev-list --tags --max-count=1)
+if [ -z "${LATEST_TAG}" ]; then
+    echo "Error: no git tags found; cannot verify or update VERSION."
+    exit 1
+fi
+
+GIT_TAG_VERSION=$(git describe --tags "${LATEST_TAG}" | cut -c2-)
 FILE_VERSION=$(cat VERSION)
 
 # Checkout if the file version matches the last tag
-if [ "${GIT_TAG_VERSION}" != "${FILE_VERSION}" ]; then
+if [ -n "${GIT_TAG_VERSION}" ] && [ "${GIT_TAG_VERSION}" != "${FILE_VERSION}" ]; then
     # Undo the last tag, update the version file and commit as the new tag
     git tag -d v${GIT_TAG_VERSION}
     printf "${GIT_TAG_VERSION}" &> VERSION
