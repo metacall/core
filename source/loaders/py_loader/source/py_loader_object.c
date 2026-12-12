@@ -114,11 +114,18 @@ PyObject *py_loader_impl_method_invoke(struct loader_impl_type *impl, void *targ
 	}
 
 	/* Transform the return value into a python value */
-	PyObject *py_ret = py_loader_impl_value_to_capi(impl, value_type_id(ret), ret);
+	PyObject *py_ret = NULL;
+	int status = py_loader_impl_value_to_capi(impl, value_type_id(ret), ret, &py_ret);
 
 	py_loader_thread_release();
 	value_type_destroy(ret);
 	py_loader_thread_acquire();
+
+	if (status != 0)
+	{
+		py_loader_impl_exception_raise(py_ret);
+		return NULL;
+	}
 
 	return py_ret;
 }
@@ -248,11 +255,18 @@ static PyObject *py_loader_impl_object_attribute_get(PyObject *self, PyObject *i
 		return NULL;
 	}
 
-	PyObject *result = py_loader_impl_value_to_capi(wrapped->impl, value_type_id(v), v);
+	PyObject *result = NULL;
+	int status = py_loader_impl_value_to_capi(wrapped->impl, value_type_id(v), v, &result);
 
 	py_loader_thread_release();
 	value_type_destroy(v);
 	py_loader_thread_acquire();
+
+	if (status != 0)
+	{
+		py_loader_impl_exception_raise(result);
+		return NULL;
+	}
 
 	return result;
 }

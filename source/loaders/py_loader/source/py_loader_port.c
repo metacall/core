@@ -171,18 +171,25 @@ static PyObject *py_loader_port_load_from_file_impl(PyObject *self, PyObject *ar
 
 			struct value_type *exports = metacall_handle_export(*handle);
 
-			result = py_loader_impl_value_to_capi(impl, value_type_id(exports), exports);
-
-			PyObject *wrapper = py_loader_impl_finalizer_wrap_dict(result, exports);
-
-			if (wrapper == NULL)
+			if (py_loader_impl_value_to_capi(impl, value_type_id(exports), exports, &result) != 0)
 			{
-				Py_DecRef(result);
+				py_loader_impl_exception_log(result);
+				metacall_value_destroy(exports);
 				result = Py_ReturnNone();
 			}
 			else
 			{
-				result = wrapper;
+				PyObject *wrapper = py_loader_impl_finalizer_wrap_dict(result, exports);
+
+				if (wrapper == NULL)
+				{
+					Py_DecRef(result);
+					result = Py_ReturnNone();
+				}
+				else
+				{
+					result = wrapper;
+				}
 			}
 		}
 		else
@@ -314,18 +321,25 @@ static PyObject *py_loader_port_load_from_package_impl(PyObject *self, PyObject 
 
 			struct value_type *exports = metacall_handle_export(*handle);
 
-			result = py_loader_impl_value_to_capi(impl, value_type_id(exports), exports);
-
-			PyObject *wrapper = py_loader_impl_finalizer_wrap_dict(result, exports);
-
-			if (wrapper == NULL)
+			if (py_loader_impl_value_to_capi(impl, value_type_id(exports), exports, &result) != 0)
 			{
-				Py_DecRef(result);
+				py_loader_impl_exception_log(result);
+				metacall_value_destroy(exports);
 				result = Py_ReturnNone();
 			}
 			else
 			{
-				result = wrapper;
+				PyObject *wrapper = py_loader_impl_finalizer_wrap_dict(result, exports);
+
+				if (wrapper == NULL)
+				{
+					Py_DecRef(result);
+					result = Py_ReturnNone();
+				}
+				else
+				{
+					result = wrapper;
+				}
 			}
 		}
 		else
@@ -446,7 +460,12 @@ static PyObject *py_loader_port_load_from_package_ex(PyObject *self, PyObject *a
 
 	struct value_type *exports = metacall_handle_export(handle);
 
-	result = py_loader_impl_value_to_capi(impl, value_type_id(exports), exports);
+	if (py_loader_impl_value_to_capi(impl, value_type_id(exports), exports, &result) != 0)
+	{
+		py_loader_impl_exception_log(result);
+		metacall_value_destroy(exports);
+		return Py_ReturnNone();
+	}
 
 	PyObject *wrapper = py_loader_impl_finalizer_wrap_dict(result, exports);
 
@@ -642,14 +661,15 @@ static PyObject *py_loader_port_invoke(PyObject *self, PyObject *var_args)
 			goto clear;
 		}
 
-		result = py_loader_impl_value_to_capi(impl, value_type_id(ret), ret);
+		int status = py_loader_impl_value_to_capi(impl, value_type_id(ret), ret, &result);
 
 		py_loader_thread_release();
 		value_type_destroy(ret);
 		py_loader_thread_acquire();
 
-		if (result == NULL)
+		if (status != 0)
 		{
+			py_loader_impl_exception_log(result);
 			result = Py_ReturnNone();
 			goto clear;
 		}
@@ -685,12 +705,16 @@ static struct value_type *py_loader_port_await_settle(struct value_type *result,
 	loop = PyTuple_GetItem(loop_future, 0);
 	future = PyTuple_GetItem(loop_future, 1);
 
-	py_result = py_loader_impl_value_to_capi(impl, value_type_id(result), result);
+	int status = py_loader_impl_value_to_capi(impl, value_type_id(result), result, &py_result);
 
-	if (py_result == NULL)
+	if (status != 0)
 	{
-		PyErr_Clear();
-		py_result = Py_ReturnNone();
+		rejected = 1;
+
+		if (py_result == NULL)
+		{
+			py_result = Py_ReturnNone();
+		}
 	}
 
 	/* The future belongs to the caller loop, so it is settled with call_soon_threadsafe from any thread */
@@ -1054,12 +1078,10 @@ static PyObject *py_loader_port_value_dereference(PyObject *self, PyObject *args
 	/* Obtain Python loader implementation */
 	impl = loader_get_impl(py_loader_tag);
 
-	result = py_loader_impl_value_to_capi(impl, value_type_id(v), v);
-
-	if (result == NULL)
+	if (py_loader_impl_value_to_capi(impl, value_type_id(v), v, &result) != 0)
 	{
-		PyErr_SetString(PyExc_ValueErrorPtr(), "Failed to convert the MetaCall value to Python object.");
-		return Py_ReturnNone();
+		py_loader_impl_exception_raise(result);
+		return NULL;
 	}
 
 	return result;
