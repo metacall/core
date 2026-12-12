@@ -1374,6 +1374,11 @@ metacall_value_t *metacallfv_s(metacall_function_t *func, metacall_value_t *args
 
 		ret = function_call(f, args, size);
 
+		if (ret != NULL && type_id_throwable(value_type_id(ret)) == 0)
+		{
+			metacall_error_set_last(ret);
+		}
+
 		if (ret != NULL)
 		{
 			struct type_type *t = signature_get_return(s);
