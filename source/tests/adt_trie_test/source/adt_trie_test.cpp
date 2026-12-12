@@ -167,3 +167,26 @@ TEST_F(adt_trie_test, DefaultConstructor)
 
 	trie_destroy(t);
 }
+
+TEST_F(adt_trie_test, InsertPrefixAfterLongerPath)
+{
+	char parent[] = "a", child[] = "x";
+	trie_key first = parent, second = child;
+	int prefix_value = 1, path_value = 2;
+	struct trie_type *t = trie_create(&hash_callback_str, &comparable_callback_str);
+	struct vector_type *keys = vector_create(sizeof(trie_key));
+
+	vector_push_back(keys, &first);
+	vector_push_back(keys, &second);
+	EXPECT_EQ(0, trie_insert(t, keys, &path_value));
+
+	vector_pop_back(keys);
+	EXPECT_EQ(0, trie_insert(t, keys, &prefix_value));
+	EXPECT_EQ(&prefix_value, trie_get(t, keys));
+
+	vector_push_back(keys, &second);
+	EXPECT_EQ(&path_value, trie_get(t, keys));
+
+	vector_destroy(keys);
+	trie_destroy(t);
+}

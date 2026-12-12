@@ -367,6 +367,10 @@ int trie_insert(struct trie_type *t, struct vector_type *keys, trie_value value)
 					return 1;
 				}
 			}
+		else if (iterator == size - 1 && next_node->value == NULL)
+		{
+			next_node->value = value;
+		}
 
 			current_node = next_node;
 		}
