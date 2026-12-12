@@ -1830,27 +1830,13 @@ int py_loader_impl_value_to_capi(struct loader_impl_type *impl, type_id id, stru
 	}
 	else if (id == TYPE_TYPE)
 	{
-		/* TODO: Implement types in Python, meanwhile return an exception instance with error status */
-		*out = py_loader_impl_make_exception(PyExc_TypeErrorPtr(), "Python Loader type is not implemented");
-
-		if (*out == NULL && PyErr_Occurred() != NULL)
-		{
-			PyErr_Clear();
-		}
-
-		return 1;
+		/* TODO: Implement types in Python, meanwhile return an exception instance value so map exports keep succeeding */
+		result = py_loader_impl_make_exception(PyExc_TypeErrorPtr(), "Python Loader type is not implemented");
 	}
 	else if (id == TYPE_TEMPLATE)
 	{
-		/* TODO: Implement templates in Python, meanwhile return an exception instance with error status */
-		*out = py_loader_impl_make_exception(PyExc_TypeErrorPtr(), "Python Loader template is not implemented");
-
-		if (*out == NULL && PyErr_Occurred() != NULL)
-		{
-			PyErr_Clear();
-		}
-
-		return 1;
+		/* TODO: Implement templates in Python, meanwhile return an exception instance value so map exports keep succeeding */
+		result = py_loader_impl_make_exception(PyExc_TypeErrorPtr(), "Python Loader template is not implemented");
 	}
 	else
 	{
