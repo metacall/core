@@ -26,3 +26,12 @@ long test_mixed_numbers(short s, int i, long l)
 {
 	return l + (long)i + (long)s;
 }
+int *foreign_ptr(void)
+{
+	static int value = 5;
+	return &value;
+}
+int read_ptr(int *ptr)
+{
+	return *ptr;
+}

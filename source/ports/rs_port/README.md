@@ -44,18 +44,37 @@ export function sum(a: number, b: number): number {
 
 `main.rs`
 ``` rust
-use metacall::{initialize, metacall, load};
+use metacall::{initialize, load, metacall};
 
 fn main() {
     // Initialize MetaCall at the top
     let _metacall = initialize().unwrap();
-     
-    // Load the file
-    load::from_single_file(load::Tag::TypeScript, "sum.ts").unwrap();
 
-    // Call the sum function
-    let sum = metacall::<f64>("sum", [1.0, 2.0]).unwrap();
+    // Load the file
+    load::from_single_file(load::Tag::TypeScript, "sum.ts", None).unwrap();
+
+    // Call the sum function, the arguments can have different types
+    let sum: f64 = metacall!("sum", 1.0, 2).unwrap();
 
     assert_eq!(sum, 3.0);
 }
+```
+
+# Values and ownership
+
+- `Value` owns a MetaCall value and destroys it when dropped, cloning it copies the value.
+- `ValueRef` borrows a value (from a `Value`, an array, a map or a callback argument) and never destroys it.
+- `IntoValue` and `FromValue` convert between Rust and MetaCall values: `bool`, integers, floats, `char`, `String` and `&str`, `Buffer`, `Vec`, `HashMap`, `Option`, `()` (null), `MetaCallPointer` and the handles (`MetaCallFunction`, `MetaCallClass`, `MetaCallObject`, `MetaCallFuture`, `MetaCallException`, `MetaCallThrowable`).
+- A function that throws returns `MetaCallError::Thrown`, unless the result requested is a `MetaCallThrowable` or a `Value`.
+
+``` rust
+use metacall::{metacall, MetaCallFunction, Value};
+
+// Untyped result, inspected later
+let value: Value = metacall!("get_config").unwrap();
+let name = value.view().as_map().unwrap().get("name").unwrap();
+
+// Functions can be called by name or passed around as values
+let concat = MetaCallFunction::from_name("concat").unwrap();
+let result: String = concat.call(["a", "b"]).unwrap();
 ```
