@@ -115,6 +115,17 @@ TEST_F(adt_vector_test, InsertEmptyAtEnd)
 	vector_destroy(v);
 }
 
+TEST_F(adt_vector_test, InsertFromSameVector)
+{
+	struct vector_type *v = insert_empty_create_sequence();
+
+	vector_insert(v, 0, vector_at(v, 2));
+
+	EXPECT_EQ((size_t)2, vector_at_type(v, 0, size_t));
+	EXPECT_EQ((size_t)2, vector_at_type(v, 3, size_t));
+	vector_destroy(v);
+}
+
 TEST_F(adt_vector_test, RemoveKeepsCapacity)
 {
 	// 0 .. 15 fills the minimum capacity, removing must not grow it
