@@ -169,6 +169,8 @@ static struct value_type *py_loader_impl_throwable_value(struct loader_impl_py_t
 
 static struct value_type *py_loader_impl_exception_value(struct loader_impl_py_type *py_impl, PyObject *type_obj, PyObject *value_obj, PyObject *traceback_obj);
 
+static struct value_type *py_loader_impl_throwable_from_exception(struct loader_impl_py_type *py_impl, PyObject *exc);
+
 #if DEBUG_ENABLED && DEBUG_PRINT_ENABLED
 	#if (defined(__ADDRESS_SANITIZER__) || defined(__MEMORY_SANITIZER__))
 static void py_loader_impl_gc_print(struct loader_impl_py_type *py_impl);
@@ -388,8 +390,25 @@ int py_object_interface_set(struct object_type *obj, object_impl impl, struct ac
 
 	struct loader_impl_py_object_type *py_object = (struct loader_impl_py_object_type *)impl;
 	PyObject *pyobject_object = py_object->obj;
+	PyObject *py_value = NULL;
+
+	if (py_loader_impl_value_to_capi(py_object->impl, value_type_id(v), v, &py_value) != 0)
+	{
+		py_loader_impl_exception_log(py_value);
+		py_loader_thread_release();
+		return 1;
+	}
+
 	PyObject *key_py_str = PyUnicode_FromString(attribute_name(accessor->data.attr));
-	PyObject *py_value = py_loader_impl_value_to_capi(py_object->impl, value_type_id(v), v);
+
+	if (key_py_str == NULL)
+	{
+		py_loader_impl_error_print(loader_impl_get(py_object->impl));
+		Py_DecRef(py_value);
+		py_loader_thread_release();
+		return 1;
+	}
+
 	int result = PyObject_GenericSetAttr(pyobject_object, key_py_str, py_value);
 
 	Py_DecRef(key_py_str);
@@ -439,9 +458,21 @@ struct value_type *py_object_interface_method_invoke(struct object_type *obj, ob
 
 	for (size_t args_count = 0; args_count < argc; ++args_count)
 	{
-		PyObject *arg = py_loader_impl_value_to_capi(obj_impl->impl, value_type_id(args[args_count]), args[args_count]);
+		PyObject *arg = NULL;
 
-		py_args[args_count + 1] = arg != NULL ? arg : Py_ReturnNone();
+		if (py_loader_impl_value_to_capi(obj_impl->impl, value_type_id(args[args_count]), args[args_count], &arg) != 0)
+		{
+			for (size_t cleanup_count = 0; cleanup_count < args_count; ++cleanup_count)
+			{
+				Py_DecRef(py_args[cleanup_count + 1]);
+			}
+
+			Py_DecRef(name);
+			ret = py_loader_impl_throwable_from_exception(loader_impl_get(obj_impl->impl), arg);
+			goto release;
+		}
+
+		py_args[args_count + 1] = arg;
 	}
 
 #if PY_VERSION_HEX >= 0x03090000
@@ -610,9 +641,18 @@ struct object_type *py_class_interface_constructor(struct class_type *cls, class
 
 	for (size_t i = 0; i < argc; i++)
 	{
-		PyObject *arg = py_loader_impl_value_to_capi(py_cls->impl, value_type_id(args[i]), args[i]);
+		PyObject *arg = NULL;
 
-		PyTuple_SET_ITEM(args_tuple, i, arg != NULL ? arg : Py_ReturnNone());
+		if (py_loader_impl_value_to_capi(py_cls->impl, value_type_id(args[i]), args[i], &arg) != 0)
+		{
+			py_loader_impl_exception_log(arg);
+			Py_DecRef(args_tuple);
+			py_loader_thread_release();
+			object_destroy(obj);
+			return NULL;
+		}
+
+		PyTuple_SET_ITEM(args_tuple, i, arg);
 	}
 
 	/* Calling the class will create an instance (object) */
@@ -682,8 +722,25 @@ int py_class_interface_static_set(struct class_type *cls, class_impl impl, struc
 
 	py_loader_thread_acquire();
 
-	PyObject *py_value = py_loader_impl_value_to_capi(py_class->impl, value_type_id(v), v);
+	PyObject *py_value = NULL;
+
+	if (py_loader_impl_value_to_capi(py_class->impl, value_type_id(v), v, &py_value) != 0)
+	{
+		py_loader_impl_exception_log(py_value);
+		py_loader_thread_release();
+		return 1;
+	}
+
 	PyObject *key_py_str = PyUnicode_FromString(attr_name);
+
+	if (key_py_str == NULL)
+	{
+		py_loader_impl_error_print(loader_impl_get(py_class->impl));
+		Py_DecRef(py_value);
+		py_loader_thread_release();
+		return 1;
+	}
+
 	int result = PyObject_SetAttr(py_class->cls, key_py_str, py_value);
 
 	Py_DecRef(key_py_str);
@@ -726,7 +783,17 @@ struct value_type *py_class_interface_static_invoke(struct class_type *cls, clas
 
 	for (size_t i = 0; i < argc; i++)
 	{
-		PyTuple_SET_ITEM(args_tuple, i, py_loader_impl_value_to_capi(cls_impl->impl, value_type_id(args[i]), args[i]));
+		PyObject *arg = NULL;
+
+		if (py_loader_impl_value_to_capi(cls_impl->impl, value_type_id(args[i]), args[i], &arg) != 0)
+		{
+			Py_DecRef(args_tuple);
+			Py_DecRef(method);
+			ret = py_loader_impl_throwable_from_exception(loader_impl_get(cls_impl->impl), arg);
+			goto cleanup;
+		}
+
+		PyTuple_SET_ITEM(args_tuple, i, arg);
 	}
 
 	PyObject *python_object = PyObject_Call(method, args_tuple, NULL);
@@ -1350,69 +1417,215 @@ struct value_type *py_loader_impl_capi_to_value(struct loader_impl_type *impl, P
 	return v;
 }
 
-PyObject *py_loader_impl_value_to_capi(struct loader_impl_type *impl, type_id id, struct value_type *v)
+static PyObject *py_loader_impl_make_exception(PyObject *exc_type, const char *message)
 {
+	PyObject *args = PyTuple_New(1);
+
+	if (args == NULL)
+	{
+		return NULL;
+	}
+
+#if PY_MAJOR_VERSION == 2
+	PyObject *msg = PyString_FromString(message != NULL ? message : "");
+#elif PY_MAJOR_VERSION == 3
+	PyObject *msg = PyUnicode_FromString(message != NULL ? message : "");
+#endif
+
+	if (msg == NULL)
+	{
+		Py_DecRef(args);
+		return NULL;
+	}
+
+	PyTuple_SET_ITEM(args, 0, msg);
+
+	PyObject *exc_instance = PyObject_CallObject(exc_type, args);
+	Py_DecRef(args);
+
+	return exc_instance;
+}
+
+static PyObject *py_loader_impl_fetch_exception(void)
+{
+	if (PyErr_Occurred() != NULL)
+	{
+		PyObject *err_type = NULL, *err_value = NULL, *err_tb = NULL;
+
+		PyErr_Fetch(&err_type, &err_value, &err_tb);
+		PyErr_NormalizeException(&err_type, &err_value, &err_tb);
+
+		Py_DecRef(err_type);
+		Py_DecRef(err_tb);
+
+		return err_value;
+	}
+
+	PyObject *exc = py_loader_impl_make_exception(PyExc_ExceptionPtr(), "Failed to convert MetaCall value to Python object");
+
+	if (exc == NULL && PyErr_Occurred() != NULL)
+	{
+		PyErr_Clear();
+	}
+
+	return exc;
+}
+
+void py_loader_impl_exception_raise(PyObject *exc)
+{
+	if (exc == NULL)
+	{
+		PyErr_SetString(PyExc_ExceptionPtr(), "Failed to convert MetaCall value to Python object");
+		return;
+	}
+
+	if (PyExceptionInstance_Check(exc))
+	{
+		PyErr_SetObject((PyObject *)Py_TYPE(exc), exc);
+	}
+	else
+	{
+		PyErr_SetObject(PyExc_ExceptionPtr(), exc);
+	}
+
+	Py_DecRef(exc);
+}
+
+void py_loader_impl_exception_log(PyObject *exc)
+{
+	if (exc == NULL)
+	{
+		log_write("metacall", LOG_LEVEL_ERROR, "Python conversion error: Failed to convert MetaCall value to Python object");
+		return;
+	}
+
+	const char *type_str = Py_TYPE(exc)->tp_name;
+	PyObject *value_str_obj = PyObject_Str(exc);
+	const char *value_str = NULL;
+
+	if (value_str_obj != NULL)
+	{
+#if PY_MAJOR_VERSION == 2
+		value_str = PyString_AsString(value_str_obj);
+#elif PY_MAJOR_VERSION == 3
+		value_str = PyUnicode_AsUTF8(value_str_obj);
+#endif
+	}
+
+	log_write("metacall", LOG_LEVEL_ERROR, "Python %s: %s",
+		type_str ? type_str : "Exception",
+		value_str ? value_str : "");
+
+	if (PyErr_Occurred() != NULL)
+	{
+		PyErr_Clear();
+	}
+
+	Py_DecRef(value_str_obj);
+	Py_DecRef(exc);
+}
+
+static struct value_type *py_loader_impl_throwable_from_exception(struct loader_impl_py_type *py_impl, PyObject *exc)
+{
+	struct value_type *v = NULL;
+
+	if (exc != NULL && PyExceptionInstance_Check(exc))
+	{
+		v = py_loader_impl_exception_value(py_impl, (PyObject *)Py_TYPE(exc), exc, Py_NonePtr());
+	}
+	else
+	{
+		struct exception_type *ex = exception_create_const("Failed to convert MetaCall value to Python object", "Exception", 0, "Traceback not available");
+		v = value_create_exception(ex);
+	}
+
+	Py_DecRef(exc);
+
+	if (PyErr_Occurred() != NULL)
+	{
+		PyErr_Clear();
+	}
+
+	if (v == NULL)
+	{
+		return NULL;
+	}
+
+	struct throwable_type *th = throwable_create(v);
+
+	return value_create_throwable(th);
+}
+
+int py_loader_impl_value_to_capi(struct loader_impl_type *impl, type_id id, struct value_type *v, PyObject **out)
+{
+	PyObject *result = NULL;
+
+	*out = NULL;
+
 	if (id == TYPE_BOOL)
 	{
 		boolean b = value_to_bool(v);
 
 		long l = (b == 0) ? 0L : 1L;
 
-		return PyBool_FromLong(l);
+		result = PyBool_FromLong(l);
 	}
 	else if (id == TYPE_CHAR)
 	{
 		char s = value_to_char(v);
 		long l = (long)s;
 
-		return PyLong_FromLong(l);
+		result = PyLong_FromLong(l);
 	}
 	else if (id == TYPE_SHORT)
 	{
 		short s = value_to_short(v);
 		long l = (long)s;
 
-		return PyLong_FromLong(l);
+		result = PyLong_FromLong(l);
 	}
 	else if (id == TYPE_INT)
 	{
 		int i = value_to_int(v);
 
 #if PY_MAJOR_VERSION == 2
-		return PyInt_FromLong(i);
+		result = PyInt_FromLong(i);
 #elif PY_MAJOR_VERSION == 3
 		long l = (long)i;
 
-		return PyLong_FromLong(l);
+		result = PyLong_FromLong(l);
 #endif
 	}
 	else if (id == TYPE_LONG)
 	{
 		long l = value_to_long(v);
 
-		return PyLong_FromLong(l);
+		result = PyLong_FromLong(l);
 	}
 	else if (id == TYPE_FLOAT)
 	{
 		float f = value_to_float(v);
 
-		return PyFloat_FromDouble((double)f);
+		result = PyFloat_FromDouble((double)f);
 	}
 	else if (id == TYPE_DOUBLE)
 	{
 		double d = value_to_double(v);
 
-		return PyFloat_FromDouble(d);
+		result = PyFloat_FromDouble(d);
 	}
 	else if (id == TYPE_STRING)
 	{
 		const char *str = value_to_string(v);
 
+		if (str != NULL)
+		{
 #if PY_MAJOR_VERSION == 2
-		return PyString_FromString(str);
+			result = PyString_FromString(str);
 #elif PY_MAJOR_VERSION == 3
-		return PyUnicode_FromString(str);
+			result = PyUnicode_FromString(str);
 #endif
+		}
 	}
 	else if (id == TYPE_BUFFER)
 	{
@@ -1423,11 +1636,9 @@ PyObject *py_loader_impl_value_to_capi(struct loader_impl_type *impl, type_id id
 		const char *buffer = value_to_buffer(v);
 
 #if PY_MAJOR_VERSION == 2
-
 		/* TODO */
-
 #elif PY_MAJOR_VERSION == 3
-		return PyBytes_FromStringAndSize(buffer, (Py_ssize_t)size);
+		result = PyBytes_FromStringAndSize(buffer, (Py_ssize_t)size);
 #endif
 	}
 	else if (id == TYPE_ARRAY)
@@ -1438,17 +1649,31 @@ PyObject *py_loader_impl_value_to_capi(struct loader_impl_type *impl, type_id id
 
 		PyObject *list = PyList_New(array_size);
 
-		for (iterator = 0; iterator < array_size; ++iterator)
+		if (list != NULL)
 		{
-			PyObject *item = py_loader_impl_value_to_capi(impl, value_type_id((struct value_type *)array_value[iterator]), (struct value_type *)array_value[iterator]);
-
-			if (PyList_SetItem(list, iterator, item) != 0)
+			for (iterator = 0; iterator < array_size; ++iterator)
 			{
-				/* TODO: Report error */
+				PyObject *item = NULL;
+				struct value_type *elem = (struct value_type *)array_value[iterator];
+
+				if (py_loader_impl_value_to_capi(impl, value_type_id(elem), elem, &item) != 0)
+				{
+					Py_DecRef(list);
+					*out = item;
+					return 1;
+				}
+
+				if (PyList_SetItem(list, iterator, item) != 0)
+				{
+					/* PyList_SetItem steals item even on error; fetch PyErr before Py_DecRef */
+					*out = py_loader_impl_fetch_exception();
+					Py_DecRef(list);
+					return 1;
+				}
 			}
 		}
 
-		return list;
+		result = list;
 	}
 	else if (id == TYPE_MAP)
 	{
@@ -1458,24 +1683,50 @@ PyObject *py_loader_impl_value_to_capi(struct loader_impl_type *impl, type_id id
 
 		PyObject *dict = PyDict_New();
 
-		for (iterator = 0; iterator < map_size; ++iterator)
+		if (dict != NULL)
 		{
-			struct value_type **pair_value = value_to_array(map_value[iterator]);
-
-			PyObject *key = py_loader_impl_value_to_capi(impl, value_type_id((struct value_type *)pair_value[0]), (struct value_type *)pair_value[0]);
-			PyObject *item = py_loader_impl_value_to_capi(impl, value_type_id((struct value_type *)pair_value[1]), (struct value_type *)pair_value[1]);
-
-			if (PyDict_SetItem(dict, key, item) != 0)
+			for (iterator = 0; iterator < map_size; ++iterator)
 			{
-				/* TODO: Report error */
-			}
+				struct value_type **pair_value = value_to_array(map_value[iterator]);
+				struct value_type *k_val = (struct value_type *)pair_value[0];
+				struct value_type *v_val = (struct value_type *)pair_value[1];
+				PyObject *key = NULL;
+				PyObject *item = NULL;
 
-			/* PyDict_SetItem does not steal the references */
-			Py_DecRef(key);
-			Py_DecRef(item);
+				if (py_loader_impl_value_to_capi(impl, value_type_id(k_val), k_val, &key) != 0)
+				{
+					Py_DecRef(dict);
+					*out = key;
+					return 1;
+				}
+
+				if (py_loader_impl_value_to_capi(impl, value_type_id(v_val), v_val, &item) != 0)
+				{
+					Py_DecRef(key);
+					Py_DecRef(dict);
+					*out = item;
+					return 1;
+				}
+
+				int set_res = PyDict_SetItem(dict, key, item);
+
+				if (set_res != 0)
+				{
+					/* Fetch PyErr before decrefing key/item/dict */
+					*out = py_loader_impl_fetch_exception();
+					Py_DecRef(key);
+					Py_DecRef(item);
+					Py_DecRef(dict);
+					return 1;
+				}
+
+				/* PyDict_SetItem does not steal the references */
+				Py_DecRef(key);
+				Py_DecRef(item);
+			}
 		}
 
-		return dict;
+		result = dict;
 	}
 	else if (id == TYPE_PTR)
 	{
@@ -1483,24 +1734,26 @@ PyObject *py_loader_impl_value_to_capi(struct loader_impl_type *impl, type_id id
 
 		if (ptr == NULL)
 		{
-			return py_loader_impl_capsule_new_null();
+			result = py_loader_impl_capsule_new_null();
 		}
-
-		return PyCapsule_New(ptr, NULL, NULL);
+		else
+		{
+			result = PyCapsule_New(ptr, NULL, NULL);
+		}
 	}
 	else if (id == TYPE_FUTURE)
 	{
 		/* TODO */
 		log_write("metacall", LOG_LEVEL_ERROR, "TODO: Python future not implemented yet for arguments");
-		return Py_ReturnNone();
+		result = Py_ReturnNone();
 	}
 	else if (id == TYPE_FUNCTION)
 	{
-		return py_loader_impl_func_new(impl, loader_impl_get(impl), v);
+		result = py_loader_impl_func_new(impl, loader_impl_get(impl), v);
 	}
 	else if (id == TYPE_NULL)
 	{
-		return Py_ReturnNone();
+		result = Py_ReturnNone();
 	}
 	else if (id == TYPE_CLASS)
 	{
@@ -1514,11 +1767,14 @@ PyObject *py_loader_impl_value_to_capi(struct loader_impl_type *impl, type_id id
 			if (py_cls != NULL && py_cls->cls != NULL)
 			{
 				Py_IncRef(py_cls->cls);
-				return py_cls->cls;
+				result = py_cls->cls;
 			}
 		}
 
-		return py_loader_impl_class_new(impl, v);
+		if (result == NULL)
+		{
+			result = py_loader_impl_class_new(impl, v);
+		}
 	}
 	else if (id == TYPE_OBJECT)
 	{
@@ -1532,11 +1788,14 @@ PyObject *py_loader_impl_value_to_capi(struct loader_impl_type *impl, type_id id
 			if (py_obj != NULL && py_obj->obj != NULL)
 			{
 				Py_IncRef(py_obj->obj);
-				return py_obj->obj;
+				result = py_obj->obj;
 			}
 		}
 
-		return py_loader_impl_object_new(impl, v);
+		if (result == NULL)
+		{
+			result = py_loader_impl_object_new(impl, v);
+		}
 	}
 	else if (id == TYPE_EXCEPTION)
 	{
@@ -1546,14 +1805,7 @@ PyObject *py_loader_impl_value_to_capi(struct loader_impl_type *impl, type_id id
 		struct exception_type *ex = value_to_exception(v);
 		const char *message = exception_message(ex);
 
-		PyObject *args = PyTuple_New(1);
-		PyObject *msg = PyUnicode_FromString(message != NULL ? message : "");
-		PyTuple_SetItem(args, 0, msg);
-
-		PyObject *exc_instance = PyObject_CallObject(PyExc_ExceptionPtr(), args);
-		Py_DecRef(args);
-
-		return exc_instance;
+		result = py_loader_impl_make_exception(PyExc_ExceptionPtr(), message);
 	}
 	else if (id == TYPE_THROWABLE)
 	{
@@ -1562,38 +1814,63 @@ PyObject *py_loader_impl_value_to_capi(struct loader_impl_type *impl, type_id id
 		struct throwable_type *th = value_to_throwable(v);
 		struct value_type *inner = throwable_value(th);
 
-		return py_loader_impl_value_to_capi(impl, value_type_id(inner), inner);
+		if (inner == NULL)
+		{
+			*out = py_loader_impl_make_exception(PyExc_TypeErrorPtr(), "Invalid null inner value in throwable");
+
+			if (*out == NULL && PyErr_Occurred() != NULL)
+			{
+				PyErr_Clear();
+			}
+
+			return 1;
+		}
+
+		return py_loader_impl_value_to_capi(impl, value_type_id(inner), inner, out);
 	}
 	else if (id == TYPE_TYPE)
 	{
-		/* TODO: Implement types in Python, meanwhile return an exception instance with the error */
-		PyObject *args = PyTuple_New(1);
-		PyObject *msg = PyUnicode_FromString("Python Loader type is not implemented");
-		PyTuple_SetItem(args, 0, msg);
-
-		PyObject *exc_instance = PyObject_CallObject(PyExc_TypeErrorPtr(), args);
-		Py_DecRef(args);
-
-		return exc_instance;
+		/* TODO: Implement types in Python, meanwhile return an exception instance value so map exports keep succeeding */
+		result = py_loader_impl_make_exception(PyExc_TypeErrorPtr(), "Python Loader type is not implemented");
 	}
 	else if (id == TYPE_TEMPLATE)
 	{
-		/* TODO: Implement templates in Python, meanwhile return an exception instance with the error */
-		PyObject *args = PyTuple_New(1);
-		PyObject *msg = PyUnicode_FromString("Python Loader template is not implemented");
-		PyTuple_SetItem(args, 0, msg);
-
-		PyObject *exc_instance = PyObject_CallObject(PyExc_TypeErrorPtr(), args);
-		Py_DecRef(args);
-
-		return exc_instance;
+		/* TODO: Implement templates in Python, meanwhile return an exception instance value so map exports keep succeeding */
+		result = py_loader_impl_make_exception(PyExc_TypeErrorPtr(), "Python Loader template is not implemented");
 	}
 	else
 	{
-		log_write("metacall", LOG_LEVEL_ERROR, "Unrecognized value type: %d", id);
+		char error_msg[64];
+
+		snprintf(error_msg, sizeof(error_msg), "Unrecognized value type: %d", (int)id);
+		log_write("metacall", LOG_LEVEL_ERROR, "%s", error_msg);
+
+		*out = py_loader_impl_make_exception(PyExc_TypeErrorPtr(), error_msg);
+
+		if (*out == NULL && PyErr_Occurred() != NULL)
+		{
+			PyErr_Clear();
+		}
+
+		return 1;
 	}
 
-	return NULL;
+	if (result != NULL)
+	{
+		if (PyErr_Occurred() != NULL)
+		{
+			*out = py_loader_impl_fetch_exception();
+			Py_DecRef(result);
+			return 1;
+		}
+
+		*out = result;
+		return 0;
+	}
+
+	*out = py_loader_impl_fetch_exception();
+
+	return 1;
 }
 
 PyObject *py_task_callback_handler_impl(PyObject *self, PyObject *py_future)
@@ -1684,14 +1961,24 @@ PyObject *py_task_callback_handler_impl(PyObject *self, PyObject *py_future)
 	}
 	else
 	{
+		PyObject *py_result = NULL;
+
 		py_loader_thread_acquire();
 
-		PyObject *py_result = py_loader_impl_value_to_capi(impl, value_type_id(ret), ret);
+		int status = py_loader_impl_value_to_capi(impl, value_type_id(ret), ret, &py_result);
 
 		py_loader_thread_release();
 
 		/* The value returned by the callback is owned by the loader, it has been copied into py_result */
 		value_type_destroy(ret);
+
+		if (status != 0)
+		{
+			py_loader_thread_acquire();
+			py_loader_impl_exception_raise(py_result);
+			py_loader_thread_release();
+			return NULL;
+		}
 
 		return py_result;
 	}
@@ -1716,20 +2003,51 @@ struct value_type *function_py_interface_invoke(struct function_type *func, func
 
 	PyObject *tuple_args = PyTuple_New(args_size);
 
+	if (tuple_args == NULL)
+	{
+		Py_LeaveRecursiveCall();
+
+		if (PyErr_Occurred() != NULL)
+		{
+			v = py_loader_impl_throwable_value(py_impl);
+		}
+
+		goto finalize;
+	}
+
 	/* Allocate dynamically more space for values in case of variable arguments */
 	bool is_var_args = args_size > signature_args_size || py_func->values == NULL;
 	PyObject **values = is_var_args ? malloc(sizeof(PyObject *) * args_size) : py_func->values;
+
+	if (is_var_args && values == NULL && args_size > 0)
+	{
+		Py_LeaveRecursiveCall();
+		Py_DecRef(tuple_args);
+		goto finalize;
+	}
 
 	for (size_t args_count = 0; args_count < args_size; ++args_count)
 	{
 		struct type_type *t = args_count < signature_args_size ? signature_get_type(s, args_count) : NULL;
 		type_id id = t == NULL ? value_type_id((struct value_type *)args[args_count]) : type_index(t);
-		values[args_count] = py_loader_impl_value_to_capi(py_func->impl, id, args[args_count]);
+		PyObject *arg = NULL;
 
-		if (values[args_count] != NULL)
+		if (py_loader_impl_value_to_capi(py_func->impl, id, args[args_count], &arg) != 0)
 		{
-			PyTuple_SET_ITEM(tuple_args, args_count, values[args_count]);
+			Py_LeaveRecursiveCall();
+			v = py_loader_impl_throwable_from_exception(py_impl, arg);
+			Py_DecRef(tuple_args);
+
+			if (is_var_args)
+			{
+				free(values);
+			}
+
+			goto finalize;
 		}
+
+		values[args_count] = arg;
+		PyTuple_SET_ITEM(tuple_args, args_count, arg);
 	}
 
 	PyObject *result = PyObject_CallObject(py_func->func, tuple_args);
@@ -1778,14 +2096,24 @@ struct value_type *function_py_interface_await(struct function_type *func, funct
 	PyObject *pyfuture = NULL;
 	size_t args_count;
 	struct loader_impl_py_type *py_impl = loader_impl_get(py_func->impl);
-	PyObject *tuple_args;
+	PyObject *tuple_args = NULL;
 
 	py_loader_thread_acquire();
 
 	/* Allocate dynamically more space for values in case of variable arguments */
 	PyObject **values = args_size > signature_args_size ? malloc(sizeof(PyObject *) * args_size) : py_func->values;
 
+	if (args_size > signature_args_size && values == NULL)
+	{
+		goto error;
+	}
+
 	tuple_args = PyTuple_New(args_size);
+
+	if (tuple_args == NULL)
+	{
+		goto error;
+	}
 
 	for (args_count = 0; args_count < args_size; ++args_count)
 	{
@@ -1802,12 +2130,16 @@ struct value_type *function_py_interface_await(struct function_type *func, funct
 			id = type_index(t);
 		}
 
-		values[args_count] = py_loader_impl_value_to_capi(py_func->impl, id, args[args_count]);
+		PyObject *arg = NULL;
 
-		if (values[args_count] != NULL)
+		if (py_loader_impl_value_to_capi(py_func->impl, id, args[args_count], &arg) != 0)
 		{
-			PyTuple_SetItem(tuple_args, args_count, values[args_count]);
+			py_loader_impl_exception_log(arg);
+			goto error;
 		}
+
+		values[args_count] = arg;
+		PyTuple_SetItem(tuple_args, args_count, arg);
 	}
 
 	PyObject *coroutine = PyObject_CallObject(py_func->func, tuple_args);
@@ -1873,6 +2205,7 @@ struct value_type *function_py_interface_await(struct function_type *func, funct
 	if (args_size > signature_args_size)
 	{
 		free(values);
+		values = NULL;
 	}
 
 	if (pyfuture != NULL)
@@ -1904,6 +2237,11 @@ error:
 	if (PyErr_Occurred() != NULL)
 	{
 		py_loader_impl_error_print(py_impl);
+	}
+
+	if (args_size > signature_args_size && values != NULL)
+	{
+		free(values);
 	}
 
 	Py_DecRef(pyfuture);

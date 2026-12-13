@@ -324,11 +324,18 @@ static PyObject *py_loader_impl_class_getattro(PyObject *self, PyObject *name)
 			return NULL;
 		}
 
-		PyObject *result = py_loader_impl_value_to_capi(wrapped->impl, value_type_id(v), v);
+		PyObject *result = NULL;
+		int status = py_loader_impl_value_to_capi(wrapped->impl, value_type_id(v), v, &result);
 
 		py_loader_thread_release();
 		value_type_destroy(v);
 		py_loader_thread_acquire();
+
+		if (status != 0)
+		{
+			py_loader_impl_exception_raise(result);
+			return NULL;
+		}
 
 		return result;
 	}
