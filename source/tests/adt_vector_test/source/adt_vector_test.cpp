@@ -22,6 +22,8 @@
 
 #include <adt/adt_vector.h>
 
+#include <vector>
+
 class adt_vector_test : public testing::Test
 {
 public:
@@ -124,6 +126,51 @@ TEST_F(adt_vector_test, InsertFromSameVector)
 	EXPECT_EQ((size_t)2, vector_at_type(v, 0, size_t));
 	EXPECT_EQ((size_t)2, vector_at_type(v, 3, size_t));
 	vector_destroy(v);
+}
+
+TEST_F(adt_vector_test, InsertFromSameVectorAtEveryPosition)
+{
+	size_t cases = 0;
+	size_t mismatches = 0;
+
+	// Sizes 16 and 32 fill the vector, so inserting one more element grows it.
+	for (int size = 1; size <= 33; ++size)
+	{
+		for (int position = 0; position <= size; ++position)
+		{
+			for (int source = 0; source < size; ++source)
+			{
+				struct vector_type *v = vector_create_type(int);
+				ASSERT_NE(nullptr, v);
+
+				std::vector<int> expected;
+				for (int i = 0; i < size; ++i)
+				{
+					vector_push_back_var(v, i);
+					expected.push_back(i);
+				}
+
+				expected.insert(expected.begin() + position, source);
+				vector_insert(v, position, vector_at(v, source));
+
+				const int *data = static_cast<const int *>(vector_front(v));
+				const std::vector<int> actual(data, data + vector_size(v));
+				vector_destroy(v);
+
+				++cases;
+				if (actual != expected)
+				{
+					// Count every mismatch but only print the first example.
+					if (++mismatches == 1)
+					{
+						EXPECT_EQ(expected, actual) << "size=" << size << ", position=" << position << ", source=" << source;
+					}
+				}
+			}
+		}
+	}
+
+	EXPECT_EQ(0u, mismatches) << "out of " << cases << " insertions";
 }
 
 TEST_F(adt_vector_test, RemoveKeepsCapacity)
