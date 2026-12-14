@@ -24,6 +24,7 @@
 
 #include <log/log.h>
 
+#include <stdint.h>
 #include <string.h>
 
 /* -- Definitions -- */
@@ -414,12 +415,21 @@ void vector_insert(struct vector_type *v, size_t position, void *element)
 {
 	if (v != NULL)
 	{
+		/* Track an internal source across reallocation and the right shift. */
+		uintptr_t offset = (uintptr_t)element - (uintptr_t)v->data;
+
 		if (v->size == v->capacity)
 		{
 			if (vector_reserve(v, v->capacity * VECTOR_CAPACITY_INCREMENT) != 0)
 			{
 				log_write("metacall", LOG_LEVEL_ERROR, "Vector reserve error");
+				return;
 			}
+		}
+
+		if (offset < v->size * v->type_size)
+		{
+			element = vector_data_offset_bytes(v, offset + (position <= offset / v->type_size ? v->type_size : 0));
 		}
 
 		if (position < v->size)
