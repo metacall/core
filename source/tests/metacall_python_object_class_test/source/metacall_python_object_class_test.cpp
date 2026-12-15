@@ -588,6 +588,186 @@ TEST_F(metacall_python_class_test, DefaultConstructor)
 
 			metacall_value_destroy(obj_value);
 		}
+
+		/* Methods implemented in C (method_descriptor and wrapper_descriptor), like the ones of generators or deque */
+		{
+			static const char descriptor_script[] =
+				"from collections import deque\n"
+				"import inspect\n"
+				"def descriptor_count_up(limit):\n"
+				"	for i in range(limit):\n"
+				"		yield i\n"
+				"def descriptor_yield_none():\n"
+				"	yield None\n"
+				"def descriptor_echo():\n"
+				"	x = None\n"
+				"	while True:\n"
+				"		x = yield None if x is None else x * 2\n"
+				"def descriptor_naturals():\n"
+				"	i = 0\n"
+				"	while True:\n"
+				"		yield i\n"
+				"		i += 1\n"
+				"def descriptor_resume(gen):\n"
+				"	return [inspect.isgenerator(gen), next(gen)]\n"
+				"def descriptor_deque():\n"
+				"	return deque([1, 2, 3])\n";
+
+			ASSERT_EQ((int)0, (int)metacall_load_from_memory("py", descriptor_script, sizeof(descriptor_script), NULL));
+
+			/* Generator: __next__ (wrapper_descriptor) returns each value, then the exhaustion is a StopIteration throwable */
+			{
+				metacall_value_t *args[] = {
+					metacall_value_create_long(3L)
+				};
+
+				metacall_value_t *gen_value = metacallv_s("descriptor_count_up", args, sizeof(args) / sizeof(args[0]));
+				metacall_value_destroy(args[0]);
+
+				ASSERT_EQ((enum metacall_value_id)METACALL_OBJECT, (enum metacall_value_id)metacall_value_id(gen_value));
+				metacall_object_t *gen = metacall_value_to_object(gen_value);
+
+				for (long i = 0; i < 3; ++i)
+				{
+					metacall_value_t *ret = metacallv_object(gen, "__next__", NULL, 0);
+					ASSERT_NE((metacall_value_t *)NULL, (metacall_value_t *)ret);
+					ASSERT_EQ((enum metacall_value_id)METACALL_LONG, (enum metacall_value_id)metacall_value_id(ret));
+					ASSERT_EQ((long)i, (long)metacall_value_to_long(ret));
+					metacall_value_destroy(ret);
+				}
+
+				metacall_value_t *ret = metacallv_object(gen, "__next__", NULL, 0);
+				ASSERT_NE((metacall_value_t *)NULL, (metacall_value_t *)ret);
+				ASSERT_EQ((enum metacall_value_id)METACALL_THROWABLE, (enum metacall_value_id)metacall_value_id(ret));
+
+				metacall_error_t ex;
+				ASSERT_EQ((int)0, (int)metacall_error_from_value(ret, &ex));
+				ASSERT_STREQ("StopIteration", ex.label);
+				metacall_value_destroy(ret);
+
+				/* Data descriptors (getset_descriptor) are still attributes */
+				ret = metacall_object_get(gen, "gi_running");
+				ASSERT_NE((metacall_value_t *)NULL, (metacall_value_t *)ret);
+				ASSERT_EQ((enum metacall_value_id)METACALL_BOOL, (enum metacall_value_id)metacall_value_id(ret));
+				metacall_value_destroy(ret);
+
+				metacall_value_destroy(gen_value);
+			}
+
+			/* Generator: a yielded None is a value, it must not be confused with the exhaustion */
+			{
+				metacall_value_t *gen_value = metacall("descriptor_yield_none");
+				ASSERT_EQ((enum metacall_value_id)METACALL_OBJECT, (enum metacall_value_id)metacall_value_id(gen_value));
+				metacall_object_t *gen = metacall_value_to_object(gen_value);
+
+				metacall_value_t *ret = metacallv_object(gen, "__next__", NULL, 0);
+				ASSERT_NE((metacall_value_t *)NULL, (metacall_value_t *)ret);
+				ASSERT_EQ((enum metacall_value_id)METACALL_NULL, (enum metacall_value_id)metacall_value_id(ret));
+				metacall_value_destroy(ret);
+
+				ret = metacallv_object(gen, "__next__", NULL, 0);
+				ASSERT_NE((metacall_value_t *)NULL, (metacall_value_t *)ret);
+				ASSERT_EQ((enum metacall_value_id)METACALL_THROWABLE, (enum metacall_value_id)metacall_value_id(ret));
+				metacall_value_destroy(ret);
+
+				metacall_value_destroy(gen_value);
+			}
+
+			/* Generator: send and close (method_descriptor) */
+			{
+				metacall_value_t *gen_value = metacall("descriptor_echo");
+				ASSERT_EQ((enum metacall_value_id)METACALL_OBJECT, (enum metacall_value_id)metacall_value_id(gen_value));
+				metacall_object_t *gen = metacall_value_to_object(gen_value);
+
+				metacall_value_t *ret = metacallv_object(gen, "__next__", NULL, 0);
+				ASSERT_NE((metacall_value_t *)NULL, (metacall_value_t *)ret);
+				ASSERT_EQ((enum metacall_value_id)METACALL_NULL, (enum metacall_value_id)metacall_value_id(ret));
+				metacall_value_destroy(ret);
+
+				metacall_value_t *send_args[] = {
+					metacall_value_create_long(21L)
+				};
+
+				ret = metacallv_object(gen, "send", send_args, sizeof(send_args) / sizeof(send_args[0]));
+				metacall_value_destroy(send_args[0]);
+				ASSERT_NE((metacall_value_t *)NULL, (metacall_value_t *)ret);
+				ASSERT_EQ((enum metacall_value_id)METACALL_LONG, (enum metacall_value_id)metacall_value_id(ret));
+				ASSERT_EQ((long)42L, (long)metacall_value_to_long(ret));
+				metacall_value_destroy(ret);
+
+				ret = metacallv_object(gen, "close", NULL, 0);
+				ASSERT_NE((metacall_value_t *)NULL, (metacall_value_t *)ret);
+				ASSERT_EQ((enum metacall_value_id)METACALL_NULL, (enum metacall_value_id)metacall_value_id(ret));
+				metacall_value_destroy(ret);
+
+				ret = metacallv_object(gen, "__next__", NULL, 0);
+				ASSERT_NE((metacall_value_t *)NULL, (metacall_value_t *)ret);
+				ASSERT_EQ((enum metacall_value_id)METACALL_THROWABLE, (enum metacall_value_id)metacall_value_id(ret));
+				metacall_value_destroy(ret);
+
+				metacall_value_destroy(gen_value);
+			}
+
+			/* Generator: an infinite generator is not consumed when it is returned, and it keeps its position when it goes back to Python */
+			{
+				metacall_value_t *gen_value = metacall("descriptor_naturals");
+				ASSERT_EQ((enum metacall_value_id)METACALL_OBJECT, (enum metacall_value_id)metacall_value_id(gen_value));
+
+				metacall_value_t *ret = metacallv_object(metacall_value_to_object(gen_value), "__next__", NULL, 0);
+				ASSERT_NE((metacall_value_t *)NULL, (metacall_value_t *)ret);
+				ASSERT_EQ((enum metacall_value_id)METACALL_LONG, (enum metacall_value_id)metacall_value_id(ret));
+				ASSERT_EQ((long)0L, (long)metacall_value_to_long(ret));
+				metacall_value_destroy(ret);
+
+				metacall_value_t *resume_args[] = {
+					gen_value
+				};
+
+				ret = metacallv_s("descriptor_resume", resume_args, sizeof(resume_args) / sizeof(resume_args[0]));
+				ASSERT_NE((metacall_value_t *)NULL, (metacall_value_t *)ret);
+				ASSERT_EQ((enum metacall_value_id)METACALL_ARRAY, (enum metacall_value_id)metacall_value_id(ret));
+
+				metacall_value_t **resume = metacall_value_to_array(ret);
+				ASSERT_EQ((enum metacall_value_id)METACALL_BOOL, (enum metacall_value_id)metacall_value_id(resume[0]));
+				ASSERT_EQ((int)1, (int)metacall_value_to_bool(resume[0]));
+				ASSERT_EQ((enum metacall_value_id)METACALL_LONG, (enum metacall_value_id)metacall_value_id(resume[1]));
+				ASSERT_EQ((long)1L, (long)metacall_value_to_long(resume[1]));
+				metacall_value_destroy(ret);
+
+				metacall_value_destroy(gen_value);
+			}
+
+			/* Other objects implemented in C: deque append and popleft (method_descriptor), __len__ (wrapper_descriptor) */
+			{
+				metacall_value_t *deque_value = metacall("descriptor_deque");
+				ASSERT_EQ((enum metacall_value_id)METACALL_OBJECT, (enum metacall_value_id)metacall_value_id(deque_value));
+				metacall_object_t *deque = metacall_value_to_object(deque_value);
+
+				metacall_value_t *append_args[] = {
+					metacall_value_create_long(4L)
+				};
+
+				metacall_value_t *ret = metacallv_object(deque, "append", append_args, sizeof(append_args) / sizeof(append_args[0]));
+				metacall_value_destroy(append_args[0]);
+				ASSERT_NE((metacall_value_t *)NULL, (metacall_value_t *)ret);
+				ASSERT_EQ((enum metacall_value_id)METACALL_NULL, (enum metacall_value_id)metacall_value_id(ret));
+				metacall_value_destroy(ret);
+
+				ret = metacallv_object(deque, "__len__", NULL, 0);
+				ASSERT_NE((metacall_value_t *)NULL, (metacall_value_t *)ret);
+				ASSERT_EQ((enum metacall_value_id)METACALL_LONG, (enum metacall_value_id)metacall_value_id(ret));
+				ASSERT_EQ((long)4L, (long)metacall_value_to_long(ret));
+				metacall_value_destroy(ret);
+
+				ret = metacallv_object(deque, "popleft", NULL, 0);
+				ASSERT_NE((metacall_value_t *)NULL, (metacall_value_t *)ret);
+				ASSERT_EQ((enum metacall_value_id)METACALL_LONG, (enum metacall_value_id)metacall_value_id(ret));
+				ASSERT_EQ((long)1L, (long)metacall_value_to_long(ret));
+				metacall_value_destroy(ret);
+
+				metacall_value_destroy(deque_value);
+			}
+		}
 	}
 #endif /* OPTION_BUILD_LOADERS_PY */
 
