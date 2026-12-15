@@ -123,6 +123,23 @@ static int set_bucket_rehash(struct set_type *s, struct set_type *new_set)
 	return 0;
 }
 
+static void set_buckets_free(struct bucket_type *buckets, size_t capacity)
+{
+	size_t iterator;
+
+	for (iterator = 0; iterator < capacity; ++iterator)
+	{
+		struct bucket_type *b = &buckets[iterator];
+
+		if (b->pairs != NULL)
+		{
+			free(b->pairs);
+		}
+	}
+
+	free(buckets);
+}
+
 static int set_bucket_realloc(struct set_type *s)
 {
 	struct set_type new_set = { 0 };
@@ -151,24 +168,15 @@ static int set_bucket_realloc(struct set_type *s)
 
 	if (new_set.buckets != NULL)
 	{
-		size_t iterator;
-
 		/* Rehash all the elements into the new set */
-		set_bucket_rehash(s, &new_set);
-
-		/* Destroy all pairs from old set */
-		for (iterator = 0; iterator < s->capacity; ++iterator)
+		if (set_bucket_rehash(s, &new_set) != 0)
 		{
-			struct bucket_type *b = &s->buckets[iterator];
-
-			if (b->pairs != NULL)
-			{
-				free(b->pairs);
-			}
+			set_buckets_free(new_set.buckets, new_set.capacity);
+			return 1;
 		}
 
-		/* Destroy all buckets from old set */
-		free(s->buckets);
+		/* Destroy all pairs and buckets from old set */
+		set_buckets_free(s->buckets, s->capacity);
 
 		s->capacity = new_set.capacity;
 		s->prime = new_set.prime;
