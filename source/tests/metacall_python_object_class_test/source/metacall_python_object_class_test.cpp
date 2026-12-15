@@ -517,22 +517,22 @@ TEST_F(metacall_python_class_test, DefaultConstructor)
 			metacall_value_destroy(ret_value);
 
 			{
-				void *array_elements[] = {
+				metacall_value_t *array_elements[] = {
 					metacall_value_create_long(1L),
 					metacall_value_create_long(2L)
 				};
-				void *args[] = {
-					metacall_value_create_array((const void **)array_elements, sizeof(array_elements) / sizeof(array_elements[0]))
+				metacall_value_t *args[] = {
+					metacall_value_create_array(array_elements, sizeof(array_elements) / sizeof(array_elements[0]))
 				};
 
-				void *ret_arr = metacallv_class(myclass, "static", args, 1);
+				metacall_value_t *ret_arr = metacallv_class(myclass, "static", args, 1);
 				metacall_value_destroy(args[0]);
 
-				ASSERT_NE((void *)NULL, (void *)ret_arr);
+				ASSERT_NE((metacall_value_t *)NULL, (metacall_value_t *)ret_arr);
 				ASSERT_EQ((enum metacall_value_id)METACALL_ARRAY, (enum metacall_value_id)metacall_value_id(ret_arr));
 				ASSERT_EQ((size_t)2, (size_t)metacall_value_count(ret_arr));
 
-				void **ret_elements = metacall_value_to_array(ret_arr);
+				metacall_value_t **ret_elements = metacall_value_to_array(ret_arr);
 				ASSERT_EQ((enum metacall_value_id)METACALL_LONG, (enum metacall_value_id)metacall_value_id(ret_elements[0]));
 				ASSERT_EQ((long)1L, (long)metacall_value_to_long(ret_elements[0]));
 				ASSERT_EQ((enum metacall_value_id)METACALL_LONG, (enum metacall_value_id)metacall_value_id(ret_elements[1]));
