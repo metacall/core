@@ -60,6 +60,8 @@ PY_LOADER_NO_EXPORT int PyModule_Check(const PyObject *ob);
 
 PY_LOADER_NO_EXPORT PyTypeObject *PyCFunctionTypePtr(void);
 PY_LOADER_NO_EXPORT PyTypeObject *PyStaticMethodTypePtr(void);
+PY_LOADER_NO_EXPORT PyTypeObject *PyMethodDescrTypePtr(void);
+PY_LOADER_NO_EXPORT PyTypeObject *PyWrapperDescrTypePtr(void);
 PY_LOADER_NO_EXPORT PyTypeObject *PyDictProxyTypePtr(void);
 PY_LOADER_NO_EXPORT PyTypeObject *PyDictTypePtr(void);
 PY_LOADER_NO_EXPORT PyTypeObject *PyTypeTypePtr(void);

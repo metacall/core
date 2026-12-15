@@ -31,6 +31,8 @@ static PyTypeObject *PyCapsule_TypePtr = NULL;
 static PyTypeObject *PyFunction_TypePtr = NULL;
 static PyTypeObject *PyCFunction_TypePtr = NULL;
 static PyTypeObject *PyStaticMethod_TypePtr = NULL;
+static PyTypeObject *PyMethodDescr_TypePtr = NULL;
+static PyTypeObject *PyWrapperDescr_TypePtr = NULL;
 static PyTypeObject *PyDictProxy_TypePtr = NULL;
 static PyTypeObject *PyDict_TypePtr = NULL;
 static PyTypeObject *PyModule_TypePtr = NULL;
@@ -104,6 +106,22 @@ int py_loader_symbol_fallback_initialize(struct dynlink_type *py_library)
 	}
 
 	dynlink_symbol_uncast_type(address, PyTypeObject *, PyStaticMethod_TypePtr);
+
+	/* PyMethodDescr_Type */
+	if (dynlink_symbol(py_library, "PyMethodDescr_Type", &address) != 0)
+	{
+		return 1;
+	}
+
+	dynlink_symbol_uncast_type(address, PyTypeObject *, PyMethodDescr_TypePtr);
+
+	/* PyWrapperDescr_Type */
+	if (dynlink_symbol(py_library, "PyWrapperDescr_Type", &address) != 0)
+	{
+		return 1;
+	}
+
+	dynlink_symbol_uncast_type(address, PyTypeObject *, PyWrapperDescr_TypePtr);
 
 	/* PyDict_TypePtr */
 	if (dynlink_symbol(py_library, "PyDict_Type", &address) != 0)
@@ -271,6 +289,24 @@ PyTypeObject *PyStaticMethodTypePtr(void)
 	return PyStaticMethod_TypePtr;
 #else
 	return &PyStaticMethod_Type;
+#endif
+}
+
+PyTypeObject *PyMethodDescrTypePtr(void)
+{
+#if defined(_WIN32) && defined(_MSC_VER)
+	return PyMethodDescr_TypePtr;
+#else
+	return &PyMethodDescr_Type;
+#endif
+}
+
+PyTypeObject *PyWrapperDescrTypePtr(void)
+{
+#if defined(_WIN32) && defined(_MSC_VER)
+	return PyWrapperDescr_TypePtr;
+#else
+	return &PyWrapperDescr_Type;
 #endif
 }
 
