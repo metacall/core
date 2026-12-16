@@ -1499,8 +1499,7 @@ PyObject *py_loader_impl_value_to_capi(struct loader_impl_type *impl, type_id id
 		PyObject *f, *loop_future, *coroutine;
 		struct value_type *ret;
 
-		/* The future is settled in the background loop, so the conversion does not need a running loop,
-		and the returned coroutine can be awaited later from any loop (i.e asyncio.run(async_fn())) */
+		/* The future lives in the background loop, so it can be awaited from any loop */
 		f = py_loader_impl_future_create(py_impl, py_impl->asyncio_loop);
 
 		if (f == NULL)
@@ -1508,7 +1507,7 @@ PyObject *py_loader_impl_value_to_capi(struct loader_impl_type *impl, type_id id
 			return NULL;
 		}
 
-		/* This tuple is owned by the callbacks, they release it once the future is settled */
+		/* Released by the await callbacks */
 		loop_future = PyTuple_Pack(2, py_impl->asyncio_loop, f);
 
 		if (loop_future == NULL)
@@ -1526,14 +1525,12 @@ PyObject *py_loader_impl_value_to_capi(struct loader_impl_type *impl, type_id id
 
 		if (ret == NULL)
 		{
-			/* The callbacks will not be called, release the tuple and the future */
 			Py_DecRef(loop_future);
 			Py_DecRef(f);
 			PyErr_SetString(PyExc_RuntimeErrorPtr(), "Failed to await the future");
 			return NULL;
 		}
 
-		/* The future is settled through the callbacks, so the returned value is not needed */
 		py_loader_thread_suspend();
 
 		value_type_destroy(ret);
