@@ -1497,7 +1497,6 @@ PyObject *py_loader_impl_value_to_capi(struct loader_impl_type *impl, type_id id
 	{
 		struct loader_impl_py_type *py_impl = loader_impl_get(impl);
 		PyObject *f, *loop_future, *coroutine;
-		PyThreadState *thread_state;
 		struct value_type *ret;
 
 		/* The future is settled in the background loop, so the conversion does not need a running loop,
@@ -1518,13 +1517,12 @@ PyObject *py_loader_impl_value_to_capi(struct loader_impl_type *impl, type_id id
 			return NULL;
 		}
 
-		/* The GIL can be acquired more than once when converting a call return value, so py_loader_thread_release
-		may not release it, and the await callbacks need it from the other runtime thread, so release it explicitly */
-		thread_state = PyEval_SaveThread();
+		/* The await callbacks need the GIL from the other runtime thread */
+		py_loader_thread_suspend();
 
 		ret = metacall_await_future(value_to_future(v), &py_loader_port_await_resolve, &py_loader_port_await_reject, loop_future);
 
-		PyEval_RestoreThread(thread_state);
+		py_loader_thread_resume();
 
 		if (ret == NULL)
 		{
@@ -1536,11 +1534,11 @@ PyObject *py_loader_impl_value_to_capi(struct loader_impl_type *impl, type_id id
 		}
 
 		/* The future is settled through the callbacks, so the returned value is not needed */
-		thread_state = PyEval_SaveThread();
+		py_loader_thread_suspend();
 
 		value_type_destroy(ret);
 
-		PyEval_RestoreThread(thread_state);
+		py_loader_thread_resume();
 
 		coroutine = PyObject_CallFunctionObjArgs(py_impl->thread_background_future_wrap, py_impl->asyncio_loop, f, NULL);
 
