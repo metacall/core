@@ -971,8 +971,6 @@ TEST_F(reflect_template_test, ConcurrentDestroy){
 		EXPECT_EQ(0, template_increment_reference(tpl));
 		EXPECT_EQ(0, template_increment_reference(tpl));
 
-		std::atomic<int> ready(0);
-
 
 		std::thread t1(template_destroy, tpl);
 
