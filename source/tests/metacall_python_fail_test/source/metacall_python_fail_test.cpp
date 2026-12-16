@@ -28,6 +28,30 @@ class metacall_python_fail_test : public testing::Test
 public:
 };
 
+#if defined(OPTION_BUILD_LOADERS_PY)
+
+static long call_and_get_long(const char *name)
+{
+	metacall_value_t *ret = metacall(name);
+
+	EXPECT_NE((void *)NULL, (void *)ret);
+
+	if (ret == NULL)
+	{
+		return -1;
+	}
+
+	EXPECT_EQ((enum metacall_value_id)METACALL_LONG, (enum metacall_value_id)metacall_value_id(ret));
+
+	long result = metacall_value_to_long(ret);
+
+	metacall_value_destroy(ret);
+
+	return result;
+}
+
+#endif /* OPTION_BUILD_LOADERS_PY */
+
 TEST_F(metacall_python_fail_test, DefaultConstructor)
 {
 	metacall_print_info();
@@ -69,6 +93,65 @@ TEST_F(metacall_python_fail_test, DefaultConstructor)
 
 		// Print traceback
 		EXPECT_EQ((int)1, (int)metacall_load_from_file("py", py_scripts_non_installed, sizeof(py_scripts_non_installed) / sizeof(py_scripts_non_installed[0]), NULL));
+
+		/* Regression: failed file/memory loads must leave Py_EnterRecursiveCall and release intermediate exceptions */
+		static const char helpers[] = R"(
+import gc
+
+def can_compare(depth):
+	a, b = [], []
+	for _ in range(depth):
+		a, b = [a], [b]
+	try:
+		return a == b
+	except RecursionError:
+		return False
+
+def recursion_budget():
+	low, high = 0, 64
+	while high < 100000 and can_compare(high):
+		low = high
+		high *= 2
+	while low < high:
+		middle = (low + high + 1) // 2
+		if can_compare(middle):
+			low = middle
+		else:
+			high = middle - 1
+	return low
+
+def live_import_errors():
+	gc.collect()
+	return sum(1 for o in gc.get_objects() if isinstance(o, (FileNotFoundError, ImportError)))
+)";
+
+		ASSERT_EQ((int)0, (int)metacall_load_from_memory("py", helpers, sizeof(helpers), NULL));
+
+		const long budget_before = call_and_get_long("recursion_budget");
+		ASSERT_GT(budget_before, 0L);
+
+		const long errors_before = call_and_get_long("live_import_errors");
+
+		const char *missing_scripts[] = {
+			"metacall_python_fail_test_missing_module"
+		};
+
+		for (int i = 0; i < 10; ++i)
+		{
+			ASSERT_NE((int)0, (int)metacall_load_from_file("py", missing_scripts, sizeof(missing_scripts) / sizeof(missing_scripts[0]), NULL));
+		}
+
+		EXPECT_EQ((long)budget_before, (long)call_and_get_long("recursion_budget"));
+		EXPECT_EQ((long)errors_before, (long)call_and_get_long("live_import_errors"));
+
+		const char broken_mem[] = "def broken(:";
+
+		for (int i = 0; i < 10; ++i)
+		{
+			ASSERT_NE((int)0, (int)metacall_load_from_memory("py", broken_mem, sizeof(broken_mem), NULL));
+		}
+
+		EXPECT_EQ((long)budget_before, (long)call_and_get_long("recursion_budget"));
 	}
 #endif /* OPTION_BUILD_LOADERS_PY */
 
