@@ -10,6 +10,9 @@ impl Book {
     pub fn get_price(&self) -> i32 {
         self.price
     }
+    pub fn total(&self, count: i32, discount: f64) -> f64 {
+        (self.price * count) as f64 - discount
+    }
     pub fn get_number() -> i32 {
         123
     }

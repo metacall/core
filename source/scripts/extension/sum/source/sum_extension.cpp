@@ -23,7 +23,7 @@
 
 #include <plugin/plugin_interface.hpp>
 
-void *sum(size_t argc, void *args[], void *data)
+metacall_value_t *sum(size_t argc, metacall_value_t *args[], void *data)
 {
 	/* Validate function parameters */
 	EXTENSION_FUNCTION_CHECK("Failed to sum", METACALL_LONG, METACALL_LONG);
@@ -36,7 +36,7 @@ void *sum(size_t argc, void *args[], void *data)
 	return metacall_value_create_long(result);
 }
 
-int sum_extension(void *loader, void *handle)
+int sum_extension(metacall_loader_t *loader, metacall_handle_t *handle)
 {
 	/* Register function */
 	EXTENSION_FUNCTION(METACALL_LONG, sum, METACALL_LONG, METACALL_LONG);

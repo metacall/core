@@ -62,9 +62,9 @@ TEST_F(rb_loader_parser_test, DefaultConstructor)
 		"def cache_nothing(key: String)\n"
 		"end\n";
 
-	set function_map;
+	struct set_type *function_map;
 
-	rb_function_parser function_parser;
+	struct rb_function_parser_type *function_parser;
 
 	EXPECT_EQ((int)0, (int)log_configure("metacall",
 						  log_policy_format_text(),
@@ -74,7 +74,7 @@ TEST_F(rb_loader_parser_test, DefaultConstructor)
 
 	function_map = set_create(&hash_callback_str, &comparable_callback_str);
 
-	EXPECT_NE((set)NULL, (set)function_map);
+	EXPECT_NE((struct set_type *)NULL, (struct set_type *)function_map);
 
 	EXPECT_EQ((int)0, (int)rb_loader_impl_key_parse(script, function_map));
 
@@ -84,9 +84,9 @@ TEST_F(rb_loader_parser_test, DefaultConstructor)
 	{
 		const char cache_nothing[] = "cache_nothing";
 
-		function_parser = (rb_function_parser)set_get(function_map, (set_key)cache_nothing);
+		function_parser = (struct rb_function_parser_type *)set_get(function_map, (set_key)cache_nothing);
 
-		EXPECT_NE((rb_function_parser)NULL, (rb_function_parser)function_parser);
+		EXPECT_NE((struct rb_function_parser_type *)NULL, (struct rb_function_parser_type *)function_parser);
 
 		EXPECT_EQ((int)0, (int)strncmp(function_parser->name, cache_nothing, RB_LOADER_IMPL_PARSER_FUNC));
 
@@ -101,9 +101,9 @@ TEST_F(rb_loader_parser_test, DefaultConstructor)
 	{
 		const char cache_get[] = "cache_get";
 
-		function_parser = (rb_function_parser)set_get(function_map, (set_key)cache_get);
+		function_parser = (struct rb_function_parser_type *)set_get(function_map, (set_key)cache_get);
 
-		EXPECT_NE((rb_function_parser)NULL, (rb_function_parser)function_parser);
+		EXPECT_NE((struct rb_function_parser_type *)NULL, (struct rb_function_parser_type *)function_parser);
 
 		EXPECT_EQ((int)0, (int)strncmp(function_parser->name, cache_get, RB_LOADER_IMPL_PARSER_FUNC));
 
@@ -118,9 +118,9 @@ TEST_F(rb_loader_parser_test, DefaultConstructor)
 	{
 		const char cache_set[] = "cache_set";
 
-		function_parser = (rb_function_parser)set_get(function_map, (set_key)cache_set);
+		function_parser = (struct rb_function_parser_type *)set_get(function_map, (set_key)cache_set);
 
-		EXPECT_NE((rb_function_parser)NULL, (rb_function_parser)function_parser);
+		EXPECT_NE((struct rb_function_parser_type *)NULL, (struct rb_function_parser_type *)function_parser);
 
 		EXPECT_EQ((int)0, (int)strncmp(function_parser->name, cache_set, RB_LOADER_IMPL_PARSER_FUNC));
 
@@ -139,9 +139,9 @@ TEST_F(rb_loader_parser_test, DefaultConstructor)
 	{
 		const char cache_has_key[] = "cache_has_key";
 
-		function_parser = (rb_function_parser)set_get(function_map, (set_key)cache_has_key);
+		function_parser = (struct rb_function_parser_type *)set_get(function_map, (set_key)cache_has_key);
 
-		EXPECT_NE((rb_function_parser)NULL, (rb_function_parser)function_parser);
+		EXPECT_NE((struct rb_function_parser_type *)NULL, (struct rb_function_parser_type *)function_parser);
 
 		EXPECT_EQ((int)0, (int)strncmp(function_parser->name, cache_has_key, RB_LOADER_IMPL_PARSER_FUNC));
 
@@ -156,9 +156,9 @@ TEST_F(rb_loader_parser_test, DefaultConstructor)
 	{
 		const char cache_initialize[] = "cache_initialize";
 
-		function_parser = (rb_function_parser)set_get(function_map, (set_key)cache_initialize);
+		function_parser = (struct rb_function_parser_type *)set_get(function_map, (set_key)cache_initialize);
 
-		EXPECT_NE((rb_function_parser)NULL, (rb_function_parser)function_parser);
+		EXPECT_NE((struct rb_function_parser_type *)NULL, (struct rb_function_parser_type *)function_parser);
 
 		EXPECT_EQ((int)0, (int)strncmp(function_parser->name, cache_initialize, RB_LOADER_IMPL_PARSER_FUNC));
 

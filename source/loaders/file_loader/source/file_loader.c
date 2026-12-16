@@ -23,7 +23,7 @@
 #include <file_loader/file_loader.h>
 #include <file_loader/file_loader_impl.h>
 
-loader_impl_interface file_loader_impl_interface_singleton(void)
+struct loader_impl_interface_type *file_loader_impl_interface_singleton(void)
 {
 	static struct loader_impl_interface_type loader_impl_interface_file = {
 		&file_loader_impl_initialize,

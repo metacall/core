@@ -57,11 +57,11 @@ struct vector_type
 *  @return
 *    A pointer to data vector memory block with offset @bytes
 */
-static void *vector_data_offset_bytes(vector v, size_t bytes);
+static void *vector_data_offset_bytes(struct vector_type *v, size_t bytes);
 
 /* -- Methods -- */
 
-void *vector_data_offset_bytes(vector v, size_t bytes)
+void *vector_data_offset_bytes(struct vector_type *v, size_t bytes)
 {
 	if (v != NULL && v->data != NULL && bytes < v->capacity * v->type_size)
 	{
@@ -71,16 +71,16 @@ void *vector_data_offset_bytes(vector v, size_t bytes)
 	return NULL;
 }
 
-vector vector_create(size_t type_size)
+struct vector_type *vector_create(size_t type_size)
 {
 	return vector_create_reserve(type_size, VECTOR_CAPACITY_MIN);
 }
 
-vector vector_create_reserve(size_t type_size, size_t capacity)
+struct vector_type *vector_create_reserve(size_t type_size, size_t capacity)
 {
 	if (type_size > 0)
 	{
-		vector v = malloc(sizeof(struct vector_type));
+		struct vector_type *v = malloc(sizeof(struct vector_type));
 
 		if (v == NULL)
 		{
@@ -111,11 +111,11 @@ vector vector_create_reserve(size_t type_size, size_t capacity)
 	return NULL;
 }
 
-vector vector_copy(vector v)
+struct vector_type *vector_copy(struct vector_type *v)
 {
 	if (v != NULL)
 	{
-		vector dest = malloc(sizeof(struct vector_type));
+		struct vector_type *dest = malloc(sizeof(struct vector_type));
 
 		if (dest == NULL)
 		{
@@ -147,7 +147,7 @@ vector vector_copy(vector v)
 	return NULL;
 }
 
-int vector_reserve(vector v, size_t capacity)
+int vector_reserve(struct vector_type *v, size_t capacity)
 {
 	if (v != NULL && capacity != v->capacity)
 	{
@@ -182,7 +182,7 @@ int vector_reserve(vector v, size_t capacity)
 	return 1;
 }
 
-int vector_resize(vector v, size_t size)
+int vector_resize(struct vector_type *v, size_t size)
 {
 	if (v != NULL)
 	{
@@ -209,7 +209,7 @@ int vector_resize(vector v, size_t size)
 	return 1;
 }
 
-size_t vector_capacity(vector v)
+size_t vector_capacity(struct vector_type *v)
 {
 	if (v != NULL)
 	{
@@ -219,7 +219,7 @@ size_t vector_capacity(vector v)
 	return 0;
 }
 
-size_t vector_size(vector v)
+size_t vector_size(struct vector_type *v)
 {
 	if (v != NULL)
 	{
@@ -229,7 +229,7 @@ size_t vector_size(vector v)
 	return 0;
 }
 
-size_t vector_type_size(vector v)
+size_t vector_type_size(struct vector_type *v)
 {
 	if (v != NULL)
 	{
@@ -239,7 +239,7 @@ size_t vector_type_size(vector v)
 	return 0;
 }
 
-void *vector_front(vector v)
+void *vector_front(struct vector_type *v)
 {
 	if (v != NULL)
 	{
@@ -249,7 +249,7 @@ void *vector_front(vector v)
 	return NULL;
 }
 
-void *vector_back(vector v)
+void *vector_back(struct vector_type *v)
 {
 	if (v != NULL)
 	{
@@ -259,7 +259,7 @@ void *vector_back(vector v)
 	return NULL;
 }
 
-void *vector_at(vector v, size_t position)
+void *vector_at(struct vector_type *v, size_t position)
 {
 	if (v != NULL)
 	{
@@ -269,7 +269,7 @@ void *vector_at(vector v, size_t position)
 	return NULL;
 }
 
-void vector_set(vector v, size_t position, void *element)
+void vector_set(struct vector_type *v, size_t position, void *element)
 {
 	if (v != NULL && position < v->capacity && element != NULL)
 	{
@@ -277,7 +277,7 @@ void vector_set(vector v, size_t position, void *element)
 	}
 }
 
-void vector_push_back_empty(vector v)
+void vector_push_back_empty(struct vector_type *v)
 {
 	if (v != NULL)
 	{
@@ -295,7 +295,7 @@ void vector_push_back_empty(vector v)
 	}
 }
 
-void vector_push_back(vector v, void *element)
+void vector_push_back(struct vector_type *v, void *element)
 {
 	if (v != NULL)
 	{
@@ -315,7 +315,7 @@ void vector_push_back(vector v, void *element)
 	}
 }
 
-void vector_pop_back(vector v)
+void vector_pop_back(struct vector_type *v)
 {
 	if (v != NULL && v->size > 0)
 	{
@@ -331,7 +331,7 @@ void vector_pop_back(vector v)
 	}
 }
 
-void vector_push_front_empty(vector v)
+void vector_push_front_empty(struct vector_type *v)
 {
 	if (v != NULL)
 	{
@@ -349,7 +349,7 @@ void vector_push_front_empty(vector v)
 	}
 }
 
-void vector_push_front(vector v, void *element)
+void vector_push_front(struct vector_type *v, void *element)
 {
 	if (v != NULL && element != NULL)
 	{
@@ -369,7 +369,7 @@ void vector_push_front(vector v, void *element)
 	}
 }
 
-void vector_pop_front(vector v)
+void vector_pop_front(struct vector_type *v)
 {
 	if (v != NULL && v->size > 0)
 	{
@@ -387,7 +387,7 @@ void vector_pop_front(vector v)
 	}
 }
 
-void vector_insert_empty(vector v, size_t position)
+void vector_insert_empty(struct vector_type *v, size_t position)
 {
 	if (v != NULL)
 	{
@@ -410,7 +410,7 @@ void vector_insert_empty(vector v, size_t position)
 	}
 }
 
-void vector_insert(vector v, size_t position, void *element)
+void vector_insert(struct vector_type *v, size_t position, void *element)
 {
 	if (v != NULL)
 	{
@@ -439,7 +439,7 @@ void vector_insert(vector v, size_t position, void *element)
 	}
 }
 
-void vector_erase(vector v, size_t position)
+void vector_erase(struct vector_type *v, size_t position)
 {
 	if (v != NULL && position < v->size)
 	{
@@ -462,12 +462,12 @@ void vector_erase(vector v, size_t position)
 	}
 }
 
-int vector_clear(vector v)
+int vector_clear(struct vector_type *v)
 {
 	return vector_resize(v, 0);
 }
 
-void vector_destroy(vector v)
+void vector_destroy(struct vector_type *v)
 {
 	if (v != NULL)
 	{

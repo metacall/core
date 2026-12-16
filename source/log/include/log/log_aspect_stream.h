@@ -27,10 +27,8 @@ struct log_aspect_stream_impl_type;
 
 /* -- Type Definitions -- */
 
-typedef struct log_aspect_stream_impl_type *log_aspect_stream_impl;
-
-typedef int (*log_aspect_stream_write)(log_aspect, const log_record_ctor);
-typedef int (*log_aspect_stream_flush)(log_aspect);
+typedef int (*log_aspect_stream_write)(struct log_aspect_type *, struct log_record_ctor_type *const);
+typedef int (*log_aspect_stream_flush)(struct log_aspect_type *);
 
 /* -- Member Data -- */
 
@@ -42,7 +40,7 @@ struct log_aspect_stream_impl_type
 
 /* -- Methods -- */
 
-LOG_API log_aspect_interface log_aspect_stream_interface(void);
+LOG_API struct log_aspect_interface_type *log_aspect_stream_interface(void);
 
 #ifdef __cplusplus
 }

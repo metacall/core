@@ -63,7 +63,7 @@ static std::string script_read(const char *name)
 
 static int call_int(const char *name)
 {
-	void *ret = metacall::metacall(name);
+	metacall_value_t *ret = metacall::metacall(name);
 
 	EXPECT_NE((void *)NULL, ret);
 
@@ -89,7 +89,7 @@ struct script_functions
 
 static void call_functions(const script_functions &functions, int value)
 {
-	void *ret = metacall::metacall(functions.identity_i32, value);
+	metacall_value_t *ret = metacall::metacall(functions.identity_i32, value);
 
 	ASSERT_NE((void *)NULL, ret);
 	EXPECT_EQ(value, metacall_value_to_int(ret));
@@ -157,7 +157,7 @@ struct thread_gate
 /* Loads the script again after reinitializing metacall several times, the library of each
  * initialization stays loaded because thread local destructors are pending (the main thread
  * calls the script), so each initialization must load a new copy of the script */
-static void reinitialize(const char *name, void *data, const script_functions &functions)
+static void reinitialize(const char *name, metacall_value_t *data, const script_functions &functions)
 {
 	static const int cycles = 3;
 

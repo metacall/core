@@ -9,10 +9,12 @@ extern crate rustc_errors;
 extern crate rustc_feature;
 extern crate rustc_hashes;
 extern crate rustc_hir;
+extern crate rustc_infer;
 extern crate rustc_interface;
 extern crate rustc_middle;
 extern crate rustc_session;
 extern crate rustc_span;
+extern crate rustc_trait_selection;
 
 use rustc_driver::diagnostics_registry;
 use rustc_driver::Compilation;
@@ -23,18 +25,22 @@ use rustc_errors::DiagCtxt;
 
 use rustc_hir::def::DefKind;
 use rustc_hir::def_id::{CrateNum, DefId, LOCAL_CRATE};
+use rustc_infer::infer::TyCtxtInferExt;
 use rustc_interface::create_and_enter_global_ctxt;
 use rustc_interface::interface;
 use rustc_interface::passes;
 use rustc_interface::Linker;
 use rustc_interface::{interface::Compiler, Config};
 use rustc_middle::ty::AssocKind;
-use rustc_middle::ty::{TyCtxt, TyKind};
+use rustc_middle::ty::{
+    GenericArgKind, GenericArgs, GenericArgsRef, Ty, TyCtxt, TyKind, TypeVisitableExt, TypingMode,
+};
 use rustc_session::config::OutFileName;
 use rustc_session::config::{self, CrateType, ExternEntry, ExternLocation, Externs, Input};
 use rustc_session::search_paths::PathKind;
 use rustc_session::search_paths::SearchPath;
 use rustc_session::utils::CanonicalizedPath;
+use rustc_trait_selection::traits::type_known_to_meet_bound_modulo_regions;
 use std::io::Write;
 use std::iter::{self, FromIterator};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -46,7 +52,7 @@ use std::{
 };
 
 use std::ffi::{CStr, CString};
-use std::os::raw::c_char;
+use std::os::raw::{c_char, c_int};
 
 pub mod file;
 pub mod memory;
@@ -61,21 +67,87 @@ pub enum RegistrationError {
     DynlinkError(String),
 }
 
+/// Argument of a template in the load data, a type in Rust syntax (i.e: i64 or Inner), the
+/// instantiation of a class template of the crate (i.e: { "Inner": [ "i64", "i64" ] }) or a
+/// constant with the MetaCall type of its value (i.e: 4 as a long)
+#[derive(Clone, Debug, PartialEq)]
+pub enum TemplateArgument {
+    Type(String),
+    Template {
+        name: String,
+        args: Vec<TemplateArgument>,
+    },
+    Const {
+        id: c_int,
+        value: i64,
+    },
+}
+
+/// The argument in Rust syntax (i.e: Inner<i64, i64>)
+impl fmt::Display for TemplateArgument {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            TemplateArgument::Type(name) => write!(f, "{}", name),
+            TemplateArgument::Template { name, args } => {
+                let args = args.iter().map(ToString::to_string).collect::<Vec<_>>();
+
+                write!(f, "{}<{}>", name, args.join(", "))
+            }
+            TemplateArgument::Const { value, .. } => write!(f, "{}", value),
+        }
+    }
+}
+
+/// Value of a constant argument of a template (i.e: the 4 of Buffer<4>)
+#[derive(Clone, Debug, PartialEq)]
+pub enum ConstValue {
+    Bool(bool),
+    Char(u32),
+    Int(i128),
+}
+
+impl ConstValue {
+    /// Constant of a parameter of type @ty from the number of a MetaCall value (i.e: the char of
+    /// the code point 97 is 'a')
+    pub fn new(ty: &FunctionType, number: i64) -> ConstValue {
+        match ty {
+            FunctionType::bool => ConstValue::Bool(number != 0),
+            FunctionType::char => ConstValue::Char(number as u32),
+            _ => ConstValue::Int(i128::from(number)),
+        }
+    }
+
+    /// Number of the MetaCall value of the constant (i.e: the code point of a char)
+    pub fn number(&self) -> i64 {
+        match self {
+            ConstValue::Bool(value) => i64::from(*value),
+            ConstValue::Char(value) => i64::from(*value),
+            ConstValue::Int(value) => *value as i64,
+        }
+    }
+}
+
+/// The constant in Rust syntax, which is a valid argument without braces (i.e: Buffer<-1>), the
+/// invalid chars are escaped so the compiler rejects them (i.e: '\u{d800}')
+impl fmt::Display for ConstValue {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ConstValue::Bool(value) => write!(f, "{}", value),
+            ConstValue::Int(value) => write!(f, "{}", value),
+            ConstValue::Char(value) => match char::from_u32(*value) {
+                Some(c) => write!(f, "{:?}", c),
+                None => write!(f, "'\\u{{{:x}}}'", value),
+            },
+        }
+    }
+}
+
+/// Instantiation of a template requested in the load data (i.e: { "Recursive": [ "i32", { "Inner":
+/// [ "i64", "i64" ] } ] }), the nested instantiations are instantiated before (see expand_instantiation)
 #[derive(Clone, Debug, PartialEq)]
 pub struct TemplateInstantiation {
     pub template: String,
-    // TODO: Nested template arguments (i.e: { "Recursive": [ "i32", { "Inner": [ "i64", "i64" ] } ] })
-    // need class templates, once they are implemented the types become a tree:
-    //
-    // pub enum TemplateArgument {
-    //     Type(String),
-    //     Template { name: String, args: Vec<TemplateArgument> },
-    // }
-    //
-    // The parser (rs_loader lifecycle/template.rs) builds it recursively, its Display renders
-    // Inner<i64, i64> so the wrappers and the instantiation names do not change, and the
-    // registrator gets the type of the instantiated class instead of using get_loader_type
-    pub types: Vec<String>,
+    pub types: Vec<TemplateArgument>,
 }
 
 struct SourceInput(config::Input);
@@ -166,7 +238,12 @@ impl Source {
         match self {
             Source::File { path } => file_stem(path),
             Source::Memory { name, .. } => file_stem(&PathBuf::from(name)),
-            Source::Package { path } => file_stem(path).trim_start_matches("lib").to_owned(),
+            Source::Package { path } => {
+                let stem = file_stem(path);
+
+                // Remove only the first lib prefix (liblibrary -> library)
+                stem.strip_prefix("lib").map(str::to_owned).unwrap_or(stem)
+            }
         }
     }
 
@@ -508,6 +585,7 @@ pub enum FunctionType {
     Complex,
     This,            // Self in struct method
     Generic(String), // Type parameter of a template (i.e: T)
+    Class(String),   // Struct whose values are objects of its class (i.e: Inner)
 }
 
 impl fmt::Display for FunctionType {
@@ -515,8 +593,11 @@ impl fmt::Display for FunctionType {
         match self {
             // Type parameters are printed with their name (i.e: T)
             FunctionType::Generic(name) => fmt.write_str(name),
+            // Classes are printed with their name (i.e: Inner)
+            FunctionType::Class(name) => fmt.write_str(name),
             // The null type of Rust is the unit type
             FunctionType::Null => fmt.write_str("()"),
+            FunctionType::String => fmt.write_str("std::string::String"),
             _ => fmt.write_str(format!("{:?}", self).as_str()),
         }
     }
@@ -538,7 +619,23 @@ pub struct Function {
     name: String,
     ret: Option<FunctionParameter>,
     args: Vec<FunctionParameter>,
-    generics: Vec<String>,
+    generics: Vec<Generic>,
+}
+
+/// Parameter of a template, a type (i.e: T) or a constant with its type (i.e: const N: usize), the
+/// lifetimes are not parameters of the template, they are inferred where the template is used
+#[derive(Clone, Debug)]
+pub enum Generic {
+    Type { name: String },
+    Const { name: String, ty: FunctionParameter },
+}
+
+impl Generic {
+    pub fn name(&self) -> &str {
+        match self {
+            Generic::Type { name } | Generic::Const { name, .. } => name,
+        }
+    }
 }
 
 impl Function {
@@ -570,16 +667,32 @@ impl Function {
 pub struct Attribute {
     name: String,
     ty: FunctionParameter,
+    // The type of the field implements Clone, so its value can be read (the getter clones it), the
+    // fields whose type depends on the parameters of a generic struct (i.e: T) are checked when
+    // the instantiation is compiled
+    clone: bool,
 }
 
 #[derive(Clone, Debug, Default)]
 pub struct Class {
     name: String,
     constructor: Option<Function>,
+    // Parameters of a generic struct (i.e: T or const N: usize), a generic struct is a class template
+    generics: Vec<Generic>,
+    // The struct implements Clone, so its values can be passed by value and its fields set
+    clone: bool,
     methods: Vec<Function>,
     static_methods: Vec<Function>,
     attributes: Vec<Attribute>,
     // static_attributes: Vec<Attribute>, // We don't handle static attrs in rust
+}
+
+impl Class {
+    /// Name of the wrapper of an instantiation, it only identifies the instantiation inside the
+    /// crate where it is compiled, the instantiations are identified by the types of their arguments
+    pub fn wrapper_name(&self, index: usize) -> String {
+        format!("{}{}_{}", CLASS_WRAPPER_PREFIX, self.name, index)
+    }
 }
 #[derive(Clone, Debug)]
 pub struct CompilerState {
@@ -589,6 +702,7 @@ pub struct CompilerState {
     functions: Vec<Function>,
     templates: Vec<Function>,
     classes: Vec<Class>,
+    class_templates: Vec<Class>,
     instantiations: Vec<TemplateInstantiation>,
     instances: Instances,
 }
@@ -632,18 +746,116 @@ pub struct CompilerError {
 /// Instantiation of a template (i.e: identity::<std::vec::Vec<i32>>) obtained from the compiler
 #[derive(Clone, Debug)]
 pub struct Instance {
-    // Signature with the generics substituted (i.e: fn(std::vec::Vec<i32>) -> std::vec::Vec<i32>)
-    pub signature: Function,
-    // Arguments of the template (i.e: std::vec::Vec<i32>)
-    pub args: Vec<FunctionParameter>,
+    // Function or class with the generics substituted (i.e: fn(std::vec::Vec<i32>) -> std::vec::Vec<i32>)
+    pub item: api::TemplateItem,
+    // Arguments of the template (i.e: std::vec::Vec<i32> or 4)
+    pub args: Vec<InstanceParameter>,
+}
+
+/// Argument of an instantiation obtained from the compiler, a type (i.e: std::vec::Vec<i32>) or a
+/// constant (i.e: 4)
+#[derive(Clone, Debug)]
+pub enum InstanceParameter {
+    Type(FunctionParameter),
+    Const(ConstValue),
+}
+
+impl InstanceParameter {
+    /// The argument in Rust syntax as the compiler names it (i.e: Inner<i64, i64> or 4)
+    pub fn name(&self) -> String {
+        match self {
+            InstanceParameter::Type(param) => param.rust_type.clone(),
+            InstanceParameter::Const(value) => value.to_string(),
+        }
+    }
+}
+
+/// Arguments of an instantiation, the types and the constants, the lifetimes are inferred
+fn instance_parameters(args: GenericArgsRef<'_>) -> Vec<InstanceParameter> {
+    args.iter()
+        .filter_map(|arg| match arg.kind() {
+            GenericArgKind::Type(ty) => Some(InstanceParameter::Type(middle::handle_ty(&ty))),
+            GenericArgKind::Const(ct) => middle::handle_const(ct).map(InstanceParameter::Const),
+            GenericArgKind::Lifetime(_) => None,
+        })
+        .collect()
 }
 
 /// Instantiations of the templates compiled in a crate, indexed by the name of their wrapper
 /// (i.e: rs_loader_impl_register_fn_identity_0)
 pub type Instances = HashMap<String, Instance>;
 
+/// Argument of an instantiation compiled after load, a type in Rust syntax (i.e: i64), a class
+/// of the crate of the template, whose name is relative to the crate (i.e: Inner or Cell<i64>),
+/// or a constant in Rust syntax (i.e: 4, true or 'a')
+#[derive(Clone, Debug)]
+pub enum InstanceArgument {
+    Type(String),
+    Class(String),
+    Const(String),
+}
+
+impl InstanceArgument {
+    pub fn name(&self) -> &str {
+        match self {
+            InstanceArgument::Type(name)
+            | InstanceArgument::Class(name)
+            | InstanceArgument::Const(name) => name,
+        }
+    }
+}
+
+impl FunctionParameter {
+    /// Replaces the type parameters whose argument is a class by the class (i.e: T by Inner)
+    fn substitute(&mut self, classes: &HashMap<&str, &str>) {
+        if let FunctionType::Generic(name) = &self.ty {
+            if let Some(class) = classes.get(name.as_str()) {
+                self.ty = FunctionType::Class(class.to_string());
+                self.rust_type = class.to_string();
+            }
+        }
+
+        for arg in self.type_args.iter_mut() {
+            arg.substitute(classes);
+        }
+    }
+}
+
+impl Function {
+    fn substitute(&mut self, classes: &HashMap<&str, &str>) {
+        for arg in self.args.iter_mut() {
+            arg.substitute(classes);
+        }
+
+        if let Some(ret) = self.ret.as_mut() {
+            ret.substitute(classes);
+        }
+    }
+}
+
+impl Class {
+    fn substitute(&mut self, classes: &HashMap<&str, &str>) {
+        let functions = self
+            .constructor
+            .iter_mut()
+            .chain(self.methods.iter_mut())
+            .chain(self.static_methods.iter_mut());
+
+        for function in functions {
+            function.substitute(classes);
+        }
+
+        for attr in self.attributes.iter_mut() {
+            attr.ty.substitute(classes);
+        }
+    }
+}
+
 /// Prefix of the wrappers of the functions and the instantiations of the templates
 const FUNCTION_WRAPPER_PREFIX: &str = "rs_loader_impl_register_fn_";
+
+/// Prefix of the wrappers of the classes and the instantiations of the class templates
+const CLASS_WRAPPER_PREFIX: &str = "rs_loader_impl_register_class_";
 
 /// Crate compiled by the loader which another crate links against (i.e: the script crate
 /// of a template, which the crates of its instantiations link against)
@@ -660,6 +872,7 @@ pub struct CompilerCallbacks {
     functions: Vec<Function>,
     templates: Vec<Function>,
     classes: Vec<Class>,
+    class_templates: Vec<Class>,
     instances: Instances,
     dependency: Option<CrateDependency>,
 }
@@ -679,21 +892,155 @@ impl CompilerCallbacks {
                         self.templates.push(function);
                     }
                 }
-                DefKind::Struct => {
-                    // TODO: Generic structs (class templates) are not supported yet
-                    if tcx.visibility(def_id).is_public()
-                        && tcx.generics_of(def_id).own_params.is_empty()
-                    {
-                        self.classes.push(handle_class(tcx, def_id, krate));
+                DefKind::Struct if tcx.visibility(def_id).is_public() => {
+                    let class = handle_class(tcx, def_id, krate, None);
+
+                    if class.generics.is_empty() {
+                        self.classes.push(class);
+                    } else {
+                        self.class_templates.push(class);
                     }
                 }
                 _ => {}
             }
         }
+
+        self.remove_unsupported();
+    }
+
+    /// Removes the functions, methods, constructors and attributes whose types are not supported
+    /// yet, with a warning, so the rest of the crate is loaded
+    // TODO: Register them and fail when they are called, with an error explaining the reason
+    // (as a MetaCall throwable), the same for the generic methods (see Unsupported)
+    fn remove_unsupported(&mut self) {
+        let classes = self.all_classes();
+
+        self.functions.retain(|function| {
+            supported(&classes, function, &format!("Function {}", function.name))
+        });
+
+        for class in self.classes.iter_mut() {
+            remove_unsupported_class(&classes, class);
+        }
     }
 }
 
 impl CompilerCallbacks {
+    /// The classes and the class templates, the instantiations of a class template are classes
+    fn all_classes(&self) -> Vec<Class> {
+        self.classes
+            .iter()
+            .chain(self.class_templates.iter())
+            .cloned()
+            .collect()
+    }
+
+    /// Template of the crate with this name, a generic function or a generic struct
+    fn template(&self, name: &str) -> Option<api::TemplateItem> {
+        self.templates
+            .iter()
+            .find(|template| template.name == name)
+            .map(|template| api::TemplateItem::Function(template.clone()))
+            .or_else(|| {
+                self.class_templates
+                    .iter()
+                    .find(|class| class.name == name)
+                    .map(|class| api::TemplateItem::Class(class.clone()))
+            })
+    }
+
+    /// Adds the instantiation to @found after its nested instantiations (i.e: Inner<i64, i64> before
+    /// Recursive<i32, Inner<i64, i64>>), so the class of an argument exists before it is used, each
+    /// instantiation is added once along with its template with the classes substituted and its
+    /// arguments in Rust syntax, it returns the instantiation in Rust syntax (i.e: Buffer<4>), the
+    /// constants are checked with the types registered in the loader (@loader_impl)
+    fn expand_instantiation(
+        &self,
+        loader_impl: api::OpaqueType,
+        instantiation: &TemplateInstantiation,
+        found: &mut Vec<(TemplateInstantiation, api::TemplateItem, Vec<String>)>,
+    ) -> Result<String, String> {
+        let template = self
+            .template(&instantiation.template)
+            .ok_or_else(|| format!("Template '{}' not found.", instantiation.template))?;
+
+        if template.generics().len() != instantiation.types.len() {
+            return Err(format!(
+                "Template '{}' expects {} arguments, got {}.",
+                instantiation.template,
+                template.generics().len(),
+                instantiation.types.len()
+            ));
+        }
+
+        let mut args = Vec::with_capacity(instantiation.types.len());
+
+        for (generic, arg) in template.generics().iter().zip(&instantiation.types) {
+            args.push(match (generic, arg) {
+                (Generic::Type { .. }, TemplateArgument::Template { name, args }) => {
+                    // Rust has no higher-kinded types, so a nested template is a class template
+                    if let Some(api::TemplateItem::Function(_)) = self.template(name) {
+                        return Err(format!(
+                            "Template '{}' is not a class template, it cannot be an argument of '{}'.",
+                            name, instantiation.template
+                        ));
+                    }
+
+                    let nested = TemplateInstantiation {
+                        template: name.clone(),
+                        types: args.clone(),
+                    };
+
+                    InstanceArgument::Class(self.expand_instantiation(loader_impl, &nested, found)?)
+                }
+                // The structs of the crate are classes (i.e: Inner)
+                (Generic::Type { .. }, TemplateArgument::Type(name))
+                    if self.classes.iter().any(|c| &c.name == name) =>
+                {
+                    InstanceArgument::Class(name.clone())
+                }
+                (Generic::Type { .. }, TemplateArgument::Type(name)) => {
+                    InstanceArgument::Type(name.clone())
+                }
+                (Generic::Const { name, ty }, TemplateArgument::Const { id, value }) => {
+                    unsafe { api::const_type_check(loader_impl, name, ty, *id) }
+                        .map_err(|err| format!("Template '{}' {}.", instantiation.template, err))?;
+
+                    InstanceArgument::Const(ConstValue::new(&ty.ty, *value).to_string())
+                }
+                (Generic::Type { name }, TemplateArgument::Const { .. }) => {
+                    return Err(format!(
+                        "Template '{}' argument {} must be a type, got a constant.",
+                        instantiation.template, name
+                    ));
+                }
+                (Generic::Const { name, .. }, _) => {
+                    return Err(format!(
+                        "Template '{}' argument {} must be a constant, got a type.",
+                        instantiation.template, name
+                    ));
+                }
+            });
+        }
+
+        let names = args
+            .iter()
+            .map(|arg| arg.name().to_owned())
+            .collect::<Vec<_>>();
+        let rust_syntax = format!("{}<{}>", instantiation.template, names.join(", "));
+
+        if found.iter().any(|(item, _, _)| item == instantiation) {
+            return Ok(rust_syntax);
+        }
+
+        let item = substitute_classes(&template, &args, &self.all_classes())
+            .ok_or_else(|| format!("The instantiation {} is not supported.", rust_syntax))?;
+
+        found.push((instantiation.clone(), item, names));
+
+        Ok(rust_syntax)
+    }
+
     /// Signatures of the instantiations of the templates compiled in the crate, the wrapper of an
     /// instantiation (i.e: Function::new(identity::<i32>)) contains the function item of the
     /// instantiation, its type has the arguments of the template, so the compiler substitutes
@@ -707,32 +1054,79 @@ impl CompilerCallbacks {
 
             let wrapper = tcx.item_name(def_id).to_string();
 
-            if !wrapper.starts_with(FUNCTION_WRAPPER_PREFIX) {
-                continue;
+            let instance = if wrapper.starts_with(FUNCTION_WRAPPER_PREFIX) {
+                function_instance(tcx, def_id)
+            } else if let Some((name, _)) = wrapper
+                .strip_prefix(CLASS_WRAPPER_PREFIX)
+                .and_then(|wrapper| wrapper.rsplit_once('_'))
+            {
+                class_instance(tcx, def_id, name)
+            } else {
+                None
+            };
+
+            if let Some(instance) = instance {
+                self.instances.insert(wrapper, instance);
             }
+        }
+    }
+}
 
-            let typeck = tcx.typeck(def_id.expect_local());
+/// Instantiation of a function template from its wrapper (i.e: Function::new(identity::<i32>)), the
+/// function item of the instantiation has the arguments of the template
+fn function_instance(tcx: TyCtxt<'_>, wrapper: DefId) -> Option<Instance> {
+    let typeck = tcx.typeck(wrapper.expect_local());
 
-            for (_, ty) in typeck.node_types().items_in_stable_order() {
-                // The templates are free functions with generics, Function::new is an associated function
-                if let TyKind::FnDef(instance, args) = ty.kind() {
-                    if tcx.def_kind(*instance) == DefKind::Fn
-                        && !tcx.generics_of(*instance).own_params.is_empty()
-                    {
-                        let sig = tcx.fn_sig(*instance).instantiate(tcx, args);
+    for (_, ty) in typeck.node_types().items_in_stable_order() {
+        // The templates are free functions with generics, Function::new is an associated function
+        if let TyKind::FnDef(instance, args) = ty.kind() {
+            if tcx.def_kind(*instance) == DefKind::Fn
+                && !tcx.generics_of(*instance).own_params.is_empty()
+            {
+                let sig = tcx.fn_sig(*instance).instantiate(tcx, args);
 
-                        self.instances.insert(
-                            wrapper.clone(),
-                            Instance {
-                                signature: middle::handle_signature(tcx, *instance, sig),
-                                args: args.types().map(|ty| middle::handle_ty(&ty)).collect(),
-                            },
-                        );
-                    }
+                return Some(Instance {
+                    item: api::TemplateItem::Function(middle::handle_signature(
+                        tcx, *instance, sig,
+                    )),
+                    args: instance_parameters(args),
+                });
+            }
+        }
+    }
+
+    None
+}
+
+/// Instantiation of a class template from its wrapper (i.e: Class::builder::<Point<i32>>()), the
+/// struct of the instantiation (@name) is found in the types used by the wrapper
+fn class_instance(tcx: TyCtxt<'_>, wrapper: DefId, name: &str) -> Option<Instance> {
+    let typeck = tcx.typeck(wrapper.expect_local());
+
+    for (_, ty) in typeck.node_types().items_in_stable_order() {
+        for arg in ty.walk() {
+            let Some(ty) = arg.as_type() else {
+                continue;
+            };
+
+            if let TyKind::Adt(adt, args) = ty.kind() {
+                if adt.is_struct() && !args.is_empty() && tcx.item_name(adt.did()).as_str() == name
+                {
+                    return Some(Instance {
+                        item: api::TemplateItem::Class(handle_class(
+                            tcx,
+                            adt.did(),
+                            adt.did().krate,
+                            Some(args),
+                        )),
+                        args: instance_parameters(args),
+                    });
                 }
             }
         }
     }
+
+    None
 }
 
 /// Items of the root module of a crate, the scripts (local crate) register their private items
@@ -757,17 +1151,257 @@ fn root_items(tcx: TyCtxt<'_>, krate: CrateNum) -> Vec<DefId> {
     }
 }
 
-/// Class from a struct, with its fields and the functions of its inherent implementations
-fn handle_class(tcx: TyCtxt<'_>, def_id: DefId, krate: CrateNum) -> Class {
+/// Name of a class without the arguments of its template (i.e: Inner for Inner<i64, i64>), the
+/// instantiations of a class template are classes of the template (i.e: they implement Clone)
+pub(crate) fn class_base_name(name: &str) -> &str {
+    name.split('<').next().unwrap_or(name)
+}
+
+/// A class is used inside a container (i.e: Option<Inner>, Vec<Inner>), a pointer to a class is a pointer
+fn contains_class(param: &FunctionParameter) -> bool {
+    match param.ty {
+        FunctionType::Class(_) => true,
+        FunctionType::Ptr => false,
+        _ => param.type_args.iter().any(contains_class),
+    }
+}
+
+/// Reason why a type is not supported yet
+enum Unsupported {
+    // A class passed by value which does not implement Clone (i.e: Handle), the value of the
+    // object of the caller is cloned, so the object of the caller is not modified
+    NotClone(String),
+    // A class inside a container (i.e: Option<Inner>, Vec<Inner>)
+    // TODO: Convert the classes inside containers (i.e: None or an object, an array of objects)
+    Container(String),
+    // A method which takes self by value (i.e: fn into_count(self)), it consumes the value, but the
+    // object is shared (copies of the value, child objects), so it cannot be moved out of it
+    // TODO: Move semantics, the object is consumed and the uses after the call fail
+    ConsumingSelf,
+    // A field whose type does not implement Clone (i.e: std::sync::Mutex<i64>), its value cannot be
+    // read without moving it out of the object
+    FieldNotClone(String),
+}
+
+impl fmt::Display for Unsupported {
+    fn fmt(&self, fmt: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            Unsupported::NotClone(name) => write!(
+                fmt,
+                "takes {name} by value, which does not implement Clone, it will not be registered (derive Clone or take &{name} / &mut {name})"
+            ),
+            Unsupported::Container(rust_type) => write!(
+                fmt,
+                "uses {rust_type}, a class inside a container is not supported yet, it will not be registered"
+            ),
+            Unsupported::ConsumingSelf => write!(
+                fmt,
+                "takes self by value, which would consume the object, it will not be registered (take &self or &mut self)"
+            ),
+            Unsupported::FieldNotClone(rust_type) => write!(
+                fmt,
+                "has type {rust_type}, which does not implement Clone, it will not be registered"
+            ),
+        }
+    }
+}
+
+/// The classes inside containers (i.e: Option<Inner>, Vec<Inner>) cannot be converted yet
+fn unsupported_type(param: &FunctionParameter) -> Option<Unsupported> {
+    match param.ty {
+        FunctionType::Class(_) | FunctionType::Ptr => None,
+        _ if param.type_args.iter().any(contains_class) => {
+            Some(Unsupported::Container(param.rust_type.clone()))
+        }
+        _ => None,
+    }
+}
+
+/// A class passed by value must implement Clone, besides the types which are not supported yet
+fn unsupported_arg(classes: &[Class], param: &FunctionParameter) -> Option<Unsupported> {
+    if let (FunctionType::Class(name), Reference::No) = (&param.ty, &param.reference) {
+        if classes
+            .iter()
+            .any(|class| class.name == class_base_name(name) && !class.clone)
+        {
+            return Some(Unsupported::NotClone(name.clone()));
+        }
+    }
+
+    unsupported_type(param)
+}
+
+/// Removes the constructor, methods and attributes of a class which are not supported yet
+fn remove_unsupported_class(classes: &[Class], class: &mut Class) {
+    if class.constructor.as_ref().is_some_and(|constructor| {
+        !supported(
+            classes,
+            constructor,
+            &format!("Constructor of {}", class.name),
+        )
+    }) {
+        class.constructor = None;
+    }
+
+    let name = class.name.clone();
+
+    for methods in [&mut class.methods, &mut class.static_methods] {
+        methods.retain(|method| {
+            supported(
+                classes,
+                method,
+                &format!("Method {}::{}", name, method.name),
+            )
+        });
+    }
+
+    // The fields whose type is a class are child objects, so they are not cloned when they are read
+    class.attributes.retain(|attr| {
+        let reason = unsupported_type(&attr.ty).or_else(|| {
+            (!attr.clone && !matches!(attr.ty.ty, FunctionType::Class(_)))
+                .then(|| Unsupported::FieldNotClone(attr.ty.rust_type.clone()))
+        });
+
+        match reason {
+            Some(reason) => {
+                eprintln!("Rust Loader: Attribute {}.{} {}", name, attr.name, reason);
+                false
+            }
+            None => true,
+        }
+    });
+}
+
+/// The type of a field of the struct @def_id implements Clone, the types which depend on the
+/// parameters of a generic struct (i.e: T) are accepted, they are checked by the compiler when the
+/// instantiation is compiled (i.e: Inner<std::string::String>)
+fn field_clone<'tcx>(tcx: TyCtxt<'tcx>, def_id: DefId, ty: Ty<'tcx>) -> bool {
+    if ty.has_param() {
+        return true;
+    }
+
+    let Some(clone) = tcx.lang_items().clone_trait() else {
+        return false;
+    };
+
+    let infcx = tcx.infer_ctxt().build(TypingMode::non_body_analysis());
+
+    type_known_to_meet_bound_modulo_regions(&infcx, tcx.param_env(def_id), ty, clone)
+}
+
+/// Replaces the type parameters of a template whose argument is a class by the class (i.e: T by
+/// Inner in identity::<Inner>), so the wrapper of the instantiation converts its values from and
+/// into objects, the items which are not supported with these classes are removed as at load time
+fn substitute_classes(
+    template: &api::TemplateItem,
+    args: &[InstanceArgument],
+    classes: &[Class],
+) -> Option<api::TemplateItem> {
+    let substitutions = template
+        .generics()
+        .iter()
+        .zip(args)
+        .filter_map(|(generic, arg)| match arg {
+            InstanceArgument::Class(class) => Some((generic.name(), class.as_str())),
+            InstanceArgument::Type(_) | InstanceArgument::Const(_) => None,
+        })
+        .collect::<HashMap<_, _>>();
+
+    // Name of the instantiation in Rust syntax (i.e: identity::<Inner> or Cell<Inner>)
+    let types = args
+        .iter()
+        .map(InstanceArgument::name)
+        .collect::<Vec<_>>()
+        .join(", ");
+
+    match template {
+        api::TemplateItem::Function(function) => {
+            let mut function = function.clone();
+
+            function.substitute(&substitutions);
+
+            let name = format!("{}::<{}>", template.name(), types);
+
+            supported(classes, &function, &format!("Function {}", name))
+                .then_some(api::TemplateItem::Function(function))
+        }
+        api::TemplateItem::Class(class) => {
+            let mut class = class.clone();
+
+            class.substitute(&substitutions);
+            class.name = format!("{}<{}>", template.name(), types);
+            remove_unsupported_class(classes, &mut class);
+            class.name = template.name().to_owned();
+
+            Some(api::TemplateItem::Class(class))
+        }
+    }
+}
+
+/// Checks the arguments and return type of a function (@item names it in the warning)
+fn supported(classes: &[Class], function: &Function, item: &str) -> bool {
+    let consuming_self = function.args.first().is_some_and(|arg| {
+        matches!(
+            (&arg.ty, &arg.reference),
+            (FunctionType::This, Reference::No)
+        )
+    });
+
+    let reason = consuming_self
+        .then_some(Unsupported::ConsumingSelf)
+        .or_else(|| {
+            function
+                .args
+                .iter()
+                .filter(|arg| !matches!(arg.ty, FunctionType::This))
+                .find_map(|arg| unsupported_arg(classes, arg))
+        })
+        .or_else(|| function.ret.as_ref().and_then(unsupported_type));
+
+    match reason {
+        Some(reason) => {
+            eprintln!("Rust Loader: {} {}", item, reason);
+            false
+        }
+        None => true,
+    }
+}
+
+/// Class from a struct, with its fields and the functions of its inherent implementations, the
+/// arguments are the ones of an instantiation of a generic struct (i.e: Point<i32>), the generics
+/// of the fields and the functions are substituted by them
+fn handle_class<'tcx>(
+    tcx: TyCtxt<'tcx>,
+    def_id: DefId,
+    krate: CrateNum,
+    args: Option<GenericArgsRef<'tcx>>,
+) -> Class {
     let mut class = Class {
         name: tcx.item_name(def_id).to_string(),
+        // The instantiations of the generic structs have no generics
+        generics: match args {
+            Some(_) => vec![],
+            None => middle::handle_generics(tcx, def_id),
+        },
         ..Default::default()
     };
 
+    let args = args.unwrap_or_else(|| GenericArgs::identity_for_item(tcx, def_id));
+
+    // Implementations of Clone for the struct (derived or written), not the generic ones
+    class.clone = tcx.lang_items().clone_trait().is_some_and(|clone| {
+        tcx.non_blanket_impls_for_ty(clone, tcx.type_of(def_id).instantiate_identity())
+            .next()
+            .is_some()
+    });
+
     for field in tcx.adt_def(def_id).all_fields() {
+        let ty = field.ty(tcx, args);
+
         class.attributes.push(Attribute {
             name: field.name.to_string(),
-            ty: middle::handle_ty(&tcx.type_of(field.did).instantiate_identity()),
+            ty: middle::handle_ty(&ty),
+            clone: field_clone(tcx, def_id, ty),
         });
     }
 
@@ -776,17 +1410,30 @@ fn handle_class(tcx: TyCtxt<'_>, def_id: DefId, krate: CrateNum) -> Class {
             continue;
         }
 
+        // Only the implementations of the struct with its own generics (i.e: impl<T> Point<T>),
+        // so the arguments of the struct are the arguments of the implementation
+        // TODO: Implementations of specific instantiations (i.e: impl Point<i32>) are not supported yet
+        let TyKind::Adt(_, impl_args) = tcx.type_of(*impl_def_id).instantiate_identity().kind()
+        else {
+            continue;
+        };
+
+        if *impl_args != GenericArgs::identity_for_item(tcx, *impl_def_id) {
+            continue;
+        }
+
         for assoc in tcx.associated_items(impl_def_id).in_definition_order() {
             if !matches!(assoc.kind, AssocKind::Fn { .. }) {
                 continue;
             }
 
-            let function = middle::handle_fn(tcx, assoc.def_id);
-
             // TODO: Generic methods are not supported yet
-            if !function.generics.is_empty() {
+            if !tcx.generics_of(assoc.def_id).own_params.is_empty() {
                 continue;
             }
+
+            let sig = tcx.fn_sig(assoc.def_id).instantiate(tcx, args);
+            let function = middle::handle_signature(tcx, assoc.def_id, sig);
 
             // The wrapper registers the constructor as {class}::new
             if function.name == "new" && !function.has_self() {
@@ -828,7 +1475,8 @@ impl CompilerCallbacks {
         // Crates which link against another crate share its standard library
         if self.dependency.is_some() {
             Linkage::Shared
-        } else if self.templates.is_empty() || matches!(self.source.source, Source::Package { .. })
+        } else if (self.templates.is_empty() && self.class_templates.is_empty())
+            || matches!(self.source.source, Source::Package { .. })
         {
             Linkage::Static
         } else {
@@ -962,8 +1610,8 @@ impl rustc_driver::Callbacks for CompilerCallbacks {
                     .file_stem()
                     .unwrap()
                     .to_str()
-                    .unwrap()
-                    .trim_start_matches("lib");
+                    .unwrap();
+                let crate_name = crate_name.strip_prefix("lib").unwrap_or(crate_name);
 
                 if let Some(krate) = tcx
                     .crates(())
@@ -1143,18 +1791,36 @@ fn run_compiler(
     });
 }
 
+/// Compiles the crate of a source with the instantiations requested at load time, the constants of
+/// the instantiations are checked with the types registered in the loader (@loader_impl)
 pub fn compile(
+    loader_impl: api::OpaqueType,
     source: SourceImpl,
     instantiations: &[TemplateInstantiation],
 ) -> Result<CompilerState, CompilerError> {
-    let destination = std::env::temp_dir().join(generate_random_string(5));
-    let result = std::fs::create_dir(&destination);
+    let create_folder = |base: &Path| {
+        let folder = base.join(generate_random_string(5));
+        std::fs::create_dir(&folder).map(|_| folder)
+    };
 
-    // Handle the case that tempdir doesn't exist
-    if result.is_err() {
-        let destination = source.input_path.join(generate_random_string(10));
-        std::fs::create_dir(&destination).expect("Unable to create temp folder");
-    }
+    // Use the temp folder, or the folder of the source if the temp folder cannot be used
+    let destination = match create_folder(&std::env::temp_dir()) {
+        Ok(destination) => destination,
+        Err(_) => {
+            let source_folder = source.input_path.parent().unwrap_or(Path::new("."));
+
+            match create_folder(source_folder) {
+                Ok(destination) => destination,
+                Err(error) => {
+                    return Err(CompilerError {
+                        diagnostics: String::new(),
+                        errors: String::new(),
+                        err: format!("Unable to create the output folder: {}", error),
+                    })
+                }
+            }
+        }
+    };
 
     let mut callbacks = CompilerCallbacks {
         source,
@@ -1163,6 +1829,7 @@ pub fn compile(
         functions: Default::default(),
         templates: Default::default(),
         classes: Default::default(),
+        class_templates: Default::default(),
         instances: Default::default(),
         dependency: None,
     };
@@ -1208,33 +1875,22 @@ pub fn compile(
     parsing_result?;
 
     // Only the instantiations of the templates declared in this crate are compiled, a load can
-    // have multiple sources, so the caller checks that each instantiation has been found
+    // have multiple sources, so the caller checks that each instantiation has been found, the
+    // nested instantiations must be declared in the same crate
     let mut found = Vec::new();
 
     for instantiation in instantiations {
-        let Some(template) = callbacks
-            .templates
-            .iter()
-            .find(|template| template.name == instantiation.template)
-        else {
+        if callbacks.template(&instantiation.template).is_none() {
             continue;
-        };
+        }
 
-        if template.generics.len() != instantiation.types.len() {
-            let err = format!(
-                "Template '{}' expects {} types, got {}.",
-                template.name,
-                template.generics.len(),
-                instantiation.types.len()
-            );
+        if let Err(err) = callbacks.expand_instantiation(loader_impl, instantiation, &mut found) {
             return Err(CompilerError {
                 diagnostics: String::new(),
                 errors: String::new(),
                 err,
             });
         }
-
-        found.push(instantiation.clone());
     }
 
     let mut patched_callback =
@@ -1251,7 +1907,11 @@ pub fn compile(
             functions: patched_callback.functions,
             templates: patched_callback.templates,
             classes: patched_callback.classes,
-            instantiations: found,
+            class_templates: patched_callback.class_templates,
+            instantiations: found
+                .into_iter()
+                .map(|(instantiation, _, _)| instantiation)
+                .collect(),
             instances: patched_callback.instances,
         }),
         Err(err) => {
@@ -1291,8 +1951,9 @@ pub fn compile(
 pub fn compile_instance(
     crate_name: &str,
     library: &Path,
-    template: &Function,
-    types: &[String],
+    template: &api::TemplateItem,
+    args: &[InstanceArgument],
+    classes: &[Class],
 ) -> Result<(DynlinkLibrary, Instances), CompilerError> {
     let error = |err: String| CompilerError {
         diagnostics: String::new(),
@@ -1300,14 +1961,27 @@ pub fn compile_instance(
         err,
     };
 
-    if template.generics.len() != types.len() {
+    if template.generics().len() != args.len() {
         return Err(error(format!(
             "Template '{}' expects {} types, got {}.",
-            template.name,
-            template.generics.len(),
-            types.len()
+            template.name(),
+            template.generics().len(),
+            args.len()
         )));
     }
+
+    let types = args
+        .iter()
+        .map(|arg| arg.name().to_owned())
+        .collect::<Vec<_>>();
+
+    let template = substitute_classes(template, args, classes).ok_or_else(|| {
+        error(format!(
+            "The instantiation {}::<{}> is not supported",
+            template.name(),
+            types.join(", ")
+        ))
+    })?;
 
     // The instance is compiled into the same directory of the crate of the template,
     // so it is removed along with it when the handle is cleared
@@ -1316,8 +1990,22 @@ pub fn compile_instance(
         .ok_or_else(|| error(format!("Unable to get the parent of {:?}", library)))?
         .to_path_buf();
 
-    let instance_crate_name = unique_crate_name(&format!("{}_instance", template.name));
-    let code = wrapper::generate_instance_wrapper(crate_name, template, types);
+    let instance_crate_name = unique_crate_name(&format!("{}_instance", template.name()));
+    let wrapper = match &template {
+        api::TemplateItem::Function(function) => {
+            wrapper::generate_instance_wrapper(crate_name, function, &types)
+        }
+        api::TemplateItem::Class(class) => {
+            wrapper::generate_class_instance_wrapper(crate_name, class, &types, classes)
+        }
+    };
+
+    // The names of the classes are relative to the crate of the template (i.e: Inner<i64, i64>),
+    // so its items are imported in the crate of the instantiation
+    let code = format!(
+        "#[allow(unused_imports)]\nuse {}::*;\n{}",
+        crate_name, wrapper
+    );
 
     let mut source = Source::build_with_crate_name(
         Source::Memory {
@@ -1336,6 +2024,7 @@ pub fn compile_instance(
         functions: Default::default(),
         templates: Default::default(),
         classes: Default::default(),
+        class_templates: Default::default(),
         instances: Default::default(),
         dependency: Some(CrateDependency {
             crate_name: crate_name.to_owned(),
@@ -1351,7 +2040,7 @@ pub fn compile_instance(
     }) {
         return Err(error(format!(
             "Failed to compile the instantiation {}::<{}>: {:?}",
-            template.name,
+            template.name(),
             types.join(", "),
             err
         )));
@@ -1387,7 +2076,9 @@ mod tests {
             name: "identity".to_string(),
             ret: None,
             args: vec![],
-            generics: vec!["T".to_string()],
+            generics: vec![Generic::Type {
+                name: "T".to_string(),
+            }],
         };
 
         let instantiated = function.instantiate(vec!["i32".to_string()]);
@@ -1434,6 +2125,7 @@ mod tests {
     fn test_compile_memory() {
         run_test(|| {
             match compile(
+                std::ptr::null_mut(),
                 Source::build(Source::Memory {
                     name: String::from("test.rs"),
                     code: String::from("pub fn add(a: i32, b: i32) -> i32 { a + b }"),
@@ -1450,6 +2142,7 @@ mod tests {
     fn test_compile_file() {
         run_test(|| {
             match compile(
+                std::ptr::null_mut(),
                 Source::build(Source::File {
                     path: PathBuf::from(std::env::var("TEST_SOURCE_DIR").unwrap()),
                 }),
@@ -1465,6 +2158,7 @@ mod tests {
     fn test_compile_generics() {
         run_test(|| {
             let result = compile(
+                std::ptr::null_mut(),
                 Source::build(Source::Memory {
                     name: String::from("generic_test.rs"),
                     code: String::from(
@@ -1504,6 +2198,7 @@ mod tests {
     fn test_compile_private_types() {
         run_test(|| {
             let result = compile(
+                std::ptr::null_mut(),
                 Source::build(Source::Memory {
                     name: String::from("private_types.rs"),
                     code: String::from(

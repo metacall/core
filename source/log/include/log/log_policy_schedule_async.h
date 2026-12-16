@@ -21,7 +21,7 @@ extern "C" {
 
 /* -- Methods -- */
 
-LOG_API log_policy_interface log_policy_schedule_async_interface(void);
+LOG_API struct log_policy_interface_type *log_policy_schedule_async_interface(void);
 
 #ifdef __cplusplus
 }

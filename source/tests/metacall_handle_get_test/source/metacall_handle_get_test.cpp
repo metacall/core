@@ -34,7 +34,7 @@ TEST_F(metacall_handle_get_test, DefaultConstructor)
 
 	ASSERT_EQ((int)0, (int)metacall_initialize());
 
-	struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+	metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 	void *allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 
@@ -45,7 +45,7 @@ TEST_F(metacall_handle_get_test, DefaultConstructor)
 			"nod.js"
 		};
 
-		void *handle = NULL;
+		metacall_handle_t *handle = NULL;
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_file("node", node_scripts, sizeof(node_scripts) / sizeof(node_scripts[0]), &handle));
 
@@ -59,7 +59,7 @@ TEST_F(metacall_handle_get_test, DefaultConstructor)
 			METACALL_DOUBLE, METACALL_DOUBLE
 		};
 
-		void *ret = metacallht_s(handle, "call_test", double_ids, 2, 10.0, 2.0);
+		metacall_value_t *ret = metacallht_s(handle, "call_test", double_ids, 2, 10.0, 2.0);
 
 		EXPECT_NE((void *)NULL, (void *)ret);
 
@@ -67,7 +67,7 @@ TEST_F(metacall_handle_get_test, DefaultConstructor)
 
 		metacall_value_destroy(ret);
 
-		void *args[] = {
+		metacall_value_t *args[] = {
 			metacall_value_create_double(255.0),
 			metacall_value_create_double(5.0)
 		};
@@ -99,7 +99,7 @@ TEST_F(metacall_handle_get_test, DefaultConstructor)
 			"s1.py"
 		};
 
-		void *handle1 = NULL;
+		metacall_handle_t *handle1 = NULL;
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_file("py", py_scripts_s1, sizeof(py_scripts_s1) / sizeof(py_scripts_s1[0]), &handle1));
 
@@ -109,7 +109,7 @@ TEST_F(metacall_handle_get_test, DefaultConstructor)
 
 		ASSERT_NE((void *)NULL, (void *)func);
 
-		void *ret = metacallhv_s(handle1, "shared_in_s1_and_s2", metacall_null_args, 0);
+		metacall_value_t *ret = metacallhv_s(handle1, "shared_in_s1_and_s2", metacall_null_args, 0);
 
 		EXPECT_NE((void *)NULL, (void *)ret);
 
@@ -121,7 +121,7 @@ TEST_F(metacall_handle_get_test, DefaultConstructor)
 			"s2.py"
 		};
 
-		void *handle2 = NULL;
+		metacall_handle_t *handle2 = NULL;
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_file("py", py_scripts_s2, sizeof(py_scripts_s2) / sizeof(py_scripts_s2[0]), &handle2));
 

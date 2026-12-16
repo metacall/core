@@ -35,32 +35,15 @@
 #include <unordered_map>
 #include <vector>
 
+/* The public types are declared in the global scope, metacall.h is included inside the
+namespace metacall (the C function metacall cannot coexist with the namespace metacall in
+the global scope), so when metacall.h includes this header again it is skipped, then the
+public types are the same types used by the core instead of new types of the namespace */
+#include <metacall/metacall_decl.h>
+
 namespace metacall
 {
 #include <metacall/metacall.h>
-
-namespace detail
-{
-// clang-format off
-#include <version/version.h>
-#include <preprocessor/preprocessor.h>
-#include <environment/environment.h>
-#include <format/format.h>
-#include <threading/threading.h>
-#include <log/log.h>
-#include <memory/memory.h>
-#include <portability/portability.h>
-#include <adt/adt.h>
-#include <filesystem/filesystem.h>
-#include <dynlink/dynlink.h>
-#include <plugin/plugin.h>
-#include <detour/detour.h>
-#include <reflect/reflect.h>
-#include <serial/serial.h>
-#include <configuration/configuration.h>
-#include <loader/loader.h>
-// clang-format on
-} /* namespace detail */
 
 class value_base
 {
@@ -73,19 +56,19 @@ public:
 	value_base &operator=(value_base &&) noexcept = default;
 
 	// Access the raw value
-	void *to_raw() const
+	metacall_value_t *to_raw() const
 	{
 		return value_ptr.get();
 	}
 
 	// Release the unique pointer and return its contents
-	void *release()
+	metacall_value_t *release()
 	{
 		return value_ptr.release();
 	}
 
 	// Release the value if it is owned, otherwise copy it, because a view does not own the value it points to
-	void *release_or_copy()
+	metacall_value_t *release_or_copy()
 	{
 		if (value_ptr.get_deleter() == &value_base::noop_destructor)
 		{
@@ -108,19 +91,19 @@ public:
 	}
 
 protected:
-	std::unique_ptr<void, void (*)(void *)> value_ptr;
+	std::unique_ptr<metacall_value_t, void (*)(metacall_value_t *)> value_ptr;
 
-	explicit value_base(void *value_ptr, void (*destructor)(void *) = &metacall_value_destroy) :
+	explicit value_base(metacall_value_t *value_ptr, void (*destructor)(metacall_value_t *) = &metacall_value_destroy) :
 		value_ptr(value_ptr, destructor) {}
 
-	static void noop_destructor(void *) {}
+	static void noop_destructor(metacall_value_t *) {}
 };
 
 template <typename T>
 class value_typed : public value_base
 {
 public:
-	explicit value_typed(const T &v, void (*destructor)(void *) = &metacall_value_destroy) :
+	explicit value_typed(const T &v, void (*destructor)(metacall_value_t *) = &metacall_value_destroy) :
 		value_base(create(v), destructor)
 	{
 		if (value_ptr == nullptr)
@@ -129,7 +112,7 @@ public:
 		}
 	}
 
-	explicit value_typed(void *value_ptr, void (*destructor)(void *) = &value_base::noop_destructor) :
+	explicit value_typed(metacall_value_t *value_ptr, void (*destructor)(metacall_value_t *) = &value_base::noop_destructor) :
 		value_base(value_ptr, destructor)
 	{
 		enum metacall_value_id actual_id = metacall_value_id(value_ptr);
@@ -152,10 +135,10 @@ public:
 
 	// Type-specific creation (calls specialized version below)
 	template <typename U = T, typename = std::enable_if_t<!std::is_base_of_v<value_base, U>>>
-	static void *create(const U &v);
+	static metacall_value_t *create(const U &v);
 
 	template <typename U = T, typename = std::enable_if_t<std::is_base_of_v<value_base, U>>>
-	static void *create(U &v);
+	static metacall_value_t *create(U &v);
 
 	// Type-specific type id
 	static enum metacall_value_id id();
@@ -163,7 +146,7 @@ public:
 
 template <>
 template <>
-inline void *value_typed<bool>::create(const bool &v)
+inline metacall_value_t *value_typed<bool>::create(const bool &v)
 {
 	return metacall_value_create_bool(v);
 }
@@ -182,7 +165,7 @@ inline bool value_typed<bool>::to_value() const &
 
 template <>
 template <>
-inline void *value_typed<char>::create(const char &v)
+inline metacall_value_t *value_typed<char>::create(const char &v)
 {
 	return metacall_value_create_char(v);
 }
@@ -201,7 +184,7 @@ inline char value_typed<char>::to_value() const &
 
 template <>
 template <>
-inline void *value_typed<short>::create(const short &v)
+inline metacall_value_t *value_typed<short>::create(const short &v)
 {
 	return metacall_value_create_short(v);
 }
@@ -220,7 +203,7 @@ inline short value_typed<short>::to_value() const &
 
 template <>
 template <>
-inline void *value_typed<int>::create(const int &v)
+inline metacall_value_t *value_typed<int>::create(const int &v)
 {
 	return metacall_value_create_int(v);
 }
@@ -239,7 +222,7 @@ inline int value_typed<int>::to_value() const &
 
 template <>
 template <>
-inline void *value_typed<long>::create(const long &v)
+inline metacall_value_t *value_typed<long>::create(const long &v)
 {
 	return metacall_value_create_long(v);
 }
@@ -258,7 +241,7 @@ inline long value_typed<long>::to_value() const &
 
 template <>
 template <>
-inline void *value_typed<float>::create(const float &v)
+inline metacall_value_t *value_typed<float>::create(const float &v)
 {
 	return metacall_value_create_float(v);
 }
@@ -277,7 +260,7 @@ inline float value_typed<float>::to_value() const &
 
 template <>
 template <>
-inline void *value_typed<double>::create(const double &v)
+inline metacall_value_t *value_typed<double>::create(const double &v)
 {
 	return metacall_value_create_double(v);
 }
@@ -296,7 +279,7 @@ inline double value_typed<double>::to_value() const &
 
 template <>
 template <>
-inline void *value_typed<std::string>::create(const std::string &v)
+inline metacall_value_t *value_typed<std::string>::create(const std::string &v)
 {
 	return metacall_value_create_string(v.c_str(), v.size());
 }
@@ -315,7 +298,7 @@ inline std::string value_typed<std::string>::to_value() const &
 
 template <>
 template <>
-inline void *value_typed<const char *>::create(const char *const &v)
+inline metacall_value_t *value_typed<const char *>::create(const char *const &v)
 {
 	return metacall_value_create_string(v, std::strlen(v));
 }
@@ -334,7 +317,7 @@ inline const char *value_typed<const char *>::to_value() const &
 
 template <>
 template <>
-inline void *value_typed<std::vector<char>>::create(const std::vector<char> &v)
+inline metacall_value_t *value_typed<std::vector<char>>::create(const std::vector<char> &v)
 {
 	return metacall_value_create_buffer(v.data(), v.size());
 }
@@ -348,7 +331,7 @@ inline enum metacall_value_id value_typed<std::vector<char>>::id()
 template <>
 inline std::vector<char> value_typed<std::vector<char>>::to_value() const &
 {
-	void *ptr = to_raw();
+	metacall_value_t *ptr = to_raw();
 	char *buffer = static_cast<char *>(metacall_value_to_buffer(ptr));
 	std::vector<char> buffer_vector(buffer, buffer + metacall_value_count(ptr));
 
@@ -357,7 +340,7 @@ inline std::vector<char> value_typed<std::vector<char>>::to_value() const &
 
 template <>
 template <>
-inline void *value_typed<std::vector<unsigned char>>::create(const std::vector<unsigned char> &v)
+inline metacall_value_t *value_typed<std::vector<unsigned char>>::create(const std::vector<unsigned char> &v)
 {
 	return metacall_value_create_buffer(v.data(), v.size());
 }
@@ -371,7 +354,7 @@ inline enum metacall_value_id value_typed<std::vector<unsigned char>>::id()
 template <>
 inline std::vector<unsigned char> value_typed<std::vector<unsigned char>>::to_value() const &
 {
-	void *ptr = to_raw();
+	metacall_value_t *ptr = to_raw();
 	unsigned char *buffer = static_cast<unsigned char *>(metacall_value_to_buffer(ptr));
 	std::vector<unsigned char> buffer_vector(buffer, buffer + metacall_value_count(ptr));
 
@@ -380,7 +363,7 @@ inline std::vector<unsigned char> value_typed<std::vector<unsigned char>>::to_va
 
 template <>
 template <>
-inline void *value_typed<void *>::create(void *const &v)
+inline metacall_value_t *value_typed<void *>::create(void *const &v)
 {
 	return metacall_value_create_ptr(v);
 }
@@ -399,7 +382,7 @@ inline void *value_typed<void *>::to_value() const &
 
 template <>
 template <>
-inline void *value_typed<std::nullptr_t>::create(const std::nullptr_t &)
+inline metacall_value_t *value_typed<std::nullptr_t>::create(const std::nullptr_t &)
 {
 	return metacall_value_create_null();
 }
@@ -421,7 +404,7 @@ inline std::nullptr_t value_typed<std::nullptr_t>::to_value() const &
 class value_cast
 {
 public:
-	explicit value_cast(void *ptr) :
+	explicit value_cast(metacall_value_t *ptr) :
 		ptr(ptr) {}
 
 	template <typename T>
@@ -431,13 +414,13 @@ public:
 	}
 
 private:
-	void *ptr;
+	metacall_value_t *ptr;
 };
 
 class array : public value_base
 {
 public:
-	explicit array(void *array_value) :
+	explicit array(metacall_value_t *array_value) :
 		value_base(array_value, &value_base::noop_destructor)
 	{
 	}
@@ -464,14 +447,14 @@ public:
 	template <typename T>
 	T get(std::size_t index) const
 	{
-		void **array_ptr = to_array();
+		metacall_value_t **array_ptr = to_array();
 
 		return value_typed<T>(array_ptr[index]).to_value();
 	}
 
 	value_cast operator[](std::size_t index) const
 	{
-		void **array_ptr = to_array();
+		metacall_value_t **array_ptr = to_array();
 
 		return value_cast(array_ptr[index]);
 	}
@@ -490,7 +473,7 @@ public:
 		using reference = value_cast;
 		using pointer = void;
 
-		explicit iterator(void **ptr) :
+		explicit iterator(metacall_value_t **ptr) :
 			ptr(ptr)
 		{
 		}
@@ -569,7 +552,7 @@ public:
 		}
 
 	private:
-		void **ptr;
+		metacall_value_t **ptr;
 	};
 
 	iterator begin() const
@@ -588,9 +571,9 @@ public:
 	}
 
 private:
-	void **to_array() const
+	metacall_value_t **to_array() const
 	{
-		void **array_ptr = metacall_value_to_array(to_raw());
+		metacall_value_t **array_ptr = metacall_value_to_array(to_raw());
 
 		if (array_ptr == NULL)
 		{
@@ -602,12 +585,12 @@ private:
 
 	// Recursive function to create and fill the MetaCall array
 	template <typename... Args>
-	static void *create(Args &&...args)
+	static metacall_value_t *create(Args &&...args)
 	{
 		constexpr std::size_t size = sizeof...(Args);
 
 		// Create the array with null data initially
-		void *array_value = metacall_value_create_array(NULL, size);
+		metacall_value_t *array_value = metacall_value_create_array(NULL, size);
 
 		if (array_value == NULL)
 		{
@@ -615,7 +598,7 @@ private:
 		}
 
 		// Get the internal C array
-		void **array_ptr = metacall_value_to_array(array_value);
+		metacall_value_t **array_ptr = metacall_value_to_array(array_value);
 
 		// Helper to unpack the args into array
 		create_array(array_ptr, 0, std::forward<Args>(args)...);
@@ -624,7 +607,7 @@ private:
 	}
 
 	template <typename... Args>
-	static void create_array([[maybe_unused]] void **array_ptr, [[maybe_unused]] std::size_t index, Args &&...args)
+	static void create_array([[maybe_unused]] metacall_value_t **array_ptr, [[maybe_unused]] std::size_t index, Args &&...args)
 	{
 		(([&] {
 			using Decayed = std::decay_t<Args>;
@@ -637,14 +620,14 @@ private:
 
 template <>
 template <>
-inline void *value_typed<array>::create(array &v)
+inline metacall_value_t *value_typed<array>::create(array &v)
 {
 	return v.release_or_copy();
 }
 
 template <>
 template <>
-inline void *value_typed<array>::create(metacall::array const &v)
+inline metacall_value_t *value_typed<array>::create(metacall::array const &v)
 {
 	// TODO: Can be this avoided in order to avoid copying?
 	return metacall_value_copy(v.to_raw());
@@ -702,7 +685,7 @@ public:
 		}
 
 		// Mutable allows to take the ownership of the values from a const entry of the initializer list
-		mutable std::unique_ptr<void, void (*)(void *)> key, value;
+		mutable std::unique_ptr<metacall_value_t, void (*)(metacall_value_t *)> key, value;
 	};
 
 	map_typed(std::initializer_list<entry> list) :
@@ -725,7 +708,7 @@ public:
 	{
 	}
 
-	explicit map_typed(void *value_ptr) :
+	explicit map_typed(metacall_value_t *value_ptr) :
 		value_base(value_ptr, &value_base::noop_destructor)
 	{
 		if (metacall_value_id(value_ptr) != METACALL_MAP)
@@ -829,8 +812,8 @@ protected:
 	// Convert the elements once, so operator[] and iterators do not need to convert them on each access
 	void rehash()
 	{
-		void *ptr = to_raw();
-		void **map_array = metacall_value_to_map(ptr);
+		metacall_value_t *ptr = to_raw();
+		metacall_value_t **map_array = metacall_value_to_map(ptr);
 		const size_t size = metacall_value_count(ptr);
 		auto container = std::make_shared<container_type>();
 
@@ -838,7 +821,7 @@ protected:
 
 		for (size_t index = 0; index < size; ++index)
 		{
-			void **tuple_array = metacall_value_to_array(map_array[index]);
+			metacall_value_t **tuple_array = metacall_value_to_array(map_array[index]);
 
 			container->emplace(value_typed<K>(tuple_array[0]).to_value(), value_typed<V>(tuple_array[1]).to_value());
 		}
@@ -863,20 +846,20 @@ private:
 	}
 
 	template <typename EntryIterator>
-	static void *create(EntryIterator first, EntryIterator last, size_t size)
+	static metacall_value_t *create(EntryIterator first, EntryIterator last, size_t size)
 	{
-		std::unique_ptr<void, void (*)(void *)> map_value(metacall_value_create_map(NULL, size), &metacall_value_destroy);
+		std::unique_ptr<metacall_value_t, void (*)(metacall_value_t *)> map_value(metacall_value_create_map(NULL, size), &metacall_value_destroy);
 
 		if (map_value == nullptr)
 		{
 			throw std::runtime_error("Failed to create MetaCall map value");
 		}
 
-		void **map_array = metacall_value_to_map(map_value.get());
+		metacall_value_t **map_array = metacall_value_to_map(map_value.get());
 
 		for (size_t index = 0; first != last; ++first, ++index)
 		{
-			void *tuple = metacall_value_create_array(NULL, 2);
+			metacall_value_t *tuple = metacall_value_create_array(NULL, 2);
 
 			if (tuple == NULL)
 			{
@@ -884,7 +867,7 @@ private:
 				throw std::runtime_error("Failed to create MetaCall map tuple");
 			}
 
-			void **tuple_array = metacall_value_to_array(tuple);
+			metacall_value_t **tuple_array = metacall_value_to_array(tuple);
 
 			tuple_array[0] = first->key.release();
 			tuple_array[1] = first->value.release();
@@ -905,15 +888,15 @@ class value_typed<map_typed<K, V>> : public value_base
 public:
 	using map_type = map_typed<K, V>;
 
-	explicit value_typed(void *ptr, void (*destructor)(void *) = &value_base::noop_destructor) :
+	explicit value_typed(metacall_value_t *ptr, void (*destructor)(metacall_value_t *) = &value_base::noop_destructor) :
 		value_base(ptr, destructor) {}
 
-	static void *create(map_type &v)
+	static metacall_value_t *create(map_type &v)
 	{
 		return v.release_or_copy();
 	}
 
-	static void *create(const map_type &v)
+	static metacall_value_t *create(const map_type &v)
 	{
 		return metacall_value_copy(v.to_raw());
 	}
@@ -974,7 +957,7 @@ value_base to_value_base(T &&arg)
 }
 
 template <typename Arg>
-auto arg_to_value_typed(void *arg)
+auto arg_to_value_typed(metacall_value_t *arg)
 {
 	if constexpr (is_array_v<Arg>)
 	{
@@ -991,13 +974,13 @@ auto arg_to_value_typed(void *arg)
 }
 
 template <typename... Args, auto... Is>
-auto register_function_args_tuple(void *args[], std::index_sequence<Is...>)
+auto register_function_args_tuple(metacall_value_t *args[], std::index_sequence<Is...>)
 {
 	return std::tuple{ arg_to_value_typed<std::remove_cv_t<std::remove_reference_t<Args>>>(args[Is])... };
 }
 
 template <typename... Args>
-auto register_function_args(void *args[])
+auto register_function_args(metacall_value_t *args[])
 {
 	return register_function_args_tuple<Args...>(args, std::make_index_sequence<sizeof...(Args)>());
 }
@@ -1017,9 +1000,9 @@ enum metacall_value_id return_id()
 }
 
 template <typename Ret>
-int register_function(const char *name, Ret (*func)(void), void **func_ptr)
+int register_function(const char *name, Ret (*func)(void), metacall_value_t **func_ptr)
 {
-	auto invoke = [](size_t argc, void *[], void *data) -> void * {
+	auto invoke = [](size_t argc, metacall_value_t *[], void *data) -> metacall_value_t * {
 		// Check for correct argument size
 		if (argc != 0)
 		{
@@ -1064,9 +1047,9 @@ int register_function(const char *name, Ret (*func)(void), void **func_ptr)
 }
 
 template <typename Ret, typename... Args>
-int register_function(const char *name, Ret (*func)(Args...), void **func_ptr)
+int register_function(const char *name, Ret (*func)(Args...), metacall_value_t **func_ptr)
 {
-	auto invoke = [](size_t argc, void *args[], void *data) -> void * {
+	auto invoke = [](size_t argc, metacall_value_t *args[], void *data) -> metacall_value_t * {
 		// Check for correct argument size
 		if (argc != sizeof...(Args))
 		{
@@ -1115,7 +1098,7 @@ int register_function(const char *name, Ret (*func)(Args...), void **func_ptr)
 		(void *)(func));
 }
 
-inline void **null_safe_args(void *args[])
+inline metacall_value_t **null_safe_args(metacall_value_t *args[])
 {
 	return args ? args : metacall_null_args;
 }
@@ -1126,13 +1109,13 @@ template <typename Ret, typename... Args>
 class function : public value_base
 {
 public:
-	explicit function(const char *name, void *func_value) :
+	explicit function(const char *name, metacall_value_t *func_value) :
 		value_base(func_value, value_base::noop_destructor), name(name), func(metacall_value_to_function(func_value)) {}
 
-	explicit function(void *func_value) :
+	explicit function(metacall_value_t *func_value) :
 		value_base(func_value), name(nullptr), func(metacall_value_to_function(func_value)) {}
 
-	explicit function(void *handle, const char *name) :
+	explicit function(metacall_handle_t *handle, const char *name) :
 		value_base(from_handle(handle, name)), name(name), func(metacall_value_to_function(to_raw())) {}
 
 	~function() {}
@@ -1144,14 +1127,14 @@ public:
 	{
 		constexpr std::size_t size = sizeof...(Args);
 		std::array<value_base, size> value_args = { { detail::to_value_base(std::forward<Args>(args))... } };
-		std::array<void *, size> raw_args;
+		std::array<metacall_value_t *, size> raw_args;
 
 		for (std::size_t i = 0; i < size; ++i)
 		{
 			raw_args[i] = value_args[i].to_raw();
 		}
 
-		void *ret = metacallfv_s(func, detail::null_safe_args(raw_args.data()), size);
+		metacall_value_t *ret = metacallfv_s(func, detail::null_safe_args(raw_args.data()), size);
 
 		if (ret == NULL)
 		{
@@ -1169,9 +1152,9 @@ public:
 	}
 
 private:
-	static void *from_handle(void *handle, const char *name)
+	static metacall_value_t *from_handle(metacall_handle_t *handle, const char *name)
 	{
-		void *f = metacall_handle_function(handle, name);
+		metacall_function_t *f = metacall_handle_function(handle, name);
 
 		if (f == NULL)
 		{
@@ -1182,13 +1165,13 @@ private:
 	}
 
 	const char *name;
-	void *func;
+	metacall_function_t *func;
 };
 
 template <typename Ret, typename... Args>
 function<Ret, Args...> register_function(const char *name, Ret (*func)(Args...))
 {
-	void *func_ptr = nullptr;
+	metacall_value_t *func_ptr = nullptr;
 
 	if (detail::register_function(name, func, &func_ptr) != 0)
 	{
@@ -1201,7 +1184,7 @@ function<Ret, Args...> register_function(const char *name, Ret (*func)(Args...))
 template <typename Ret, typename... Args>
 function<Ret, Args...> register_function(Ret (*func)(Args...))
 {
-	void *func_ptr = nullptr;
+	metacall_value_t *func_ptr = nullptr;
 
 	if (detail::register_function(NULL, func, &func_ptr) != 0)
 	{
@@ -1216,14 +1199,14 @@ std::conditional_t<std::is_void_v<Ret>, void, value_typed<Ret>> metacall(std::st
 {
 	constexpr std::size_t size = sizeof...(Args);
 	std::array<value_base, size> value_args = { { detail::to_value_base(std::forward<Args>(args))... } };
-	std::array<void *, size> raw_args;
+	std::array<metacall_value_t *, size> raw_args;
 
 	for (std::size_t i = 0; i < size; ++i)
 	{
 		raw_args[i] = value_args[i].to_raw();
 	}
 
-	void *ret = metacallv_s(name.c_str(), detail::null_safe_args(raw_args.data()), size);
+	metacall_value_t *ret = metacallv_s(name.c_str(), detail::null_safe_args(raw_args.data()), size);
 
 	if (ret == NULL)
 	{
@@ -1297,7 +1280,7 @@ public:
 protected:
 	friend class value_typed<value>;
 
-	explicit value(void *value_ptr, void (*destructor)(void *)) :
+	explicit value(metacall_value_t *value_ptr, void (*destructor)(metacall_value_t *)) :
 		value_base(value_ptr, destructor) {}
 };
 
@@ -1305,7 +1288,7 @@ template <>
 class value_typed<value> : public value_base
 {
 public:
-	explicit value_typed(void *ptr, void (*destructor)(void *) = &value_base::noop_destructor) :
+	explicit value_typed(metacall_value_t *ptr, void (*destructor)(metacall_value_t *) = &value_base::noop_destructor) :
 		value_base(ptr, destructor)
 	{
 		if (metacall_value_id(ptr) == METACALL_INVALID)
@@ -1314,12 +1297,12 @@ public:
 		}
 	}
 
-	static void *create(value &v)
+	static metacall_value_t *create(value &v)
 	{
 		return v.release_or_copy();
 	}
 
-	static void *create(const value &v)
+	static metacall_value_t *create(const value &v)
 	{
 		return metacall_value_copy(v.to_raw());
 	}

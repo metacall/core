@@ -26,10 +26,8 @@ struct log_aspect_storage_impl_type;
 
 /* -- Type Definitions -- */
 
-typedef struct log_aspect_storage_impl_type *log_aspect_storage_impl;
-
-typedef int (*log_aspect_storage_append)(log_aspect, const log_record);
-typedef int (*log_aspect_storage_flush)(log_aspect);
+typedef int (*log_aspect_storage_append)(struct log_aspect_type *, struct log_record_type *const);
+typedef int (*log_aspect_storage_flush)(struct log_aspect_type *);
 
 /* -- Member Data -- */
 
@@ -41,7 +39,7 @@ struct log_aspect_storage_impl_type
 
 /* -- Methods -- */
 
-LOG_API log_aspect_interface log_aspect_storage_interface(void);
+LOG_API struct log_aspect_interface_type *log_aspect_storage_interface(void);
 
 #ifdef __cplusplus
 }

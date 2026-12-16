@@ -32,26 +32,23 @@
 
 #include <stdlib.h>
 
-typedef struct loader_impl_mock_type
+struct loader_impl_mock_type
 {
 	void *impl_mock_data;
+};
 
-} *loader_impl_mock;
-
-typedef struct loader_impl_mock_handle_type
+struct loader_impl_mock_handle_type
 {
 	void *handle_mock_data;
+};
 
-} *loader_impl_mock_handle;
-
-typedef struct loader_impl_mock_function_type
+struct loader_impl_mock_function_type
 {
-	loader_impl_mock_handle mock_handle;
+	struct loader_impl_mock_handle_type *mock_handle;
 	void *function_mock_data;
+};
 
-} *loader_impl_mock_function;
-
-int function_mock_interface_create(function func, function_impl impl)
+int function_mock_interface_create(struct function_type *func, function_impl impl)
 {
 	(void)func;
 	(void)impl;
@@ -59,15 +56,15 @@ int function_mock_interface_create(function func, function_impl impl)
 	return 0;
 }
 
-function_return function_mock_interface_invoke(function func, function_impl impl, function_args args, size_t size)
+struct value_type *function_mock_interface_invoke(struct function_type *func, function_impl impl, struct value_type *args[], size_t size)
 {
-	loader_impl_mock_function mock_function = (loader_impl_mock_function)impl;
+	struct loader_impl_mock_function_type *mock_function = (struct loader_impl_mock_function_type *)impl;
 
-	signature s = function_signature(func);
+	struct signature_type *s = function_signature(func);
 
 	const char *name = function_name(func);
 
-	type ret_type = signature_get_return(s);
+	struct type_type *ret_type = signature_get_return(s);
 
 	(void)mock_function;
 
@@ -79,7 +76,7 @@ function_return function_mock_interface_invoke(function func, function_impl impl
 
 		for (args_count = 0; args_count < size; ++args_count)
 		{
-			type t = signature_get_type(s, args_count);
+			struct type_type *t = signature_get_type(s, args_count);
 
 			type_id id = type_index(t);
 
@@ -209,7 +206,7 @@ function_return function_mock_interface_invoke(function func, function_impl impl
 	return NULL;
 }
 
-function_return function_mock_interface_await(function func, function_impl impl, function_args args, size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context)
+struct value_type *function_mock_interface_await(struct function_type *func, function_impl impl, struct value_type *args[], size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context)
 {
 	/* TODO */
 
@@ -224,9 +221,9 @@ function_return function_mock_interface_await(function func, function_impl impl,
 	return NULL;
 }
 
-void function_mock_interface_destroy(function func, function_impl impl)
+void function_mock_interface_destroy(struct function_type *func, function_impl impl)
 {
-	loader_impl_mock_function mock_function = (loader_impl_mock_function)impl;
+	struct loader_impl_mock_function_type *mock_function = (struct loader_impl_mock_function_type *)impl;
 
 	(void)func;
 
@@ -236,7 +233,7 @@ void function_mock_interface_destroy(function func, function_impl impl)
 	}
 }
 
-function_interface function_mock_singleton(void)
+struct function_interface_type *function_mock_singleton(void)
 {
 	static struct function_interface_type mock_interface = {
 		&function_mock_interface_create,
@@ -248,7 +245,7 @@ function_interface function_mock_singleton(void)
 	return &mock_interface;
 }
 
-int mock_loader_impl_initialize_types(loader_impl impl)
+int mock_loader_impl_initialize_types(struct loader_impl_type *impl)
 {
 	/* TODO: move this to loader_impl by passing the structure and loader_impl_derived callback */
 
@@ -273,7 +270,7 @@ int mock_loader_impl_initialize_types(loader_impl impl)
 
 	for (index = 0; index < size; ++index)
 	{
-		type t = type_create(type_id_name_pair[index].id, type_id_name_pair[index].name, NULL, NULL);
+		struct type_type *t = type_create(type_id_name_pair[index].id, type_id_name_pair[index].name, NULL, NULL);
 
 		if (t != NULL)
 		{
@@ -288,9 +285,9 @@ int mock_loader_impl_initialize_types(loader_impl impl)
 	return 0;
 }
 
-loader_impl_data mock_loader_impl_initialize(loader_impl impl, configuration config)
+loader_impl_data mock_loader_impl_initialize(struct loader_impl_type *impl, struct configuration_type *config)
 {
-	loader_impl_mock mock_impl;
+	struct loader_impl_mock_type *mock_impl;
 
 	(void)impl;
 	(void)config;
@@ -317,7 +314,7 @@ loader_impl_data mock_loader_impl_initialize(loader_impl impl, configuration con
 	return mock_impl;
 }
 
-int mock_loader_impl_execution_path(loader_impl impl, const loader_path path)
+int mock_loader_impl_execution_path(struct loader_impl_type *impl, const loader_path path)
 {
 	(void)impl;
 	(void)path;
@@ -325,9 +322,9 @@ int mock_loader_impl_execution_path(loader_impl impl, const loader_path path)
 	return 0;
 }
 
-loader_handle mock_loader_impl_load_from_file(loader_impl impl, const loader_path paths[], size_t size, void *data)
+loader_handle mock_loader_impl_load_from_file(struct loader_impl_type *impl, const loader_path paths[], size_t size, struct value_type *data)
 {
-	loader_impl_mock_handle handle = malloc(sizeof(struct loader_impl_mock_handle_type));
+	struct loader_impl_mock_handle_type *handle = malloc(sizeof(struct loader_impl_mock_handle_type));
 
 	(void)impl;
 	(void)data;
@@ -349,9 +346,9 @@ loader_handle mock_loader_impl_load_from_file(loader_impl impl, const loader_pat
 	return NULL;
 }
 
-loader_handle mock_loader_impl_load_from_memory(loader_impl impl, const loader_name name, const char *buffer, size_t size, void *data)
+loader_handle mock_loader_impl_load_from_memory(struct loader_impl_type *impl, const loader_name name, const char *buffer, size_t size, struct value_type *data)
 {
-	loader_impl_mock_handle handle = malloc(sizeof(struct loader_impl_mock_handle_type));
+	struct loader_impl_mock_handle_type *handle = malloc(sizeof(struct loader_impl_mock_handle_type));
 
 	(void)impl;
 	(void)buffer;
@@ -370,9 +367,9 @@ loader_handle mock_loader_impl_load_from_memory(loader_impl impl, const loader_n
 	return NULL;
 }
 
-loader_handle mock_loader_impl_load_from_package(loader_impl impl, const loader_path path, void *data)
+loader_handle mock_loader_impl_load_from_package(struct loader_impl_type *impl, const loader_path path, struct value_type *data)
 {
-	loader_impl_mock_handle handle = malloc(sizeof(struct loader_impl_mock_handle_type));
+	struct loader_impl_mock_handle_type *handle = malloc(sizeof(struct loader_impl_mock_handle_type));
 
 	(void)impl;
 	(void)data;
@@ -389,9 +386,9 @@ loader_handle mock_loader_impl_load_from_package(loader_impl impl, const loader_
 	return NULL;
 }
 
-int mock_loader_impl_clear(loader_impl impl, loader_handle handle)
+int mock_loader_impl_clear(struct loader_impl_type *impl, loader_handle handle)
 {
-	loader_impl_mock_handle mock_handle = (loader_impl_mock_handle)handle;
+	struct loader_impl_mock_handle_type *mock_handle = (struct loader_impl_mock_handle_type *)handle;
 
 	(void)impl;
 
@@ -405,9 +402,9 @@ int mock_loader_impl_clear(loader_impl impl, loader_handle handle)
 	return 1;
 }
 
-loader_impl_mock_function mock_function_create(loader_impl_mock_handle mock_handle)
+struct loader_impl_mock_function_type *mock_function_create(struct loader_impl_mock_handle_type *mock_handle)
 {
-	loader_impl_mock_function mock_function = malloc(sizeof(struct loader_impl_mock_function_type));
+	struct loader_impl_mock_function_type *mock_function = malloc(sizeof(struct loader_impl_mock_function_type));
 
 	if (mock_function != NULL)
 	{
@@ -421,15 +418,15 @@ loader_impl_mock_function mock_function_create(loader_impl_mock_handle mock_hand
 	return NULL;
 }
 
-int mock_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx)
+int mock_loader_impl_discover(struct loader_impl_type *impl, loader_handle handle, struct context_type *ctx)
 {
-	loader_impl_mock mock_impl = loader_impl_get(impl);
+	struct loader_impl_mock_type *mock_impl = loader_impl_get(impl);
 
-	loader_impl_mock_handle mock_handle = (loader_impl_mock_handle)handle;
+	struct loader_impl_mock_handle_type *mock_handle = (struct loader_impl_mock_handle_type *)handle;
 
-	loader_impl_mock_function mock_function = mock_function_create(mock_handle);
+	struct loader_impl_mock_function_type *mock_function = mock_function_create(mock_handle);
 
-	scope sp = context_scope(ctx);
+	struct scope_type *sp = context_scope(ctx);
 
 	(void)mock_impl;
 
@@ -437,13 +434,13 @@ int mock_loader_impl_discover(loader_impl impl, loader_handle handle, context ct
 
 	if (mock_function != NULL)
 	{
-		function f = function_create("my_empty_func", 0, mock_function, &function_mock_singleton);
+		struct function_type *f = function_create("my_empty_func", 0, mock_function, &function_mock_singleton);
 
-		signature s = function_signature(f);
+		struct signature_type *s = function_signature(f);
 
 		signature_set_return(s, loader_impl_type(impl, "Integer"));
 
-		value v = value_create_function(f);
+		struct value_type *v = value_create_function(f);
 
 		if (scope_define(sp, function_name(f), v) != 0)
 		{
@@ -456,9 +453,9 @@ int mock_loader_impl_discover(loader_impl impl, loader_handle handle, context ct
 
 	if (mock_function != NULL)
 	{
-		function f = function_create("two_doubles", 2, mock_function, &function_mock_singleton);
+		struct function_type *f = function_create("two_doubles", 2, mock_function, &function_mock_singleton);
 
-		signature s = function_signature(f);
+		struct signature_type *s = function_signature(f);
 
 		signature_set_return(s, loader_impl_type(impl, "Double"));
 
@@ -466,7 +463,7 @@ int mock_loader_impl_discover(loader_impl impl, loader_handle handle, context ct
 
 		signature_set(s, 1, "second_parameter", loader_impl_type(impl, "Double"));
 
-		value v = value_create_function(f);
+		struct value_type *v = value_create_function(f);
 
 		if (scope_define(sp, function_name(f), v) != 0)
 		{
@@ -479,9 +476,9 @@ int mock_loader_impl_discover(loader_impl impl, loader_handle handle, context ct
 
 	if (mock_function != NULL)
 	{
-		function f = function_create("mixed_args", 5, mock_function, &function_mock_singleton);
+		struct function_type *f = function_create("mixed_args", 5, mock_function, &function_mock_singleton);
 
-		signature s = function_signature(f);
+		struct signature_type *s = function_signature(f);
 
 		signature_set_return(s, loader_impl_type(impl, "Char"));
 
@@ -495,7 +492,7 @@ int mock_loader_impl_discover(loader_impl impl, loader_handle handle, context ct
 
 		signature_set(s, 4, "e_ptr", loader_impl_type(impl, "Ptr"));
 
-		value v = value_create_function(f);
+		struct value_type *v = value_create_function(f);
 
 		if (scope_define(sp, function_name(f), v) != 0)
 		{
@@ -508,15 +505,15 @@ int mock_loader_impl_discover(loader_impl impl, loader_handle handle, context ct
 
 	if (mock_function != NULL)
 	{
-		function f = function_create("new_args", 1, mock_function, &function_mock_singleton);
+		struct function_type *f = function_create("new_args", 1, mock_function, &function_mock_singleton);
 
-		signature s = function_signature(f);
+		struct signature_type *s = function_signature(f);
 
 		signature_set_return(s, loader_impl_type(impl, "String"));
 
 		signature_set(s, 0, "a_str", loader_impl_type(impl, "String"));
 
-		value v = value_create_function(f);
+		struct value_type *v = value_create_function(f);
 
 		if (scope_define(sp, function_name(f), v) != 0)
 		{
@@ -529,9 +526,9 @@ int mock_loader_impl_discover(loader_impl impl, loader_handle handle, context ct
 
 	if (mock_function != NULL)
 	{
-		function f = function_create("two_str", 2, mock_function, &function_mock_singleton);
+		struct function_type *f = function_create("two_str", 2, mock_function, &function_mock_singleton);
 
-		signature s = function_signature(f);
+		struct signature_type *s = function_signature(f);
 
 		signature_set_return(s, loader_impl_type(impl, "String"));
 
@@ -539,7 +536,7 @@ int mock_loader_impl_discover(loader_impl impl, loader_handle handle, context ct
 
 		signature_set(s, 1, "b_str", loader_impl_type(impl, "String"));
 
-		value v = value_create_function(f);
+		struct value_type *v = value_create_function(f);
 
 		if (scope_define(sp, function_name(f), v) != 0)
 		{
@@ -552,9 +549,9 @@ int mock_loader_impl_discover(loader_impl impl, loader_handle handle, context ct
 
 	if (mock_function != NULL)
 	{
-		function f = function_create("three_str", 3, mock_function, &function_mock_singleton);
+		struct function_type *f = function_create("three_str", 3, mock_function, &function_mock_singleton);
 
-		signature s = function_signature(f);
+		struct signature_type *s = function_signature(f);
 
 		signature_set_return(s, loader_impl_type(impl, "String"));
 
@@ -564,7 +561,7 @@ int mock_loader_impl_discover(loader_impl impl, loader_handle handle, context ct
 
 		signature_set(s, 2, "c_str", loader_impl_type(impl, "String"));
 
-		value v = value_create_function(f);
+		struct value_type *v = value_create_function(f);
 
 		if (scope_define(sp, function_name(f), v) != 0)
 		{
@@ -577,13 +574,13 @@ int mock_loader_impl_discover(loader_impl impl, loader_handle handle, context ct
 
 	if (mock_function != NULL)
 	{
-		function f = function_create("my_empty_func_str", 0, mock_function, &function_mock_singleton);
+		struct function_type *f = function_create("my_empty_func_str", 0, mock_function, &function_mock_singleton);
 
-		signature s = function_signature(f);
+		struct signature_type *s = function_signature(f);
 
 		signature_set_return(s, loader_impl_type(impl, "String"));
 
-		value v = value_create_function(f);
+		struct value_type *v = value_create_function(f);
 
 		if (scope_define(sp, function_name(f), v) != 0)
 		{
@@ -596,13 +593,13 @@ int mock_loader_impl_discover(loader_impl impl, loader_handle handle, context ct
 
 	if (mock_function != NULL)
 	{
-		function f = function_create("my_empty_func_int", 0, mock_function, &function_mock_singleton);
+		struct function_type *f = function_create("my_empty_func_int", 0, mock_function, &function_mock_singleton);
 
-		signature s = function_signature(f);
+		struct signature_type *s = function_signature(f);
 
 		signature_set_return(s, loader_impl_type(impl, "Integer"));
 
-		value v = value_create_function(f);
+		struct value_type *v = value_create_function(f);
 
 		if (scope_define(sp, function_name(f), v) != 0)
 		{
@@ -614,9 +611,9 @@ int mock_loader_impl_discover(loader_impl impl, loader_handle handle, context ct
 	return 0;
 }
 
-int mock_loader_impl_destroy(loader_impl impl)
+int mock_loader_impl_destroy(struct loader_impl_type *impl)
 {
-	loader_impl_mock mock_impl = loader_impl_get(impl);
+	struct loader_impl_mock_type *mock_impl = loader_impl_get(impl);
 
 	if (mock_impl != NULL)
 	{

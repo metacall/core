@@ -3,17 +3,15 @@ use super::{
     MetaCallObject, MetaCallSetAttributeError, MetaCallStringConversionError, MetaCallValue,
 };
 use crate::{bindings::*, cast, cstring, cstring_enum};
-use std::{
-    ffi::c_void,
-    fmt::{self, Debug, Formatter},
-};
+use std::fmt::{self, Debug, Formatter};
 
 /// Represents MetaCall Class. You can get this type when returned by a function or get a class by its
 /// name with [from_name](#method.from_name).
 pub struct MetaCallClass {
     found_by_name: bool,
     leak: bool,
-    value: *mut c_void,
+    value: *mut metacall_value_t,
+    class: *mut metacall_class_t,
 }
 unsafe impl Send for MetaCallClass {}
 unsafe impl Sync for MetaCallClass {}
@@ -23,6 +21,7 @@ impl Clone for MetaCallClass {
             found_by_name: self.found_by_name,
             leak: true,
             value: self.value,
+            class: self.class,
         }
     }
 }
@@ -34,20 +33,22 @@ impl Debug for MetaCallClass {
 
 impl MetaCallClass {
     #[doc(hidden)]
-    pub fn new_raw(value: *mut c_void) -> Self {
+    pub fn new_raw(value: *mut metacall_value_t) -> Self {
         Self {
             found_by_name: false,
             leak: false,
             value,
+            class: std::ptr::null_mut(),
         }
     }
 
     #[doc(hidden)]
-    pub fn new_raw_leak(value: *mut c_void) -> Self {
+    pub fn new_raw_leak(value: *mut metacall_value_t) -> Self {
         Self {
             found_by_name: false,
             leak: true,
             value,
+            class: std::ptr::null_mut(),
         }
     }
 
@@ -63,13 +64,14 @@ impl MetaCallClass {
         Ok(Self {
             found_by_name: true,
             leak: true,
-            value: class,
+            value: std::ptr::null_mut(),
+            class,
         })
     }
 
-    fn value_to_class(&self) -> *mut c_void {
+    fn value_to_class(&self) -> *mut metacall_class_t {
         if self.found_by_name {
-            self.value
+            self.class
         } else {
             unsafe { metacall_value_to_class(self.value) }
         }
@@ -109,7 +111,7 @@ impl MetaCallClass {
     fn get_attribute_inner(
         &self,
         name: impl ToString,
-    ) -> Result<*mut c_void, MetaCallGetAttributeError> {
+    ) -> Result<*mut metacall_value_t, MetaCallGetAttributeError> {
         let c_name = cstring_enum!(name, MetaCallGetAttributeError)?;
 
         Ok(unsafe { metacall_class_static_get(self.value_to_class(), c_name.as_ptr()) })
@@ -156,7 +158,7 @@ impl MetaCallClass {
         &self,
         name: impl ToString,
         args: impl IntoIterator<Item = T>,
-    ) -> Result<*mut c_void, MetaCallError> {
+    ) -> Result<*mut metacall_value_t, MetaCallError> {
         let c_key = cstring_enum!(name, MetaCallError)?;
         let mut c_args = cast::metacallobj_to_raw_args(args);
         let ret = unsafe {
@@ -214,10 +216,14 @@ impl MetaCallClass {
     }
 
     #[doc(hidden)]
-    pub fn into_raw(mut self) -> *mut c_void {
+    pub fn into_raw(mut self) -> *mut metacall_value_t {
         self.leak = true;
 
-        self.value
+        if self.found_by_name {
+            unsafe { metacall_value_create_class(self.class) }
+        } else {
+            self.value
+        }
     }
 }
 

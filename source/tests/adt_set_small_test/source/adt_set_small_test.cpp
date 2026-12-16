@@ -79,7 +79,7 @@ TEST_F(adt_set_small_test, DefaultConstructor)
 
 		EXPECT_EQ((size_t)key_array_size, (size_t)value_array_size);
 
-		set_small s = set_small_create(key_array_size);
+		struct set_small_type *s = set_small_create(key_array_size);
 
 		/* Insert value */
 		for (size_t i = 0; i < key_array_size; ++i)
@@ -151,7 +151,7 @@ TEST_F(adt_set_small_test, InsertWhenFull)
 {
 	int a = 1, b = 2, c = 3;
 
-	set_small s = set_small_create(2);
+	struct set_small_type *s = set_small_create(2);
 
 	EXPECT_EQ((int)0, (int)set_small_insert(s, "a", &a));
 	EXPECT_EQ((int)0, (int)set_small_insert(s, "b", &b));

@@ -35,7 +35,7 @@ TEST_F(metacall_cli_core_plugin_test, DefaultConstructor)
 {
 	ASSERT_EQ((int)0, (int)metacall_initialize());
 
-	struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+	metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 	void *allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 
@@ -50,7 +50,7 @@ TEST_F(metacall_cli_core_plugin_test, DefaultConstructor)
 
 		char test_script[] = "example.py";
 		void *test_script_v = metacall_value_create_string(test_script, strlen(test_script));
-		args[1] = metacall_value_create_array((const void **)&test_script_v, 1);
+		args[1] = metacall_value_create_array(&test_script_v, 1);
 
 		void *ret = metacallhv_s(handle, "load", args, 2);
 
@@ -69,7 +69,7 @@ TEST_F(metacall_cli_core_plugin_test, DefaultConstructor)
 
 		char test_script[] = "nod.js";
 		void *test_script_v = metacall_value_create_string(test_script, strlen(test_script));
-		args[1] = metacall_value_create_array((const void **)&test_script_v, 1);
+		args[1] = metacall_value_create_array(&test_script_v, 1);
 
 		void *ret = metacallhv_s(handle, "load", args, 2);
 

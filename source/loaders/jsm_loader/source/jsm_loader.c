@@ -23,7 +23,7 @@
 #include <jsm_loader/jsm_loader.h>
 #include <jsm_loader/jsm_loader_impl.h>
 
-loader_impl_interface jsm_loader_impl_interface_singleton(void)
+struct loader_impl_interface_type *jsm_loader_impl_interface_singleton(void)
 {
 	static struct loader_impl_interface_type loader_impl_interface_jsm = {
 		&jsm_loader_impl_initialize,

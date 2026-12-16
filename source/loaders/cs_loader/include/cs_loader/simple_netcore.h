@@ -30,29 +30,29 @@ extern "C" {
 #define MAX_FILES 0xFF
 
 struct netcore_handle_type;
-typedef struct netcore_handle_type *netcore_handle;
+struct netcore_handle_type;
 
 typedef char source_file[512];
 
-netcore_handle simple_netcore_create(char *dotnet_root, char *dotnet_loader_assembly_path);
+struct netcore_handle_type *simple_netcore_create(char *dotnet_root, char *dotnet_loader_assembly_path);
 
-reflect_function *simple_netcore_get_functions(netcore_handle handle, int *count);
+struct reflect_function_type *simple_netcore_get_functions(struct netcore_handle_type *handle, int *count);
 
-int simple_netcore_load_script_from_files(netcore_handle handle, const char *files[MAX_FILES], size_t size);
+int simple_netcore_load_script_from_files(struct netcore_handle_type *handle, const char *files[MAX_FILES], size_t size);
 
-int simple_netcore_execution_path(netcore_handle handle, const char *path);
+int simple_netcore_execution_path(struct netcore_handle_type *handle, const char *path);
 
-int simple_netcore_load_script_from_assembly(netcore_handle handle, const char *file);
+int simple_netcore_load_script_from_assembly(struct netcore_handle_type *handle, const char *file);
 
-int simple_netcore_load_script_from_memory(netcore_handle handle, const char *buffer, size_t size);
+int simple_netcore_load_script_from_memory(struct netcore_handle_type *handle, const char *buffer, size_t size);
 
-execution_result *simple_netcore_invoke(netcore_handle handle, const char *func);
+struct execution_result_type *simple_netcore_invoke(struct netcore_handle_type *handle, const char *func);
 
-void simple_netcore_destroy(netcore_handle handle);
+void simple_netcore_destroy(struct netcore_handle_type *handle);
 
-execution_result *simple_netcore_invoke_with_params(netcore_handle handle, const char *func, parameters *params);
+struct execution_result_type *simple_netcore_invoke_with_params(struct netcore_handle_type *handle, const char *func, struct parameters_type *params);
 
-void simple_netcore_destroy_execution_result(netcore_handle handle, execution_result *er);
+void simple_netcore_destroy_execution_result(struct netcore_handle_type *handle, struct execution_result_type *er);
 
 #ifdef __cplusplus
 }

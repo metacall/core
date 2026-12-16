@@ -1,6 +1,6 @@
 use std::{
     ffi::{c_void, CString},
-    os::raw::{c_char, c_int},
+    os::raw::{c_char, c_int, c_long, c_short, c_uchar},
     path::PathBuf,
 };
 pub type OpaqueType = *mut c_void;
@@ -11,25 +11,27 @@ mod object;
 mod template;
 mod types;
 
+/// Argument of a template instantiation, the value can be a type, a class,
+/// a template or a constant, the template keeps its own copy of the value
 #[repr(C)]
 pub struct TemplateArgument {
     pub name: *const c_char,
-    pub kind: c_int,
     pub value: OpaqueType,
 }
-
-pub const TEMPLATE_ARGUMENT_TYPE: c_int = 0;
 
 pub use function::{
     create_function_with_signature, function_rs_singleton, register_existing_function,
     register_function, FunctionCreate, FunctionInputSignature, FunctionRegistration,
 };
 
-pub use class::{class_rs_singleton, register_class, ClassCreate, ClassRegistration};
+pub use class::{class_rs_singleton, create_class, register_existing_class, ClassCreate};
 
-pub use template::{instance_types, register_template, template_rs_singleton, TemplateImpl};
+pub use template::{
+    const_type_check, const_value, instance_keys, register_template, template_rs_singleton,
+    TemplateImpl, TemplateItem,
+};
 
-pub use types::{resolve_return_type, resolve_type};
+pub use types::{class_type, resolve_return_type, resolve_type};
 
 pub struct LoaderLifecycleState {
     pub execution_paths: Vec<PathBuf>,
@@ -69,6 +71,8 @@ extern "C" {
 
     fn type_index(t: OpaqueType) -> c_int;
 
+    fn type_id_name(id: c_int) -> *const c_char;
+
     fn function_create(
         name: *const c_char,
         args_count: usize,
@@ -90,7 +94,33 @@ extern "C" {
 
     pub fn value_to_function(v: OpaqueType) -> OpaqueType;
 
-    fn value_type_destroy(v: OpaqueType);
+    pub fn value_to_class(v: OpaqueType) -> OpaqueType;
+
+    pub fn value_type_destroy(v: OpaqueType);
+
+    pub fn value_create_type(t: OpaqueType) -> OpaqueType;
+
+    fn value_to_type(v: OpaqueType) -> OpaqueType;
+
+    fn value_to_bool(v: OpaqueType) -> c_uchar;
+
+    fn value_to_char(v: OpaqueType) -> c_char;
+
+    fn value_to_short(v: OpaqueType) -> c_short;
+
+    fn value_to_int(v: OpaqueType) -> c_int;
+
+    fn value_to_long(v: OpaqueType) -> c_long;
+
+    fn value_create_bool(b: c_uchar) -> OpaqueType;
+
+    fn value_create_char(c: c_char) -> OpaqueType;
+
+    fn value_create_short(s: c_short) -> OpaqueType;
+
+    fn value_create_int(i: c_int) -> OpaqueType;
+
+    fn value_create_long(l: c_long) -> OpaqueType;
 
     fn signature_set_return(signature: OpaqueType, t: OpaqueType);
 
@@ -103,7 +133,9 @@ extern "C" {
         class_impl: OpaqueType,
         singleton: OpaqueType,
     ) -> OpaqueType;
-    fn value_create_class(class: OpaqueType) -> OpaqueType;
+    pub fn value_create_class(class: OpaqueType) -> OpaqueType;
+
+    fn class_destroy(class: OpaqueType);
     fn class_name(class: OpaqueType) -> *mut c_char;
     fn constructor_create(count: usize, visibility: c_int) -> OpaqueType;
     fn constructor_set(ctor: OpaqueType, index: usize, name: *const c_char, t: OpaqueType);
@@ -140,9 +172,28 @@ extern "C" {
         singleton: OpaqueType,
         class: OpaqueType,
     ) -> OpaqueType;
+    fn object_impl_get(obj: OpaqueType) -> OpaqueType;
+    fn object_class_get(obj: OpaqueType) -> OpaqueType;
+    fn value_create_object(obj: OpaqueType) -> OpaqueType;
+    fn value_to_object(v: OpaqueType) -> OpaqueType;
+    fn value_type_id(v: OpaqueType) -> c_int;
+    fn value_type_copy(v: OpaqueType) -> OpaqueType;
+    fn class_interface_get(klass: OpaqueType) -> OpaqueType;
 
-    fn metacall_loader(tag: *const c_char) -> OpaqueType;
     fn loader_is_destroyed(loader_impl: OpaqueType) -> i32;
+
+    fn exception_create_const(
+        message: *const c_char,
+        label: *const c_char,
+        code: i64,
+        stacktrace: *const c_char,
+    ) -> OpaqueType;
+
+    fn value_create_exception(ex: OpaqueType) -> OpaqueType;
+
+    fn throwable_create(v: OpaqueType) -> OpaqueType;
+
+    fn value_create_throwable(th: OpaqueType) -> OpaqueType;
 
     fn template_create(
         name: *const c_char,
@@ -166,9 +217,28 @@ extern "C" {
     fn value_create_template(tpl: OpaqueType) -> OpaqueType;
 }
 
-// Values of enum type_primitive_id used as template types
+// Values of enum type_primitive_id (reflect_type_id.h)
+pub const TYPE_BOOL: c_int = 0;
+pub const TYPE_CHAR: c_int = 1;
+pub const TYPE_SHORT: c_int = 2;
+pub const TYPE_INT: c_int = 3;
+pub const TYPE_LONG: c_int = 4;
+pub const TYPE_FLOAT: c_int = 5;
+pub const TYPE_DOUBLE: c_int = 6;
+pub const TYPE_STRING: c_int = 7;
+pub const TYPE_BUFFER: c_int = 8;
+pub const TYPE_ARRAY: c_int = 9;
+pub const TYPE_MAP: c_int = 10;
+pub const TYPE_PTR: c_int = 11;
+pub const TYPE_FUTURE: c_int = 12;
 pub const TYPE_FUNCTION: c_int = 13;
+pub const TYPE_NULL: c_int = 14;
 pub const TYPE_CLASS: c_int = 15;
+pub const TYPE_OBJECT: c_int = 16;
+pub const TYPE_EXCEPTION: c_int = 17;
+pub const TYPE_THROWABLE: c_int = 18;
+pub const TYPE_TYPE: c_int = 19;
+pub const TYPE_TEMPLATE: c_int = 20;
 
 /// # Safety
 /// `template_impl` and `singleton` must be valid for the template interface.
@@ -206,19 +276,11 @@ pub unsafe fn get_loader_lifecycle_state(loader_impl: OpaqueType) -> *mut Loader
     (unsafe { loader_impl_get(loader_impl) }) as *mut LoaderLifecycleState
 }
 
-static mut RS_LOADER_PTR: *mut c_void = std::ptr::null_mut();
-
 /// # Safety
 /// `loader_impl` must be valid and remain alive during registration.
 pub unsafe fn loader_lifecycle_register(loader_impl: OpaqueType) {
-    let tag = c"rs";
     unsafe {
         loader_initialization_register(loader_impl);
-
-        // Get rust loader pointer
-        if RS_LOADER_PTR.is_null() {
-            RS_LOADER_PTR = metacall_loader(tag.as_ptr());
-        }
     }
 }
 
@@ -286,6 +348,40 @@ pub unsafe fn define_type(
     }
 }
 
-pub fn rs_loader_destroyed() -> bool {
-    unsafe { loader_is_destroyed(RS_LOADER_PTR) == 0 }
+/// Throwable value of an error of the Rust code, the label of the exception is the kind of the
+/// error (TypeError, BorrowError or Panic) and the message describes it, as the other loaders do
+/// with the errors of their runtimes (i.e: rb_loader), it returns null if it cannot be created
+pub fn error_throwable(error: &crate::wrapper::class::Error) -> OpaqueType {
+    // The message cannot have NUL bytes inside, it is copied as a C string
+    let message = CString::new(error.message.replace('\0', "")).unwrap_or_default();
+    let label = CString::new(error.label()).unwrap_or_default();
+
+    unsafe {
+        let ex = exception_create_const(message.as_ptr(), label.as_ptr(), 0, c"".as_ptr());
+
+        if ex.is_null() {
+            return std::ptr::null_mut();
+        }
+
+        let v = value_create_exception(ex);
+
+        if v.is_null() {
+            return std::ptr::null_mut();
+        }
+
+        let th = throwable_create(v);
+
+        if th.is_null() {
+            value_type_destroy(v);
+            return std::ptr::null_mut();
+        }
+
+        value_create_throwable(th)
+    }
+}
+
+/// The loader has been destroyed, so the implementations of its functions, classes, objects and
+/// templates are not released anymore, the code of their crates may not be loaded
+pub(crate) fn rs_loader_destroyed(loader_impl: OpaqueType) -> bool {
+    unsafe { loader_is_destroyed(loader_impl) == 0 }
 }

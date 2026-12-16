@@ -40,11 +40,11 @@
 
 /* -- Private Methods -- */
 
-static int plugin_manager_unregister(plugin_manager manager, plugin p);
+static int plugin_manager_unregister(struct plugin_manager_type *manager, struct plugin_type *p);
 
 /* -- Methods -- */
 
-int plugin_manager_initialize(plugin_manager manager, const char *name, const char *environment_library_path, const char *default_library_path, plugin_manager_interface iface, void *impl)
+int plugin_manager_initialize(struct plugin_manager_type *manager, const char *name, const char *environment_library_path, const char *default_library_path, struct plugin_manager_interface_type *iface, void *impl)
 {
 	/* Initialize the name */
 	if (manager->name == NULL)
@@ -160,27 +160,27 @@ int plugin_manager_initialize(plugin_manager manager, const char *name, const ch
 	return 0;
 }
 
-const char *plugin_manager_name(plugin_manager manager)
+const char *plugin_manager_name(struct plugin_manager_type *manager)
 {
 	return manager->name;
 }
 
-char *plugin_manager_library_path(plugin_manager manager)
+char *plugin_manager_library_path(struct plugin_manager_type *manager)
 {
 	return manager->library_path;
 }
 
-void *plugin_manager_impl(plugin_manager manager)
+void *plugin_manager_impl(struct plugin_manager_type *manager)
 {
 	return manager->impl;
 }
 
-size_t plugin_manager_size(plugin_manager manager)
+size_t plugin_manager_size(struct plugin_manager_type *manager)
 {
 	return set_small_size(manager->plugins);
 }
 
-int plugin_manager_register(plugin_manager manager, plugin p)
+int plugin_manager_register(struct plugin_manager_type *manager, struct plugin_type *p)
 {
 	const char *name = plugin_name(p);
 
@@ -194,10 +194,10 @@ int plugin_manager_register(plugin_manager manager, plugin p)
 	return set_small_insert(manager->plugins, name, p);
 }
 
-plugin plugin_manager_create(plugin_manager manager, const char *name, void *impl, void (*dtor)(plugin))
+struct plugin_type *plugin_manager_create(struct plugin_manager_type *manager, const char *name, void *impl, void (*dtor)(struct plugin_type *))
 {
 	/* Check if plugin is already loaded and return it */
-	plugin p = plugin_manager_get(manager, name);
+	struct plugin_type *p = plugin_manager_get(manager, name);
 
 	if (p != NULL)
 	{
@@ -222,12 +222,12 @@ plugin plugin_manager_create(plugin_manager manager, const char *name, void *imp
 	return p;
 }
 
-plugin plugin_manager_get(plugin_manager manager, const char *name)
+struct plugin_type *plugin_manager_get(struct plugin_manager_type *manager, const char *name)
 {
 	return set_small_get(manager->plugins, name);
 }
 
-int plugin_manager_unregister(plugin_manager manager, plugin p)
+int plugin_manager_unregister(struct plugin_manager_type *manager, struct plugin_type *p)
 {
 	const char *name = plugin_name(p);
 
@@ -246,7 +246,7 @@ int plugin_manager_unregister(plugin_manager manager, plugin p)
 	return 0;
 }
 
-int plugin_manager_clear(plugin_manager manager, plugin p)
+int plugin_manager_clear(struct plugin_manager_type *manager, struct plugin_type *p)
 {
 	if (p == NULL)
 	{
@@ -262,7 +262,7 @@ int plugin_manager_clear(plugin_manager manager, plugin p)
 	return result;
 }
 
-void plugin_manager_destroy(plugin_manager manager)
+void plugin_manager_destroy(struct plugin_manager_type *manager)
 {
 	/* If there's a destroy callback, probably the plugin manager needs a complex destroy algorithm */
 	if (manager->iface != NULL && manager->iface->destroy != NULL)
@@ -278,7 +278,7 @@ void plugin_manager_destroy(plugin_manager manager)
 
 		for (set_small_iterator_begin(&it, manager->plugins); set_small_iterator_end(&it) != 0; set_small_iterator_next(&it))
 		{
-			plugin p = set_small_iterator_value(&it);
+			struct plugin_type *p = set_small_iterator_value(&it);
 
 			if (manager->iface != NULL && manager->iface->clear != NULL)
 			{

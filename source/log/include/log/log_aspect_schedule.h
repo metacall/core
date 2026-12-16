@@ -27,11 +27,9 @@ struct log_aspect_schedule_impl_type;
 
 typedef void *log_aspect_schedule_data;
 
-typedef struct log_aspect_schedule_impl_type *log_aspect_schedule_impl;
+typedef int (*log_aspect_schedule_execute_cb)(struct log_policy_type *, log_aspect_schedule_data);
 
-typedef int (*log_aspect_schedule_execute_cb)(log_policy, log_aspect_schedule_data);
-
-typedef int (*log_aspect_schedule_execute)(log_aspect, log_aspect_schedule_execute_cb, log_aspect_schedule_data);
+typedef int (*log_aspect_schedule_execute)(struct log_aspect_type *, log_aspect_schedule_execute_cb, log_aspect_schedule_data);
 
 /* -- Member Data -- */
 
@@ -42,7 +40,7 @@ struct log_aspect_schedule_impl_type
 
 /* -- Methods -- */
 
-LOG_API log_aspect_interface log_aspect_schedule_interface(void);
+LOG_API struct log_aspect_interface_type *log_aspect_schedule_interface(void);
 
 #ifdef __cplusplus
 }

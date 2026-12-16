@@ -54,7 +54,7 @@ public:
 		set_small_destroy(s);
 	}
 
-	set_small s;
+	struct set_small_type *s;
 	std::vector<std::string> keys;
 	std::vector<int> values;
 };

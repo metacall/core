@@ -39,7 +39,7 @@ int plthook_detour_impl_initialize_file(detour_impl_handle *handle, const char *
 	return 0;
 }
 
-int plthook_detour_impl_initialize_handle(detour_impl_handle *handle, dynlink library)
+int plthook_detour_impl_initialize_handle(detour_impl_handle *handle, struct dynlink_type *library)
 {
 	plthook_t *plthook;
 	int result;

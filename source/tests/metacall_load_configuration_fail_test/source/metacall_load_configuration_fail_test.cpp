@@ -40,7 +40,7 @@ TEST_F(metacall_load_configuration_fail_test, DefaultConstructor)
 	#define CONFIG_PATH(path) METACALL_TEST_CONFIG_PATH path
 
 		/* Script with config */
-		struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+		metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 		void *config_allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 

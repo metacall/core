@@ -42,7 +42,7 @@ size_t log_size(void)
 
 int log_create(const char *name)
 {
-	log_impl impl = log_impl_create(name);
+	struct log_impl_type *impl = log_impl_create(name);
 
 	if (impl == NULL)
 	{
@@ -59,17 +59,17 @@ int log_create(const char *name)
 	return 0;
 }
 
-int log_define(const char *name, log_policy policy)
+int log_define(const char *name, struct log_policy_type *policy)
 {
-	log_impl impl = log_singleton_get(name);
+	struct log_impl_type *impl = log_singleton_get(name);
 
 	enum log_aspect_id aspect_id = log_policy_aspect_id(policy);
 
-	log_aspect aspect = log_impl_aspect(impl, aspect_id);
+	struct log_aspect_type *aspect = log_impl_aspect(impl, aspect_id);
 
 	if (aspect == NULL)
 	{
-		log_aspect_interface aspect_iface = log_impl_aspect_interface(aspect_id);
+		struct log_aspect_interface_type *aspect_iface = log_impl_aspect_interface(aspect_id);
 
 		/* TODO: review aspect constructor */
 
@@ -93,7 +93,7 @@ int log_define(const char *name, log_policy policy)
 
 int log_configure_impl(const char *name, size_t size, ...)
 {
-	log_impl impl = log_singleton_get(name);
+	struct log_impl_type *impl = log_singleton_get(name);
 
 	size_t iterator;
 
@@ -111,7 +111,7 @@ int log_configure_impl(const char *name, size_t size, ...)
 
 	for (iterator = 0; iterator < size; ++iterator)
 	{
-		log_policy policy = va_arg(variable_args, log_policy);
+		struct log_policy_type *policy = va_arg(variable_args, struct log_policy_type *);
 
 		if (log_define(name, policy) != 0)
 		{
@@ -132,7 +132,7 @@ int log_level(const char *name, const char *level, size_t length)
 
 	if (id < LOG_LEVEL_SIZE)
 	{
-		log_impl impl = log_singleton_get(name);
+		struct log_impl_type *impl = log_singleton_get(name);
 
 		if (impl != NULL)
 		{
@@ -147,7 +147,7 @@ int log_level(const char *name, const char *level, size_t length)
 
 int log_write_impl(const char *name, const size_t line, const char *func, const char *file, const enum log_level_id level, const char *message)
 {
-	log_impl impl = log_singleton_get(name);
+	struct log_impl_type *impl = log_singleton_get(name);
 
 	struct log_record_ctor_type record_ctor;
 
@@ -177,7 +177,7 @@ int log_write_impl(const char *name, const size_t line, const char *func, const 
 
 int log_write_impl_va(const char *name, const size_t line, const char *func, const char *file, const enum log_level_id level, const char *message, ...)
 {
-	log_impl impl = log_singleton_get(name);
+	struct log_impl_type *impl = log_singleton_get(name);
 
 	struct log_record_ctor_type record_ctor;
 
@@ -222,7 +222,7 @@ int log_write_impl_va(const char *name, const size_t line, const char *func, con
 
 int log_clear(const char *name)
 {
-	log_impl impl = log_singleton_get(name);
+	struct log_impl_type *impl = log_singleton_get(name);
 
 	if (impl == NULL)
 	{
@@ -234,7 +234,7 @@ int log_clear(const char *name)
 
 int log_delete(const char *name)
 {
-	log_impl impl = log_singleton_remove(name);
+	struct log_impl_type *impl = log_singleton_remove(name);
 
 	if (impl == NULL)
 	{

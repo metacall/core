@@ -40,11 +40,11 @@ extern "C" {
 
 /* -- Methods  -- */
 
-LOADER_API plugin loader_host_initialize(void);
+LOADER_API struct plugin_type *loader_host_initialize(void);
 
-LOADER_API plugin loader_host_get(void);
+LOADER_API struct plugin_type *loader_host_get(void);
 
-LOADER_API int loader_host_register(loader_impl host, context ctx, const char *name, loader_register_invoke invoke, void **func, type_id return_type, size_t arg_size, type_id args_type_id[], void *data);
+LOADER_API int loader_host_register(struct loader_impl_type *host, struct context_type *ctx, const char *name, loader_register_invoke invoke, struct value_type **func, type_id return_type, size_t arg_size, type_id args_type_id[], void *data);
 
 #ifdef __cplusplus
 }

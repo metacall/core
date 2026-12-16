@@ -3,13 +3,13 @@ const metacall = @import("metacall");
 
 const hi: []const u8 = "hi";
 
-pub fn main() !void {
+test "integrated" {
     try metacall.init();
 
-    var paths: [1][:0]const u8 = .{"/home/raymond/Projects/metacall-core/source/ports/zig_port/src/tests/test.c"};
+    var paths: [1][:0]const u8 = .{"test.c"};
     try metacall.load_from_file("c", &paths);
 
-    var paths_py: [1][:0]const u8 = .{"/home/raymond/Projects/metacall-core/source/ports/zig_port/src/tests/test.py"};
+    var paths_py: [1][:0]const u8 = .{"test.py"};
     try metacall.load_from_file("py", &paths_py);
 
     const ret_bool = metacall.metacall(bool, "ret_bool", [0]bool{});

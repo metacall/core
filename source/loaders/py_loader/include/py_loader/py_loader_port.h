@@ -27,11 +27,13 @@
 extern "C" {
 #endif
 
+struct value_type;
+
 PY_LOADER_NO_EXPORT int py_port_initialize(void);
 
-PY_LOADER_NO_EXPORT void *py_loader_port_await_resolve(void *result, void *data);
+PY_LOADER_NO_EXPORT struct value_type *py_loader_port_await_resolve(struct value_type *result, void *data);
 
-PY_LOADER_NO_EXPORT void *py_loader_port_await_reject(void *result, void *data);
+PY_LOADER_NO_EXPORT struct value_type *py_loader_port_await_reject(struct value_type *result, void *data);
 
 #ifdef __cplusplus
 }

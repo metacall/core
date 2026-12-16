@@ -40,7 +40,7 @@ TEST_F(metacall_return_monad_test, DefaultConstructor)
 {
 	metacall_print_info();
 
-	metacall_log_stdio_type log_stdio = { stdout };
+	metacall_log_stdio_t log_stdio = { stdout };
 
 	ASSERT_EQ((int)0, (int)metacall_log(METACALL_LOG_STDIO, (void *)&log_stdio));
 
@@ -60,11 +60,11 @@ TEST_F(metacall_return_monad_test, DefaultConstructor)
 
 		static const char tag[] = "py";
 
-		struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+		metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 		void *allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 
-		void *ret = NULL;
+		metacall_value_t *ret = NULL;
 
 		size_t size = 0;
 
@@ -112,7 +112,7 @@ TEST_F(metacall_return_monad_test, DefaultConstructor)
 	{
 		size_t size = 0;
 
-		struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+		metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 		void *allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 

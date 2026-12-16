@@ -29,7 +29,7 @@
 extern "C" {
 #endif
 
-JSM_LOADER_API loader_impl_interface jsm_loader_impl_interface_singleton(void);
+JSM_LOADER_API struct loader_impl_interface_type *jsm_loader_impl_interface_singleton(void);
 
 JSM_LOADER_API const char *jsm_loader_print_info(void);
 

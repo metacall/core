@@ -26,6 +26,7 @@
 #include <metacall/metacall_api.h>
 
 #include <metacall/metacall_allocator.h>
+#include <metacall/metacall_decl.h>
 #include <metacall/metacall_def.h>
 #include <metacall/metacall_error.h>
 #include <metacall/metacall_link.h>
@@ -59,18 +60,18 @@ struct metacall_initialize_configuration_type;
 
 struct metacall_initialize_configuration_type
 {
-	const char *tag; /* Tag referring to the loader */
-	void *options;	 /* Value of type Map that will be merged into the configuration of the loader */
+	const char *tag;		   /* Tag referring to the loader */
+	metacall_value_t *options; /* Value of type Map that will be merged into the configuration of the loader */
 };
 
-typedef void *(*metacall_await_callback)(void *, void *);
+typedef metacall_value_t *(*metacall_await_callback)(metacall_value_t *, void *);
 
 typedef struct metacall_await_callbacks_type
 {
 	metacall_await_callback resolve;
 	metacall_await_callback reject;
 
-} metacall_await_callbacks;
+} metacall_await_callbacks_t;
 
 struct metacall_version_type
 {
@@ -86,25 +87,12 @@ struct metacall_loader_type
 {
 	const char *name;
 	enum metacall_value_id id;
-	void *t;
-};
-
-enum metacall_template_argument_id
-{
-	METACALL_TEMPLATE_ARGUMENT_TYPE = 0,	/* Type obtained from metacall_loader_type(s) (field t) */
-	METACALL_TEMPLATE_ARGUMENT_CLASS = 1,	/* Class obtained from metacall_class or metacall_handle_class */
-	METACALL_TEMPLATE_ARGUMENT_TEMPLATE = 2 /* Template obtained from metacall_template or metacall_handle_template */
-};
-
-struct metacall_template_argument
-{
-	enum metacall_template_argument_id kind;
-	void *data;
+	metacall_type_t *t;
 };
 
 /* -- Global Variables -- */
 
-METACALL_API extern void *metacall_null_args[1];
+METACALL_API extern metacall_value_t *metacall_null_args[1];
 
 /* -- Methods -- */
 
@@ -334,7 +322,7 @@ METACALL_API int metacall_execution_path_s(const char *tag, size_t tag_length, c
 *  @return
 *    Zero if success, different from zero otherwise
 */
-METACALL_API int metacall_load_from_file(const char *tag, const char *paths[], size_t size, void **handle);
+METACALL_API int metacall_load_from_file(const char *tag, const char *paths[], size_t size, metacall_handle_t **handle);
 
 /**
 *  @brief
@@ -366,7 +354,7 @@ METACALL_API int metacall_load_from_file(const char *tag, const char *paths[], s
 *  @return
 *    Zero if success, different from zero otherwise
 */
-METACALL_API int metacall_load_from_file_ex(const char *tag, const char *paths[], size_t size, void **handle, void *data);
+METACALL_API int metacall_load_from_file_ex(const char *tag, const char *paths[], size_t size, metacall_handle_t **handle, metacall_value_t *data);
 
 /**
 *  @brief
@@ -393,7 +381,7 @@ METACALL_API int metacall_load_from_file_ex(const char *tag, const char *paths[]
 *  @return
 *    Zero if success, different from zero otherwise
 */
-METACALL_API int metacall_load_from_memory(const char *tag, const char *buffer, size_t size, void **handle);
+METACALL_API int metacall_load_from_memory(const char *tag, const char *buffer, size_t size, metacall_handle_t **handle);
 
 /**
 *  @brief
@@ -425,7 +413,7 @@ METACALL_API int metacall_load_from_memory(const char *tag, const char *buffer, 
 *  @return
 *    Zero if success, different from zero otherwise
 */
-METACALL_API int metacall_load_from_memory_ex(const char *tag, const char *buffer, size_t size, void **handle, void *data);
+METACALL_API int metacall_load_from_memory_ex(const char *tag, const char *buffer, size_t size, metacall_handle_t **handle, metacall_value_t *data);
 
 /**
 *  @brief
@@ -449,7 +437,7 @@ METACALL_API int metacall_load_from_memory_ex(const char *tag, const char *buffe
 *  @return
 *    Zero if success, different from zero otherwise
 */
-METACALL_API int metacall_load_from_package(const char *tag, const char *path, void **handle);
+METACALL_API int metacall_load_from_package(const char *tag, const char *path, metacall_handle_t **handle);
 
 /**
 *  @brief
@@ -478,7 +466,7 @@ METACALL_API int metacall_load_from_package(const char *tag, const char *path, v
 *  @return
 *    Zero if success, different from zero otherwise
 */
-METACALL_API int metacall_load_from_package_ex(const char *tag, const char *path, void **handle, void *data);
+METACALL_API int metacall_load_from_package_ex(const char *tag, const char *path, metacall_handle_t **handle, metacall_value_t *data);
 
 /**
 *  @brief
@@ -508,7 +496,7 @@ METACALL_API int metacall_load_from_package_ex(const char *tag, const char *path
 *  @return
 *    Zero if success, different from zero otherwise
 */
-METACALL_API int metacall_load_from_configuration(const char *path, void **handle, void *allocator);
+METACALL_API int metacall_load_from_configuration(const char *path, metacall_handle_t **handle, void *allocator);
 
 /**
 *  @brief
@@ -523,7 +511,7 @@ METACALL_API int metacall_load_from_configuration(const char *path, void **handl
 *  @return
 *    Pointer to value containing the result of the call
 */
-METACALL_API void *metacallv(const char *name, void *args[]);
+METACALL_API metacall_value_t *metacallv(const char *name, metacall_value_t *args[]);
 
 /**
 *  @brief
@@ -541,7 +529,7 @@ METACALL_API void *metacallv(const char *name, void *args[]);
 *  @return
 *    Pointer to value containing the result of the call
 */
-METACALL_API void *metacallv_s(const char *name, void *args[], size_t size);
+METACALL_API metacall_value_t *metacallv_s(const char *name, metacall_value_t *args[], size_t size);
 
 /**
 *  @brief
@@ -560,7 +548,7 @@ METACALL_API void *metacallv_s(const char *name, void *args[], size_t size);
 *  @return
 *    Pointer to value containing the result of the call
 */
-METACALL_API void *metacallhv(void *handle, const char *name, void *args[]);
+METACALL_API metacall_value_t *metacallhv(metacall_handle_t *handle, const char *name, metacall_value_t *args[]);
 
 /**
 *  @brief
@@ -583,7 +571,7 @@ METACALL_API void *metacallhv(void *handle, const char *name, void *args[]);
 *  @return
 *    Pointer to value containing the result of the call
 */
-METACALL_API void *metacallhv_s(void *handle, const char *name, void *args[], size_t size);
+METACALL_API metacall_value_t *metacallhv_s(metacall_handle_t *handle, const char *name, metacall_value_t *args[], size_t size);
 
 /**
 *  @brief
@@ -598,7 +586,7 @@ METACALL_API void *metacallhv_s(void *handle, const char *name, void *args[], si
 *  @return
 *    Pointer to value containing the result of the call
 */
-METACALL_API void *metacall(const char *name, ...);
+METACALL_API metacall_value_t *metacall(const char *name, ...);
 
 /**
 *  @brief
@@ -616,7 +604,7 @@ METACALL_API void *metacall(const char *name, ...);
 *  @return
 *    Pointer to value containing the result of the call
 */
-METACALL_API void *metacallt(const char *name, const enum metacall_value_id ids[], ...);
+METACALL_API metacall_value_t *metacallt(const char *name, const enum metacall_value_id ids[], ...);
 
 /**
 *  @brief
@@ -637,7 +625,7 @@ METACALL_API void *metacallt(const char *name, const enum metacall_value_id ids[
 *  @return
 *    Pointer to value containing the result of the call
 */
-METACALL_API void *metacallt_s(const char *name, const enum metacall_value_id ids[], size_t size, ...);
+METACALL_API metacall_value_t *metacallt_s(const char *name, const enum metacall_value_id ids[], size_t size, ...);
 
 /**
 *  @brief
@@ -661,7 +649,7 @@ METACALL_API void *metacallt_s(const char *name, const enum metacall_value_id id
 *  @return
 *    Pointer to value containing the result of the call
 */
-METACALL_API void *metacallht_s(void *handle, const char *name, const enum metacall_value_id ids[], size_t size, ...);
+METACALL_API metacall_value_t *metacallht_s(metacall_handle_t *handle, const char *name, const enum metacall_value_id ids[], size_t size, ...);
 
 /**
 *  @brief
@@ -673,7 +661,7 @@ METACALL_API void *metacallht_s(void *handle, const char *name, const enum metac
 *  @return
 *    Function reference, null if the function does not exist
 */
-METACALL_API void *metacall_function(const char *name);
+METACALL_API metacall_function_t *metacall_function(const char *name);
 
 /**
 *  @brief
@@ -691,7 +679,7 @@ METACALL_API void *metacall_function(const char *name);
 *  @return
 *    Return zero on success, different from zero on error
 */
-METACALL_API int metacall_handle_initialize(void *loader, const char *name, void **handle_ptr);
+METACALL_API int metacall_handle_initialize(metacall_loader_t *loader, const char *name, metacall_handle_t **handle_ptr);
 
 /**
 *  @brief
@@ -706,7 +694,7 @@ METACALL_API int metacall_handle_initialize(void *loader, const char *name, void
 *  @return
 *    Return zero on success, different from zero on error
 */
-METACALL_API int metacall_handle_populate(void *handle_dest, void *handle_src);
+METACALL_API int metacall_handle_populate(metacall_handle_t *handle_dest, metacall_handle_t *handle_src);
 
 /**
 *  @brief
@@ -721,7 +709,7 @@ METACALL_API int metacall_handle_populate(void *handle_dest, void *handle_src);
 *  @return
 *    Function reference, null if the function does not exist
 */
-METACALL_API void *metacall_handle_function(void *handle, const char *name);
+METACALL_API metacall_function_t *metacall_handle_function(metacall_handle_t *handle, const char *name);
 
 /**
 *  @brief
@@ -739,7 +727,7 @@ METACALL_API void *metacall_handle_function(void *handle, const char *name);
 *  @return
 *    Return 0 if the @parameter index exists and @func is valid, 1 otherwise
 */
-METACALL_API int metacall_function_parameter_type(void *func, size_t parameter, enum metacall_value_id *id);
+METACALL_API int metacall_function_parameter_type(metacall_function_t *func, size_t parameter, enum metacall_value_id *id);
 
 /**
 *  @brief
@@ -755,7 +743,7 @@ METACALL_API int metacall_function_parameter_type(void *func, size_t parameter, 
 *  @return
 *    Return 0 if the @func is valid, 1 otherwise
 */
-METACALL_API int metacall_function_return_type(void *func, enum metacall_value_id *id);
+METACALL_API int metacall_function_return_type(metacall_function_t *func, enum metacall_value_id *id);
 
 /**
 *  @brief
@@ -767,7 +755,7 @@ METACALL_API int metacall_function_return_type(void *func, enum metacall_value_i
 *  @return
 *    Return number of arguments
 */
-METACALL_API size_t metacall_function_size(void *func);
+METACALL_API size_t metacall_function_size(metacall_function_t *func);
 
 /**
 *  @brief
@@ -779,7 +767,7 @@ METACALL_API size_t metacall_function_size(void *func);
 *  @return
 *    Return 0 if it is synchronous, 1 if it is asynchronous and -1 if the function is NULL
 */
-METACALL_API int metacall_function_async(void *func);
+METACALL_API int metacall_function_async(metacall_function_t *func);
 
 /**
 *  @brief
@@ -791,7 +779,7 @@ METACALL_API int metacall_function_async(void *func);
 *  @return
 *    Template reference, null if the template does not exist
 */
-METACALL_API void *metacall_template(const char *name);
+METACALL_API metacall_template_t *metacall_template(const char *name);
 
 /**
 *  @brief
@@ -806,7 +794,7 @@ METACALL_API void *metacall_template(const char *name);
 *  @return
 *    Template reference, null if the template does not exist
 */
-METACALL_API void *metacall_handle_template(void *handle, const char *name);
+METACALL_API metacall_template_t *metacall_handle_template(metacall_handle_t *handle, const char *name);
 
 /**
 *  @brief
@@ -818,7 +806,7 @@ METACALL_API void *metacall_handle_template(void *handle, const char *name);
 *  @return
 *    Return the number of parameters, zero if @tpl is null
 */
-METACALL_API size_t metacall_template_size(void *tpl);
+METACALL_API size_t metacall_template_size(metacall_template_t *tpl);
 
 /**
 *  @brief
@@ -834,7 +822,7 @@ METACALL_API size_t metacall_template_size(void *tpl);
 *    Name of the parameter (owned by the template, it must not be freed),
 *    null if @tpl is null or @index is out of range
 */
-METACALL_API const char *metacall_template_parameter(void *tpl, size_t index);
+METACALL_API const char *metacall_template_parameter(metacall_template_t *tpl, size_t index);
 
 /**
 *  @brief
@@ -845,7 +833,11 @@ METACALL_API const char *metacall_template_parameter(void *tpl, size_t index);
 *    Template reference
 *
 *  @param[in] args
-*    Array of arguments, one per parameter of the template, in the same order
+*    Array of arguments, one per parameter of the template, in the same order, each one
+*    is a value: a type (METACALL_TYPE, created from metacall_loader_type(s) with
+*    metacall_value_create_type), a class (METACALL_CLASS), a template (METACALL_TEMPLATE)
+*    or a constant (i.e: METACALL_INT), which ones are accepted depends on the loader of the
+*    template, the arguments are borrowed (the caller keeps the ownership and destroys them)
 *
 *  @param[in] size
 *    Number of arguments
@@ -855,7 +847,7 @@ METACALL_API const char *metacall_template_parameter(void *tpl, size_t index);
 *    owned by the template (it must not be destroyed), null if the arguments are not valid
 *    or the instantiation fails
 */
-METACALL_API void *metacall_template_instantiate(void *tpl, struct metacall_template_argument args[], size_t size);
+METACALL_API metacall_value_t *metacall_template_instantiate(metacall_template_t *tpl, metacall_value_t *args[], size_t size);
 
 /**
 *  @brief
@@ -870,7 +862,7 @@ METACALL_API void *metacall_template_instantiate(void *tpl, struct metacall_temp
 *  @return
 *    Handle reference, null if the function does not exist
 */
-METACALL_API void *metacall_handle(const char *tag, const char *name);
+METACALL_API metacall_handle_t *metacall_handle(const char *tag, const char *name);
 
 /**
 *  @brief
@@ -882,7 +874,7 @@ METACALL_API void *metacall_handle(const char *tag, const char *name);
 *  @return
 *    String that references the handle
 */
-METACALL_API const char *metacall_handle_id(void *handle);
+METACALL_API const char *metacall_handle_id(metacall_handle_t *handle);
 
 /**
 *  @brief
@@ -894,7 +886,7 @@ METACALL_API const char *metacall_handle_id(void *handle);
 *  @return
 *    A value of type map on success, null otherwise
 */
-METACALL_API void *metacall_handle_export(void *handle);
+METACALL_API metacall_value_t *metacall_handle_export(metacall_handle_t *handle);
 
 /**
 *  @brief
@@ -909,7 +901,7 @@ METACALL_API void *metacall_handle_export(void *handle);
 *  @return
 *    Pointer to value containing the result of the call
 */
-METACALL_API void *metacallfv(void *func, void *args[]);
+METACALL_API metacall_value_t *metacallfv(metacall_function_t *func, metacall_value_t *args[]);
 
 /**
 *  @brief
@@ -927,7 +919,7 @@ METACALL_API void *metacallfv(void *func, void *args[]);
 *  @return
 *    Pointer to value containing the result of the call
 */
-METACALL_API void *metacallfv_s(void *func, void *args[], size_t size);
+METACALL_API metacall_value_t *metacallfv_s(metacall_function_t *func, metacall_value_t *args[], size_t size);
 
 /**
 *  @brief
@@ -939,7 +931,7 @@ METACALL_API void *metacallfv_s(void *func, void *args[], size_t size);
 *  @return
 *    Pointer to value containing the result of the call
 */
-METACALL_API void *metacallf(void *func, ...);
+METACALL_API metacall_value_t *metacallf(metacall_function_t *func, ...);
 
 /**
 *  @brief
@@ -960,7 +952,7 @@ METACALL_API void *metacallf(void *func, ...);
 *  @return
 *    Pointer to value containing the result of the call
 */
-METACALL_API void *metacallfs(void *func, const char *buffer, size_t size, void *allocator);
+METACALL_API metacall_value_t *metacallfs(metacall_function_t *func, const char *buffer, size_t size, void *allocator);
 
 /**
 *  @brief
@@ -978,7 +970,7 @@ METACALL_API void *metacallfs(void *func, const char *buffer, size_t size, void 
 *  @return
 *    Pointer to value containing the result of the call
 */
-METACALL_API void *metacallfmv(void *func, void *keys[], void *values[]);
+METACALL_API metacall_value_t *metacallfmv(metacall_function_t *func, metacall_value_t *keys[], metacall_value_t *values[]);
 
 /**
 *  @brief
@@ -999,7 +991,7 @@ METACALL_API void *metacallfmv(void *func, void *keys[], void *values[]);
 *  @return
 *    Pointer to value containing the result of the call
 */
-METACALL_API void *metacallfms(void *func, const char *buffer, size_t size, void *allocator);
+METACALL_API metacall_value_t *metacallfms(metacall_function_t *func, const char *buffer, size_t size, void *allocator);
 
 /**
 *  @brief
@@ -1033,7 +1025,7 @@ METACALL_API void *metacallfms(void *func, const char *buffer, size_t size, void
 *    @metacall_initialize or @metacall_initialize_ex as callbacks. They are
 *    only safe to call from the host application, not from a guest runtime.
 */
-METACALL_API int metacall_register(const char *name, void *(*invoke)(size_t, void *[], void *), void **func, enum metacall_value_id return_type, size_t size, ...);
+METACALL_API int metacall_register(const char *name, metacall_value_t *(*invoke)(size_t, metacall_value_t *[], void *), metacall_value_t **func, enum metacall_value_id return_type, size_t size, ...);
 
 /**
  *  @brief
@@ -1062,7 +1054,7 @@ METACALL_API int metacall_register(const char *name, void *(*invoke)(size_t, voi
  *  @return
  *    Pointer to value containing the result of the call
  */
-METACALL_API int metacall_registerv(const char *name, void *(*invoke)(size_t, void *[], void *), void **func, enum metacall_value_id return_type, size_t size, enum metacall_value_id types[]);
+METACALL_API int metacall_registerv(const char *name, metacall_value_t *(*invoke)(size_t, metacall_value_t *[], void *), metacall_value_t **func, enum metacall_value_id return_type, size_t size, enum metacall_value_id types[]);
 
 /**
  *  @brief
@@ -1094,7 +1086,7 @@ METACALL_API int metacall_registerv(const char *name, void *(*invoke)(size_t, vo
  *  @return
  *    Pointer to value containing the result of the call
  */
-METACALL_API int metacall_registerv_closure(const char *name, void *(*invoke)(size_t, void *[], void *), void **func, enum metacall_value_id return_type, size_t size, enum metacall_value_id types[], void *data);
+METACALL_API int metacall_registerv_closure(const char *name, metacall_value_t *(*invoke)(size_t, metacall_value_t *[], void *), metacall_value_t **func, enum metacall_value_id return_type, size_t size, enum metacall_value_id types[], void *data);
 
 /**
 *  @brief
@@ -1106,7 +1098,7 @@ METACALL_API int metacall_registerv_closure(const char *name, void *(*invoke)(si
 *  @return
 *    Pointer the loader by @tag
 */
-METACALL_API void *metacall_loader(const char *tag);
+METACALL_API metacall_loader_t *metacall_loader(const char *tag);
 
 /**
 *  @brief
@@ -1139,7 +1131,7 @@ METACALL_API void *metacall_loader(const char *tag);
 *  @return
 *    Zero if the function was registered properly, distinct from zero otherwise
 */
-METACALL_API int metacall_register_loaderv(void *loader, void *handle, const char *name, void *(*invoke)(size_t, void *[], void *), enum metacall_value_id return_type, size_t size, enum metacall_value_id types[], void *data);
+METACALL_API int metacall_register_loaderv(metacall_loader_t *loader, metacall_handle_t *handle, const char *name, metacall_value_t *(*invoke)(size_t, metacall_value_t *[], void *), enum metacall_value_id return_type, size_t size, enum metacall_value_id types[], void *data);
 
 /**
 *  @brief
@@ -1170,7 +1162,7 @@ METACALL_API int metacall_register_loaderv(void *loader, void *handle, const cha
 *  @return
 *    Pointer to value containing the result of the call returned by @resolve_callback or @reject_callback wrapped in a future
 */
-METACALL_API void *metacall_await(const char *name, void *args[], void *(*resolve_callback)(void *, void *), void *(*reject_callback)(void *, void *), void *data);
+METACALL_API metacall_value_t *metacall_await(const char *name, metacall_value_t *args[], metacall_value_t *(*resolve_callback)(metacall_value_t *, void *), metacall_value_t *(*reject_callback)(metacall_value_t *, void *), void *data);
 
 /**
 *  @brief
@@ -1198,7 +1190,7 @@ METACALL_API void *metacall_await(const char *name, void *args[], void *(*resolv
 *  @return
 *    Pointer to value containing the result of the call returned by @resolve_callback or @reject_callback wrapped in a future
 */
-METACALL_API void *metacall_await_future(void *f, void *(*resolve_callback)(void *, void *), void *(*reject_callback)(void *, void *), void *data);
+METACALL_API metacall_value_t *metacall_await_future(metacall_future_t *f, metacall_value_t *(*resolve_callback)(metacall_value_t *, void *), metacall_value_t *(*reject_callback)(metacall_value_t *, void *), void *data);
 
 /**
 *  @brief
@@ -1232,7 +1224,7 @@ METACALL_API void *metacall_await_future(void *f, void *(*resolve_callback)(void
 *  @return
 *    Pointer to value containing the result of the call returned by @resolve_callback or @reject_callback wrapped in a future
 */
-METACALL_API void *metacall_await_s(const char *name, void *args[], size_t size, void *(*resolve_callback)(void *, void *), void *(*reject_callback)(void *, void *), void *data);
+METACALL_API metacall_value_t *metacall_await_s(const char *name, metacall_value_t *args[], size_t size, metacall_value_t *(*resolve_callback)(metacall_value_t *, void *), metacall_value_t *(*reject_callback)(metacall_value_t *, void *), void *data);
 
 /**
 *  @brief
@@ -1263,7 +1255,7 @@ METACALL_API void *metacall_await_s(const char *name, void *args[], size_t size,
 *  @return
 *    Pointer to value containing the result of the call returned by @resolve_callback or @reject_callback wrapped in a future
 */
-METACALL_API void *metacallfv_await(void *func, void *args[], void *(*resolve_callback)(void *, void *), void *(*reject_callback)(void *, void *), void *data);
+METACALL_API metacall_value_t *metacallfv_await(metacall_function_t *func, metacall_value_t *args[], metacall_value_t *(*resolve_callback)(metacall_value_t *, void *), metacall_value_t *(*reject_callback)(metacall_value_t *, void *), void *data);
 
 /**
 *  @brief
@@ -1297,7 +1289,7 @@ METACALL_API void *metacallfv_await(void *func, void *args[], void *(*resolve_ca
 *  @return
 *    Pointer to value containing the result of the call returned by @resolve_callback or @reject_callback wrapped in a future
 */
-METACALL_API void *metacallfv_await_s(void *func, void *args[], size_t size, void *(*resolve_callback)(void *, void *), void *(*reject_callback)(void *, void *), void *data);
+METACALL_API metacall_value_t *metacallfv_await_s(metacall_function_t *func, metacall_value_t *args[], size_t size, metacall_value_t *(*resolve_callback)(metacall_value_t *, void *), metacall_value_t *(*reject_callback)(metacall_value_t *, void *), void *data);
 
 /**
 *  @brief
@@ -1321,7 +1313,7 @@ METACALL_API void *metacallfv_await_s(void *func, void *args[], size_t size, voi
 *  @return
 *    Pointer to value containing the result of the call returned by @resolve_callback or @reject_callback wrapped in a future
 */
-METACALL_API void *metacallfv_await_struct_s(void *func, void *args[], size_t size, metacall_await_callbacks cb, void *data);
+METACALL_API metacall_value_t *metacallfv_await_struct_s(metacall_function_t *func, metacall_value_t *args[], size_t size, metacall_await_callbacks_t cb, void *data);
 
 /**
 *  @brief
@@ -1358,7 +1350,7 @@ METACALL_API void *metacallfv_await_struct_s(void *func, void *args[], size_t si
 *  @return
 *    Pointer to value containing the result of the call returned by @resolve_callback or @reject_callback wrapped in a future
 */
-METACALL_API void *metacallfmv_await(void *func, void *keys[], void *values[], void *(*resolve_callback)(void *, void *), void *(*reject_callback)(void *, void *), void *data);
+METACALL_API metacall_value_t *metacallfmv_await(metacall_function_t *func, metacall_value_t *keys[], metacall_value_t *values[], metacall_value_t *(*resolve_callback)(metacall_value_t *, void *), metacall_value_t *(*reject_callback)(metacall_value_t *, void *), void *data);
 
 /**
 *  @brief
@@ -1392,7 +1384,7 @@ METACALL_API void *metacallfmv_await(void *func, void *keys[], void *values[], v
 *  @return
 *    Pointer to value containing the result of the call returned by @resolve_callback or @reject_callback wrapped in a future
 */
-METACALL_API void *metacallfmv_await_s(void *func, void *keys[], void *values[], size_t size, void *(*resolve_callback)(void *, void *), void *(*reject_callback)(void *, void *), void *data);
+METACALL_API metacall_value_t *metacallfmv_await_s(metacall_function_t *func, metacall_value_t *keys[], metacall_value_t *values[], size_t size, metacall_value_t *(*resolve_callback)(metacall_value_t *, void *), metacall_value_t *(*reject_callback)(metacall_value_t *, void *), void *data);
 
 /**
 *  @brief
@@ -1429,7 +1421,7 @@ METACALL_API void *metacallfmv_await_s(void *func, void *keys[], void *values[],
 *  @return
 *    Pointer to value containing the result of the call returned by @resolve_callback or @reject_callback wrapped in a future
 */
-METACALL_API void *metacallfs_await(void *func, const char *buffer, size_t size, void *allocator, void *(*resolve_callback)(void *, void *), void *(*reject_callback)(void *, void *), void *data);
+METACALL_API metacall_value_t *metacallfs_await(metacall_function_t *func, const char *buffer, size_t size, void *allocator, metacall_value_t *(*resolve_callback)(metacall_value_t *, void *), metacall_value_t *(*reject_callback)(metacall_value_t *, void *), void *data);
 
 /**
 *  @brief
@@ -1466,7 +1458,7 @@ METACALL_API void *metacallfs_await(void *func, const char *buffer, size_t size,
 *  @return
 *    Pointer to value containing the result of the call returned by @resolve_callback or @reject_callback wrapped in a future
 */
-METACALL_API void *metacallfms_await(void *func, const char *buffer, size_t size, void *allocator, void *(*resolve_callback)(void *, void *), void *(*reject_callback)(void *, void *), void *data);
+METACALL_API metacall_value_t *metacallfms_await(metacall_function_t *func, const char *buffer, size_t size, void *allocator, metacall_value_t *(*resolve_callback)(metacall_value_t *, void *), metacall_value_t *(*reject_callback)(metacall_value_t *, void *), void *data);
 
 /**
 *  @brief
@@ -1478,7 +1470,22 @@ METACALL_API void *metacallfms_await(void *func, const char *buffer, size_t size
 *  @return
 *    Class reference, null if the class does not exist
 */
-METACALL_API void *metacall_class(const char *name);
+METACALL_API metacall_class_t *metacall_class(const char *name);
+
+/**
+*  @brief
+*    Get the class by @name from @handle
+*
+*  @param[in] handle
+*    Pointer to the handle returned by metacall_load_from_{file, memory, package}
+*
+*  @param[in] name
+*    Name of the class
+*
+*  @return
+*    Class reference, null if the class does not exist
+*/
+METACALL_API metacall_class_t *metacall_handle_class(metacall_handle_t *handle, const char *name);
 
 /**
 *  @brief
@@ -1499,7 +1506,7 @@ METACALL_API void *metacall_class(const char *name);
 *  @return
 *    Pointer to value containing the result of the call
 */
-METACALL_API void *metacallv_class(void *cls, const char *name, void *args[], size_t size);
+METACALL_API metacall_value_t *metacallv_class(metacall_class_t *cls, const char *name, metacall_value_t *args[], size_t size);
 
 /**
 *  @brief
@@ -1523,7 +1530,7 @@ METACALL_API void *metacallv_class(void *cls, const char *name, void *args[], si
 *  @return
 *    Pointer to value containing the result of the call
 */
-METACALL_API void *metacallt_class(void *cls, const char *name, const enum metacall_value_id ret, void *args[], size_t size);
+METACALL_API metacall_value_t *metacallt_class(metacall_class_t *cls, const char *name, const enum metacall_value_id ret, metacall_value_t *args[], size_t size);
 
 /**
 *  @brief
@@ -1544,7 +1551,7 @@ METACALL_API void *metacallt_class(void *cls, const char *name, const enum metac
 *  @return
 *    Pointer to the new object value instance
 */
-METACALL_API void *metacall_class_new(void *cls, const char *name, void *args[], size_t size);
+METACALL_API metacall_value_t *metacall_class_new(metacall_class_t *cls, const char *name, metacall_value_t *args[], size_t size);
 
 /**
 *  @brief
@@ -1559,7 +1566,7 @@ METACALL_API void *metacall_class_new(void *cls, const char *name, void *args[],
 *  @return
 *    Pointer to the class attribute value or NULL if an error occurred
 */
-METACALL_API void *metacall_class_static_get(void *cls, const char *key);
+METACALL_API metacall_value_t *metacall_class_static_get(metacall_class_t *cls, const char *key);
 
 /**
 *  @brief
@@ -1577,7 +1584,7 @@ METACALL_API void *metacall_class_static_get(void *cls, const char *key);
 *  @return
 *    Non-zero integer if an error ocurred
 */
-METACALL_API int metacall_class_static_set(void *cls, const char *key, void *v);
+METACALL_API int metacall_class_static_set(metacall_class_t *cls, const char *key, metacall_value_t *v);
 
 /**
 *  @brief
@@ -1598,7 +1605,7 @@ METACALL_API int metacall_class_static_set(void *cls, const char *key, void *v);
 *  @return
 *    Pointer to value containing the result of the call
 */
-METACALL_API void *metacallv_object(void *obj, const char *name, void *args[], size_t size);
+METACALL_API metacall_value_t *metacallv_object(metacall_object_t *obj, const char *name, metacall_value_t *args[], size_t size);
 
 /**
 *  @brief
@@ -1622,7 +1629,7 @@ METACALL_API void *metacallv_object(void *obj, const char *name, void *args[], s
 *  @return
 *    Pointer to value containing the result of the call
 */
-METACALL_API void *metacallt_object(void *obj, const char *name, const enum metacall_value_id ret, void *args[], size_t size);
+METACALL_API metacall_value_t *metacallt_object(metacall_object_t *obj, const char *name, const enum metacall_value_id ret, metacall_value_t *args[], size_t size);
 
 /**
 *  @brief
@@ -1637,7 +1644,7 @@ METACALL_API void *metacallt_object(void *obj, const char *name, const enum meta
 *  @return
 *    Pointer to the object attribute value or NULL if an error occurred
 */
-METACALL_API void *metacall_object_get(void *obj, const char *key);
+METACALL_API metacall_value_t *metacall_object_get(metacall_object_t *obj, const char *key);
 
 /**
 *  @brief
@@ -1655,7 +1662,7 @@ METACALL_API void *metacall_object_get(void *obj, const char *key);
 *  @return
 *    Non-zero integer if an error ocurred
 */
-METACALL_API int metacall_object_set(void *obj, const char *key, void *v);
+METACALL_API int metacall_object_set(metacall_object_t *obj, const char *key, metacall_value_t *v);
 
 /**
 *  @brief
@@ -1667,7 +1674,7 @@ METACALL_API int metacall_object_set(void *obj, const char *key, void *v);
 *  @return
 *    Pointer to the value inside of the throwable or NULL in case of error
 */
-METACALL_API void *metacall_throwable_value(void *th);
+METACALL_API metacall_value_t *metacall_throwable_value(metacall_throwable_t *th);
 
 /**
 *  @brief
@@ -1691,7 +1698,7 @@ METACALL_API char *metacall_inspect(size_t *size, void *allocator);
 *  @return
 *    Value containing introspection information
 */
-METACALL_API void *metacall_inspect_value(void);
+METACALL_API metacall_value_t *metacall_inspect_value(void);
 
 /**
 *  @brief
@@ -1712,7 +1719,7 @@ METACALL_API void *metacall_inspect_value(void);
 *  @return
 *    New allocated string containing stringified value
 */
-METACALL_API char *metacall_serialize(const char *name, void *v, size_t *size, void *allocator);
+METACALL_API char *metacall_serialize(const char *name, metacall_value_t *v, size_t *size, void *allocator);
 
 /**
 *  @brief
@@ -1733,7 +1740,7 @@ METACALL_API char *metacall_serialize(const char *name, void *v, size_t *size, v
 *  @return
 *    New allocated value representing the string (must be freed)
 */
-METACALL_API void *metacall_deserialize(const char *name, const char *buffer, size_t size, void *allocator);
+METACALL_API metacall_value_t *metacall_deserialize(const char *name, const char *buffer, size_t size, void *allocator);
 
 /**
 *  @brief
@@ -1752,7 +1759,7 @@ METACALL_API void *metacall_deserialize(const char *name, const char *buffer, si
 *    interpreter is still executing it, which can segfault when the callback
 *    returns. Call it from the host after guest execution has finished.
 */
-METACALL_API int metacall_clear(void *handle);
+METACALL_API int metacall_clear(metacall_handle_t *handle);
 
 /**
 *  @brief
@@ -1761,7 +1768,7 @@ METACALL_API int metacall_clear(void *handle);
 *  @return
 *    Pointer to the extension handle, or null if it failed to load
 */
-METACALL_API void *metacall_plugin_extension(void);
+METACALL_API metacall_handle_t *metacall_plugin_extension(void);
 
 /**
 *  @brief
@@ -1770,7 +1777,7 @@ METACALL_API void *metacall_plugin_extension(void);
 *  @return
 *    Pointer to the core plugin handle, or null if it failed to load
 */
-METACALL_API void *metacall_plugin_core(void);
+METACALL_API metacall_handle_t *metacall_plugin_core(void);
 
 /**
 *  @brief

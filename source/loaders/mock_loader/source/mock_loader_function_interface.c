@@ -26,22 +26,22 @@
 
 #include <log/log.h>
 
-function_interface function_mock_singleton(void);
+struct function_interface_type *function_mock_singleton(void);
 
-int function_mock_interface_create(function func, function_impl impl);
+int function_mock_interface_create(struct function_type *func, function_impl impl);
 
-function_return function_mock_interface_invoke(function func, function_impl impl, function_args args, size_t size);
+struct value_type *function_mock_interface_invoke(struct function_type *func, function_impl impl, struct value_type *args[], size_t size);
 
-void function_mock_interface_await(function func, function_impl impl, function_args args, size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context);
+void function_mock_interface_await(struct function_type *func, function_impl impl, struct value_type *args[], size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context);
 
-void function_mock_interface_destroy(function func, function_impl impl);
+void function_mock_interface_destroy(struct function_type *func, function_impl impl);
 
 function_impl_interface_singleton mock_loader_impl_function_interface(void)
 {
 	return &function_mock_singleton;
 }
 
-function_interface function_mock_singleton(void)
+struct function_interface_type *function_mock_singleton(void)
 {
 	static struct function_interface_type mock_interface = {
 		&function_mock_interface_create,
@@ -53,7 +53,7 @@ function_interface function_mock_singleton(void)
 	return &mock_interface;
 }
 
-int function_mock_interface_create(function func, function_impl impl)
+int function_mock_interface_create(struct function_type *func, function_impl impl)
 {
 	(void)func;
 	(void)impl;
@@ -61,13 +61,13 @@ int function_mock_interface_create(function func, function_impl impl)
 	return 0;
 }
 
-function_return function_mock_interface_invoke(function func, function_impl impl, function_args args, size_t size)
+struct value_type *function_mock_interface_invoke(struct function_type *func, function_impl impl, struct value_type *args[], size_t size)
 {
-	loader_impl_mock_function mock_function = (loader_impl_mock_function)impl;
+	struct loader_impl_mock_function_type *mock_function = (struct loader_impl_mock_function_type *)impl;
 
-	signature s = function_signature(func);
+	struct signature_type *s = function_signature(func);
 
-	type ret_type = signature_get_return(s);
+	struct type_type *ret_type = signature_get_return(s);
 
 	(void)mock_function;
 
@@ -77,7 +77,7 @@ function_return function_mock_interface_invoke(function func, function_impl impl
 
 		for (args_count = 0; args_count < size; ++args_count)
 		{
-			type t = signature_get_type(s, args_count);
+			struct type_type *t = signature_get_type(s, args_count);
 
 			type_id id = type_index(t);
 
@@ -195,7 +195,7 @@ function_return function_mock_interface_invoke(function func, function_impl impl
 	return NULL;
 }
 
-function_return function_mock_interface_await(function func, function_impl impl, function_args args, size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context)
+struct value_type *function_mock_interface_await(struct function_type *func, function_impl impl, struct value_type *args[], size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context)
 {
 	/* TODO */
 
@@ -210,7 +210,7 @@ function_return function_mock_interface_await(function func, function_impl impl,
 	return NULL;
 }
 
-void function_mock_interface_destroy(function func, function_impl impl)
+void function_mock_interface_destroy(struct function_type *func, function_impl impl)
 {
 	(void)func;
 	(void)impl;

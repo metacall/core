@@ -26,7 +26,7 @@
 
 struct memory_allocator_type
 {
-	memory_allocator_iface iface;
+	struct memory_allocator_iface_type *iface;
 	memory_allocator_impl impl;
 
 #ifdef TODO_MAKE_THIS_ATOMIC
@@ -43,9 +43,9 @@ struct memory_allocator_type
 
 /* -- Methods -- */
 
-memory_allocator memory_allocator_create(memory_allocator_iface iface, void *ctx)
+struct memory_allocator_type *memory_allocator_create(struct memory_allocator_iface_type *iface, void *ctx)
 {
-	memory_allocator allocator;
+	struct memory_allocator_type *allocator;
 
 	memory_allocator_impl impl = iface->create(ctx);
 
@@ -77,7 +77,7 @@ memory_allocator memory_allocator_create(memory_allocator_iface iface, void *ctx
 	return allocator;
 }
 
-void *memory_allocator_allocate(memory_allocator allocator, size_t size)
+void *memory_allocator_allocate(struct memory_allocator_type *allocator, size_t size)
 {
 	void *data = allocator->iface->allocate(allocator->impl, size);
 
@@ -95,7 +95,7 @@ void *memory_allocator_allocate(memory_allocator allocator, size_t size)
 	return data;
 }
 
-void *memory_allocator_reallocate(memory_allocator allocator, void *data, size_t size, size_t new_size)
+void *memory_allocator_reallocate(struct memory_allocator_type *allocator, void *data, size_t size, size_t new_size)
 {
 	void *new_data = allocator->iface->reallocate(allocator->impl, data, size, new_size);
 
@@ -113,7 +113,7 @@ void *memory_allocator_reallocate(memory_allocator allocator, void *data, size_t
 	return new_data;
 }
 
-void memory_allocator_deallocate(memory_allocator allocator, void *data)
+void memory_allocator_deallocate(struct memory_allocator_type *allocator, void *data)
 {
 	allocator->iface->deallocate(allocator->impl, data);
 
@@ -122,7 +122,7 @@ void memory_allocator_deallocate(memory_allocator allocator, void *data)
 #endif
 }
 
-size_t memory_allocator_used(memory_allocator allocator)
+size_t memory_allocator_used(struct memory_allocator_type *allocator)
 {
 	/* TODO: Implement implicit set to hold pointer to size mapping and global byte count*/
 	(void)allocator;
@@ -130,7 +130,7 @@ size_t memory_allocator_used(memory_allocator allocator)
 	return 0;
 }
 
-void memory_allocator_destroy(memory_allocator allocator)
+void memory_allocator_destroy(struct memory_allocator_type *allocator)
 {
 	memory_allocator_impl impl = allocator->impl;
 

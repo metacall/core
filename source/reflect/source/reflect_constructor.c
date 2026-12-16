@@ -30,41 +30,40 @@
 
 #define REFLECT_CONSTRUCTOR_INVALID_INDEX ((size_t)~0)
 
-typedef struct constructor_node_type
+struct constructor_node_type
 {
 	size_t index;
 	char *name;
-	type t;
-
-} *constructor_node;
+	struct type_type *t;
+};
 
 struct constructor_type
 {
 	enum class_visibility_id visibility;
-	set map;
+	struct set_type *map;
 	size_t count;
 };
 
-static constructor_node constructor_head(constructor ctor);
-static constructor_node constructor_at(constructor ctor, size_t index);
-static value constructor_metadata_args_map_name(const char *name);
-static value constructor_metadata_args_map(constructor ctor);
-static value constructor_metadata_args(constructor ctor);
-static value constructor_metadata_visibility(constructor ctor);
+static struct constructor_node_type *constructor_head(struct constructor_type *ctor);
+static struct constructor_node_type *constructor_at(struct constructor_type *ctor, size_t index);
+static struct value_type *constructor_metadata_args_map_name(const char *name);
+static struct value_type *constructor_metadata_args_map(struct constructor_type *ctor);
+static struct value_type *constructor_metadata_args(struct constructor_type *ctor);
+static struct value_type *constructor_metadata_visibility(struct constructor_type *ctor);
 
-constructor_node constructor_head(constructor ctor)
+struct constructor_node_type *constructor_head(struct constructor_type *ctor)
 {
 	if (ctor != NULL)
 	{
-		return (constructor_node)((constructor)(ctor + 1));
+		return (struct constructor_node_type *)((struct constructor_type *)(ctor + 1));
 	}
 
 	return NULL;
 }
 
-constructor_node constructor_at(constructor ctor, size_t index)
+struct constructor_node_type *constructor_at(struct constructor_type *ctor, size_t index)
 {
-	constructor_node node_list = constructor_head(ctor);
+	struct constructor_node_type *node_list = constructor_head(ctor);
 
 	if (node_list != NULL && index < ctor->count)
 	{
@@ -74,9 +73,9 @@ constructor_node constructor_at(constructor ctor, size_t index)
 	return NULL;
 }
 
-constructor constructor_create(size_t count, enum class_visibility_id visibility)
+struct constructor_type *constructor_create(size_t count, enum class_visibility_id visibility)
 {
-	constructor ctor = malloc(sizeof(struct constructor_type) + sizeof(struct constructor_node_type) * count);
+	struct constructor_type *ctor = malloc(sizeof(struct constructor_type) + sizeof(struct constructor_node_type) * count);
 
 	if (ctor != NULL)
 	{
@@ -97,7 +96,7 @@ constructor constructor_create(size_t count, enum class_visibility_id visibility
 
 		for (index = 0; index < count; ++index)
 		{
-			constructor_node node = constructor_at(ctor, index);
+			struct constructor_node_type *node = constructor_at(ctor, index);
 
 			if (node != NULL)
 			{
@@ -115,7 +114,7 @@ constructor constructor_create(size_t count, enum class_visibility_id visibility
 	return NULL;
 }
 
-size_t constructor_count(constructor ctor)
+size_t constructor_count(struct constructor_type *ctor)
 {
 	if (ctor != NULL)
 	{
@@ -125,11 +124,11 @@ size_t constructor_count(constructor ctor)
 	return 0;
 }
 
-size_t constructor_get_index(constructor ctor, const char *name)
+size_t constructor_get_index(struct constructor_type *ctor, const char *name)
 {
 	if (ctor != NULL && name != NULL)
 	{
-		constructor_node node = set_get(ctor->map, (set_key)name);
+		struct constructor_node_type *node = set_get(ctor->map, (set_key)name);
 
 		if (node != NULL)
 		{
@@ -140,11 +139,11 @@ size_t constructor_get_index(constructor ctor, const char *name)
 	return REFLECT_CONSTRUCTOR_INVALID_INDEX;
 }
 
-const char *constructor_get_name(constructor ctor, size_t index)
+const char *constructor_get_name(struct constructor_type *ctor, size_t index)
 {
 	if (ctor != NULL && index < ctor->count)
 	{
-		constructor_node node = constructor_at(ctor, index);
+		struct constructor_node_type *node = constructor_at(ctor, index);
 
 		return node->name;
 	}
@@ -152,11 +151,11 @@ const char *constructor_get_name(constructor ctor, size_t index)
 	return NULL;
 }
 
-type constructor_get_type(constructor ctor, size_t index)
+struct type_type *constructor_get_type(struct constructor_type *ctor, size_t index)
 {
 	if (ctor != NULL && index < ctor->count)
 	{
-		constructor_node node = constructor_at(ctor, index);
+		struct constructor_node_type *node = constructor_at(ctor, index);
 
 		return node->t;
 	}
@@ -164,11 +163,11 @@ type constructor_get_type(constructor ctor, size_t index)
 	return NULL;
 }
 
-void constructor_set(constructor ctor, size_t index, const char *name, type t)
+void constructor_set(struct constructor_type *ctor, size_t index, const char *name, struct type_type *t)
 {
 	if (ctor != NULL && index < ctor->count && name != NULL)
 	{
-		constructor_node node = constructor_at(ctor, index);
+		struct constructor_node_type *node = constructor_at(ctor, index);
 
 		size_t name_size = strlen(name) + 1;
 
@@ -207,7 +206,7 @@ void constructor_set(constructor ctor, size_t index, const char *name, type t)
 	}
 }
 
-int constructor_compare(constructor ctor, type_id args[], size_t size)
+int constructor_compare(struct constructor_type *ctor, type_id args[], size_t size)
 {
 	size_t iterator;
 
@@ -223,7 +222,7 @@ int constructor_compare(constructor ctor, type_id args[], size_t size)
 
 	for (iterator = 0; iterator < size; ++iterator)
 	{
-		type t = constructor_get_type(ctor, iterator);
+		struct type_type *t = constructor_get_type(ctor, iterator);
 
 		if (args[iterator] != type_index(t))
 		{
@@ -234,7 +233,7 @@ int constructor_compare(constructor ctor, type_id args[], size_t size)
 	return 0;
 }
 
-enum class_visibility_id constructor_visibility(constructor ctor)
+enum class_visibility_id constructor_visibility(struct constructor_type *ctor)
 {
 	if (ctor == NULL)
 	{
@@ -244,11 +243,11 @@ enum class_visibility_id constructor_visibility(constructor ctor)
 	return ctor->visibility;
 }
 
-value constructor_metadata_args_map_name(const char *name)
+struct value_type *constructor_metadata_args_map_name(const char *name)
 {
 	static const char name_str[] = "name";
 
-	value *v_array, v = value_create_array(NULL, 2);
+	struct value_type **v_array, *v = value_create_array(NULL, 2);
 
 	if (v == NULL)
 	{
@@ -278,9 +277,9 @@ value constructor_metadata_args_map_name(const char *name)
 	return v;
 }
 
-value constructor_metadata_args_map(constructor ctor)
+struct value_type *constructor_metadata_args_map(struct constructor_type *ctor)
 {
-	value args = value_create_array(NULL, ctor->count);
+	struct value_type *args = value_create_array(NULL, ctor->count);
 
 	if (args == NULL)
 	{
@@ -289,15 +288,15 @@ value constructor_metadata_args_map(constructor ctor)
 
 	if (ctor->count > 0)
 	{
-		value *args_array = value_to_array(args);
+		struct value_type **args_array = value_to_array(args);
 
 		size_t index;
 
 		for (index = 0; index < ctor->count; ++index)
 		{
-			constructor_node node = constructor_at(ctor, index);
+			struct constructor_node_type *node = constructor_at(ctor, index);
 
-			value *args_map_ptr;
+			struct value_type **args_map_ptr;
 
 			args_array[index] = value_create_map(NULL, 2);
 
@@ -333,17 +332,17 @@ value constructor_metadata_args_map(constructor ctor)
 	return args;
 }
 
-value constructor_metadata_args(constructor ctor)
+struct value_type *constructor_metadata_args(struct constructor_type *ctor)
 {
 	static const char args_str[] = "args";
 
-	value args_map = constructor_metadata_args_map(ctor);
+	struct value_type *args_map = constructor_metadata_args_map(ctor);
 
 	if (args_map != NULL)
 	{
-		value args = value_create_array(NULL, 2);
+		struct value_type *args = value_create_array(NULL, 2);
 
-		value *args_array;
+		struct value_type **args_array;
 
 		if (args == NULL)
 		{
@@ -371,15 +370,15 @@ value constructor_metadata_args(constructor ctor)
 	return NULL;
 }
 
-value constructor_metadata_visibility(constructor ctor)
+struct value_type *constructor_metadata_visibility(struct constructor_type *ctor)
 {
 	return class_visibility_value_pair(ctor->visibility);
 }
 
-value constructor_metadata(constructor ctor)
+struct value_type *constructor_metadata(struct constructor_type *ctor)
 {
-	value vi, args, sig;
-	value *sig_map;
+	struct value_type *vi, *args, *sig;
+	struct value_type **sig_map;
 
 	/* Create return array */
 	vi = constructor_metadata_visibility(ctor);
@@ -418,7 +417,7 @@ value constructor_metadata(constructor ctor)
 	return sig;
 }
 
-void constructor_destroy(constructor ctor)
+void constructor_destroy(struct constructor_type *ctor)
 {
 	if (ctor != NULL)
 	{
@@ -426,7 +425,7 @@ void constructor_destroy(constructor ctor)
 
 		for (index = 0; index < ctor->count; ++index)
 		{
-			constructor_node node = constructor_at(ctor, index);
+			struct constructor_node_type *node = constructor_at(ctor, index);
 
 			if (node != NULL && node->name != NULL)
 			{

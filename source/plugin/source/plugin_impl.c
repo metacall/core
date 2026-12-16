@@ -31,15 +31,15 @@
 struct plugin_type
 {
 	char *name;
-	plugin_descriptor descriptor;
+	struct plugin_descriptor_type *descriptor;
 	void *iface;
 	void *impl;
-	void (*dtor)(plugin);
+	void (*dtor)(struct plugin_type *);
 };
 
 /* -- Methods -- */
 
-plugin plugin_create(const char *name, plugin_descriptor descriptor, void *iface, void *impl, void (*dtor)(plugin))
+struct plugin_type *plugin_create(const char *name, struct plugin_descriptor_type *descriptor, void *iface, void *impl, void (*dtor)(struct plugin_type *))
 {
 	if (name == NULL)
 	{
@@ -55,7 +55,7 @@ plugin plugin_create(const char *name, plugin_descriptor descriptor, void *iface
 		return NULL;
 	}
 
-	plugin p = malloc(sizeof(struct plugin_type));
+	struct plugin_type *p = malloc(sizeof(struct plugin_type));
 
 	if (p == NULL)
 	{
@@ -81,27 +81,27 @@ plugin plugin_create(const char *name, plugin_descriptor descriptor, void *iface
 	return p;
 }
 
-char *plugin_name(plugin p)
+char *plugin_name(struct plugin_type *p)
 {
 	return p->name;
 }
 
-plugin_descriptor plugin_desc(plugin p)
+struct plugin_descriptor_type *plugin_desc(struct plugin_type *p)
 {
 	return p->descriptor;
 }
 
-void *plugin_iface(plugin p)
+void *plugin_iface(struct plugin_type *p)
 {
 	return p->iface;
 }
 
-void *plugin_impl(plugin p)
+void *plugin_impl(struct plugin_type *p)
 {
 	return p->impl;
 }
 
-void plugin_destructor(plugin p)
+void plugin_destructor(struct plugin_type *p)
 {
 	if (p != NULL)
 	{
@@ -113,7 +113,7 @@ void plugin_destructor(plugin p)
 	}
 }
 
-void plugin_destroyed(plugin p)
+void plugin_destroyed(struct plugin_type *p)
 {
 	if (p != NULL)
 	{
@@ -121,7 +121,7 @@ void plugin_destroyed(plugin p)
 	}
 }
 
-void plugin_destroy(plugin p)
+void plugin_destroy(struct plugin_type *p)
 {
 	if (p != NULL)
 	{

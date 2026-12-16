@@ -34,7 +34,7 @@ extern "C" {
 
 /* -- Methods -- */
 
-MEMORY_API memory_allocator memory_allocator_std(memory_allocator_std_impl_malloc malloc, memory_allocator_std_impl_realloc realloc, memory_allocator_std_impl_free free);
+MEMORY_API struct memory_allocator_type *memory_allocator_std(memory_allocator_std_impl_malloc malloc, memory_allocator_std_impl_realloc realloc, memory_allocator_std_impl_free free);
 
 #ifdef __cplusplus
 }

@@ -32,7 +32,7 @@ pub unsafe extern "C" fn rs_loader_impl_load_from_file_path(
         |path_buf: PathBuf,
          load_on_error: loader::LoadOnErrorPointer|
          -> Result<LoadingMethod, *mut c_void> {
-            let instance = match FileRegistration::new(path_buf, &instantiations) {
+            let instance = match FileRegistration::new(loader_impl, path_buf, &instantiations) {
                 Ok(instance) => instance,
                 Err(error) => match error {
                     RegistrationError::CompilationError(analysis_error) => {

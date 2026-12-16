@@ -24,6 +24,7 @@
 /* -- Headers -- */
 
 #include <metacall/metacall_api.h>
+#include <metacall/metacall_decl.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -45,9 +46,30 @@ struct metacall_exception_type
 
 /* -- Type Definitions -- */
 
-typedef struct metacall_exception_type *metacall_exception;
+typedef struct metacall_exception_type metacall_error_t;
 
 /* -- Methods -- */
+
+/**
+*  @brief
+*    Create a value of type exception, the strings are copied into it
+*
+*  @param[in] message
+*    Message of the exception
+*
+*  @param[in] label
+*    Label of the exception
+*
+*  @param[in] code
+*    Error code of the exception
+*
+*  @param[in] stacktrace
+*    Stack trace of the exception
+*
+*  @return
+*    The value of type exception if success, null otherwise
+*/
+METACALL_API metacall_value_t *metacall_error_exception(const char *message, const char *label, int64_t code, const char *stacktrace);
 
 /**
 *  @brief
@@ -71,7 +93,7 @@ typedef struct metacall_exception_type *metacall_exception;
 *  @return
 *    The value of type throwable containing the exception created
 */
-METACALL_API void *metacall_error_throw(const char *label, int64_t code, const char *stacktrace, const char *message, ...);
+METACALL_API metacall_value_t *metacall_error_throw(const char *label, int64_t code, const char *stacktrace, const char *message, ...);
 
 /**
 *  @brief
@@ -86,7 +108,7 @@ METACALL_API void *metacall_error_throw(const char *label, int64_t code, const c
 *  @return
 *    Zero if success, different from zero otherwise
 */
-METACALL_API int metacall_error_from_value(void *v, metacall_exception ex);
+METACALL_API int metacall_error_from_value(metacall_value_t *v, metacall_error_t *ex);
 
 /**
 *  @brief
@@ -98,7 +120,7 @@ METACALL_API int metacall_error_from_value(void *v, metacall_exception ex);
 *  @return
 *    Zero if success, different from zero otherwise
 */
-METACALL_API int metacall_error_last(metacall_exception ex);
+METACALL_API int metacall_error_last(metacall_error_t *ex);
 
 /**
 *  @brief

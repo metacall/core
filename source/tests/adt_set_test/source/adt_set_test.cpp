@@ -30,7 +30,7 @@ static size_t iterator_counter = 0;
 static std::vector<int> order_iterate;
 static std::vector<int> order_iterator;
 
-int set_cb_iterate_str_to_int(set s, set_key key, set_value value, set_cb_iterate_args args)
+int set_cb_iterate_str_to_int(struct set_type *s, set_key key, set_value value, set_cb_iterate_args args)
 {
 	if (s && args == NULL)
 	{
@@ -48,7 +48,7 @@ int set_cb_iterate_str_to_int(set s, set_key key, set_value value, set_cb_iterat
 
 static size_t iterator_counter_ptr = 0;
 
-int set_cb_iterate_ptr_to_int(set s, set_key key, set_value value, set_cb_iterate_args args)
+int set_cb_iterate_ptr_to_int(struct set_type *s, set_key key, set_value value, set_cb_iterate_args args)
 {
 	if (s && args == NULL)
 	{
@@ -77,7 +77,7 @@ TEST_F(adt_set_test, DefaultConstructor)
 
 	/* Hash String */
 	{
-		set s = set_create(&hash_callback_str, &comparable_callback_str);
+		struct set_type *s = set_create(&hash_callback_str, &comparable_callback_str);
 
 		static key_str key_array[] = {
 			"aaaaaa", "aaaaab", "aaaaba", "aaaabb",
@@ -183,7 +183,7 @@ TEST_F(adt_set_test, DefaultConstructor)
 
 	/* Hash Pointer */
 	{
-		set s = set_create(&hash_callback_ptr, &comparable_callback_ptr);
+		struct set_type *s = set_create(&hash_callback_ptr, &comparable_callback_ptr);
 
 		static int value_array[] = {
 			10, 11, 12, 13, 14, 15, 16, 17, 18, 19,

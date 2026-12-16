@@ -16,7 +16,7 @@
 
 /* -- Methods -- */
 
-log_policy_interface log_policy_format(const log_policy_id policy_format_id)
+struct log_policy_interface_type *log_policy_format(const log_policy_id policy_format_id)
 {
 	static const log_policy_singleton policy_format_singleton[LOG_POLICY_FORMAT_SIZE] = {
 		&log_policy_format_binary_interface,
@@ -27,12 +27,12 @@ log_policy_interface log_policy_format(const log_policy_id policy_format_id)
 	return policy_format_singleton[policy_format_id]();
 }
 
-log_policy log_policy_format_binary(void)
+struct log_policy_type *log_policy_format_binary(void)
 {
 	return log_policy_create(LOG_ASPECT_FORMAT, log_policy_format(LOG_POLICY_FORMAT_BINARY), NULL);
 }
 
-log_policy log_policy_format_text(void)
+struct log_policy_type *log_policy_format_text(void)
 {
 	struct log_policy_format_text_ctor_type text_ctor;
 
@@ -41,7 +41,7 @@ log_policy log_policy_format_text(void)
 	return log_policy_create(LOG_ASPECT_FORMAT, log_policy_format(LOG_POLICY_FORMAT_TEXT), &text_ctor);
 }
 
-log_policy log_policy_format_text_flags(unsigned int flags)
+struct log_policy_type *log_policy_format_text_flags(unsigned int flags)
 {
 	struct log_policy_format_text_ctor_type text_ctor;
 
@@ -50,7 +50,7 @@ log_policy log_policy_format_text_flags(unsigned int flags)
 	return log_policy_create(LOG_ASPECT_FORMAT, log_policy_format(LOG_POLICY_FORMAT_TEXT), &text_ctor);
 }
 
-log_policy log_policy_format_custom(void *context, log_policy_format_custom_size_ptr format_size, log_policy_format_custom_serialize_ptr format_serialize, log_policy_format_custom_deserialize_ptr format_deserialize)
+struct log_policy_type *log_policy_format_custom(void *context, log_policy_format_custom_size_ptr format_size, log_policy_format_custom_serialize_ptr format_serialize, log_policy_format_custom_deserialize_ptr format_deserialize)
 {
 	struct log_policy_format_custom_ctor_type custom_ctor;
 

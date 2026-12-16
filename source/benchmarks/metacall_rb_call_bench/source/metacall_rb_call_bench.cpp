@@ -41,7 +41,7 @@ BENCHMARK_DEFINE_F(metacall_rb_call_bench, call_va_args)
 		{
 			for (int64_t it = 0; it < call_count; ++it)
 			{
-				void *ret = metacall("int_mem_type", 0, 0);
+				metacall_value_t *ret = metacall("int_mem_type", 0, 0);
 
 				state.PauseTiming();
 
@@ -86,7 +86,7 @@ BENCHMARK_DEFINE_F(metacall_rb_call_bench, call_array_args)
 		{
 			state.PauseTiming();
 
-			void *args[2] = {
+			metacall_value_t *args[2] = {
 				metacall_value_create_int(0),
 				metacall_value_create_int(0)
 			};
@@ -95,7 +95,7 @@ BENCHMARK_DEFINE_F(metacall_rb_call_bench, call_array_args)
 
 			for (int64_t it = 0; it < call_count; ++it)
 			{
-				void *ret = metacallv("int_mem_type", args);
+				metacall_value_t *ret = metacallv("int_mem_type", args);
 
 				state.PauseTiming();
 

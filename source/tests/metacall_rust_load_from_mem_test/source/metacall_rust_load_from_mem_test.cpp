@@ -41,7 +41,7 @@ TEST_F(metacall_rust_load_from_mem_test, DefaultConstructor)
 		"}";
 
 	EXPECT_EQ((int)0, (int)metacall_load_from_memory("rs", buffer, sizeof(buffer), NULL));
-	void *ret = metacall("add", 5, 10);
+	metacall_value_t *ret = metacall("add", 5, 10);
 	EXPECT_EQ((int)15, (int)metacall_value_to_int(ret));
 	metacall_value_destroy(ret);
 	ret = metacall("add2", 5.0, 10.0);
@@ -52,7 +52,7 @@ TEST_F(metacall_rust_load_from_mem_test, DefaultConstructor)
 	{
 		size_t size = 0;
 
-		struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+		metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 		void *allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 

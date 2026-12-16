@@ -42,7 +42,7 @@ extern "C" {
 #endif
 
 /* Same signature as metacallv_class and metacallv_object */
-typedef void *(*py_loader_impl_reflect_invoke_ptr)(void *, const char *, void *[], size_t);
+typedef struct value_type *(*py_loader_impl_reflect_invoke_ptr)(void *, const char *, struct value_type *[], size_t);
 
 PY_LOADER_NO_EXPORT int py_loader_impl_object_type_init(void);
 
@@ -52,17 +52,17 @@ PY_LOADER_NO_EXPORT PyTypeObject *py_loader_impl_object_base_type(void);
 
 PY_LOADER_NO_EXPORT int py_loader_impl_object_check(PyObject *obj);
 
-PY_LOADER_NO_EXPORT void *py_loader_impl_object_copy(PyObject *obj);
+PY_LOADER_NO_EXPORT struct value_type *py_loader_impl_object_copy(PyObject *obj);
 
-PY_LOADER_NO_EXPORT PyObject *py_loader_impl_object_new(loader_impl impl, value obj);
+PY_LOADER_NO_EXPORT PyObject *py_loader_impl_object_new(struct loader_impl_type *impl, struct value_type *obj);
 
-PY_LOADER_NO_EXPORT PyObject *py_loader_impl_object_wrap(PyTypeObject *type, loader_impl impl, value obj);
+PY_LOADER_NO_EXPORT PyObject *py_loader_impl_object_wrap(PyTypeObject *type, struct loader_impl_type *impl, struct value_type *obj);
 
 PY_LOADER_NO_EXPORT PyObject *py_loader_impl_object_attribute_new(PyObject *name);
 
 PY_LOADER_NO_EXPORT PyObject *py_loader_impl_object_method_new(PyObject *name);
 
-PY_LOADER_NO_EXPORT PyObject *py_loader_impl_method_invoke(loader_impl impl, void *target, PyObject *name, py_loader_impl_reflect_invoke_ptr invoke, PyObject *const *args, size_t argc);
+PY_LOADER_NO_EXPORT PyObject *py_loader_impl_method_invoke(struct loader_impl_type *impl, void *target, PyObject *name, py_loader_impl_reflect_invoke_ptr invoke, PyObject *const *args, size_t argc);
 
 #ifdef __cplusplus
 }

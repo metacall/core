@@ -52,7 +52,7 @@ const char *dynlink_impl_interface_extension_macos(void)
 	return extension_macos;
 }
 
-dynlink_impl dynlink_impl_interface_load_macos(dynlink handle)
+dynlink_impl dynlink_impl_interface_load_macos(struct dynlink_type *handle)
 {
 	dynlink_flags flags = dynlink_get_flags(handle);
 	NSModule impl;
@@ -136,7 +136,7 @@ dynlink_impl dynlink_impl_interface_load_macos(dynlink handle)
 	return (dynlink_impl)impl;
 }
 
-int dynlink_impl_interface_symbol_macos(dynlink handle, dynlink_impl impl, const char *name, dynlink_symbol_addr *addr)
+int dynlink_impl_interface_symbol_macos(struct dynlink_type *handle, dynlink_impl impl, const char *name, dynlink_symbol_addr *addr)
 {
 	dynlink_flags flags = dynlink_get_flags(handle);
 	NSSymbol symbol;
@@ -167,7 +167,7 @@ int dynlink_impl_interface_symbol_macos(dynlink handle, dynlink_impl impl, const
 	return (*addr == NULL);
 }
 
-int dynlink_impl_interface_unload_macos(dynlink handle, dynlink_impl impl)
+int dynlink_impl_interface_unload_macos(struct dynlink_type *handle, dynlink_impl impl)
 {
 	dynlink_flags flags = dynlink_get_flags(handle);
 	uint32_t options = DYNLINK_FLAGS_CHECK(flags, DYNLINK_FLAGS_BIND_NODELETE) ? NSUNLINKMODULE_OPTION_KEEP_MEMORY_MAPPED : NSUNLINKMODULE_OPTION_NONE;
@@ -187,7 +187,7 @@ int dynlink_impl_interface_unload_macos(dynlink handle, dynlink_impl impl)
 #endif
 }
 
-dynlink_impl_interface dynlink_impl_interface_singleton(void)
+struct dynlink_impl_interface_type *dynlink_impl_interface_singleton(void)
 {
 	static struct dynlink_impl_interface_type impl_interface_macos = {
 		&dynlink_impl_interface_prefix_macos,

@@ -26,11 +26,11 @@
 
 /* -- Methods -- */
 
-value value_type_promotion_integer(value v, type_id id)
+struct value_type *value_type_promotion_integer(struct value_type *v, type_id id)
 {
 	int64_t data = 0;
 
-	value promotion = NULL;
+	struct value_type *promotion = NULL;
 
 	type_id v_id = value_type_id(v);
 
@@ -77,7 +77,7 @@ value value_type_promotion_integer(value v, type_id id)
 	return promotion;
 }
 
-value value_type_promotion_decimal(value v, type_id id)
+struct value_type *value_type_promotion_decimal(struct value_type *v, type_id id)
 {
 	struct
 	{
@@ -87,7 +87,7 @@ value value_type_promotion_decimal(value v, type_id id)
 		0.0f, 0.0
 	};
 
-	value promotion = NULL;
+	struct value_type *promotion = NULL;
 
 	type_id v_id = value_type_id(v);
 

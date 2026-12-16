@@ -21,14 +21,16 @@
 package metacall
 
 /*
-extern void *goResolve(void *, void *);
-extern void *goReject(void *, void *);
+#include <metacall/metacall.h>
 
-void *resolveCgo(void *v, void *ctx) {
+extern metacall_value_t *goResolve(metacall_value_t *, void *);
+extern metacall_value_t *goReject(metacall_value_t *, void *);
+
+metacall_value_t *resolveCgo(metacall_value_t *v, void *ctx) {
 	return goResolve(v, ctx);
 }
 
-void *rejectCgo(void *v, void *ctx) {
+metacall_value_t *rejectCgo(metacall_value_t *v, void *ctx) {
 	return goReject(v, ctx);
 }
 */

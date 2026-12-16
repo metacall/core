@@ -40,21 +40,20 @@
 
 /* -- Type Definitions -- */
 
-typedef struct rapid_json_document_type
+struct rapid_json_document_type
 {
 	rapidjson::MemoryPoolAllocator<> json_allocator;
 	rapidjson::Document impl;
-	memory_allocator allocator;
-
-} *rapid_json_document;
+	struct memory_allocator_type *allocator;
+};
 
 /* -- Private Methods -- */
 
-static void rapid_json_serial_impl_serialize_value(value v, rapidjson::Value *json_v, rapidjson::MemoryPoolAllocator<> &rapid_json_allocator);
+static void rapid_json_serial_impl_serialize_value(struct value_type *v, rapidjson::Value *json_v, rapidjson::MemoryPoolAllocator<> &rapid_json_allocator);
 
-static char *rapid_json_serial_impl_document_stringify(rapid_json_document document, size_t *size);
+static char *rapid_json_serial_impl_document_stringify(struct rapid_json_document_type *document, size_t *size);
 
-static value rapid_json_serial_impl_deserialize_value(const rapidjson::Value *v);
+static struct value_type *rapid_json_serial_impl_deserialize_value(const rapidjson::Value *v);
 
 /* -- Methods -- */
 
@@ -65,9 +64,9 @@ const char *rapid_json_serial_impl_extension()
 	return extension;
 }
 
-serial_handle rapid_json_serial_impl_initialize(memory_allocator allocator)
+serial_handle rapid_json_serial_impl_initialize(struct memory_allocator_type *allocator)
 {
-	rapid_json_document document = new rapid_json_document_type();
+	struct rapid_json_document_type *document = new rapid_json_document_type();
 
 	if (document == nullptr)
 	{
@@ -78,7 +77,7 @@ serial_handle rapid_json_serial_impl_initialize(memory_allocator allocator)
 	return (serial_handle)document;
 }
 
-void rapid_json_serial_impl_serialize_value(value v, rapidjson::Value *json_v, rapidjson::MemoryPoolAllocator<> &rapid_json_allocator)
+void rapid_json_serial_impl_serialize_value(struct value_type *v, rapidjson::Value *json_v, rapidjson::MemoryPoolAllocator<> &rapid_json_allocator)
 {
 	type_id id = value_type_id(v);
 
@@ -184,13 +183,13 @@ void rapid_json_serial_impl_serialize_value(value v, rapidjson::Value *json_v, r
 	{
 		rapidjson::Value &json_array = json_v->SetArray();
 
-		value *value_array = value_to_array(v);
+		struct value_type **value_array = value_to_array(v);
 
 		size_t array_size = value_type_count(v);
 
 		for (size_t iterator = 0; iterator < array_size; ++iterator)
 		{
-			value current_value = value_array[iterator];
+			struct value_type *current_value = value_array[iterator];
 
 			rapidjson::Value json_inner_value;
 
@@ -203,15 +202,15 @@ void rapid_json_serial_impl_serialize_value(value v, rapidjson::Value *json_v, r
 	{
 		rapidjson::Value &json_map = json_v->SetObject();
 
-		value *value_map = value_to_map(v);
+		struct value_type **value_map = value_to_map(v);
 
 		size_t map_size = value_type_count(v);
 
 		for (size_t iterator = 0; iterator < map_size; ++iterator)
 		{
-			value tupla = value_map[iterator];
+			struct value_type *tupla = value_map[iterator];
 
-			value *tupla_array = value_to_array(tupla);
+			struct value_type **tupla_array = value_to_array(tupla);
 
 			rapidjson::Value json_member, json_inner_value;
 
@@ -255,6 +254,17 @@ void rapid_json_serial_impl_serialize_value(value v, rapidjson::Value *json_v, r
 
 		json_v->SetString(str, length);
 	}
+	else if (id == TYPE_TYPE)
+	{
+		/* TODO: Improve type serialization */
+		static const char str[] = "[Type]";
+
+		size_t size = sizeof(str);
+
+		rapidjson::SizeType length = size > 0 ? static_cast<rapidjson::SizeType>(size - 1) : 0;
+
+		json_v->SetString(str, length);
+	}
 	else if (id == TYPE_TEMPLATE)
 	{
 		/* TODO: Improve template serialization */
@@ -281,7 +291,7 @@ void rapid_json_serial_impl_serialize_value(value v, rapidjson::Value *json_v, r
 	{
 		rapidjson::Value &json_map = json_v->SetObject();
 
-		exception ex = value_to_exception(v);
+		struct exception_type *ex = value_to_exception(v);
 
 		rapidjson::Value message_member, message_value;
 		static const char message_str[] = "message";
@@ -315,7 +325,7 @@ void rapid_json_serial_impl_serialize_value(value v, rapidjson::Value *json_v, r
 	{
 		rapidjson::Value &json_map = json_v->SetObject();
 
-		throwable th = value_to_throwable(v);
+		struct throwable_type *th = value_to_throwable(v);
 
 		static const char str[] = "ExceptionThrown";
 
@@ -348,7 +358,7 @@ void rapid_json_serial_impl_serialize_value(value v, rapidjson::Value *json_v, r
 	}
 }
 
-char *rapid_json_serial_impl_document_stringify(rapid_json_document document, size_t *size)
+char *rapid_json_serial_impl_document_stringify(struct rapid_json_document_type *document, size_t *size)
 {
 	rapidjson::StringBuffer buffer;
 	rapidjson::Writer<rapidjson::StringBuffer> writer(buffer);
@@ -372,9 +382,9 @@ char *rapid_json_serial_impl_document_stringify(rapid_json_document document, si
 	return buffer_str;
 }
 
-char *rapid_json_serial_impl_serialize(serial_handle handle, value v, size_t *size)
+char *rapid_json_serial_impl_serialize(serial_handle handle, struct value_type *v, size_t *size)
 {
-	rapid_json_document document = static_cast<rapid_json_document>(handle);
+	struct rapid_json_document_type *document = static_cast<struct rapid_json_document_type *>(handle);
 
 	if (handle == NULL || v == NULL || size == NULL)
 	{
@@ -388,7 +398,7 @@ char *rapid_json_serial_impl_serialize(serial_handle handle, value v, size_t *si
 	return rapid_json_serial_impl_document_stringify(document, size);
 }
 
-value rapid_json_serial_impl_deserialize_value(const rapidjson::Value *v)
+struct value_type *rapid_json_serial_impl_deserialize_value(const rapidjson::Value *v)
 {
 	if (v->IsNull())
 	{
@@ -428,7 +438,7 @@ value rapid_json_serial_impl_deserialize_value(const rapidjson::Value *v)
 		return value_create_long((long)ui);
 #else
 		log_write("metacall", LOG_LEVEL_ERROR, "Unsigned integer value overflows both int and long in RapidJSON implementation");
-		return (value)metacall_error_throw("RapidJSON", -1, NULL, "Unsigned integer value overflows both int and long in RapidJSON implementation");
+		return (struct value_type *)metacall_error_throw("RapidJSON", -1, NULL, "Unsigned integer value overflows both int and long in RapidJSON implementation");
 #endif
 	}
 	else if (v->IsInt64() == true)
@@ -442,7 +452,7 @@ value rapid_json_serial_impl_deserialize_value(const rapidjson::Value *v)
 #if LONG_MAX < INT64_MAX
 		if (i < (int64_t)LONG_MIN || i > (int64_t)LONG_MAX)
 		{
-			return (value)metacall_error_throw("RapidJSON", -1, NULL, "64-bit signed integer value overflows long in RapidJSON implementation");
+			return (struct value_type *)metacall_error_throw("RapidJSON", -1, NULL, "64-bit signed integer value overflows long in RapidJSON implementation");
 		}
 #endif
 
@@ -454,7 +464,7 @@ value rapid_json_serial_impl_deserialize_value(const rapidjson::Value *v)
 
 		if (ui > (uint64_t)LONG_MAX)
 		{
-			return (value)metacall_error_throw("RapidJSON", -1, NULL, "64-bit unsigned integer value overflows long in RapidJSON implementation");
+			return (struct value_type *)metacall_error_throw("RapidJSON", -1, NULL, "64-bit unsigned integer value overflows long in RapidJSON implementation");
 		}
 
 		return value_create_long((long)ui);
@@ -477,9 +487,9 @@ value rapid_json_serial_impl_deserialize_value(const rapidjson::Value *v)
 	{
 		rapidjson::SizeType size = v->Size();
 
-		value v_array = value_create_array(NULL, size);
+		struct value_type *v_array = value_create_array(NULL, size);
 
-		value *values;
+		struct value_type **values;
 
 		size_t index = 0;
 
@@ -488,7 +498,7 @@ value rapid_json_serial_impl_deserialize_value(const rapidjson::Value *v)
 			return v_array;
 		}
 
-		values = static_cast<value *>(value_to_array(v_array));
+		values = static_cast<struct value_type **>(value_to_array(v_array));
 
 		for (rapidjson::Value::ConstValueIterator it = v->Begin(); it != v->End(); ++it)
 		{
@@ -515,9 +525,9 @@ value rapid_json_serial_impl_deserialize_value(const rapidjson::Value *v)
 	{
 		const rapidjson::SizeType size = v->MemberCount();
 
-		value v_map = value_create_map(NULL, size);
+		struct value_type *v_map = value_create_map(NULL, size);
 
-		value *tuples;
+		struct value_type **tuples;
 
 		size_t index = 0;
 
@@ -526,11 +536,11 @@ value rapid_json_serial_impl_deserialize_value(const rapidjson::Value *v)
 			return v_map;
 		}
 
-		tuples = static_cast<value *>(value_to_map(v_map));
+		tuples = static_cast<struct value_type **>(value_to_map(v_map));
 
 		for (rapidjson::Value::ConstMemberIterator it = v->MemberBegin(); it != v->MemberEnd(); ++it)
 		{
-			const value tupla[] = {
+			struct value_type *const tupla[] = {
 				rapid_json_serial_impl_deserialize_value(&it->name),
 				rapid_json_serial_impl_deserialize_value(&it->value)
 			};
@@ -563,9 +573,9 @@ value rapid_json_serial_impl_deserialize_value(const rapidjson::Value *v)
 	return NULL;
 }
 
-value rapid_json_serial_impl_deserialize(serial_handle handle, const char *buffer, size_t size)
+struct value_type *rapid_json_serial_impl_deserialize(serial_handle handle, const char *buffer, size_t size)
 {
-	rapid_json_document document = static_cast<rapid_json_document>(handle);
+	struct rapid_json_document_type *document = static_cast<struct rapid_json_document_type *>(handle);
 
 	if (handle == NULL || buffer == NULL || size == 0)
 	{
@@ -591,7 +601,7 @@ value rapid_json_serial_impl_deserialize(serial_handle handle, const char *buffe
 
 int rapid_json_serial_impl_destroy(serial_handle handle)
 {
-	rapid_json_document document = static_cast<rapid_json_document>(handle);
+	struct rapid_json_document_type *document = static_cast<struct rapid_json_document_type *>(handle);
 
 	if (document != NULL)
 	{

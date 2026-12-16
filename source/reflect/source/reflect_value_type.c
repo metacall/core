@@ -25,12 +25,13 @@
 #include <log/log.h>
 
 #include <stdint.h>
+#include <string.h>
 
 /* -- Methods -- */
 
-value value_type_create(const void *data, size_t bytes, type_id id)
+struct value_type *value_type_create(const void *data, size_t bytes, type_id id)
 {
-	value v = value_alloc(bytes + sizeof(type_id));
+	struct value_type *v = value_alloc(bytes + sizeof(type_id));
 
 	if (v == NULL)
 	{
@@ -41,12 +42,12 @@ value value_type_create(const void *data, size_t bytes, type_id id)
 	value_from(v, data, bytes);
 
 	/* Memset header */
-	value_from((value)(((uintptr_t)v) + bytes), &id, sizeof(type_id));
+	value_from((struct value_type *)(((uintptr_t)v) + bytes), &id, sizeof(type_id));
 
 	return v;
 }
 
-value value_type_copy(value v)
+struct value_type *value_type_copy(struct value_type *v)
 {
 	if (v != NULL)
 	{
@@ -56,11 +57,11 @@ value value_type_copy(value v)
 		{
 			size_t index, size = value_type_count(v);
 
-			value new_v = value_create_array(NULL, size);
+			struct value_type *new_v = value_create_array(NULL, size);
 
-			value *new_v_array = value_to_array(new_v);
+			struct value_type **new_v_array = value_to_array(new_v);
 
-			value *v_array = value_to_array(v);
+			struct value_type **v_array = value_to_array(v);
 
 			for (index = 0; index < size; ++index)
 			{
@@ -73,11 +74,11 @@ value value_type_copy(value v)
 		{
 			size_t index, size = value_type_count(v);
 
-			value new_v = value_create_map(NULL, size);
+			struct value_type *new_v = value_create_map(NULL, size);
 
-			value *new_v_map = value_to_map(new_v);
+			struct value_type **new_v_map = value_to_map(new_v);
 
-			value *v_map = value_to_map(v);
+			struct value_type **v_map = value_to_map(v);
 
 			for (index = 0; index < size; ++index)
 			{
@@ -88,11 +89,11 @@ value value_type_copy(value v)
 		}
 		else if (type_id_function(id) == 0)
 		{
-			value cpy = value_copy(v);
+			struct value_type *cpy = value_copy(v);
 
 			if (cpy != NULL)
 			{
-				function f = value_to_function(cpy);
+				struct function_type *f = value_to_function(cpy);
 
 				function_increment_reference(f);
 			}
@@ -101,11 +102,11 @@ value value_type_copy(value v)
 		}
 		else if (type_id_future(id) == 0)
 		{
-			value cpy = value_copy(v);
+			struct value_type *cpy = value_copy(v);
 
 			if (cpy != NULL)
 			{
-				future f = value_to_future(cpy);
+				struct future_type *f = value_to_future(cpy);
 
 				future_increment_reference(f);
 			}
@@ -114,24 +115,37 @@ value value_type_copy(value v)
 		}
 		else if (type_id_class(id) == 0)
 		{
-			value cpy = value_copy(v);
+			struct value_type *cpy = value_copy(v);
 
 			if (cpy != NULL)
 			{
-				klass cls = value_to_class(v);
+				struct class_type *cls = value_to_class(v);
 
 				class_increment_reference(cls);
 			}
 
 			return cpy;
 		}
-		else if (type_id_template(id) == 0)
+		else if (type_id_type(id) == 0)
 		{
-			value cpy = value_copy(v);
+			struct value_type *cpy = value_copy(v);
 
 			if (cpy != NULL)
 			{
-				reflect_template tpl = value_to_template(v);
+				struct type_type *t = value_to_type(v);
+
+				type_increment_reference(t);
+			}
+
+			return cpy;
+		}
+		else if (type_id_template(id) == 0)
+		{
+			struct value_type *cpy = value_copy(v);
+
+			if (cpy != NULL)
+			{
+				struct template_type *tpl = value_to_template(v);
 
 				template_increment_reference(tpl);
 			}
@@ -140,11 +154,11 @@ value value_type_copy(value v)
 		}
 		else if (type_id_object(id) == 0)
 		{
-			value cpy = value_copy(v);
+			struct value_type *cpy = value_copy(v);
 
 			if (cpy != NULL)
 			{
-				object obj = value_to_object(cpy);
+				struct object_type *obj = value_to_object(cpy);
 
 				object_increment_reference(obj);
 			}
@@ -153,11 +167,11 @@ value value_type_copy(value v)
 		}
 		else if (type_id_exception(id) == 0)
 		{
-			value cpy = value_copy(v);
+			struct value_type *cpy = value_copy(v);
 
 			if (cpy != NULL)
 			{
-				exception ex = value_to_exception(cpy);
+				struct exception_type *ex = value_to_exception(cpy);
 
 				exception_increment_reference(ex);
 			}
@@ -166,8 +180,23 @@ value value_type_copy(value v)
 		}
 		else if (type_id_throwable(id) == 0)
 		{
-			/* Just create a new throwable from the previous one, it will get flattened after creation */
-			return value_create_throwable(v);
+			/* Create a new throwable from the previous one, throwable_create flattens it so it is not nested */
+			struct throwable_type *th = throwable_create(v);
+			struct value_type *cpy;
+
+			if (th == NULL)
+			{
+				return NULL;
+			}
+
+			cpy = value_create_throwable(th);
+
+			if (cpy == NULL)
+			{
+				throwable_destroy(th);
+			}
+
+			return cpy;
 		}
 
 		if (type_id_invalid(id) != 0)
@@ -179,21 +208,77 @@ value value_type_copy(value v)
 	return NULL;
 }
 
-value value_type_reference(value v)
+int value_type_equal(struct value_type *left, struct value_type *right)
+{
+	type_id id;
+
+	if (left == right)
+	{
+		return 0;
+	}
+
+	if (left == NULL || right == NULL)
+	{
+		return 1;
+	}
+
+	id = value_type_id(left);
+
+	if (id != value_type_id(right))
+	{
+		return 1;
+	}
+
+	if (type_id_array(id) == 0 || type_id_map(id) == 0)
+	{
+		/* The pairs of the map are arrays of two elements, so they are compared recursively too */
+		size_t iterator, size = value_type_count(left);
+		struct value_type **left_values, **right_values;
+
+		if (size != value_type_count(right))
+		{
+			return 1;
+		}
+
+		left_values = type_id_array(id) == 0 ? value_to_array(left) : value_to_map(left);
+		right_values = type_id_array(id) == 0 ? value_to_array(right) : value_to_map(right);
+
+		for (iterator = 0; iterator < size; ++iterator)
+		{
+			if (value_type_equal(left_values[iterator], right_values[iterator]) != 0)
+			{
+				return 1;
+			}
+		}
+
+		return 0;
+	}
+
+	/* The data is stored in place, so the content of scalars, strings and buffers is compared,
+	and the pointer for the rest of types (functions, classes, objects, types, templates...) */
+	if (value_type_size(left) != value_type_size(right))
+	{
+		return 1;
+	}
+
+	return memcmp(value_data(left), value_data(right), value_type_size(left)) != 0;
+}
+
+struct value_type *value_type_reference(struct value_type *v)
 {
 	void *data = value_data(v);
 
 	return value_create_ptr(data);
 }
 
-value value_type_dereference(value v)
+struct value_type *value_type_dereference(struct value_type *v)
 {
 	void *data = value_to_ptr(v);
 
 	return value_container(data);
 }
 
-size_t value_type_size(value v)
+size_t value_type_size(struct value_type *v)
 {
 	size_t size = value_size(v);
 
@@ -207,7 +292,7 @@ size_t value_type_count(void *v)
 	if (id == TYPE_ARRAY || id == TYPE_MAP)
 	{
 		/* Array and map can contain multiple values */
-		return value_type_size(v) / sizeof(const value);
+		return value_type_size(v) / sizeof(struct value_type *const);
 	}
 	else if (id == TYPE_INVALID)
 	{
@@ -219,7 +304,7 @@ size_t value_type_count(void *v)
 	return 1;
 }
 
-type_id value_type_id(value v)
+type_id value_type_id(struct value_type *v)
 {
 	type_id id = TYPE_INVALID;
 
@@ -229,75 +314,75 @@ type_id value_type_id(value v)
 
 		size_t offset = size - sizeof(type_id);
 
-		value_to((value)(((uintptr_t)v) + offset), &id, sizeof(type_id));
+		value_to((struct value_type *)(((uintptr_t)v) + offset), &id, sizeof(type_id));
 	}
 
 	return id;
 }
 
-value value_create_bool(boolean b)
+struct value_type *value_create_bool(boolean b)
 {
 	return value_type_create(&b, sizeof(boolean), TYPE_BOOL);
 }
 
-value value_create_char(char c)
+struct value_type *value_create_char(char c)
 {
 	return value_type_create(&c, sizeof(char), TYPE_CHAR);
 }
 
-value value_create_short(short s)
+struct value_type *value_create_short(short s)
 {
 	return value_type_create(&s, sizeof(short), TYPE_SHORT);
 }
 
-value value_create_int(int i)
+struct value_type *value_create_int(int i)
 {
 	return value_type_create(&i, sizeof(int), TYPE_INT);
 }
 
-value value_create_long(long l)
+struct value_type *value_create_long(long l)
 {
 	return value_type_create(&l, sizeof(long), TYPE_LONG);
 }
 
-value value_create_float(float f)
+struct value_type *value_create_float(float f)
 {
 	return value_type_create(&f, sizeof(float), TYPE_FLOAT);
 }
 
-value value_create_double(double d)
+struct value_type *value_create_double(double d)
 {
 	return value_type_create(&d, sizeof(double), TYPE_DOUBLE);
 }
 
-value value_create_string(const char *str, size_t length)
+struct value_type *value_create_string(const char *str, size_t length)
 {
 	return value_type_create(str, sizeof(char) * (length + 1), TYPE_STRING);
 }
 
-value value_create_buffer(const void *buffer, size_t size)
+struct value_type *value_create_buffer(const void *buffer, size_t size)
 {
 	return value_type_create(buffer, sizeof(char) * size, TYPE_BUFFER);
 }
 
-value value_create_array(const value *values, size_t size)
+struct value_type *value_create_array(struct value_type *const *values, size_t size)
 {
-	return value_type_create(values, sizeof(const value) * size, TYPE_ARRAY);
+	return value_type_create(values, sizeof(struct value_type *const) * size, TYPE_ARRAY);
 }
 
-value value_create_map(const value *tuples, size_t size)
+struct value_type *value_create_map(struct value_type *const *tuples, size_t size)
 {
-	return value_type_create(tuples, sizeof(const value) * size, TYPE_MAP);
+	return value_type_create(tuples, sizeof(struct value_type *const) * size, TYPE_MAP);
 }
 
-value value_create_ptr(const void *ptr)
+struct value_type *value_create_ptr(const void *ptr)
 {
 	return value_type_create(&ptr, sizeof(const void *), TYPE_PTR);
 }
 
-value value_create_future(future f)
+struct value_type *value_create_future(struct future_type *f)
 {
-	value v = value_type_create(&f, sizeof(future), TYPE_FUTURE);
+	struct value_type *v = value_type_create(&f, sizeof(struct future_type *), TYPE_FUTURE);
 
 	if (v != NULL)
 	{
@@ -307,9 +392,9 @@ value value_create_future(future f)
 	return v;
 }
 
-value value_create_function(function f)
+struct value_type *value_create_function(struct function_type *f)
 {
-	value v = value_type_create(&f, sizeof(function), TYPE_FUNCTION);
+	struct value_type *v = value_type_create(&f, sizeof(struct function_type *), TYPE_FUNCTION);
 
 	if (v != NULL)
 	{
@@ -319,13 +404,13 @@ value value_create_function(function f)
 	return v;
 }
 
-value value_create_function_closure(function f, void *c)
+struct value_type *value_create_function_closure(struct function_type *f, void *c)
 {
 	// TODO: Review this for the lock-free implementation!!
 	// The functions should be immutable, maybe the binding should be a new type
 	// or the bind should be stored in the value instead of in the function
 
-	value v = value_type_create(&f, sizeof(function), TYPE_FUNCTION);
+	struct value_type *v = value_type_create(&f, sizeof(struct function_type *), TYPE_FUNCTION);
 
 	if (v != NULL)
 	{
@@ -336,14 +421,14 @@ value value_create_function_closure(function f, void *c)
 	return v;
 }
 
-value value_create_null(void)
+struct value_type *value_create_null(void)
 {
 	return value_type_create(NULL, 0, TYPE_NULL);
 }
 
-value value_create_class(klass c)
+struct value_type *value_create_class(struct class_type *c)
 {
-	value v = value_type_create(&c, sizeof(klass), TYPE_CLASS);
+	struct value_type *v = value_type_create(&c, sizeof(struct class_type *), TYPE_CLASS);
 
 	if (v != NULL)
 	{
@@ -353,9 +438,9 @@ value value_create_class(klass c)
 	return v;
 }
 
-value value_create_object(object o)
+struct value_type *value_create_object(struct object_type *o)
 {
-	value v = value_type_create(&o, sizeof(object), TYPE_OBJECT);
+	struct value_type *v = value_type_create(&o, sizeof(struct object_type *), TYPE_OBJECT);
 
 	if (v != NULL)
 	{
@@ -365,9 +450,9 @@ value value_create_object(object o)
 	return v;
 }
 
-value value_create_exception(exception ex)
+struct value_type *value_create_exception(struct exception_type *ex)
 {
-	value v = value_type_create(&ex, sizeof(exception), TYPE_EXCEPTION);
+	struct value_type *v = value_type_create(&ex, sizeof(struct exception_type *), TYPE_EXCEPTION);
 
 	if (v != NULL)
 	{
@@ -377,14 +462,26 @@ value value_create_exception(exception ex)
 	return v;
 }
 
-value value_create_throwable(throwable th)
+struct value_type *value_create_throwable(struct throwable_type *th)
 {
-	return value_type_create(&th, sizeof(throwable), TYPE_THROWABLE);
+	return value_type_create(&th, sizeof(struct throwable_type *), TYPE_THROWABLE);
 }
 
-value value_create_template(reflect_template tpl)
+struct value_type *value_create_type(struct type_type *t)
 {
-	value v = value_type_create(&tpl, sizeof(reflect_template), TYPE_TEMPLATE);
+	struct value_type *v = value_type_create(&t, sizeof(struct type_type *), TYPE_TYPE);
+
+	if (v != NULL)
+	{
+		type_increment_reference(t);
+	}
+
+	return v;
+}
+
+struct value_type *value_create_template(struct template_type *tpl)
+{
+	struct value_type *v = value_type_create(&tpl, sizeof(struct template_type *), TYPE_TEMPLATE);
 
 	if (v != NULL)
 	{
@@ -394,7 +491,7 @@ value value_create_template(reflect_template tpl)
 	return v;
 }
 
-boolean value_to_bool(value v)
+boolean value_to_bool(struct value_type *v)
 {
 	boolean b = 0;
 
@@ -403,7 +500,7 @@ boolean value_to_bool(value v)
 	return b;
 }
 
-char value_to_char(value v)
+char value_to_char(struct value_type *v)
 {
 	char c = '\0';
 
@@ -412,7 +509,7 @@ char value_to_char(value v)
 	return c;
 }
 
-short value_to_short(value v)
+short value_to_short(struct value_type *v)
 {
 	short s = 0;
 
@@ -421,7 +518,7 @@ short value_to_short(value v)
 	return s;
 }
 
-int value_to_int(value v)
+int value_to_int(struct value_type *v)
 {
 	int i = 0;
 
@@ -430,7 +527,7 @@ int value_to_int(value v)
 	return i;
 }
 
-long value_to_long(value v)
+long value_to_long(struct value_type *v)
 {
 	long l = 0L;
 
@@ -439,7 +536,7 @@ long value_to_long(value v)
 	return l;
 }
 
-float value_to_float(value v)
+float value_to_float(struct value_type *v)
 {
 	float f = 0.0f;
 
@@ -448,7 +545,7 @@ float value_to_float(value v)
 	return f;
 }
 
-double value_to_double(value v)
+double value_to_double(struct value_type *v)
 {
 	double d = 0.0;
 
@@ -457,125 +554,132 @@ double value_to_double(value v)
 	return d;
 }
 
-char *value_to_string(value v)
+char *value_to_string(struct value_type *v)
 {
 	return value_data(v);
 }
 
-void *value_to_buffer(value v)
+void *value_to_buffer(struct value_type *v)
 {
 	return value_data(v);
 }
 
-value *value_to_array(value v)
+struct value_type **value_to_array(struct value_type *v)
 {
 	return value_data(v);
 }
 
-value *value_to_map(value v)
+struct value_type **value_to_map(struct value_type *v)
 {
 	return value_data(v);
 }
 
-void *value_to_ptr(value v)
+void *value_to_ptr(struct value_type *v)
 {
 	uintptr_t *uint_ptr = value_data(v);
 
 	return (void *)(*uint_ptr);
 }
 
-future value_to_future(value v)
+struct future_type *value_to_future(struct value_type *v)
 {
 	uintptr_t *uint_future = value_data(v);
 
-	return (future)(*uint_future);
+	return (struct future_type *)(*uint_future);
 }
 
-function value_to_function(value v)
+struct function_type *value_to_function(struct value_type *v)
 {
 	uintptr_t *uint_function = value_data(v);
 
-	return (function)(*uint_function);
+	return (struct function_type *)(*uint_function);
 }
 
-void *value_to_null(value v)
+void *value_to_null(struct value_type *v)
 {
 	(void)v;
 
 	return (void *)NULL;
 }
 
-klass value_to_class(value v)
+struct class_type *value_to_class(struct value_type *v)
 {
 	uintptr_t *uint_class = value_data(v);
 
-	return (klass)(*uint_class);
+	return (struct class_type *)(*uint_class);
 }
 
-object value_to_object(value v)
+struct object_type *value_to_object(struct value_type *v)
 {
 	uintptr_t *uint_object = value_data(v);
 
-	return (object)(*uint_object);
+	return (struct object_type *)(*uint_object);
 }
 
-exception value_to_exception(value v)
+struct exception_type *value_to_exception(struct value_type *v)
 {
 	uintptr_t *uint_exception = value_data(v);
 
-	return (exception)(*uint_exception);
+	return (struct exception_type *)(*uint_exception);
 }
 
-throwable value_to_throwable(value v)
+struct throwable_type *value_to_throwable(struct value_type *v)
 {
 	uintptr_t *uint_throwable = value_data(v);
 
-	return (throwable)(*uint_throwable);
+	return (struct throwable_type *)(*uint_throwable);
 }
 
-reflect_template value_to_template(value v)
+struct type_type *value_to_type(struct value_type *v)
+{
+	uintptr_t *uint_type = value_data(v);
+
+	return (struct type_type *)(*uint_type);
+}
+
+struct template_type *value_to_template(struct value_type *v)
 {
 	uintptr_t *uint_template = value_data(v);
 
-	return (reflect_template)(*uint_template);
+	return (struct template_type *)(*uint_template);
 }
 
-value value_from_bool(value v, boolean b)
+struct value_type *value_from_bool(struct value_type *v, boolean b)
 {
 	return value_from(v, &b, sizeof(boolean));
 }
 
-value value_from_char(value v, char c)
+struct value_type *value_from_char(struct value_type *v, char c)
 {
 	return value_from(v, &c, sizeof(char));
 }
 
-value value_from_short(value v, short s)
+struct value_type *value_from_short(struct value_type *v, short s)
 {
 	return value_from(v, &s, sizeof(short));
 }
 
-value value_from_int(value v, int i)
+struct value_type *value_from_int(struct value_type *v, int i)
 {
 	return value_from(v, &i, sizeof(int));
 }
 
-value value_from_long(value v, long l)
+struct value_type *value_from_long(struct value_type *v, long l)
 {
 	return value_from(v, &l, sizeof(long));
 }
 
-value value_from_float(value v, float f)
+struct value_type *value_from_float(struct value_type *v, float f)
 {
 	return value_from(v, &f, sizeof(float));
 }
 
-value value_from_double(value v, double d)
+struct value_type *value_from_double(struct value_type *v, double d)
 {
 	return value_from(v, &d, sizeof(double));
 }
 
-value value_from_string(value v, const char *str, size_t length)
+struct value_type *value_from_string(struct value_type *v, const char *str, size_t length)
 {
 	if (v != NULL)
 	{
@@ -605,7 +709,7 @@ value value_from_string(value v, const char *str, size_t length)
 	return v;
 }
 
-value value_from_buffer(value v, const void *buffer, size_t size)
+struct value_type *value_from_buffer(struct value_type *v, const void *buffer, size_t size)
 {
 	if (v != NULL && buffer != NULL && size > 0)
 	{
@@ -619,13 +723,13 @@ value value_from_buffer(value v, const void *buffer, size_t size)
 	return v;
 }
 
-value value_from_array(value v, const value *values, size_t size)
+struct value_type *value_from_array(struct value_type *v, struct value_type *const *values, size_t size)
 {
 	if (v != NULL && values != NULL && size > 0)
 	{
 		size_t current_size = value_type_size(v);
 
-		size_t bytes = sizeof(const value) * size;
+		size_t bytes = sizeof(struct value_type *const) * size;
 
 		return value_from(v, values, (bytes <= current_size) ? bytes : current_size);
 	}
@@ -633,13 +737,13 @@ value value_from_array(value v, const value *values, size_t size)
 	return v;
 }
 
-value value_from_map(value v, const value *tuples, size_t size)
+struct value_type *value_from_map(struct value_type *v, struct value_type *const *tuples, size_t size)
 {
 	if (v != NULL && tuples != NULL && size > 0)
 	{
 		size_t current_size = value_type_size(v);
 
-		size_t bytes = sizeof(const value) * size;
+		size_t bytes = sizeof(struct value_type *const) * size;
 
 		return value_from(v, tuples, (bytes <= current_size) ? bytes : current_size);
 	}
@@ -647,52 +751,57 @@ value value_from_map(value v, const value *tuples, size_t size)
 	return v;
 }
 
-value value_from_ptr(value v, const void *ptr)
+struct value_type *value_from_ptr(struct value_type *v, const void *ptr)
 {
 	return value_from(v, &ptr, sizeof(const void *));
 }
 
-value value_from_future(value v, future f)
+struct value_type *value_from_future(struct value_type *v, struct future_type *f)
 {
-	return value_from(v, &f, sizeof(future));
+	return value_from(v, &f, sizeof(struct future_type *));
 }
 
-value value_from_function(value v, function f)
+struct value_type *value_from_function(struct value_type *v, struct function_type *f)
 {
-	return value_from(v, &f, sizeof(function));
+	return value_from(v, &f, sizeof(struct function_type *));
 }
 
-value value_from_null(value v)
+struct value_type *value_from_null(struct value_type *v)
 {
 	return value_from(v, NULL, 0);
 }
 
-value value_from_class(value v, klass c)
+struct value_type *value_from_class(struct value_type *v, struct class_type *c)
 {
-	return value_from(v, &c, sizeof(klass));
+	return value_from(v, &c, sizeof(struct class_type *));
 }
 
-value value_from_object(value v, object o)
+struct value_type *value_from_object(struct value_type *v, struct object_type *o)
 {
-	return value_from(v, &o, sizeof(object));
+	return value_from(v, &o, sizeof(struct object_type *));
 }
 
-value value_from_exception(value v, exception ex)
+struct value_type *value_from_exception(struct value_type *v, struct exception_type *ex)
 {
-	return value_from(v, &ex, sizeof(exception));
+	return value_from(v, &ex, sizeof(struct exception_type *));
 }
 
-value value_from_throwable(value v, throwable th)
+struct value_type *value_from_throwable(struct value_type *v, struct throwable_type *th)
 {
-	return value_from(v, &th, sizeof(throwable));
+	return value_from(v, &th, sizeof(struct throwable_type *));
 }
 
-value value_from_template(value v, reflect_template tpl)
+struct value_type *value_from_type(struct value_type *v, struct type_type *t)
 {
-	return value_from(v, &tpl, sizeof(reflect_template));
+	return value_from(v, &t, sizeof(struct type_type *));
 }
 
-void value_type_destroy(value v)
+struct value_type *value_from_template(struct value_type *v, struct template_type *tpl)
+{
+	return value_from(v, &tpl, sizeof(struct template_type *));
+}
+
+void value_type_destroy(struct value_type *v)
 {
 	/* TODO: Disable logs here until log is completely thread safe and async signal safe */
 
@@ -704,7 +813,7 @@ void value_type_destroy(value v)
 		{
 			size_t index, size = value_type_count(v);
 
-			value *v_array = value_to_array(v);
+			struct value_type **v_array = value_to_array(v);
 
 			/* log_write("metacall", LOG_LEVEL_DEBUG, "Destroy array value <%p> of size %u", (void *)v, size); */
 
@@ -717,7 +826,7 @@ void value_type_destroy(value v)
 		{
 			size_t index, size = value_type_count(v);
 
-			value *v_map = value_to_map(v);
+			struct value_type **v_map = value_to_map(v);
 
 			/* log_write("metacall", LOG_LEVEL_DEBUG, "Destroy map value <%p> of size %u", (void *)v, size); */
 
@@ -728,7 +837,7 @@ void value_type_destroy(value v)
 		}
 		else if (type_id_future(id) == 0)
 		{
-			future f = value_to_future(v);
+			struct future_type *f = value_to_future(v);
 
 			/* log_write("metacall", LOG_LEVEL_DEBUG, "Destroy future value <%p>", (void *)v); */
 
@@ -736,7 +845,7 @@ void value_type_destroy(value v)
 		}
 		else if (type_id_function(id) == 0)
 		{
-			function f = value_to_function(v);
+			struct function_type *f = value_to_function(v);
 
 			/*
 			const char *name = function_name(f);
@@ -755,7 +864,7 @@ void value_type_destroy(value v)
 		}
 		else if (type_id_class(id) == 0)
 		{
-			klass c = value_to_class(v);
+			struct class_type *c = value_to_class(v);
 
 			/*
 			const char *name = class_name(c);
@@ -772,15 +881,21 @@ void value_type_destroy(value v)
 
 			class_destroy(c);
 		}
+		else if (type_id_type(id) == 0)
+		{
+			struct type_type *t = value_to_type(v);
+
+			type_destroy(t);
+		}
 		else if (type_id_template(id) == 0)
 		{
-			reflect_template tpl = value_to_template(v);
+			struct template_type *tpl = value_to_template(v);
 
 			template_destroy(tpl);
 		}
 		else if (type_id_object(id) == 0)
 		{
-			object o = value_to_object(v);
+			struct object_type *o = value_to_object(v);
 			int delete_return;
 
 			/*
@@ -807,7 +922,7 @@ void value_type_destroy(value v)
 		}
 		else if (type_id_exception(id) == 0)
 		{
-			exception ex = value_to_exception(v);
+			struct exception_type *ex = value_to_exception(v);
 
 			/* log_write("metacall", LOG_LEVEL_DEBUG, "Destroy exception value <%p>", (void *)v); */
 
@@ -815,7 +930,7 @@ void value_type_destroy(value v)
 		}
 		else if (type_id_throwable(id) == 0)
 		{
-			throwable th = value_to_throwable(v);
+			struct throwable_type *th = value_to_throwable(v);
 
 			/* log_write("metacall", LOG_LEVEL_DEBUG, "Destroy throwable value <%p> containing the value <%p>", (void *)v, (void *)throwable_value(th)); */
 

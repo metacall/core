@@ -25,6 +25,7 @@
 
 #include <reflect/reflect_context.h>
 #include <reflect/reflect_type.h>
+#include <reflect/reflect_value_type.h>
 
 #include <adt/adt_hash.h>
 #include <adt/adt_set.h>
@@ -47,7 +48,7 @@
 /* -- Macros -- */
 
 #define loader_iface(l) \
-	plugin_iface_type(l, loader_impl_interface)
+	plugin_iface_type(l, struct loader_impl_interface_type *)
 
 /* -- Definitions -- */
 
@@ -68,89 +69,85 @@
 
 struct loader_handle_impl_type;
 
-/* -- Type Definitions -- */
-
-typedef struct loader_handle_impl_type *loader_handle_impl;
-
 /* -- Member Data -- */
 
 struct loader_impl_type
 {
-	plugin p;					   /* Plugin instance to which loader belongs to */
-	int init;					   /* Flag for checking if the loader is initialized */
-	set handle_impl_path_map;	   /* Indexes handles by path */
-	set handle_impl_map;		   /* Indexes handles from loaders to handle impl (loader_handle -> loader_handle_impl) */
-	vector handle_impl_init_order; /* Stores the order of handle initialization, so it can be destroyed in LIFO manner, for avoiding memory bugs when destroying them */
-	loader_impl_data data;		   /* Derived metadata provided by the loader, usually contains the data of the VM, Interpreter or JIT */
-	context ctx;				   /* Contains the objects, classes and functions loaded in the global scope of each loader */
-	set type_info_map;			   /* Stores a set indexed by type name of all of the types existing in the loader (global scope (TODO: may need refactor per handle)) */
-	value options;				   /* Additional initialization options passed in the initialize phase */
-	set exec_path_map;			   /* Set of execution paths passed by the end user */
-	configuration config;		   /* Reference to the loader configuration, it contains execution_paths, dependencies and additional info */
-	set library_map;			   /* List of handles (dynlink) to the dependencies of the loader and the loader itself */
-	detour d;					   /* Reference to the detour which was used for hooking the loader or its dependencies */
-	set detour_map;				   /* List of detour handles (detour_handle) to the dependencies of the loader and the loader itself */
+	struct plugin_type *p;						/* Plugin instance to which loader belongs to */
+	int init;									/* Flag for checking if the loader is initialized */
+	struct set_type *handle_impl_path_map;		/* Indexes handles by path */
+	struct set_type *handle_impl_map;			/* Indexes handles from loaders to handle impl (loader_handle -> loader_handle_impl) */
+	struct vector_type *handle_impl_init_order; /* Stores the order of handle initialization, so it can be destroyed in LIFO manner, for avoiding memory bugs when destroying them */
+	loader_impl_data data;						/* Derived metadata provided by the loader, usually contains the data of the VM, Interpreter or JIT */
+	struct context_type *ctx;					/* Contains the objects, classes and functions loaded in the global scope of each loader */
+	struct set_type *type_info_map;				/* Stores a set indexed by type name of the values of all of the types existing in the loader (global scope (TODO: may need refactor per handle)) */
+	struct value_type *options;					/* Additional initialization options passed in the initialize phase */
+	struct set_type *exec_path_map;				/* Set of execution paths passed by the end user */
+	struct configuration_type *config;			/* Reference to the loader configuration, it contains execution_paths, dependencies and additional info */
+	struct set_type *library_map;				/* List of handles (dynlink) to the dependencies of the loader and the loader itself */
+	struct plugin_type *d;						/* Reference to the detour which was used for hooking the loader or its dependencies */
+	struct set_type *detour_map;				/* List of detour handles (detour_handle) to the dependencies of the loader and the loader itself */
 };
 
 struct loader_handle_impl_type
 {
-	uintptr_t magic;			 /* Magic number for detecting corrupted input by the user */
-	loader_impl impl;			 /* Reference to the loader which handle belongs to */
-	loader_impl_interface iface; /* Reference to the loader interface which handle belongs to */
-	loader_path path;			 /* File name of the module (used to index the handle) */
-	loader_handle module;		 /* Pointer to the implementation handle, provided by the loader, it is its internal representation */
-	context ctx;				 /* Contains the objects, classes and functions loaded in the handle */
-	int populated;				 /* If it is populated (0), the handle context is also stored in loader context (global scope), otherwise it is private */
-	vector populated_handles;	 /* Vector containing all the references to which this handle has been populated into, it is necessary for detach the symbols when destroying (used in load_from_* when passing an input parameter) */
+	uintptr_t magic;						  /* Magic number for detecting corrupted input by the user */
+	struct loader_impl_type *impl;			  /* Reference to the loader which handle belongs to */
+	struct loader_impl_interface_type *iface; /* Reference to the loader interface which handle belongs to */
+	loader_path path;						  /* File name of the module (used to index the handle) */
+	loader_handle module;					  /* Pointer to the implementation handle, provided by the loader, it is its internal representation */
+	struct context_type *ctx;				  /* Contains the objects, classes and functions loaded in the handle */
+	int populated;							  /* If it is populated (0), the handle context is also stored in loader context (global scope), otherwise it is private */
+	struct vector_type *populated_handles;	  /* Vector containing all the references to which this handle has been populated into, it is necessary for detach the symbols when destroying (used in load_from_* when passing an input parameter) */
 };
 
 /* -- Private Methods -- */
 
-static loader_impl loader_impl_allocate(const loader_tag tag);
+static struct loader_impl_type *loader_impl_allocate(const loader_tag tag);
 
-static void loader_impl_configuration_execution_paths(loader_impl_interface iface, loader_impl impl);
+static void loader_impl_configuration_execution_paths(struct loader_impl_interface_type *iface, struct loader_impl_type *impl);
 
-static void loader_impl_configuration_environment(loader_impl impl);
+static void loader_impl_configuration_environment(struct loader_impl_type *impl);
 
 static int loader_impl_dependencies_self_list(const char *library, void *data);
 
-static int loader_impl_dependencies_self_find(loader_impl impl, const char *key_str, vector dependencies_self);
+static int loader_impl_dependencies_self_find(struct loader_impl_type *impl, const char *key_str, struct vector_type *dependencies_self);
 
-static int loader_impl_dependencies_load(loader_impl impl, const char *key_str, value *paths_array, size_t paths_size);
+static int loader_impl_dependencies_load(struct loader_impl_type *impl, const char *key_str, struct value_type **paths_array, size_t paths_size);
 
 #if defined(WIN32) || defined(_WIN32)
-static void loader_impl_dependencies_search_paths(loader_impl impl, const loader_tag tag);
+static void loader_impl_dependencies_search_paths(struct loader_impl_type *impl, const loader_tag tag);
 #endif
 
-static configuration loader_impl_initialize_configuration(const loader_tag tag);
+static struct configuration_type *loader_impl_initialize_configuration(const loader_tag tag);
 
-static int loader_impl_initialize_registered(plugin_manager manager, plugin p);
+static int loader_impl_initialize_registered(struct plugin_manager_type *manager, struct plugin_type *p);
 
-static loader_handle_impl loader_impl_load_handle(loader_impl impl, loader_impl_interface iface, loader_handle module, const char *path, size_t size);
+static struct loader_handle_impl_type *loader_impl_load_handle(struct loader_impl_type *impl, struct loader_impl_interface_type *iface, loader_handle module, const char *path, size_t size);
 
-static int loader_impl_handle_init(loader_impl impl, loader_handle_impl handle_impl, void **handle_ptr, int populated);
+static int loader_impl_handle_init(struct loader_impl_type *impl, struct loader_handle_impl_type *handle_impl, struct loader_handle_impl_type **handle_ptr, int populated);
 
-static int loader_impl_handle_register(plugin_manager manager, loader_impl impl, loader_handle_impl handle_impl, void **handle_ptr);
+static int loader_impl_handle_register(struct plugin_manager_type *manager, struct loader_impl_type *impl, struct loader_handle_impl_type *handle_impl, struct loader_handle_impl_type **handle_ptr);
 
-static int loader_impl_handle_init_order(loader_impl impl, void **handle_ptr, size_t *init_order_ptr);
+static int loader_impl_handle_init_order(struct loader_impl_type *impl, struct loader_handle_impl_type **handle_ptr, size_t *init_order_ptr);
 
-static int loader_impl_handle_discover_impl(plugin_manager manager, loader_impl impl, loader_impl_interface iface, loader_handle handle, const char *path, void **handle_ptr, size_t init_order, int init_order_not_initialized);
+static int loader_impl_handle_discover_impl(struct plugin_manager_type *manager, struct loader_impl_type *impl, struct loader_impl_interface_type *iface, loader_handle handle, const char *path, struct loader_handle_impl_type **handle_ptr, size_t init_order, int init_order_not_initialized);
 
-static int loader_impl_handle_discover(plugin_manager manager, loader_impl impl, loader_impl_interface iface, loader_handle handle, const char *path, void **handle_ptr, size_t init_order, int init_order_not_initialized);
+static int loader_impl_handle_discover(struct plugin_manager_type *manager, struct loader_impl_type *impl, struct loader_impl_interface_type *iface, loader_handle handle, const char *path, struct loader_handle_impl_type **handle_ptr, size_t init_order, int init_order_not_initialized);
 
-static size_t loader_impl_handle_name(plugin_manager manager, const loader_path path, loader_path result);
+static size_t loader_impl_handle_name(struct plugin_manager_type *manager, const loader_path path, loader_path result);
 
-static int loader_impl_function_hook_call(context ctx, const char func_name[]);
+static int loader_impl_function_hook_call(struct context_type *ctx, const char func_name[]);
 
-static value loader_impl_metadata_handle_name(loader_handle_impl handle_impl);
+static struct value_type *loader_impl_metadata_handle_name(struct loader_handle_impl_type *handle_impl);
 
-static value loader_impl_metadata_handle_context(loader_handle_impl handle_impl);
+static struct value_type *loader_impl_metadata_handle_context(struct loader_handle_impl_type *handle_impl);
 
-static value loader_impl_metadata_handle(loader_handle_impl handle_impl);
+static struct value_type *loader_impl_metadata_handle(struct loader_handle_impl_type *handle_impl);
 
-static void loader_impl_destroy_handle(loader_handle_impl handle_impl);
+static void loader_impl_destroy_handle(struct loader_handle_impl_type *handle_impl);
 
-static void loader_impl_destroy_handle_children(loader_impl impl, size_t init_order);
+static void loader_impl_destroy_handle_children(struct loader_impl_type *impl, size_t init_order);
 
 /* -- Private Member Data -- */
 
@@ -159,9 +156,9 @@ static const char loader_handle_impl_magic_free[] = "loader_handle_impl_magic_fr
 
 /* -- Methods -- */
 
-loader_impl loader_impl_allocate(const loader_tag tag)
+struct loader_impl_type *loader_impl_allocate(const loader_tag tag)
 {
-	loader_impl impl = malloc(sizeof(struct loader_impl_type));
+	struct loader_impl_type *impl = malloc(sizeof(struct loader_impl_type));
 
 	if (impl == NULL)
 	{
@@ -184,7 +181,7 @@ loader_impl loader_impl_allocate(const loader_tag tag)
 		goto alloc_handle_impl_map_error;
 	}
 
-	impl->handle_impl_init_order = vector_create_type(loader_handle_impl);
+	impl->handle_impl_init_order = vector_create_type(struct loader_handle_impl_type *);
 
 	if (impl->handle_impl_init_order == NULL)
 	{
@@ -248,9 +245,9 @@ alloc_error:
 	return NULL;
 }
 
-loader_impl loader_impl_create_host(const loader_tag tag)
+struct loader_impl_type *loader_impl_create_host(const loader_tag tag)
 {
-	loader_impl impl = loader_impl_allocate(tag);
+	struct loader_impl_type *impl = loader_impl_allocate(tag);
 
 	if (impl == NULL)
 	{
@@ -263,7 +260,7 @@ loader_impl loader_impl_create_host(const loader_tag tag)
 	return impl;
 }
 
-void loader_impl_attach(loader_impl impl, plugin p)
+void loader_impl_attach(struct loader_impl_type *impl, struct plugin_type *p)
 {
 	if (impl != NULL && p != NULL)
 	{
@@ -271,7 +268,7 @@ void loader_impl_attach(loader_impl impl, plugin p)
 	}
 }
 
-plugin loader_impl_plugin(loader_impl impl)
+struct plugin_type *loader_impl_plugin(struct loader_impl_type *impl)
 {
 	if (impl != NULL)
 	{
@@ -281,14 +278,14 @@ plugin loader_impl_plugin(loader_impl impl)
 	return NULL;
 }
 
-void loader_impl_configuration_execution_paths(loader_impl_interface iface, loader_impl impl)
+void loader_impl_configuration_execution_paths(struct loader_impl_interface_type *iface, struct loader_impl_type *impl)
 {
-	value execution_paths_value = configuration_value_type(impl->config, "execution_paths", TYPE_ARRAY);
+	struct value_type *execution_paths_value = configuration_value_type(impl->config, "execution_paths", TYPE_ARRAY);
 
 	if (execution_paths_value != NULL)
 	{
 		size_t size = value_type_count(execution_paths_value);
-		value *execution_paths_array = value_to_array(execution_paths_value);
+		struct value_type **execution_paths_array = value_to_array(execution_paths_value);
 		size_t iterator;
 
 		for (iterator = 0; iterator < size; ++iterator)
@@ -308,7 +305,7 @@ void loader_impl_configuration_execution_paths(loader_impl_interface iface, load
 	}
 }
 
-void loader_impl_configuration_environment(loader_impl impl)
+void loader_impl_configuration_environment(struct loader_impl_type *impl)
 {
 	/* Apply env from config, only when the loader is NOT host and the
 	 * variable is not already defined in the process. Format:
@@ -319,9 +316,9 @@ void loader_impl_configuration_environment(loader_impl impl)
 	 * Reference: https://github.com/metacall/core/issues/760
 	 */
 
-	value env_array_value;
+	struct value_type *env_array_value;
 	size_t entry_count;
-	value *entries;
+	struct value_type **entries;
 
 	if (impl->config == NULL || loader_impl_get_option_host(impl) == 1)
 	{
@@ -341,7 +338,7 @@ void loader_impl_configuration_environment(loader_impl impl)
 	for (size_t i = 0; i < entry_count; ++i)
 	{
 		size_t pair_count;
-		value *env_map;
+		struct value_type **env_map;
 		const char *env_name = NULL;
 		const char *env_value = NULL;
 
@@ -355,7 +352,7 @@ void loader_impl_configuration_environment(loader_impl impl)
 
 		for (size_t j = 0; j < pair_count; ++j)
 		{
-			value *kv;
+			struct value_type **kv;
 
 			if (value_type_id(env_map[j]) != TYPE_ARRAY)
 			{
@@ -398,7 +395,7 @@ void loader_impl_configuration_environment(loader_impl impl)
 
 int loader_impl_dependencies_self_list(const char *library, void *data)
 {
-	vector dependencies_self = (vector)data;
+	struct vector_type *dependencies_self = (struct vector_type *)data;
 
 	vector_push_back_empty(dependencies_self);
 
@@ -407,11 +404,11 @@ int loader_impl_dependencies_self_list(const char *library, void *data)
 	return 0;
 }
 
-int loader_impl_dependencies_self_find(loader_impl impl, const char *key_str, vector dependencies_self)
+int loader_impl_dependencies_self_find(struct loader_impl_type *impl, const char *key_str, struct vector_type *dependencies_self)
 {
 	size_t iterator, size = vector_size(dependencies_self);
 	char library_self_name[PORTABILITY_PATH_SIZE];
-	dynlink handle;
+	struct dynlink_type *handle;
 
 	/* Try to load it from the dependencies of the executable */
 	for (iterator = 0; iterator < size; ++iterator)
@@ -445,7 +442,7 @@ dependencies_map_insert:
 	return 1;
 }
 
-int loader_impl_dependencies_load(loader_impl impl, const char *key_str, value *paths_array, size_t paths_size)
+int loader_impl_dependencies_load(struct loader_impl_type *impl, const char *key_str, struct value_type **paths_array, size_t paths_size)
 {
 	size_t iterator;
 
@@ -461,7 +458,7 @@ int loader_impl_dependencies_load(loader_impl impl, const char *key_str, value *
 
 			configuration_object_child_path(impl->config, paths_array[iterator], library_path);
 
-			dynlink handle = dynlink_load_absolute(library_path, DYNLINK_FLAGS_BIND_LAZY | DYNLINK_FLAGS_BIND_GLOBAL);
+			struct dynlink_type *handle = dynlink_load_absolute(library_path, DYNLINK_FLAGS_BIND_LAZY | DYNLINK_FLAGS_BIND_GLOBAL);
 
 			if (handle != NULL && set_insert(impl->library_map, (const set_key)key_str, (set_value)handle) == 0)
 			{
@@ -476,7 +473,7 @@ int loader_impl_dependencies_load(loader_impl impl, const char *key_str, value *
 }
 
 #if defined(WIN32) || defined(_WIN32)
-void loader_impl_dependencies_search_paths(loader_impl impl, const loader_tag tag)
+void loader_impl_dependencies_search_paths(struct loader_impl_type *impl, const loader_tag tag)
 {
 	/* Search paths have the following format and are only implemented for Windows:
 	{
@@ -486,13 +483,13 @@ void loader_impl_dependencies_search_paths(loader_impl impl, const loader_tag ta
 	(via configuration_object_child_path) before being registered with the OS,
 	so SetDllDirectoryA always receives an absolute path independent of CWD.
 	Reference: https://github.com/metacall/core/issues/760 */
-	value search_paths_value = configuration_value_type(impl->config, "search_paths", TYPE_ARRAY);
+	struct value_type *search_paths_value = configuration_value_type(impl->config, "search_paths", TYPE_ARRAY);
 
 	/* Check if the loader has search paths and initialize them */
 	if (search_paths_value != NULL)
 	{
 		size_t size = value_type_count(search_paths_value);
-		value *search_paths_array = value_to_array(search_paths_value);
+		struct value_type **search_paths_array = value_to_array(search_paths_value);
 		size_t iterator;
 
 		for (iterator = 0; iterator < size; ++iterator)
@@ -513,7 +510,7 @@ void loader_impl_dependencies_search_paths(loader_impl impl, const loader_tag ta
 }
 #endif
 
-int loader_impl_dependencies(loader_impl impl, detour d, const loader_tag tag)
+int loader_impl_dependencies(struct loader_impl_type *impl, struct plugin_type *d, const loader_tag tag)
 {
 	/* Dependencies have the following format:
 	{
@@ -522,7 +519,7 @@ int loader_impl_dependencies(loader_impl impl, detour d, const loader_tag tag)
 		}
 	}
 	*/
-	value dependencies_value = configuration_value_type(impl->config, "dependencies", TYPE_MAP);
+	struct value_type *dependencies_value = configuration_value_type(impl->config, "dependencies", TYPE_MAP);
 
 	/* The algorithm works in the following way:
 		1) If current loader is the host:
@@ -563,8 +560,8 @@ int loader_impl_dependencies(loader_impl impl, detour d, const loader_tag tag)
 	if (dependencies_value != NULL)
 	{
 		size_t size = value_type_count(dependencies_value);
-		value *dependencies_map = value_to_map(dependencies_value);
-		vector dependencies_self = NULL;
+		struct value_type **dependencies_map = value_to_map(dependencies_value);
+		struct vector_type *dependencies_self = NULL;
 		size_t iterator;
 		const int host = loader_impl_get_option_host(impl);
 
@@ -590,7 +587,7 @@ int loader_impl_dependencies(loader_impl impl, detour d, const loader_tag tag)
 		{
 			if (value_type_id(dependencies_map[iterator]) == TYPE_ARRAY)
 			{
-				value *library_tuple = value_to_array(dependencies_map[iterator]);
+				struct value_type **library_tuple = value_to_array(dependencies_map[iterator]);
 
 				if (value_type_id(library_tuple[0]) == TYPE_STRING)
 				{
@@ -601,7 +598,7 @@ int loader_impl_dependencies(loader_impl impl, detour d, const loader_tag tag)
 						/* If the loader is not the host, iterate through all dependencies and load them */
 						if (value_type_id(library_tuple[1]) == TYPE_ARRAY)
 						{
-							value *paths_array = value_to_array(library_tuple[1]);
+							struct value_type **paths_array = value_to_array(library_tuple[1]);
 							size_t paths_size = value_type_count(library_tuple[1]);
 
 							if (loader_impl_dependencies_load(impl, key_str, paths_array, paths_size) != 0)
@@ -631,9 +628,9 @@ int loader_impl_dependencies(loader_impl impl, detour d, const loader_tag tag)
 	return 0;
 }
 
-int loader_impl_link(plugin p, loader_impl impl)
+int loader_impl_link(struct plugin_type *p, struct loader_impl_type *impl)
 {
-	plugin_descriptor desc = plugin_desc(p);
+	struct plugin_descriptor_type *desc = plugin_desc(p);
 
 	/* On Linux and MacOS, if the symbols are exported,
 	the linker when loading the library automatically resolves the symbols
@@ -647,7 +644,7 @@ int loader_impl_link(plugin p, loader_impl impl)
 		/* Replace loader symbols by the dependency (aka the already loaded
 		library if the host is linked dynamically, or the executable if it is
 		linked statically) */
-		detour_handle loader_handle = detour_load_handle(impl->d, desc->handle);
+		struct detour_handle_type *loader_handle = detour_load_handle(impl->d, desc->handle);
 
 		if (loader_handle != NULL)
 		{
@@ -662,7 +659,7 @@ int loader_impl_link(plugin p, loader_impl impl)
 
 				for (set_iterator_begin(&it, impl->library_map); set_iterator_end(&it) != 0; set_iterator_next(&it))
 				{
-					dynlink library_handle = set_iterator_value(&it);
+					struct dynlink_type *library_handle = set_iterator_value(&it);
 
 					/* Try to find the symbols in the dependencies, do not use the
 					loader dynlink handle for this, it is included in the library map */
@@ -696,20 +693,20 @@ int loader_impl_link(plugin p, loader_impl impl)
 	return 0;
 }
 
-dynlink loader_impl_dependency(loader_impl impl, const char *library)
+struct dynlink_type *loader_impl_dependency(struct loader_impl_type *impl, const char *library)
 {
-	dynlink library_handle = set_get(impl->library_map, (const set_key)library);
+	struct dynlink_type *library_handle = set_get(impl->library_map, (const set_key)library);
 
 	return library_handle;
 }
 
-detour_handle loader_impl_detour(loader_impl impl, const char *library, int (*load_cb)(detour, detour_handle))
+struct detour_handle_type *loader_impl_detour(struct loader_impl_type *impl, const char *library, int (*load_cb)(struct plugin_type *, struct detour_handle_type *))
 {
-	detour_handle handle = set_get(impl->detour_map, (const set_key)library);
+	struct detour_handle_type *handle = set_get(impl->detour_map, (const set_key)library);
 
 	if (handle == NULL)
 	{
-		dynlink library_handle = set_get(impl->library_map, (const set_key)library);
+		struct dynlink_type *library_handle = set_get(impl->library_map, (const set_key)library);
 
 		if (library_handle == NULL)
 		{
@@ -739,7 +736,7 @@ detour_handle loader_impl_detour(loader_impl impl, const char *library, int (*lo
 	return handle;
 }
 
-configuration loader_impl_initialize_configuration(const loader_tag tag)
+struct configuration_type *loader_impl_initialize_configuration(const loader_tag tag)
 {
 	static const char configuration_key_suffix[] = "_loader";
 #define CONFIGURATION_KEY_SIZE ((size_t)sizeof(configuration_key_suffix) + LOADER_TAG_SIZE - 1)
@@ -756,15 +753,15 @@ configuration loader_impl_initialize_configuration(const loader_tag tag)
 	return configuration_scope(configuration_key);
 }
 
-int loader_impl_initialize_registered(plugin_manager manager, plugin p)
+int loader_impl_initialize_registered(struct plugin_manager_type *manager, struct plugin_type *p)
 {
-	loader_manager_impl manager_impl = plugin_manager_impl_type(manager, loader_manager_impl);
+	struct loader_manager_impl_type *manager_impl = plugin_manager_impl_type(manager, struct loader_manager_impl_type *);
 	size_t iterator, size = vector_size(manager_impl->initialization_order);
 
 	/* Check if the plugin has been properly registered into initialization order list */
 	for (iterator = 0; iterator < size; ++iterator)
 	{
-		loader_initialization_order order = vector_at(manager_impl->initialization_order, iterator);
+		struct loader_initialization_order_type *order = vector_at(manager_impl->initialization_order, iterator);
 
 		if (order->p == p)
 		{
@@ -775,12 +772,12 @@ int loader_impl_initialize_registered(plugin_manager manager, plugin p)
 	return 1;
 }
 
-int loader_impl_initialize(plugin_manager manager, plugin p, loader_impl impl)
+int loader_impl_initialize(struct plugin_manager_type *manager, struct plugin_type *p, struct loader_impl_type *impl)
 {
 	static const char loader_library_path[] = "loader_library_path";
-	value loader_library_path_value = NULL;
+	struct value_type *loader_library_path_value = NULL;
 	char *library_path = NULL;
-	vector script_paths, paths;
+	struct vector_type *script_paths, *paths;
 
 	if (impl->init == 0)
 	{
@@ -860,7 +857,7 @@ int loader_impl_initialize(plugin_manager manager, plugin p, loader_impl impl)
 		log_write("metacall", LOG_LEVEL_ERROR, "Error when loading path %s", library_path);
 	}
 
-	script_paths = plugin_manager_impl_type(manager, loader_manager_impl)->script_paths;
+	script_paths = plugin_manager_impl_type(manager, struct loader_manager_impl_type *)->script_paths;
 
 	/* Load the list of script paths (this allows to load multiple paths with a delimiter) */
 	if (script_paths != NULL)
@@ -899,14 +896,14 @@ int loader_impl_initialize(plugin_manager manager, plugin p, loader_impl impl)
 	return 0;
 }
 
-int loader_impl_is_initialized(loader_impl impl)
+int loader_impl_is_initialized(struct loader_impl_type *impl)
 {
 	return impl->init;
 }
 
-loader_impl loader_impl_create(const loader_tag tag)
+struct loader_impl_type *loader_impl_create(const loader_tag tag)
 {
-	loader_impl impl = loader_impl_allocate(tag);
+	struct loader_impl_type *impl = loader_impl_allocate(tag);
 
 	if (impl == NULL)
 	{
@@ -922,7 +919,7 @@ loader_impl loader_impl_create(const loader_tag tag)
 	return impl;
 }
 
-loader_impl_data loader_impl_get(loader_impl impl)
+loader_impl_data loader_impl_get(struct loader_impl_type *impl)
 {
 	if (impl != NULL)
 	{
@@ -932,14 +929,14 @@ loader_impl_data loader_impl_get(loader_impl impl)
 	return NULL;
 }
 
-value loader_impl_get_value(loader_impl impl, const char *name)
+struct value_type *loader_impl_get_value(struct loader_impl_type *impl, const char *name)
 {
-	context ctx = loader_impl_context(impl);
-	scope sp = context_scope(ctx);
+	struct context_type *ctx = loader_impl_context(impl);
+	struct scope_type *sp = context_scope(ctx);
 	return scope_get(sp, name);
 }
 
-context loader_impl_context(loader_impl impl)
+struct context_type *loader_impl_context(struct loader_impl_type *impl)
 {
 	if (impl != NULL)
 	{
@@ -949,39 +946,53 @@ context loader_impl_context(loader_impl impl)
 	return NULL;
 }
 
-type loader_impl_type(loader_impl impl, const char *name)
+struct type_type *loader_impl_type(struct loader_impl_type *impl, const char *name)
 {
 	if (impl != NULL && impl->type_info_map != NULL && name != NULL)
 	{
-		return (type)set_get(impl->type_info_map, (const set_key)name);
+		struct value_type *v = set_get(impl->type_info_map, (const set_key)name);
+
+		if (v != NULL)
+		{
+			return value_to_type(v);
+		}
 	}
 
 	return NULL;
 }
 
-int loader_impl_type_define(loader_impl impl, const char *name, type t)
+int loader_impl_type_define(struct loader_impl_type *impl, const char *name, struct type_type *t)
 {
-	if (impl != NULL && impl->type_info_map != NULL && name != NULL && t != NULL)
-	{
-		if (set_contains(impl->type_info_map, (const set_key)name) == 0)
-		{
-			return 1;
-		}
+	struct value_type *v;
 
-		return set_insert(impl->type_info_map, (const set_key)name, (set_value)t);
+	if (impl == NULL || impl->type_info_map == NULL || name == NULL || t == NULL)
+	{
+		return 1;
 	}
 
-	return 1;
+	if (set_contains(impl->type_info_map, (const set_key)name) == 0)
+	{
+		return 1;
+	}
+
+	v = value_create_type(t);
+
+	if (v == NULL)
+	{
+		return 1;
+	}
+
+	return set_insert(impl->type_info_map, (const set_key)name, (set_value)v);
 }
 
-set loader_impl_types(loader_impl impl)
+struct set_type *loader_impl_types(struct loader_impl_type *impl)
 {
 	return impl->type_info_map;
 }
 
-loader_handle_impl loader_impl_load_handle(loader_impl impl, loader_impl_interface iface, loader_handle module, const char *path, size_t size)
+struct loader_handle_impl_type *loader_impl_load_handle(struct loader_impl_type *impl, struct loader_impl_interface_type *iface, loader_handle module, const char *path, size_t size)
 {
-	loader_handle_impl handle_impl = malloc(sizeof(struct loader_handle_impl_type));
+	struct loader_handle_impl_type *handle_impl = malloc(sizeof(struct loader_handle_impl_type));
 
 	if (handle_impl == NULL)
 	{
@@ -999,7 +1010,7 @@ loader_handle_impl loader_impl_load_handle(loader_impl impl, loader_impl_interfa
 		goto alloc_context_error;
 	}
 
-	handle_impl->populated_handles = vector_create_type(loader_handle_impl);
+	handle_impl->populated_handles = vector_create_type(struct loader_handle_impl_type *);
 
 	if (handle_impl->populated_handles == NULL)
 	{
@@ -1019,7 +1030,7 @@ alloc_loader_handle_impl_error:
 	return NULL;
 }
 
-void loader_impl_destroy_handle(loader_handle_impl handle_impl)
+void loader_impl_destroy_handle(struct loader_handle_impl_type *handle_impl)
 {
 	if (handle_impl != NULL)
 	{
@@ -1049,7 +1060,7 @@ void loader_impl_destroy_handle(loader_handle_impl handle_impl)
 
 		for (iterator = 0; iterator < vector_size(handle_impl->populated_handles); ++iterator)
 		{
-			loader_handle_impl populated_handle_impl = vector_at_type(handle_impl->populated_handles, iterator, loader_handle_impl);
+			struct loader_handle_impl_type *populated_handle_impl = vector_at_type(handle_impl->populated_handles, iterator, struct loader_handle_impl_type *);
 
 			if (populated_handle_impl->populated == 0)
 			{
@@ -1067,7 +1078,7 @@ void loader_impl_destroy_handle(loader_handle_impl handle_impl)
 	}
 }
 
-void loader_impl_destroy_handle_children(loader_impl impl, size_t init_order)
+void loader_impl_destroy_handle_children(struct loader_impl_type *impl, size_t init_order)
 {
 	/* Here we delete all the subsequent loaded scripts because this script can load others,
 	and once it is destroyed it must clear all of them */
@@ -1075,7 +1086,7 @@ void loader_impl_destroy_handle_children(loader_impl impl, size_t init_order)
 
 	for (iterator = init_order + 1; iterator < size; ++iterator)
 	{
-		loader_handle_impl iterator_handle_impl = vector_at_type(impl->handle_impl_init_order, iterator, loader_handle_impl);
+		struct loader_handle_impl_type *iterator_handle_impl = vector_at_type(impl->handle_impl_init_order, iterator, struct loader_handle_impl_type *);
 
 		loader_impl_destroy_handle(iterator_handle_impl);
 	}
@@ -1083,14 +1094,14 @@ void loader_impl_destroy_handle_children(loader_impl impl, size_t init_order)
 	vector_pop_back(impl->handle_impl_init_order);
 }
 
-int loader_impl_execution_path(plugin p, loader_impl impl, const loader_path path)
+int loader_impl_execution_path(struct plugin_type *p, struct loader_impl_type *impl, const loader_path path)
 {
 	if (impl != NULL)
 	{
 		if (impl->init == 0)
 		{
 			/* If loader is initialized, load the execution path */
-			loader_impl_interface iface = loader_iface(p);
+			struct loader_impl_interface_type *iface = loader_iface(p);
 
 			if (iface != NULL)
 			{
@@ -1100,7 +1111,7 @@ int loader_impl_execution_path(plugin p, loader_impl impl, const loader_path pat
 		else
 		{
 			/* If loader is not initialized, store the execution path for later use */
-			vector paths = set_get(impl->exec_path_map, (const set_key)plugin_name(p));
+			struct vector_type *paths = set_get(impl->exec_path_map, (const set_key)plugin_name(p));
 
 			if (paths == NULL)
 			{
@@ -1128,13 +1139,13 @@ int loader_impl_execution_path(plugin p, loader_impl impl, const loader_path pat
 	return 1;
 }
 
-int loader_impl_function_hook_call(context ctx, const char func_name[])
+int loader_impl_function_hook_call(struct context_type *ctx, const char func_name[])
 {
-	scope sp = context_scope(ctx);
+	struct scope_type *sp = context_scope(ctx);
 
-	value val = scope_get(sp, func_name);
+	struct value_type *val = scope_get(sp, func_name);
 
-	function func_init = NULL;
+	struct function_type *func_init = NULL;
 
 	if (val != NULL)
 	{
@@ -1143,9 +1154,9 @@ int loader_impl_function_hook_call(context ctx, const char func_name[])
 
 	if (func_init != NULL)
 	{
-		void *null_args[1] = { NULL };
+		struct value_type *null_args[1] = { NULL };
 
-		function_return ret = function_call(func_init, null_args, 0);
+		struct value_type *ret = function_call(func_init, null_args, 0);
 
 		if (ret != NULL)
 		{
@@ -1160,7 +1171,7 @@ int loader_impl_function_hook_call(context ctx, const char func_name[])
 	return 0;
 }
 
-int loader_impl_handle_init(loader_impl impl, loader_handle_impl handle_impl, void **handle_ptr, int populated)
+int loader_impl_handle_init(struct loader_impl_type *impl, struct loader_handle_impl_type *handle_impl, struct loader_handle_impl_type **handle_ptr, int populated)
 {
 	static const char func_init_name[] = LOADER_IMPL_FUNCTION_INIT;
 
@@ -1181,7 +1192,7 @@ int loader_impl_handle_init(loader_impl impl, loader_handle_impl handle_impl, vo
 	return result;
 }
 
-int loader_impl_handle_register(plugin_manager manager, loader_impl impl, loader_handle_impl handle_impl, void **handle_ptr)
+int loader_impl_handle_register(struct plugin_manager_type *manager, struct loader_impl_type *impl, struct loader_handle_impl_type *handle_impl, struct loader_handle_impl_type **handle_ptr)
 {
 	/* If there's no handle input/output pointer passed as input parameter, then propagate the handle symbols to the loader context */
 	if (handle_ptr == NULL)
@@ -1191,8 +1202,8 @@ int loader_impl_handle_register(plugin_manager manager, loader_impl impl, loader
 		/* This case handles the global scope (shared scope between all loaders, there is no out reference to a handle) */
 		for (set_small_iterator_begin(&it, manager->plugins); set_small_iterator_end(&it) != 0; set_small_iterator_next(&it))
 		{
-			plugin p = set_small_iterator_value(&it);
-			loader_impl other_impl = plugin_impl_type(p, loader_impl);
+			struct plugin_type *p = set_small_iterator_value(&it);
+			struct loader_impl_type *other_impl = plugin_impl_type(p, struct loader_impl_type *);
 			char *duplicated_key = NULL;
 
 			/* This checks if there are duplicated keys between all loaders and the current handle context */
@@ -1213,7 +1224,7 @@ int loader_impl_handle_register(plugin_manager manager, loader_impl impl, loader
 		/* Otherwise, if there's a handle pointer and it is different from NULL, it means we are passing a handle as input parameter, so propagate symbols to this handle */
 		if (*handle_ptr != NULL)
 		{
-			loader_handle_impl target_handle = (loader_handle_impl)*handle_ptr;
+			struct loader_handle_impl_type *target_handle = (struct loader_handle_impl_type *)*handle_ptr;
 			char *duplicated_key;
 
 			if (context_contains(handle_impl->ctx, target_handle->ctx, &duplicated_key) == 0 && duplicated_key != NULL)
@@ -1238,7 +1249,7 @@ int loader_impl_handle_register(plugin_manager manager, loader_impl impl, loader
 	return 1;
 }
 
-int loader_impl_handle_init_order(loader_impl impl, void **handle_ptr, size_t *init_order_ptr)
+int loader_impl_handle_init_order(struct loader_impl_type *impl, struct loader_handle_impl_type **handle_ptr, size_t *init_order_ptr)
 {
 	size_t init_order = 0;
 	int init_order_not_initialized = !(handle_ptr != NULL && *handle_ptr != NULL);
@@ -1255,7 +1266,7 @@ int loader_impl_handle_init_order(loader_impl impl, void **handle_ptr, size_t *i
 	return init_order_not_initialized;
 }
 
-int loader_impl_handle_discover(plugin_manager manager, loader_impl impl, loader_impl_interface iface, loader_handle handle, const char *path, void **handle_ptr, size_t init_order, int init_order_not_initialized)
+int loader_impl_handle_discover(struct plugin_manager_type *manager, struct loader_impl_type *impl, struct loader_impl_interface_type *iface, loader_handle handle, const char *path, struct loader_handle_impl_type **handle_ptr, size_t init_order, int init_order_not_initialized)
 {
 	/* if the handle has failed to be loaded, clean all the loaded children */
 	if (handle == NULL)
@@ -1271,9 +1282,9 @@ int loader_impl_handle_discover(plugin_manager manager, loader_impl impl, loader
 	return loader_impl_handle_discover_impl(manager, impl, iface, handle, path, handle_ptr, init_order, init_order_not_initialized);
 }
 
-int loader_impl_handle_discover_impl(plugin_manager manager, loader_impl impl, loader_impl_interface iface, loader_handle handle, const char *path, void **handle_ptr, size_t init_order, int init_order_not_initialized)
+int loader_impl_handle_discover_impl(struct plugin_manager_type *manager, struct loader_impl_type *impl, struct loader_impl_interface_type *iface, loader_handle handle, const char *path, struct loader_handle_impl_type **handle_ptr, size_t init_order, int init_order_not_initialized)
 {
-	loader_handle_impl handle_impl = loader_impl_load_handle(impl, iface, handle, path, LOADER_PATH_SIZE);
+	struct loader_handle_impl_type *handle_impl = loader_impl_load_handle(impl, iface, handle, path, LOADER_PATH_SIZE);
 
 	if (handle_impl == NULL)
 	{
@@ -1333,9 +1344,9 @@ insert_handle_path_map_error:
 	return 1;
 }
 
-size_t loader_impl_handle_name(plugin_manager manager, const loader_path path, loader_path result)
+size_t loader_impl_handle_name(struct plugin_manager_type *manager, const loader_path path, loader_path result)
 {
-	vector script_paths = plugin_manager_impl_type(manager, loader_manager_impl)->script_paths;
+	struct vector_type *script_paths = plugin_manager_impl_type(manager, struct loader_manager_impl_type *)->script_paths;
 
 	if (script_paths != NULL)
 	{
@@ -1364,11 +1375,11 @@ size_t loader_impl_handle_name(plugin_manager manager, const loader_path path, l
 	return length;
 }
 
-int loader_impl_load_from_file(plugin_manager manager, plugin p, loader_impl impl, const loader_path paths[], size_t size, void **handle_ptr, void *data)
+int loader_impl_load_from_file(struct plugin_manager_type *manager, struct plugin_type *p, struct loader_impl_type *impl, const loader_path paths[], size_t size, struct loader_handle_impl_type **handle_ptr, struct value_type *data)
 {
 	if (impl != NULL)
 	{
-		loader_impl_interface iface = loader_iface(p);
+		struct loader_impl_interface_type *iface = loader_iface(p);
 
 		/* TODO: Disable logs here until log is completely thread safe and async signal safe */
 		/*
@@ -1413,7 +1424,7 @@ int loader_impl_load_from_file(plugin_manager manager, plugin p, loader_impl imp
 	return 1;
 }
 
-int loader_impl_load_from_memory_name(loader_impl impl, loader_name *name, const char *buffer, size_t size)
+int loader_impl_load_from_memory_name(struct loader_impl_type *impl, loader_name *name, const char *buffer, size_t size)
 {
 	/* TODO: Improve name with time or uuid */
 	static const char format[] = "%p-%p-%" PRIuS "-%u";
@@ -1435,11 +1446,11 @@ int loader_impl_load_from_memory_name(loader_impl impl, loader_name *name, const
 	return 1;
 }
 
-int loader_impl_load_from_memory(plugin_manager manager, plugin p, loader_impl impl, const char *buffer, size_t size, void **handle_ptr, void *data)
+int loader_impl_load_from_memory(struct plugin_manager_type *manager, struct plugin_type *p, struct loader_impl_type *impl, const char *buffer, size_t size, struct loader_handle_impl_type **handle_ptr, struct value_type *data)
 {
 	if (impl != NULL && buffer != NULL && size > 0)
 	{
-		loader_impl_interface iface = loader_iface(p);
+		struct loader_impl_interface_type *iface = loader_iface(p);
 
 		/* TODO: Disable logs here until log is completely thread safe and async signal safe */
 		/* log_write("metacall", LOG_LEVEL_DEBUG, "Loading from memory %.10s...", buffer); */
@@ -1484,11 +1495,11 @@ int loader_impl_load_from_memory(plugin_manager manager, plugin p, loader_impl i
 	return 1;
 }
 
-int loader_impl_load_from_package(plugin_manager manager, plugin p, loader_impl impl, const loader_path path, void **handle_ptr, void *data)
+int loader_impl_load_from_package(struct plugin_manager_type *manager, struct plugin_type *p, struct loader_impl_type *impl, const loader_path path, struct loader_handle_impl_type **handle_ptr, struct value_type *data)
 {
 	if (impl != NULL)
 	{
-		loader_impl_interface iface = loader_iface(p);
+		struct loader_impl_interface_type *iface = loader_iface(p);
 		loader_path subpath = { 0 };
 		size_t init_order = 0;
 		int init_order_not_initialized;
@@ -1523,7 +1534,7 @@ int loader_impl_load_from_package(plugin_manager manager, plugin p, loader_impl 
 	return 1;
 }
 
-void *loader_impl_get_handle(loader_impl impl, const char *name)
+struct loader_handle_impl_type *loader_impl_get_handle(struct loader_impl_type *impl, const char *name)
 {
 	if (impl != NULL && name != NULL)
 	{
@@ -1533,7 +1544,7 @@ void *loader_impl_get_handle(loader_impl impl, const char *name)
 	return NULL;
 }
 
-void loader_impl_set_options(loader_impl impl, value options)
+void loader_impl_set_options(struct loader_impl_type *impl, struct value_type *options)
 {
 	if (impl != NULL && options != NULL)
 	{
@@ -1541,7 +1552,7 @@ void loader_impl_set_options(loader_impl impl, value options)
 	}
 }
 
-value loader_impl_get_options(loader_impl impl)
+struct value_type *loader_impl_get_options(struct loader_impl_type *impl)
 {
 	if (impl != NULL)
 	{
@@ -1551,14 +1562,14 @@ value loader_impl_get_options(loader_impl impl)
 	return NULL;
 }
 
-value loader_impl_get_option(loader_impl impl, const char *field)
+struct value_type *loader_impl_get_option(struct loader_impl_type *impl, const char *field)
 {
-	value *options_map = value_to_map(impl->options);
+	struct value_type **options_map = value_to_map(impl->options);
 	size_t i, size = value_type_count(impl->options);
 
 	for (i = 0; i < size; ++i)
 	{
-		value *options_tuple = value_to_array(options_map[i]);
+		struct value_type **options_tuple = value_to_array(options_map[i]);
 
 		if (value_type_id(options_tuple[0]) == TYPE_STRING)
 		{
@@ -1574,9 +1585,9 @@ value loader_impl_get_option(loader_impl impl, const char *field)
 	return NULL;
 }
 
-int loader_impl_get_option_host(loader_impl impl)
+int loader_impl_get_option_host(struct loader_impl_type *impl)
 {
-	value host = loader_impl_get_option(impl, "host");
+	struct value_type *host = loader_impl_get_option(impl, "host");
 
 	if (host != NULL && value_type_id(host) == TYPE_BOOL)
 	{
@@ -1586,7 +1597,7 @@ int loader_impl_get_option_host(loader_impl impl)
 	return 0;
 }
 
-int loader_impl_handle_initialize(plugin_manager manager, plugin p, loader_impl impl, const loader_path name, void **handle_ptr)
+int loader_impl_handle_initialize(struct plugin_manager_type *manager, struct plugin_type *p, struct loader_impl_type *impl, const loader_path name, struct loader_handle_impl_type **handle_ptr)
 {
 	loader_path path = { 0 };
 	size_t init_order = 0;
@@ -1615,56 +1626,56 @@ int loader_impl_handle_initialize(plugin_manager manager, plugin p, loader_impl 
 	return loader_impl_handle_discover_impl(manager, impl, NULL, NULL, path, handle_ptr, init_order, init_order_not_initialized);
 }
 
-vector loader_impl_handle_populated(void *handle)
+struct vector_type *loader_impl_handle_populated(struct loader_handle_impl_type *handle)
 {
-	loader_handle_impl handle_impl = handle;
+	struct loader_handle_impl_type *handle_impl = handle;
 
 	return handle_impl->populated_handles;
 }
 
-const char *loader_impl_handle_id(void *handle)
+const char *loader_impl_handle_id(struct loader_handle_impl_type *handle)
 {
-	loader_handle_impl handle_impl = handle;
+	struct loader_handle_impl_type *handle_impl = handle;
 
 	return handle_impl->path;
 }
 
-value loader_impl_handle_export(void *handle)
+struct value_type *loader_impl_handle_export(struct loader_handle_impl_type *handle)
 {
-	loader_handle_impl handle_impl = handle;
+	struct loader_handle_impl_type *handle_impl = handle;
 
 	return scope_export(context_scope(handle_impl->ctx));
 }
 
-context loader_impl_handle_context(void *handle)
+struct context_type *loader_impl_handle_context(struct loader_handle_impl_type *handle)
 {
-	loader_handle_impl handle_impl = handle;
+	struct loader_handle_impl_type *handle_impl = handle;
 
 	return handle_impl->ctx;
 }
 
-void *loader_impl_handle_container_of(loader_impl impl, void *handle)
+struct loader_handle_impl_type *loader_impl_handle_container_of(struct loader_impl_type *impl, loader_handle handle)
 {
 	if (handle != NULL)
 	{
-		return (void *)((loader_handle_impl)set_get(impl->handle_impl_map, (set_key)handle));
+		return (void *)((struct loader_handle_impl_type *)set_get(impl->handle_impl_map, (set_key)handle));
 	}
 
 	return NULL;
 }
 
-int loader_impl_handle_validate(void *handle)
+int loader_impl_handle_validate(struct loader_handle_impl_type *handle)
 {
-	loader_handle_impl handle_impl = handle;
+	struct loader_handle_impl_type *handle_impl = handle;
 
 	return !(handle_impl != NULL && handle_impl->magic == (uintptr_t)loader_handle_impl_magic_alloc);
 }
 
-value loader_impl_metadata_handle_name(loader_handle_impl handle_impl)
+struct value_type *loader_impl_metadata_handle_name(struct loader_handle_impl_type *handle_impl)
 {
 	static const char name[] = "name";
 
-	value *v_ptr, v = value_create_array(NULL, 2);
+	struct value_type **v_ptr, *v = value_create_array(NULL, 2);
 
 	if (v == NULL)
 	{
@@ -1694,11 +1705,11 @@ value loader_impl_metadata_handle_name(loader_handle_impl handle_impl)
 	return v;
 }
 
-value loader_impl_metadata_handle_context(loader_handle_impl handle_impl)
+struct value_type *loader_impl_metadata_handle_context(struct loader_handle_impl_type *handle_impl)
 {
 	static const char name[] = "scope";
 
-	value *v_ptr, v = value_create_array(NULL, 2);
+	struct value_type **v_ptr, *v = value_create_array(NULL, 2);
 
 	if (v == NULL)
 	{
@@ -1728,9 +1739,9 @@ value loader_impl_metadata_handle_context(loader_handle_impl handle_impl)
 	return v;
 }
 
-value loader_impl_metadata_handle(loader_handle_impl handle_impl)
+struct value_type *loader_impl_metadata_handle(struct loader_handle_impl_type *handle_impl)
 {
-	value *v_ptr, v = value_create_map(NULL, 2);
+	struct value_type **v_ptr, *v = value_create_map(NULL, 2);
 
 	if (v == NULL)
 	{
@@ -1760,9 +1771,9 @@ value loader_impl_metadata_handle(loader_handle_impl handle_impl)
 	return v;
 }
 
-value loader_impl_metadata(loader_impl impl)
+struct value_type *loader_impl_metadata(struct loader_impl_type *impl)
 {
-	value *values, v = value_create_array(NULL, set_size(impl->handle_impl_path_map));
+	struct value_type **values, *v = value_create_array(NULL, set_size(impl->handle_impl_path_map));
 	struct set_iterator_type it;
 	size_t values_it;
 
@@ -1775,7 +1786,7 @@ value loader_impl_metadata(loader_impl impl)
 
 	for (set_iterator_begin(&it, impl->handle_impl_path_map), values_it = 0; set_iterator_end(&it) != 0; set_iterator_next(&it))
 	{
-		loader_handle_impl handle_impl = set_iterator_value(&it);
+		struct loader_handle_impl_type *handle_impl = set_iterator_value(&it);
 
 		values[values_it] = loader_impl_metadata_handle(handle_impl);
 
@@ -1788,13 +1799,13 @@ value loader_impl_metadata(loader_impl impl)
 	return v;
 }
 
-int loader_impl_clear(void *handle)
+int loader_impl_clear(struct loader_handle_impl_type *handle)
 {
 	if (handle != NULL)
 	{
-		loader_handle_impl handle_impl = handle;
+		struct loader_handle_impl_type *handle_impl = handle;
 
-		loader_impl impl = handle_impl->impl;
+		struct loader_impl_type *impl = handle_impl->impl;
 
 		size_t iterator;
 
@@ -1807,7 +1818,7 @@ int loader_impl_clear(void *handle)
 		/* Search for the handle in the initialization order list and remove it */
 		for (iterator = 0; iterator < vector_size(impl->handle_impl_init_order); ++iterator)
 		{
-			loader_handle_impl iterator_handle_impl = vector_at_type(impl->handle_impl_init_order, iterator, loader_handle_impl);
+			struct loader_handle_impl_type *iterator_handle_impl = vector_at_type(impl->handle_impl_init_order, iterator, struct loader_handle_impl_type *);
 
 			if (handle_impl == iterator_handle_impl)
 			{
@@ -1824,7 +1835,7 @@ int loader_impl_clear(void *handle)
 	return 1;
 }
 
-void loader_impl_destroy_objects(loader_impl impl)
+void loader_impl_destroy_objects(struct loader_impl_type *impl)
 {
 	/* This iterates through all functions, classes objects and types,
 	 * it is necessary to be executed on demand because those can have
@@ -1840,13 +1851,13 @@ void loader_impl_destroy_objects(loader_impl impl)
 
 		if (iterator > 0)
 		{
-			loader_handle_impl iterator_handle_impl;
+			struct loader_handle_impl_type *iterator_handle_impl;
 
 			do
 			{
 				--iterator;
 
-				iterator_handle_impl = vector_at_type(impl->handle_impl_init_order, iterator, loader_handle_impl);
+				iterator_handle_impl = vector_at_type(impl->handle_impl_init_order, iterator, struct loader_handle_impl_type *);
 
 				loader_impl_destroy_handle(iterator_handle_impl);
 
@@ -1870,9 +1881,9 @@ void loader_impl_destroy_objects(loader_impl impl)
 
 			for (set_iterator_begin(&it, impl->type_info_map); set_iterator_end(&it) != 0; set_iterator_next(&it))
 			{
-				type t = set_iterator_value(&it);
+				struct value_type *v = set_iterator_value(&it);
 
-				type_destroy(t);
+				value_type_destroy(v);
 			}
 		}
 
@@ -1881,14 +1892,14 @@ void loader_impl_destroy_objects(loader_impl impl)
 	}
 }
 
-void loader_impl_destroy_deallocate(loader_impl impl)
+void loader_impl_destroy_deallocate(struct loader_impl_type *impl)
 {
 	struct set_iterator_type it;
 
 	/* Destroy execution path map */
 	for (set_iterator_begin(&it, impl->exec_path_map); set_iterator_end(&it) != 0; set_iterator_next(&it))
 	{
-		vector paths = set_iterator_value(&it);
+		struct vector_type *paths = set_iterator_value(&it);
 
 		vector_destroy(paths);
 	}
@@ -1907,7 +1918,7 @@ void loader_impl_destroy_deallocate(loader_impl impl)
 	/* Destroy detour map */
 	for (set_iterator_begin(&it, impl->detour_map); set_iterator_end(&it) != 0; set_iterator_next(&it))
 	{
-		detour_handle handle = set_iterator_value(&it);
+		struct detour_handle_type *handle = set_iterator_value(&it);
 
 		detour_unload(impl->d, handle);
 	}
@@ -1925,7 +1936,7 @@ void loader_impl_destroy_deallocate(loader_impl impl)
 	*/
 	for (set_iterator_begin(&it, impl->library_map); set_iterator_end(&it) != 0; set_iterator_next(&it))
 	{
-		dynlink dependency = set_iterator_value(&it);
+		struct dynlink_type *dependency = set_iterator_value(&it);
 
 		dynlink_unload(dependency);
 	}
@@ -1935,14 +1946,14 @@ void loader_impl_destroy_deallocate(loader_impl impl)
 	free(impl);
 }
 
-int loader_impl_destroy_runtime(loader_impl impl)
+int loader_impl_destroy_runtime(struct loader_impl_type *impl)
 {
 	int result = 0;
 
 	/* Destroy the runtime only once, it can be issued by MetaCall or by the host itself (i.e from the port) */
 	if (impl != NULL && impl->init == 0)
 	{
-		loader_impl_interface iface = loader_iface(impl->p);
+		struct loader_impl_interface_type *iface = loader_iface(impl->p);
 
 		/* TODO: Disable logs here until log is completely thread safe and async signal safe */
 		/* log_write("metacall", LOG_LEVEL_DEBUG, "Destroy loader implementation %s", plugin_name(impl->p)); */
@@ -1962,12 +1973,12 @@ int loader_impl_destroy_runtime(loader_impl impl)
 	return result;
 }
 
-void loader_impl_destroy_dtor(plugin p)
+void loader_impl_destroy_dtor(struct plugin_type *p)
 {
-	loader_impl_destroy(p, plugin_impl_type(p, loader_impl));
+	loader_impl_destroy(p, plugin_impl_type(p, struct loader_impl_type *));
 }
 
-void loader_impl_destroy(plugin p, loader_impl impl)
+void loader_impl_destroy(struct plugin_type *p, struct loader_impl_type *impl)
 {
 	if (impl != NULL)
 	{
@@ -1987,7 +1998,7 @@ void loader_impl_destroy(plugin p, loader_impl impl)
 			}
 
 			/* Remove the loader library from the library list */
-			plugin_descriptor desc = plugin_desc(p);
+			struct plugin_descriptor_type *desc = plugin_desc(p);
 
 			set_remove(impl->library_map, (set_key)desc->library_name);
 		}

@@ -56,14 +56,14 @@ void dynlink_impl_get_name(const char *name, dynlink_path destination, size_t si
 	}
 }
 
-dynlink_impl dynlink_impl_load(dynlink handle)
+dynlink_impl dynlink_impl_load(struct dynlink_type *handle)
 {
 	dynlink_impl_interface_singleton_ptr singleton = dynlink_interface();
 
 	return singleton()->load(handle);
 }
 
-int dynlink_impl_symbol(dynlink handle, dynlink_impl impl, const char *symbol_name, dynlink_symbol_addr *symbol_address)
+int dynlink_impl_symbol(struct dynlink_type *handle, dynlink_impl impl, const char *symbol_name, dynlink_symbol_addr *symbol_address)
 {
 	if (impl != NULL)
 	{
@@ -75,7 +75,7 @@ int dynlink_impl_symbol(dynlink handle, dynlink_impl impl, const char *symbol_na
 	return 1;
 }
 
-void dynlink_impl_unload(dynlink handle, dynlink_impl impl)
+void dynlink_impl_unload(struct dynlink_type *handle, dynlink_impl impl)
 {
 	if (impl != NULL)
 	{

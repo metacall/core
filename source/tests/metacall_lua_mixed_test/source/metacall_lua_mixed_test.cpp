@@ -52,7 +52,7 @@ TEST_F(metacall_lua_mixed_test, convert_integer_max_boundary)
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory(tag, buffer, sizeof(buffer), NULL));
 
-		void *ret = metacall("lua_test_int_max");
+		metacall_value_t *ret = metacall("lua_test_int_max");
 		EXPECT_NE((void *)NULL, (void *)ret);
 
 		EXPECT_EQ((enum metacall_value_id)METACALL_DOUBLE, (enum metacall_value_id)metacall_value_id(ret));
@@ -82,7 +82,7 @@ TEST_F(metacall_lua_mixed_test, convert_integer_min_boundary)
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory(tag, buffer, sizeof(buffer), NULL));
 
-		void *ret = metacall("lua_test_int_min");
+		metacall_value_t *ret = metacall("lua_test_int_min");
 		EXPECT_NE((void *)NULL, (void *)ret);
 
 		/* LuaJIT stores this value as a double which exceeds the safe integer range */
@@ -113,7 +113,7 @@ TEST_F(metacall_lua_mixed_test, convert_double_infinity)
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory(tag, buffer, sizeof(buffer), NULL));
 
-		void *ret = metacall("lua_test_double_inf");
+		metacall_value_t *ret = metacall("lua_test_double_inf");
 		EXPECT_NE((void *)NULL, (void *)ret);
 		EXPECT_EQ((enum metacall_value_id)METACALL_DOUBLE, (enum metacall_value_id)metacall_value_id(ret));
 
@@ -143,7 +143,7 @@ TEST_F(metacall_lua_mixed_test, convert_double_negative_infinity)
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory(tag, buffer, sizeof(buffer), NULL));
 
-		void *ret = metacall("lua_test_double_neg_inf");
+		metacall_value_t *ret = metacall("lua_test_double_neg_inf");
 		EXPECT_NE((void *)NULL, (void *)ret);
 		EXPECT_EQ((enum metacall_value_id)METACALL_DOUBLE, (enum metacall_value_id)metacall_value_id(ret));
 
@@ -173,7 +173,7 @@ TEST_F(metacall_lua_mixed_test, convert_double_nan)
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory(tag, buffer, sizeof(buffer), NULL));
 
-		void *ret = metacall("lua_test_double_nan");
+		metacall_value_t *ret = metacall("lua_test_double_nan");
 		EXPECT_NE((void *)NULL, (void *)ret);
 		EXPECT_EQ((enum metacall_value_id)METACALL_DOUBLE, (enum metacall_value_id)metacall_value_id(ret));
 
@@ -203,7 +203,7 @@ TEST_F(metacall_lua_mixed_test, convert_double_precision)
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory(tag, buffer, sizeof(buffer), NULL));
 
-		void *ret = metacall("lua_test_double_precision");
+		metacall_value_t *ret = metacall("lua_test_double_precision");
 		EXPECT_NE((void *)NULL, (void *)ret);
 		EXPECT_EQ((enum metacall_value_id)METACALL_DOUBLE, (enum metacall_value_id)metacall_value_id(ret));
 
@@ -236,7 +236,7 @@ TEST_F(metacall_lua_mixed_test, convert_empty_string)
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory(tag, buffer, sizeof(buffer), NULL));
 
-		void *ret = metacall("lua_test_empty_string");
+		metacall_value_t *ret = metacall("lua_test_empty_string");
 		EXPECT_NE((void *)NULL, (void *)ret);
 		EXPECT_EQ((enum metacall_value_id)METACALL_STRING, (enum metacall_value_id)metacall_value_id(ret));
 
@@ -266,7 +266,7 @@ TEST_F(metacall_lua_mixed_test, convert_unicode_string)
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory(tag, buffer, sizeof(buffer), NULL));
 
-		void *ret = metacall("lua_test_unicode");
+		metacall_value_t *ret = metacall("lua_test_unicode");
 		EXPECT_NE((void *)NULL, (void *)ret);
 		EXPECT_EQ((enum metacall_value_id)METACALL_STRING, (enum metacall_value_id)metacall_value_id(ret));
 
@@ -297,7 +297,7 @@ TEST_F(metacall_lua_mixed_test, convert_string_with_special_chars)
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory(tag, buffer, sizeof(buffer), NULL));
 
-		void *ret = metacall("lua_test_special_chars");
+		metacall_value_t *ret = metacall("lua_test_special_chars");
 		EXPECT_NE((void *)NULL, (void *)ret);
 		EXPECT_EQ((enum metacall_value_id)METACALL_STRING, (enum metacall_value_id)metacall_value_id(ret));
 
@@ -334,7 +334,7 @@ TEST_F(metacall_lua_mixed_test, convert_long_string)
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory(tag, buffer, sizeof(buffer), NULL));
 
-		void *ret = metacall("lua_test_long_string");
+		metacall_value_t *ret = metacall("lua_test_long_string");
 		EXPECT_NE((void *)NULL, (void *)ret);
 		EXPECT_EQ((enum metacall_value_id)METACALL_STRING, (enum metacall_value_id)metacall_value_id(ret));
 
@@ -369,7 +369,7 @@ TEST_F(metacall_lua_mixed_test, convert_empty_table_as_map)
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory(tag, buffer, sizeof(buffer), NULL));
 
-		void *ret = metacall("lua_test_empty_table");
+		metacall_value_t *ret = metacall("lua_test_empty_table");
 		EXPECT_NE((void *)NULL, (void *)ret);
 		/* Empty table is treated as a map (size 0) */
 		EXPECT_EQ((enum metacall_value_id)METACALL_MAP, (enum metacall_value_id)metacall_value_id(ret));
@@ -398,7 +398,7 @@ TEST_F(metacall_lua_mixed_test, convert_sparse_array_with_nil)
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory(tag, buffer, sizeof(buffer), NULL));
 
-		void *ret = metacall("lua_test_sparse_array");
+		metacall_value_t *ret = metacall("lua_test_sparse_array");
 		EXPECT_NE((void *)NULL, (void *)ret);
 
 		/* Sparse arrays with nil become maps due to non-consecutive keys */
@@ -432,7 +432,7 @@ TEST_F(metacall_lua_mixed_test, convert_mixed_key_table)
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory(tag, buffer, sizeof(buffer), NULL));
 
-		void *ret = metacall("lua_test_mixed_table");
+		metacall_value_t *ret = metacall("lua_test_mixed_table");
 		EXPECT_NE((void *)NULL, (void *)ret);
 		/* Mixed key tables are maps, not arrays */
 		EXPECT_EQ((enum metacall_value_id)METACALL_MAP, (enum metacall_value_id)metacall_value_id(ret));
@@ -460,7 +460,7 @@ TEST_F(metacall_lua_mixed_test, convert_zero_indexed_table)
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory(tag, buffer, sizeof(buffer), NULL));
 
-		void *ret = metacall("lua_test_zero_indexed");
+		metacall_value_t *ret = metacall("lua_test_zero_indexed");
 		EXPECT_NE((void *)NULL, (void *)ret);
 		/* Zero index breaks consecutive 1-based array detection */
 		EXPECT_EQ((enum metacall_value_id)METACALL_MAP, (enum metacall_value_id)metacall_value_id(ret));
@@ -488,7 +488,7 @@ TEST_F(metacall_lua_mixed_test, convert_negative_indexed_table)
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory(tag, buffer, sizeof(buffer), NULL));
 
-		void *ret = metacall("lua_test_negative_indexed");
+		metacall_value_t *ret = metacall("lua_test_negative_indexed");
 		EXPECT_NE((void *)NULL, (void *)ret);
 		/* Negative index invalidates array detection */
 		EXPECT_EQ((enum metacall_value_id)METACALL_MAP, (enum metacall_value_id)metacall_value_id(ret));
@@ -516,7 +516,7 @@ TEST_F(metacall_lua_mixed_test, convert_deeply_nested_structure)
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory(tag, buffer, sizeof(buffer), NULL));
 
-		void *ret = metacall("lua_test_deep_nest");
+		metacall_value_t *ret = metacall("lua_test_deep_nest");
 		EXPECT_NE((void *)NULL, (void *)ret);
 		EXPECT_EQ((enum metacall_value_id)METACALL_MAP, (enum metacall_value_id)metacall_value_id(ret));
 
@@ -547,7 +547,7 @@ TEST_F(metacall_lua_mixed_test, convert_exceeds_recursion_limit)
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory(tag, buffer, sizeof(buffer), NULL));
 
-		void *ret = metacall("lua_test_exceed_recursion");
+		metacall_value_t *ret = metacall("lua_test_exceed_recursion");
 		/* Should handle gracefully - either NULL or truncated */
 		(void)ret;
 		if (ret != NULL)
@@ -580,7 +580,7 @@ TEST_F(metacall_lua_mixed_test, convert_large_array)
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory(tag, buffer, sizeof(buffer), NULL));
 
-		void *ret = metacall("lua_test_large_array");
+		metacall_value_t *ret = metacall("lua_test_large_array");
 		EXPECT_NE((void *)NULL, (void *)ret);
 		EXPECT_EQ((enum metacall_value_id)METACALL_ARRAY, (enum metacall_value_id)metacall_value_id(ret));
 
@@ -613,7 +613,7 @@ TEST_F(metacall_lua_mixed_test, call_zero_argument_function)
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory(tag, buffer, sizeof(buffer), NULL));
 
-		void *ret = metacall("lua_test_no_args");
+		metacall_value_t *ret = metacall("lua_test_no_args");
 		EXPECT_NE((void *)NULL, (void *)ret);
 
 		EXPECT_EQ((enum metacall_value_id)METACALL_LONG, (enum metacall_value_id)metacall_value_id(ret));
@@ -641,7 +641,7 @@ TEST_F(metacall_lua_mixed_test, call_function_returning_nil)
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory(tag, buffer, sizeof(buffer), NULL));
 
-		void *ret = metacall("lua_test_return_nil");
+		metacall_value_t *ret = metacall("lua_test_return_nil");
 		EXPECT_NE((void *)NULL, (void *)ret);
 		EXPECT_EQ((enum metacall_value_id)METACALL_NULL, (enum metacall_value_id)metacall_value_id(ret));
 
@@ -667,7 +667,7 @@ TEST_F(metacall_lua_mixed_test, call_function_no_explicit_return)
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory(tag, buffer, sizeof(buffer), NULL));
 
-		void *ret = metacall("lua_test_no_return");
+		metacall_value_t *ret = metacall("lua_test_no_return");
 		/* Function with no explicit return returns nil in Lua */
 		EXPECT_EQ((void *)NULL, (void *)ret);
 	}
@@ -691,14 +691,14 @@ TEST_F(metacall_lua_mixed_test, call_function_multiple_returns)
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory(tag, buffer, sizeof(buffer), NULL));
 
-		void *ret = metacall("lua_test_multi_return");
+		metacall_value_t *ret = metacall("lua_test_multi_return");
 		EXPECT_NE((void *)NULL, (void *)ret);
 		EXPECT_EQ((enum metacall_value_id)METACALL_ARRAY, (enum metacall_value_id)metacall_value_id(ret));
 
 		size_t count = metacall_value_count(ret);
 		EXPECT_EQ((size_t)3, (size_t)count);
 
-		void **values = metacall_value_to_array(ret);
+		metacall_value_t **values = metacall_value_to_array(ret);
 		EXPECT_NE((void **)NULL, (void **)values);
 
 		metacall_value_destroy(ret);
@@ -725,14 +725,14 @@ TEST_F(metacall_lua_mixed_test, call_variadic_function)
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory(tag, buffer, sizeof(buffer), NULL));
 
 		/* Call with 5 arguments using array interface (variadic functions need this) */
-		void *args[5];
+		metacall_value_t *args[5];
 		args[0] = metacall_value_create_int(1);
 		args[1] = metacall_value_create_int(2);
 		args[2] = metacall_value_create_int(3);
 		args[3] = metacall_value_create_int(4);
 		args[4] = metacall_value_create_int(5);
 
-		void *ret = metacallv_s("lua_test_variadic", args, 5);
+		metacall_value_t *ret = metacallv_s("lua_test_variadic", args, 5);
 		EXPECT_NE((void *)NULL, (void *)ret);
 
 		EXPECT_EQ((enum metacall_value_id)METACALL_LONG, (enum metacall_value_id)metacall_value_id(ret));
@@ -772,7 +772,7 @@ TEST_F(metacall_lua_mixed_test, call_function_with_many_arguments)
 			METACALL_INT, METACALL_INT, METACALL_INT, METACALL_INT, METACALL_INT
 		};
 
-		void *ret = metacallt_s("lua_test_many_args", arg_types, 10, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10);
+		metacall_value_t *ret = metacallt_s("lua_test_many_args", arg_types, 10, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10);
 		EXPECT_NE((void *)NULL, (void *)ret);
 
 		EXPECT_EQ((enum metacall_value_id)METACALL_LONG, (enum metacall_value_id)metacall_value_id(ret));
@@ -805,7 +805,7 @@ TEST_F(metacall_lua_mixed_test, runtime_error_propagation)
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory(tag, buffer, sizeof(buffer), NULL));
 
 		/* Runtime errors should return a throwable */
-		void *ret = metacall("lua_test_runtime_error");
+		metacall_value_t *ret = metacall("lua_test_runtime_error");
 		ASSERT_NE((void *)NULL, (void *)ret);
 		EXPECT_EQ(METACALL_THROWABLE, metacall_value_id(ret));
 		metacall_value_destroy(ret);
@@ -832,7 +832,7 @@ TEST_F(metacall_lua_mixed_test, runtime_error_with_nil_access)
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory(tag, buffer, sizeof(buffer), NULL));
 
 		/* Attempt to index nil should return a throwable */
-		void *ret = metacall("lua_test_nil_access");
+		metacall_value_t *ret = metacall("lua_test_nil_access");
 		ASSERT_NE((void *)NULL, (void *)ret);
 		EXPECT_EQ(METACALL_THROWABLE, metacall_value_id(ret));
 		metacall_value_destroy(ret);
@@ -892,8 +892,8 @@ TEST_F(metacall_lua_mixed_test, multiple_handle_isolation)
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory(tag, buffer_a, sizeof(buffer_a), NULL));
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory(tag, buffer_b, sizeof(buffer_b), NULL));
 
-		void *ret_a = metacall("lua_test_get_x_a");
-		void *ret_b = metacall("lua_test_get_x_b");
+		metacall_value_t *ret_a = metacall("lua_test_get_x_a");
+		metacall_value_t *ret_b = metacall("lua_test_get_x_b");
 
 		EXPECT_NE((void *)NULL, (void *)ret_a);
 		EXPECT_NE((void *)NULL, (void *)ret_b);
@@ -935,7 +935,7 @@ TEST_F(metacall_lua_mixed_test, load_after_failed_load)
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_memory(tag, valid_buffer, sizeof(valid_buffer), NULL));
 
-		void *ret = metacall("lua_test_after_fail");
+		metacall_value_t *ret = metacall("lua_test_after_fail");
 		EXPECT_NE((void *)NULL, (void *)ret);
 		EXPECT_EQ((enum metacall_value_id)METACALL_STRING, (enum metacall_value_id)metacall_value_id(ret));
 		EXPECT_STREQ("success", metacall_value_to_string(ret));
@@ -963,14 +963,14 @@ TEST_F(metacall_lua_mixed_test, mixed_types_in_array)
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory(tag, buffer, sizeof(buffer), NULL));
 
-		void *ret = metacall("lua_test_mixed_array");
+		metacall_value_t *ret = metacall("lua_test_mixed_array");
 		EXPECT_NE((void *)NULL, (void *)ret);
 		EXPECT_EQ((enum metacall_value_id)METACALL_ARRAY, (enum metacall_value_id)metacall_value_id(ret));
 
 		size_t count = metacall_value_count(ret);
 		EXPECT_EQ((size_t)4, (size_t)count);
 
-		void **values = metacall_value_to_array(ret);
+		metacall_value_t **values = metacall_value_to_array(ret);
 		EXPECT_NE((void **)NULL, (void **)values);
 
 		/* Verify mixed types */
@@ -1002,25 +1002,25 @@ TEST_F(metacall_lua_mixed_test, load_and_call_external_script)
 		ASSERT_EQ((int)0, (int)metacall_load_from_file(tag, lua_scripts, 1, NULL));
 
 		/* Test numeric boundary from external script */
-		void *ret_max = metacall("lua_mixed_max_int");
+		metacall_value_t *ret_max = metacall("lua_mixed_max_int");
 		EXPECT_NE((void *)NULL, (void *)ret_max);
 		metacall_value_destroy(ret_max);
 
 		/* Test string operations from external script */
 		const enum metacall_value_id str_ids[] = { METACALL_STRING, METACALL_STRING };
-		void *ret_concat = metacallt_s("lua_mixed_concat", str_ids, 2, "Hello", "World");
+		metacall_value_t *ret_concat = metacallt_s("lua_mixed_concat", str_ids, 2, "Hello", "World");
 		EXPECT_NE((void *)NULL, (void *)ret_concat);
 		EXPECT_STREQ("HelloWorld", metacall_value_to_string(ret_concat));
 		metacall_value_destroy(ret_concat);
 
 		/* Test nested table access from external script */
-		void *ret_nested = metacall("lua_mixed_get_nested");
+		metacall_value_t *ret_nested = metacall("lua_mixed_get_nested");
 		EXPECT_NE((void *)NULL, (void *)ret_nested);
 		metacall_value_destroy(ret_nested);
 
 		/* Test variadic function from external script */
 		const enum metacall_value_id varargs_ids[] = { METACALL_INT, METACALL_INT, METACALL_INT, METACALL_INT, METACALL_INT };
-		void *ret_varargs = metacallt_s("lua_mixed_sum_varargs", varargs_ids, 5, 1, 2, 3, 4, 5);
+		metacall_value_t *ret_varargs = metacallt_s("lua_mixed_sum_varargs", varargs_ids, 5, 1, 2, 3, 4, 5);
 		EXPECT_NE((void *)NULL, (void *)ret_varargs);
 		metacall_value_destroy(ret_varargs);
 	}

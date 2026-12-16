@@ -21,6 +21,10 @@
 #include <reflect/reflect_type.h>
 #include <reflect/reflect_value_type.h>
 
+#include <threading/threading_atomic_ref_count.h>
+
+#include <log/log.h>
+
 #include <stdlib.h>
 #include <string.h>
 
@@ -29,16 +33,17 @@ struct type_type
 	type_id id;
 	char *name;
 	type_impl impl;
-	type_interface interface;
+	struct type_interface_type *interface;
+	struct threading_atomic_ref_count_type ref;
 };
 
-static value type_metadata_impl(type t);
+static struct value_type *type_metadata_impl(struct type_type *t);
 
-type type_create(type_id id, const char *name, type_impl impl, type_impl_interface_singleton singleton)
+struct type_type *type_create(type_id id, const char *name, type_impl impl, type_impl_interface_singleton singleton)
 {
 	if (type_id_invalid(id) != 0 && name != NULL)
 	{
-		type t = malloc(sizeof(struct type_type));
+		struct type_type *t = malloc(sizeof(struct type_type));
 
 		if (t)
 		{
@@ -70,6 +75,8 @@ type type_create(type_id id, const char *name, type_impl impl, type_impl_interfa
 				t->interface = NULL;
 			}
 
+			threading_atomic_ref_count_initialize(&t->ref);
+
 			if (t->interface != NULL && t->interface->create != NULL)
 			{
 				if (t->interface->create(t, impl) == 0)
@@ -82,6 +89,10 @@ type type_create(type_id id, const char *name, type_impl impl, type_impl_interfa
 				return t;
 			}
 
+			threading_atomic_ref_count_destroy(&t->ref);
+
+			free(t->name);
+
 			free(t);
 		}
 	}
@@ -89,7 +100,37 @@ type type_create(type_id id, const char *name, type_impl impl, type_impl_interfa
 	return NULL;
 }
 
-type_id type_index(type t)
+int type_increment_reference(struct type_type *t)
+{
+	if (t == NULL)
+	{
+		return 1;
+	}
+
+	if (threading_atomic_ref_count_increment(&t->ref) == 1)
+	{
+		return 1;
+	}
+
+	return 0;
+}
+
+int type_decrement_reference(struct type_type *t)
+{
+	if (t == NULL)
+	{
+		return 1;
+	}
+
+	if (threading_atomic_ref_count_decrement(&t->ref) == 1)
+	{
+		return 1;
+	}
+
+	return 0;
+}
+
+type_id type_index(struct type_type *t)
 {
 	if (t != NULL)
 	{
@@ -99,7 +140,7 @@ type_id type_index(type t)
 	return TYPE_INVALID;
 }
 
-const char *type_name(type t)
+const char *type_name(struct type_type *t)
 {
 	if (t != NULL)
 	{
@@ -109,7 +150,7 @@ const char *type_name(type t)
 	return NULL;
 }
 
-type_impl type_derived(type t)
+type_impl type_derived(struct type_type *t)
 {
 	if (t != NULL)
 	{
@@ -119,13 +160,13 @@ type_impl type_derived(type t)
 	return NULL;
 }
 
-value type_metadata_impl(type t)
+struct value_type *type_metadata_impl(struct type_type *t)
 {
 	static const char name_str[] = "name";
 	static const char id_str[] = "id";
 
-	value v, name, id;
-	value *v_map, *name_array, *id_array;
+	struct value_type *v, *name, *id;
+	struct value_type **v_map, **name_array, **id_array;
 
 	const char *type_name_str = t != NULL ? t->name : "";
 
@@ -210,7 +251,7 @@ value type_metadata_impl(type t)
 	return v;
 }
 
-value type_metadata(type t)
+struct value_type *type_metadata(struct type_type *t)
 {
 	/* The structure of the type is an array (tuple), but it can be used as a pair (key, data) of a map:
 	* ["type", {"name":"","id":18}]
@@ -219,7 +260,7 @@ value type_metadata(type t)
 
 	static const char type_str[] = "type";
 
-	value *v_array, v = value_create_array(NULL, 2);
+	struct value_type **v_array, *v = value_create_array(NULL, 2);
 
 	if (v == NULL)
 	{
@@ -249,17 +290,27 @@ value type_metadata(type t)
 	return v;
 }
 
-void type_destroy(type t)
+void type_destroy(struct type_type *t)
 {
 	if (t != NULL)
 	{
-		if (t->interface != NULL && t->interface->destroy != NULL)
+		if (type_decrement_reference(t) != 0)
 		{
-			t->interface->destroy(t, t->impl);
+			log_write("metacall", LOG_LEVEL_ERROR, "Invalid reference counter in type: %s", t->name);
 		}
 
-		free(t->name);
+		if (threading_atomic_ref_count_load(&t->ref) == 0)
+		{
+			if (t->interface != NULL && t->interface->destroy != NULL)
+			{
+				t->interface->destroy(t, t->impl);
+			}
 
-		free(t);
+			threading_atomic_ref_count_destroy(&t->ref);
+
+			free(t->name);
+
+			free(t);
+		}
 	}
 }

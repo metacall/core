@@ -55,11 +55,11 @@ TEST_F(log_test, DefaultConstructor)
 	{
 		size_t iterator;
 
-		log_map_iterator map_iterator;
+		struct log_map_iterator_type *map_iterator;
 
-		log_map map = log_map_create((size_t)0x00000200);
+		struct log_map_type *map = log_map_create((size_t)0x00000200);
 
-		EXPECT_NE((log_map)NULL, (log_map)map);
+		EXPECT_NE((struct log_map_type *)NULL, (struct log_map_type *)map);
 
 		for (iterator = 0; iterator < log_name_list_size; ++iterator)
 		{

@@ -29,7 +29,7 @@
 extern "C" {
 #endif
 
-MOCK_LOADER_API loader_impl_interface mock_loader_impl_interface_singleton(void);
+MOCK_LOADER_API struct loader_impl_interface_type *mock_loader_impl_interface_singleton(void);
 
 MOCK_LOADER_API const char *mock_loader_print_info(void);
 

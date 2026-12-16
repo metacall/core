@@ -34,7 +34,7 @@ TEST_F(metacall_handle_export_test, DefaultConstructor)
 
 	ASSERT_EQ((int)0, (int)metacall_initialize());
 
-	struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+	metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 	void *allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 
@@ -45,7 +45,8 @@ TEST_F(metacall_handle_export_test, DefaultConstructor)
 			"example.py"
 		};
 
-		void *v, *handle = NULL;
+		metacall_value_t *v;
+		metacall_handle_t *handle = NULL;
 
 		char *value_str = NULL;
 
@@ -80,7 +81,8 @@ TEST_F(metacall_handle_export_test, DefaultConstructor)
 			"nod.js"
 		};
 
-		void *v, *handle = NULL;
+		metacall_value_t *v;
+		metacall_handle_t *handle = NULL;
 
 		char *value_str = NULL;
 
@@ -119,7 +121,7 @@ TEST_F(metacall_handle_export_test, DefaultConstructor)
 			char padding[600];
 		} broken_handle = { 0, 0, 0, 0, { 0 } };
 
-		EXPECT_EQ((void *)NULL, (void *)metacall_handle_export((void *)&broken_handle));
+		EXPECT_EQ((void *)NULL, (void *)metacall_handle_export((metacall_handle_t *)(void *)&broken_handle));
 	}
 
 	/* Print inspect information */

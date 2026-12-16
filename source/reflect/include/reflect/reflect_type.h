@@ -32,22 +32,19 @@ extern "C" {
 
 struct type_type;
 
-typedef struct type_type *type;
-
 typedef void *type_impl;
 
-typedef int (*type_impl_interface_create)(type, type_impl);
+typedef int (*type_impl_interface_create)(struct type_type *, type_impl);
 
-typedef void (*type_impl_interface_destroy)(type, type_impl);
+typedef void (*type_impl_interface_destroy)(struct type_type *, type_impl);
 
-typedef struct type_interface_type
+struct type_interface_type
 {
 	type_impl_interface_create create;
 	type_impl_interface_destroy destroy;
+};
 
-} *type_interface;
-
-typedef type_interface (*type_impl_interface_singleton)(void);
+typedef struct type_interface_type *(*type_impl_interface_singleton)(void);
 
 /**
 *  @brief
@@ -65,7 +62,31 @@ typedef type_interface (*type_impl_interface_singleton)(void);
 *  @return
 *    Pointer to the newly created type on success, NULL on failure
 */
-REFLECT_API type type_create(type_id id, const char *name, type_impl impl, type_impl_interface_singleton singleton);
+REFLECT_API struct type_type *type_create(type_id id, const char *name, type_impl impl, type_impl_interface_singleton singleton);
+
+/**
+*  @brief
+*    Increment the reference counter of the type
+*
+*  @param[in] t
+*    Pointer to the type
+*
+*  @return
+*    Zero if success, different from zero otherwise
+*/
+REFLECT_API int type_increment_reference(struct type_type *t);
+
+/**
+*  @brief
+*    Decrement the reference counter of the type
+*
+*  @param[in] t
+*    Pointer to the type
+*
+*  @return
+*    Zero if success, different from zero otherwise
+*/
+REFLECT_API int type_decrement_reference(struct type_type *t);
 
 /**
 *  @brief
@@ -77,7 +98,7 @@ REFLECT_API type type_create(type_id id, const char *name, type_impl impl, type_
 *  @return
 *    Type identifier (e.g. TYPE_INT, TYPE_STRING)
 */
-REFLECT_API type_id type_index(type t);
+REFLECT_API type_id type_index(struct type_type *t);
 
 /**
 *  @brief
@@ -89,7 +110,7 @@ REFLECT_API type_id type_index(type t);
 *  @return
 *    String containing the type name
 */
-REFLECT_API const char *type_name(type t);
+REFLECT_API const char *type_name(struct type_type *t);
 
 /**
 *  @brief
@@ -101,10 +122,10 @@ REFLECT_API const char *type_name(type t);
 *  @return
 *    Opaque pointer to the derived type implementation
 */
-REFLECT_API type_impl type_derived(type t);
+REFLECT_API type_impl type_derived(struct type_type *t);
 
 /* TODO: Subtyping (for handling typed containers like arrays, maps or templates) */
-/* REFLECT_API vector type_subtype(type t); */
+/* REFLECT_API struct vector_type *type_subtype(struct type_type *t); */
 
 /**
 *  @brief
@@ -116,16 +137,17 @@ REFLECT_API type_impl type_derived(type t);
 *  @return
 *    Value containing the metadata map, or NULL on failure
 */
-REFLECT_API value type_metadata(type t);
+REFLECT_API struct value_type *type_metadata(struct type_type *t);
 
 /**
 *  @brief
-*    Destroy a type and free all associated resources
+*    Release a reference of the type, it is destroyed with all its
+*    resources when no references are left
 *
 *  @param[in] t
 *    Pointer to the type to destroy
 */
-REFLECT_API void type_destroy(type t);
+REFLECT_API void type_destroy(struct type_type *t);
 
 #ifdef __cplusplus
 }

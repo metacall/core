@@ -53,14 +53,14 @@ struct set_small_type
 
 /* -- Private Methods -- */
 
-static set_small_element set_small_find(set_small s, union set_small_key_type set_key)
+static struct set_small_element_type *set_small_find(struct set_small_type *s, union set_small_key_type set_key)
 {
 	size_t iterator;
 
 	/* Find if the element already exists, use integer for comparing */
 	for (iterator = 0; iterator < s->size; ++iterator)
 	{
-		set_small_element element = &s->data[iterator];
+		struct set_small_element_type *element = &s->data[iterator];
 
 		if (set_key.integer == element->key.integer)
 		{
@@ -73,10 +73,10 @@ static set_small_element set_small_find(set_small s, union set_small_key_type se
 
 /* -- Methods -- */
 
-set_small set_small_create(size_t capacity)
+struct set_small_type *set_small_create(size_t capacity)
 {
 	size_t array_size;
-	set_small s;
+	struct set_small_type *s;
 
 	if (capacity == 0)
 	{
@@ -100,7 +100,7 @@ set_small set_small_create(size_t capacity)
 	return s;
 }
 
-size_t set_small_capacity(set_small s)
+size_t set_small_capacity(struct set_small_type *s)
 {
 	if (s == NULL)
 	{
@@ -111,7 +111,7 @@ size_t set_small_capacity(set_small s)
 	return s->capacity;
 }
 
-size_t set_small_size(set_small s)
+size_t set_small_size(struct set_small_type *s)
 {
 	if (s == NULL)
 	{
@@ -122,10 +122,10 @@ size_t set_small_size(set_small s)
 	return s->size;
 }
 
-int set_small_insert(set_small s, const char *key, void *value)
+int set_small_insert(struct set_small_type *s, const char *key, void *value)
 {
 	union set_small_key_type set_key = { 0 };
-	set_small_element element = NULL;
+	struct set_small_element_type *element = NULL;
 	size_t key_size = 0;
 
 	if (s == NULL || key == NULL || value == NULL)
@@ -161,10 +161,10 @@ int set_small_insert(set_small s, const char *key, void *value)
 	return 0;
 }
 
-void *set_small_get(set_small s, const char *key)
+void *set_small_get(struct set_small_type *s, const char *key)
 {
 	union set_small_key_type set_key = { 0 };
-	set_small_element element = NULL;
+	struct set_small_element_type *element = NULL;
 	size_t key_size = 0;
 
 	if (s == NULL || key == NULL)
@@ -188,7 +188,7 @@ void *set_small_get(set_small s, const char *key)
 	return NULL;
 }
 
-void *set_small_remove(set_small s, const char *key)
+void *set_small_remove(struct set_small_type *s, const char *key)
 {
 	union set_small_key_type set_key = { 0 };
 	size_t iterator = 0;
@@ -207,7 +207,7 @@ void *set_small_remove(set_small s, const char *key)
 	/* Find the element and remove it */
 	for (iterator = 0; iterator < s->size; ++iterator)
 	{
-		set_small_element element = &s->data[iterator];
+		struct set_small_element_type *element = &s->data[iterator];
 
 		if (set_key.integer == element->key.integer)
 		{
@@ -224,7 +224,7 @@ void *set_small_remove(set_small s, const char *key)
 	return NULL;
 }
 
-int set_small_clear(set_small s)
+int set_small_clear(struct set_small_type *s)
 {
 	if (s == NULL)
 	{
@@ -237,7 +237,7 @@ int set_small_clear(set_small s)
 	return 0;
 }
 
-void set_small_destroy(set_small s)
+void set_small_destroy(struct set_small_type *s)
 {
 	if (s == NULL)
 	{
@@ -248,28 +248,28 @@ void set_small_destroy(set_small s)
 	free(s);
 }
 
-void set_small_iterator_begin(set_small_iterator it, set_small s)
+void set_small_iterator_begin(struct set_small_iterator_type *it, struct set_small_type *s)
 {
 	it->s = s;
 	it->index = 0;
 }
 
-const char *set_small_iterator_key(set_small_iterator it)
+const char *set_small_iterator_key(struct set_small_iterator_type *it)
 {
 	return it->s->data[it->index].key.string;
 }
 
-void *set_small_iterator_value(set_small_iterator it)
+void *set_small_iterator_value(struct set_small_iterator_type *it)
 {
 	return it->s->data[it->index].value;
 }
 
-void set_small_iterator_next(set_small_iterator it)
+void set_small_iterator_next(struct set_small_iterator_type *it)
 {
 	++it->index;
 }
 
-int set_small_iterator_end(set_small_iterator it)
+int set_small_iterator_end(struct set_small_iterator_type *it)
 {
 	return it->index < it->s->size;
 }

@@ -44,28 +44,28 @@
 
 #define COUNT_OF(array) (sizeof(array) / sizeof(array[0]))
 
-typedef struct loader_impl_wasm_type
+struct loader_impl_wasm_type
 {
 	wasm_engine_t *engine;
 	wasm_store_t *store;
-	vector paths;
-} *loader_impl_wasm;
+	struct vector_type *paths;
+};
 
-static int initialize_types(loader_impl impl);
+static int initialize_types(struct loader_impl_type *impl);
 
 static FILE *open_file_absolute(const loader_path path, size_t *file_size);
-static FILE *open_file_relative(loader_impl_wasm impl, const loader_path path, size_t *file_size);
-static char *read_buffer_from_file(loader_impl impl, const loader_path path, size_t *file_size);
+static FILE *open_file_relative(struct loader_impl_wasm_type *impl, const loader_path path, size_t *file_size);
+static char *read_buffer_from_file(struct loader_impl_type *impl, const loader_path path, size_t *file_size);
 
 static int try_wat2wasm(const char *buffer, size_t size, wasm_byte_vec_t *binary);
-static int load_module_from_package(loader_impl impl, loader_impl_wasm_handle handle, const loader_path path);
-static int load_module_from_file(loader_impl impl, loader_impl_wasm_handle handle, const loader_path path);
+static int load_module_from_package(struct loader_impl_type *impl, struct loader_impl_wasm_handle_type *handle, const loader_path path);
+static int load_module_from_file(struct loader_impl_type *impl, struct loader_impl_wasm_handle_type *handle, const loader_path path);
 
-loader_impl_data wasm_loader_impl_initialize(loader_impl impl, configuration config)
+loader_impl_data wasm_loader_impl_initialize(struct loader_impl_type *impl, struct configuration_type *config)
 {
 	(void)config;
 
-	loader_impl_wasm wasm_impl = malloc(sizeof(struct loader_impl_wasm_type));
+	struct loader_impl_wasm_type *wasm_impl = malloc(sizeof(struct loader_impl_wasm_type));
 
 	if (wasm_impl == NULL)
 	{
@@ -120,9 +120,9 @@ error_impl_alloc:
 	return NULL;
 }
 
-int wasm_loader_impl_execution_path(loader_impl impl, const loader_path path)
+int wasm_loader_impl_execution_path(struct loader_impl_type *impl, const loader_path path)
 {
-	loader_impl_wasm wasm_impl = loader_impl_get(impl);
+	struct loader_impl_wasm_type *wasm_impl = loader_impl_get(impl);
 	vector_push_back_empty(wasm_impl->paths);
 	loader_path *back_ptr = vector_back(wasm_impl->paths);
 	strncpy(*back_ptr, path, sizeof(loader_path));
@@ -130,9 +130,9 @@ int wasm_loader_impl_execution_path(loader_impl impl, const loader_path path)
 	return 0;
 }
 
-loader_handle wasm_loader_impl_load_from_file(loader_impl impl, const loader_path paths[], size_t size, void *data)
+loader_handle wasm_loader_impl_load_from_file(struct loader_impl_type *impl, const loader_path paths[], size_t size, struct value_type *data)
 {
-	loader_impl_wasm_handle handle = wasm_loader_handle_create(size);
+	struct loader_impl_wasm_handle_type *handle = wasm_loader_handle_create(size);
 
 	(void)data;
 
@@ -157,10 +157,10 @@ error_alloc_handle:
 	return NULL;
 }
 
-loader_handle wasm_loader_impl_load_from_memory(loader_impl impl, const loader_name name, const char *buffer, size_t size, void *data)
+loader_handle wasm_loader_impl_load_from_memory(struct loader_impl_type *impl, const loader_name name, const char *buffer, size_t size, struct value_type *data)
 {
-	loader_impl_wasm wasm_impl = loader_impl_get(impl);
-	loader_impl_wasm_handle handle = wasm_loader_handle_create(1);
+	struct loader_impl_wasm_type *wasm_impl = loader_impl_get(impl);
+	struct loader_impl_wasm_handle_type *handle = wasm_loader_handle_create(1);
 
 	(void)data;
 
@@ -201,9 +201,9 @@ error_alloc_handle:
 	return NULL;
 }
 
-loader_handle wasm_loader_impl_load_from_package(loader_impl impl, const loader_path path, void *data)
+loader_handle wasm_loader_impl_load_from_package(struct loader_impl_type *impl, const loader_path path, struct value_type *data)
 {
-	loader_impl_wasm_handle handle = wasm_loader_handle_create(1);
+	struct loader_impl_wasm_handle_type *handle = wasm_loader_handle_create(1);
 
 	(void)data;
 
@@ -225,7 +225,7 @@ error_alloc_handle:
 	return NULL;
 }
 
-int wasm_loader_impl_clear(loader_impl impl, loader_handle handle)
+int wasm_loader_impl_clear(struct loader_impl_type *impl, loader_handle handle)
 {
 	(void)impl;
 
@@ -234,14 +234,14 @@ int wasm_loader_impl_clear(loader_impl impl, loader_handle handle)
 	return 0;
 }
 
-int wasm_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx)
+int wasm_loader_impl_discover(struct loader_impl_type *impl, loader_handle handle, struct context_type *ctx)
 {
 	return wasm_loader_handle_discover(impl, handle, context_scope(ctx));
 }
 
-int wasm_loader_impl_destroy(loader_impl impl)
+int wasm_loader_impl_destroy(struct loader_impl_type *impl)
 {
-	loader_impl_wasm wasm_impl = loader_impl_get(impl);
+	struct loader_impl_wasm_type *wasm_impl = loader_impl_get(impl);
 	loader_unload_children(impl);
 	vector_destroy(wasm_impl->paths);
 	wasm_store_delete(wasm_impl->store);
@@ -253,7 +253,7 @@ int wasm_loader_impl_destroy(loader_impl impl)
 	return 0;
 }
 
-static int initialize_types(loader_impl impl)
+static int initialize_types(struct loader_impl_type *impl)
 {
 	// TODO: Implement ANYREF and FUNCREF?
 	static struct
@@ -272,7 +272,7 @@ static int initialize_types(loader_impl impl)
 
 	for (size_t i = 0; i < size; i++)
 	{
-		type t = type_create(type_names[i].id, type_names[i].name, NULL, NULL);
+		struct type_type *t = type_create(type_names[i].id, type_names[i].name, NULL, NULL);
 
 		if (t == NULL)
 		{
@@ -319,7 +319,7 @@ error_open_file:
 	return NULL;
 }
 
-static FILE *open_file_relative(loader_impl_wasm impl, const loader_path path, size_t *file_size)
+static FILE *open_file_relative(struct loader_impl_wasm_type *impl, const loader_path path, size_t *file_size)
 {
 	for (size_t i = 0; i < vector_size(impl->paths); i++)
 	{
@@ -343,9 +343,9 @@ static FILE *open_file_relative(loader_impl_wasm impl, const loader_path path, s
 	return NULL;
 }
 
-static char *read_buffer_from_file(loader_impl impl, const loader_path path, size_t *file_size)
+static char *read_buffer_from_file(struct loader_impl_type *impl, const loader_path path, size_t *file_size)
 {
-	loader_impl_wasm wasm_impl = loader_impl_get(impl);
+	struct loader_impl_wasm_type *wasm_impl = loader_impl_get(impl);
 
 	FILE *file = open_file_relative(wasm_impl, path, file_size);
 
@@ -415,7 +415,7 @@ static int try_wat2wasm(const char *buffer, size_t size, wasm_byte_vec_t *binary
 #endif
 }
 
-static int load_module_from_package(loader_impl impl, loader_impl_wasm_handle handle, const loader_path path)
+static int load_module_from_package(struct loader_impl_type *impl, struct loader_impl_wasm_handle_type *handle, const loader_path path)
 {
 	int ret = 1;
 
@@ -433,7 +433,7 @@ static int load_module_from_package(loader_impl impl, loader_impl_wasm_handle ha
 	loader_name module_name;
 	portability_path_get_name(path, strnlen(path, LOADER_PATH_SIZE) + 1, module_name, LOADER_NAME_SIZE);
 
-	loader_impl_wasm wasm_impl = loader_impl_get(impl);
+	struct loader_impl_wasm_type *wasm_impl = loader_impl_get(impl);
 	if (wasm_loader_handle_add_module(handle, module_name, wasm_impl->store, &binary) != 0)
 	{
 		goto error_add_module;
@@ -448,7 +448,7 @@ error_read_file:
 	return ret;
 }
 
-static int load_module_from_file(loader_impl impl, loader_impl_wasm_handle handle, const loader_path path)
+static int load_module_from_file(struct loader_impl_type *impl, struct loader_impl_wasm_handle_type *handle, const loader_path path)
 {
 	static const loader_tag TEXT_EXTENSION = "wat";
 
@@ -471,7 +471,7 @@ static int load_module_from_file(loader_impl impl, loader_impl_wasm_handle handl
 	loader_name module_name;
 	(void)portability_path_get_module_name(path, strnlen(path, LOADER_PATH_SIZE) + 1, TEXT_EXTENSION, sizeof(TEXT_EXTENSION), module_name, LOADER_NAME_SIZE);
 
-	loader_impl_wasm wasm_impl = loader_impl_get(impl);
+	struct loader_impl_wasm_type *wasm_impl = loader_impl_get(impl);
 	if (wasm_loader_handle_add_module(handle, module_name, wasm_impl->store, &binary) != 0)
 	{
 		goto error_add_module;

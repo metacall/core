@@ -34,16 +34,16 @@
 
 struct log_handle_type
 {
-	log_record buffer;
+	struct log_record_type *buffer;
 	size_t count;
 	size_t size;
 };
 
 /* -- Methods -- */
 
-log_handle log_handle_create(void)
+struct log_handle_type *log_handle_create(void)
 {
-	log_handle handle = malloc(sizeof(struct log_handle_type));
+	struct log_handle_type *handle = malloc(sizeof(struct log_handle_type));
 
 	if (handle == NULL)
 	{
@@ -53,7 +53,7 @@ log_handle log_handle_create(void)
 	return log_handle_initialize(handle);
 }
 
-log_handle log_handle_initialize(log_handle handle)
+struct log_handle_type *log_handle_initialize(struct log_handle_type *handle)
 {
 	if (handle == NULL)
 	{
@@ -76,7 +76,7 @@ log_handle log_handle_initialize(log_handle handle)
 	return handle;
 }
 
-log_record log_handle_get(log_handle handle, const size_t record_id)
+struct log_record_type *log_handle_get(struct log_handle_type *handle, const size_t record_id)
 {
 	if (record_id < handle->count)
 	{
@@ -88,7 +88,7 @@ log_record log_handle_get(log_handle handle, const size_t record_id)
 	return NULL;
 }
 
-log_record log_handle_set(log_handle handle, const size_t record_id, const log_record_ctor record_ctor)
+struct log_record_type *log_handle_set(struct log_handle_type *handle, const size_t record_id, struct log_record_ctor_type *const record_ctor)
 {
 	if (record_id < handle->count)
 	{
@@ -100,7 +100,7 @@ log_record log_handle_set(log_handle handle, const size_t record_id, const log_r
 	return NULL;
 }
 
-log_record log_handle_push(log_handle handle, const log_record_ctor record_ctor)
+struct log_record_type *log_handle_push(struct log_handle_type *handle, struct log_record_ctor_type *const record_ctor)
 {
 	if ((handle->count + 1) == handle->size)
 	{
@@ -130,7 +130,7 @@ log_record log_handle_push(log_handle handle, const log_record_ctor record_ctor)
 	return log_handle_set(handle, 0, record_ctor);
 }
 
-log_record log_handle_pop(log_handle handle)
+struct log_record_type *log_handle_pop(struct log_handle_type *handle)
 {
 	if (handle->count > 0)
 	{
@@ -158,17 +158,17 @@ log_record log_handle_pop(log_handle handle)
 	return NULL;
 }
 
-size_t log_handle_count(log_handle handle)
+size_t log_handle_count(struct log_handle_type *handle)
 {
 	return handle->count;
 }
 
-size_t log_handle_size(log_handle handle)
+size_t log_handle_size(struct log_handle_type *handle)
 {
 	return handle->size;
 }
 
-int log_handle_clear(log_handle handle)
+int log_handle_clear(struct log_handle_type *handle)
 {
 	handle->count = 0;
 
@@ -191,7 +191,7 @@ int log_handle_clear(log_handle handle)
 	return 0;
 }
 
-int log_handle_destroy(log_handle handle)
+int log_handle_destroy(struct log_handle_type *handle)
 {
 	if (handle != NULL)
 	{

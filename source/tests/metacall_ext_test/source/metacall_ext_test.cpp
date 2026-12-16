@@ -36,7 +36,7 @@ TEST_F(metacall_ext_test, DefaultConstructor)
 		"sum_extension" /* The library extension (dll, so, dylib) is crossplatform so we should not add it here */
 	};
 
-	void *handle = NULL;
+	metacall_handle_t *handle = NULL;
 
 	/* Test reload of the extension */
 	EXPECT_EQ((int)0, (int)metacall_load_from_file("ext", ext_scripts, sizeof(ext_scripts) / sizeof(ext_scripts[0]), &handle));
@@ -46,7 +46,7 @@ TEST_F(metacall_ext_test, DefaultConstructor)
 	/* Test extension load and call */
 	EXPECT_EQ((int)0, (int)metacall_load_from_file("ext", ext_scripts, sizeof(ext_scripts) / sizeof(ext_scripts[0]), NULL));
 
-	void *ret = metacall("sum", 3, 4);
+	metacall_value_t *ret = metacall("sum", 3, 4);
 
 	EXPECT_NE((void *)NULL, (void *)ret);
 
@@ -58,7 +58,7 @@ TEST_F(metacall_ext_test, DefaultConstructor)
 	{
 		size_t size = 0;
 
-		struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+		metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 		void *allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 

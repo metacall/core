@@ -33,23 +33,23 @@
 struct function_type
 {
 	char *name;
-	signature s;
+	struct signature_type *s;
 	function_impl impl;
-	function_interface interface;
-	threading_atomic_ref_count_type ref;
+	struct function_interface_type *interface;
+	struct threading_atomic_ref_count_type ref;
 	enum async_id async;
 	void *data;
 };
 
 reflect_memory_tracker(function_stats);
 
-static value function_metadata_name(function func);
-static value function_metadata_async(function func);
-static value function_metadata_signature(function func);
+static struct value_type *function_metadata_name(struct function_type *func);
+static struct value_type *function_metadata_async(struct function_type *func);
+static struct value_type *function_metadata_signature(struct function_type *func);
 
-function function_create(const char *name, size_t args_count, function_impl impl, function_impl_interface_singleton singleton)
+struct function_type *function_create(const char *name, size_t args_count, function_impl impl, function_impl_interface_singleton singleton)
 {
-	function func = malloc(sizeof(struct function_type));
+	struct function_type *func = malloc(sizeof(struct function_type));
 
 	if (func == NULL)
 	{
@@ -120,7 +120,7 @@ name_error:
 	return NULL;
 }
 
-int function_increment_reference(function func)
+int function_increment_reference(struct function_type *func)
 {
 	if (func == NULL)
 	{
@@ -137,7 +137,7 @@ int function_increment_reference(function func)
 	return 0;
 }
 
-int function_decrement_reference(function func)
+int function_decrement_reference(struct function_type *func)
 {
 	if (func == NULL)
 	{
@@ -154,22 +154,22 @@ int function_decrement_reference(function func)
 	return 0;
 }
 
-void function_async(function func, enum async_id async)
+void function_async(struct function_type *func, enum async_id async)
 {
 	func->async = async;
 }
 
-enum async_id function_async_id(function func)
+enum async_id function_async_id(struct function_type *func)
 {
 	return func->async;
 }
 
-void function_bind(function func, void *data)
+void function_bind(struct function_type *func, void *data)
 {
 	func->data = data;
 }
 
-void *function_closure(function func)
+void *function_closure(struct function_type *func)
 {
 	if (func != NULL)
 	{
@@ -179,7 +179,7 @@ void *function_closure(function func)
 	return NULL;
 }
 
-const char *function_name(function func)
+const char *function_name(struct function_type *func)
 {
 	if (func != NULL)
 	{
@@ -189,7 +189,7 @@ const char *function_name(function func)
 	return NULL;
 }
 
-signature function_signature(function func)
+struct signature_type *function_signature(struct function_type *func)
 {
 	if (func != NULL)
 	{
@@ -199,13 +199,13 @@ signature function_signature(function func)
 	return NULL;
 }
 
-value function_metadata_name(function func)
+struct value_type *function_metadata_name(struct function_type *func)
 {
 	static const char func_str[] = "name";
 
-	value name = value_create_array(NULL, 2);
+	struct value_type *name = value_create_array(NULL, 2);
 
-	value *name_array;
+	struct value_type **name_array;
 
 	if (name == NULL)
 	{
@@ -235,13 +235,13 @@ value function_metadata_name(function func)
 	return name;
 }
 
-value function_metadata_async(function func)
+struct value_type *function_metadata_async(struct function_type *func)
 {
 	static const char async_str[] = "async";
 
-	value async = value_create_array(NULL, 2);
+	struct value_type *async = value_create_array(NULL, 2);
 
-	value *async_array;
+	struct value_type **async_array;
 
 	if (async == NULL)
 	{
@@ -271,13 +271,13 @@ value function_metadata_async(function func)
 	return async;
 }
 
-value function_metadata_signature(function func)
+struct value_type *function_metadata_signature(struct function_type *func)
 {
 	static const char sig_str[] = "signature";
 
-	value sig = value_create_array(NULL, 2);
+	struct value_type *sig = value_create_array(NULL, 2);
 
-	value *sig_array;
+	struct value_type **sig_array;
 
 	if (sig == NULL)
 	{
@@ -307,10 +307,10 @@ value function_metadata_signature(function func)
 	return sig;
 }
 
-value function_metadata(function func)
+struct value_type *function_metadata(struct function_type *func)
 {
-	value name, sig, async, f;
-	value *f_map;
+	struct value_type *name, *sig, *async, *f;
+	struct value_type **f_map;
 
 	/* Create function name array */
 	name = function_metadata_name(func);
@@ -365,7 +365,7 @@ error_name:
 /* TODO: Implement a complete new module for debugging and tracking the values */
 
 #if 0 /* (!defined(NDEBUG) || defined(DEBUG) || defined(_DEBUG) || defined(__DEBUG) || defined(__DEBUG__)) */
-static void function_call_value_debug(type_id id, value v)
+static void function_call_value_debug(type_id id, struct value_type *v)
 {
 	switch (id)
 	{
@@ -445,7 +445,7 @@ static void function_call_value_debug(type_id id, value v)
 
 		case TYPE_ARRAY :
 		{
-			value * v_array = value_to_array(v);
+			struct value_type ** v_array = value_to_array(v);
 			log_write("metacall", LOG_LEVEL_DEBUG, "    => %p", (void *)v_array);
 			/* TODO: Recursive */
 			break;
@@ -453,7 +453,7 @@ static void function_call_value_debug(type_id id, value v)
 
 		case TYPE_MAP :
 		{
-			value * v_map = value_to_map(v);
+			struct value_type ** v_map = value_to_map(v);
 			log_write("metacall", LOG_LEVEL_DEBUG, "    => %p", (void *)v_map);
 			/* TODO: Recursive */
 			break;
@@ -468,14 +468,14 @@ static void function_call_value_debug(type_id id, value v)
 
 		case TYPE_FUTURE :
 		{
-			future f = value_to_future(v);
+			struct future_type *f = value_to_future(v);
 			log_write("metacall", LOG_LEVEL_DEBUG, "    => %p", (void *)f); /* TODO */
 			break;
 		}
 
 		case TYPE_FUNCTION :
 		{
-			function f = value_to_function(v);
+			struct function_type *f = value_to_function(v);
 			if (f->name != NULL)
 			{
 				log_write("metacall", LOG_LEVEL_DEBUG, "    => <%p> function %s with arity %u",
@@ -504,12 +504,12 @@ static void function_call_value_debug(type_id id, value v)
 	}
 }
 
-static function_return function_call_debug(function func, function_args args, size_t size)
+static struct value_type *function_call_debug(struct function_type *func, struct value_type *args[], size_t size)
 {
 	size_t iterator;
-	value ret;
+	struct value_type *ret;
 	type_id id_ret = TYPE_INVALID, id_ret_sig;
-	type ret_type;
+	struct type_type *ret_type;
 
 	if (func->name == NULL)
 	{
@@ -524,9 +524,9 @@ static function_return function_call_debug(function func, function_args args, si
 
 	for (iterator = 0; iterator < size; ++iterator)
 	{
-		type t = signature_get_type(func->s, iterator);
+		struct type_type *t = signature_get_type(func->s, iterator);
 
-		type_id id_arg = value_type_id((value)args[iterator]), id_sig = TYPE_INVALID;
+		type_id id_arg = value_type_id((struct value_type *)args[iterator]), id_sig = TYPE_INVALID;
 
 		if (t != NULL)
 		{
@@ -536,14 +536,14 @@ static function_return function_call_debug(function func, function_args args, si
 		log_write("metacall", LOG_LEVEL_DEBUG, "  #%u Signature Type: %s - Argument Type: %s - Argument Value: %p",
 			iterator, type_id_name(id_sig), type_id_name(id_arg), (void *)args[iterator]);
 
-		function_call_value_debug(id_arg, (value)args[iterator]);
+		function_call_value_debug(id_arg, (struct value_type *)args[iterator]);
 	}
 
 	ret = func->interface->invoke(func, func->impl, args, size);
 
 	if (ret != NULL)
 	{
-		id_ret = value_type_id((value)ret);
+		id_ret = value_type_id((struct value_type *)ret);
 	}
 
 	ret_type = signature_get_return(func->s);
@@ -567,7 +567,7 @@ static function_return function_call_debug(function func, function_args args, si
 }
 #endif
 
-function_return function_call(function func, function_args args, size_t size)
+struct value_type *function_call(struct function_type *func, struct value_type *args[], size_t size)
 {
 	if (func == NULL)
 	{
@@ -608,7 +608,7 @@ function_return function_call(function func, function_args args, size_t size)
 	return func->interface->invoke(func, func->impl, args, size);
 }
 
-function_return function_await(function func, function_args args, size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context)
+struct value_type *function_await(struct function_type *func, struct value_type *args[], size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context)
 {
 	if (func != NULL && args != NULL)
 	{
@@ -639,7 +639,7 @@ void function_stats_debug(void)
 	reflect_memory_tracker_print(function_stats, "FUNCTIONS");
 }
 
-void function_destroy(function func)
+void function_destroy(struct function_type *func)
 {
 	if (func != NULL)
 	{

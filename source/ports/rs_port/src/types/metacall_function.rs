@@ -3,15 +3,13 @@ use crate::{
     bindings::{metacall_value_destroy, metacall_value_to_function, metacallfv_s},
     cast,
 };
-use std::{
-    ffi::c_void,
-    fmt::{self, Debug, Formatter},
-};
+use crate::{metacall_function_t, metacall_value_t};
+use std::fmt::{self, Debug, Formatter};
 
 /// Represents MetaCall function.
 pub struct MetaCallFunction {
     leak: bool,
-    value: *mut c_void,
+    value: *mut metacall_value_t,
 }
 unsafe impl Send for MetaCallFunction {}
 unsafe impl Sync for MetaCallFunction {}
@@ -31,23 +29,26 @@ impl Debug for MetaCallFunction {
 
 impl MetaCallFunction {
     #[doc(hidden)]
-    pub fn new_raw(value: *mut c_void) -> Self {
+    pub fn new_raw(value: *mut metacall_value_t) -> Self {
         Self { leak: false, value }
     }
 
     #[doc(hidden)]
-    pub fn new_raw_leak(value: *mut c_void) -> Self {
+    pub fn new_raw_leak(value: *mut metacall_value_t) -> Self {
         Self { leak: true, value }
     }
 
-    fn value_to_function(&self) -> *mut c_void {
+    fn value_to_function(&self) -> *mut metacall_function_t {
         unsafe { metacall_value_to_function(self.value) }
     }
 
-    fn call_inner<T: MetaCallValue>(&self, args: impl IntoIterator<Item = T>) -> *mut c_void {
+    fn call_inner<T: MetaCallValue>(
+        &self,
+        args: impl IntoIterator<Item = T>,
+    ) -> *mut metacall_value_t {
         let mut c_args = cast::metacallobj_to_raw_args(args);
-        let ret: *mut c_void =
-            unsafe { metacallfv_s(self.value_to_function(), c_args.as_mut_ptr(), 0) };
+        let ret: *mut metacall_value_t =
+            unsafe { metacallfv_s(self.value_to_function(), c_args.as_mut_ptr(), c_args.len()) };
 
         for c_arg in c_args {
             unsafe { metacall_value_destroy(c_arg) };
@@ -83,7 +84,7 @@ impl MetaCallFunction {
     }
 
     #[doc(hidden)]
-    pub fn into_raw(mut self) -> *mut c_void {
+    pub fn into_raw(mut self) -> *mut metacall_value_t {
         self.leak = true;
 
         self.value

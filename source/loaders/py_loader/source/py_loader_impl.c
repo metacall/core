@@ -69,48 +69,43 @@
 /* Arguments up to this size are converted into the stack, avoiding the allocation in each method call */
 #define PY_LOADER_IMPL_METHOD_ARGS_STACK_SIZE 16
 
-typedef struct loader_impl_py_function_type
+struct loader_impl_py_function_type
 {
 	PyObject *func;
 	PyObject **values; // Cache and re-use the values array
-	loader_impl impl;
-} *loader_impl_py_function;
+	struct loader_impl_type *impl;
+};
 
-typedef struct loader_impl_py_future_type
+struct loader_impl_py_future_type
 {
-	loader_impl impl;
-	loader_impl_py py_impl;
+	struct loader_impl_type *impl;
+	struct loader_impl_py_type *py_impl;
 	PyObject *future;
+};
 
-} *loader_impl_py_future;
-
-typedef struct loader_impl_py_class_type
+struct loader_impl_py_class_type
 {
 	PyObject *cls;
-	loader_impl impl;
+	struct loader_impl_type *impl;
+};
 
-} *loader_impl_py_class;
-
-typedef struct loader_impl_py_object_type
+struct loader_impl_py_object_type
 {
 	PyObject *obj;
-	loader_impl impl;
+	struct loader_impl_type *impl;
+};
 
-} *loader_impl_py_object;
-
-typedef struct loader_impl_py_handle_module_type
+struct loader_impl_py_handle_module_type
 {
 	PyObject *instance;
 	PyObject *name;
+};
 
-} *loader_impl_py_handle_module;
-
-typedef struct loader_impl_py_handle_type
+struct loader_impl_py_handle_type
 {
-	loader_impl_py_handle_module modules;
+	struct loader_impl_py_handle_module_type *modules;
 	size_t size;
-
-} *loader_impl_py_handle;
+};
 
 struct loader_impl_py_type
 {
@@ -127,14 +122,14 @@ struct loader_impl_py_type
 	PyObject *import_function;
 
 	/* Cache of classes indexed by Python type, it holds a strong reference to each type, so the address cannot be reused */
-	set class_cache;
+	struct set_type *class_cache;
 
 	/* Start asyncio required modules */
 	PyObject *asyncio_module;
 	PyObject *asyncio_iscoroutinefunction;
 	PyObject *asyncio_get_running_loop;
 	PyObject *asyncio_loop;
-	threading_thread asyncio_thread;
+	struct threading_thread_type asyncio_thread;
 	PyObject *thread_background_future_check;
 	PyObject *thread_background_future_create;
 	PyObject *thread_background_future_resolve;
@@ -157,62 +152,61 @@ struct loader_impl_py_type
 #endif
 };
 
-typedef struct loader_impl_py_await_invoke_callback_state_type
+struct loader_impl_py_await_invoke_callback_state_type
 {
-	loader_impl impl;
-	value func_val;
+	struct loader_impl_type *impl;
+	struct value_type *func_val;
 	function_resolve_callback resolve_callback;
 	function_reject_callback reject_callback;
 	void *context;
 	PyObject *coroutine;
+};
 
-} *loader_impl_py_await_invoke_callback_state;
+static int py_loader_impl_check_class(struct loader_impl_py_type *py_impl, PyObject *obj);
 
-static int py_loader_impl_check_class(loader_impl_py py_impl, PyObject *obj);
+static void py_loader_impl_error_print(struct loader_impl_py_type *py_impl);
 
-static void py_loader_impl_error_print(loader_impl_py py_impl);
+static struct value_type *py_loader_impl_throwable_value(struct loader_impl_py_type *py_impl);
 
-static value py_loader_impl_throwable_value(loader_impl_py py_impl);
-
-static value py_loader_impl_exception_value(loader_impl_py py_impl, PyObject *type_obj, PyObject *value_obj, PyObject *traceback_obj);
+static struct value_type *py_loader_impl_exception_value(struct loader_impl_py_type *py_impl, PyObject *type_obj, PyObject *value_obj, PyObject *traceback_obj);
 
 #if DEBUG_ENABLED && DEBUG_PRINT_ENABLED
 	#if (defined(__ADDRESS_SANITIZER__) || defined(__MEMORY_SANITIZER__))
-static void py_loader_impl_gc_print(loader_impl_py py_impl);
+static void py_loader_impl_gc_print(struct loader_impl_py_type *py_impl);
 	#endif
 
 static void py_loader_impl_sys_path_print(PyObject *sys_path_list);
 #endif
 
-static function_interface function_py_singleton(void);
+static struct function_interface_type *function_py_singleton(void);
 
-static type_interface type_py_singleton(void);
+static struct type_interface_type *type_py_singleton(void);
 
-static object_interface py_object_interface_singleton(void);
+static struct object_interface_type *py_object_interface_singleton(void);
 
-static class_interface py_class_interface_singleton(void);
+static struct class_interface_type *py_class_interface_singleton(void);
 
-static size_t py_loader_impl_discover_callable_args_count(loader_impl_py py_impl, PyObject *callable);
+static size_t py_loader_impl_discover_callable_args_count(struct loader_impl_py_type *py_impl, PyObject *callable);
 
-static int py_loader_impl_discover_func(loader_impl impl, PyObject *func, function f);
+static int py_loader_impl_discover_func(struct loader_impl_type *impl, PyObject *func, struct function_type *f);
 
-static int py_loader_impl_discover_method(loader_impl impl, PyObject *callable, method m, bool is_static);
+static int py_loader_impl_discover_method(struct loader_impl_type *impl, PyObject *callable, struct method_type *m, bool is_static);
 
-static type py_loader_impl_get_type(loader_impl impl, PyObject *obj);
+static struct type_type *py_loader_impl_get_type(struct loader_impl_type *impl, PyObject *obj);
 
-static int py_loader_impl_discover_constructor(loader_impl impl, PyObject *py_class, klass c);
+static int py_loader_impl_discover_constructor(struct loader_impl_type *impl, PyObject *py_class, struct class_type *c);
 
-static int py_loader_impl_discover_class(loader_impl impl, PyObject *read_only_dict, klass c);
+static int py_loader_impl_discover_class(struct loader_impl_type *impl, PyObject *read_only_dict, struct class_type *c);
 
-static value py_loader_impl_class_value(loader_impl impl, loader_impl_py py_impl, PyObject *py_class);
+static struct value_type *py_loader_impl_class_value(struct loader_impl_type *impl, struct loader_impl_py_type *py_impl, PyObject *py_class);
 
-static void py_loader_impl_class_cache_destroy(loader_impl_py py_impl);
+static void py_loader_impl_class_cache_destroy(struct loader_impl_py_type *py_impl);
 
-static void py_loader_impl_value_ptr_finalize(value v, void *data);
+static void py_loader_impl_value_ptr_finalize(struct value_type *v, void *data);
 
-static int py_loader_impl_finalize(loader_impl_py py_impl, const int host);
+static int py_loader_impl_finalize(struct loader_impl_py_type *py_impl, const int host);
 
-static PyObject *py_loader_impl_load_from_memory_compile(loader_impl_py py_impl, const loader_name name, const char *buffer);
+static PyObject *py_loader_impl_load_from_memory_compile(struct loader_impl_py_type *py_impl, const loader_name name, const char *buffer);
 
 /* Implements: if __name__ == "__main__": */
 static int py_loader_impl_run_main = 1;
@@ -229,7 +223,7 @@ PyObject *py_loader_impl_capsule_new_null(void)
 	return PyCapsule_New((void *)Py_NonePtr(), py_loader_capsule_null_id, NULL);
 }
 
-void py_loader_impl_value_ptr_finalize(value v, void *data)
+void py_loader_impl_value_ptr_finalize(struct value_type *v, void *data)
 {
 	type_id id = value_type_id(v);
 
@@ -237,7 +231,7 @@ void py_loader_impl_value_ptr_finalize(value v, void *data)
 	{
 		if (data != NULL)
 		{
-			loader_impl impl = (loader_impl)data;
+			struct loader_impl_type *impl = (struct loader_impl_type *)data;
 
 			if (loader_is_destroyed(impl) != 0)
 			{
@@ -249,7 +243,7 @@ void py_loader_impl_value_ptr_finalize(value v, void *data)
 	}
 }
 
-int type_py_interface_create(type t, type_impl impl)
+int type_py_interface_create(struct type_type *t, type_impl impl)
 {
 	(void)t;
 	(void)impl;
@@ -257,7 +251,7 @@ int type_py_interface_create(type t, type_impl impl)
 	return 0;
 }
 
-void type_py_interface_destroy(type t, type_impl impl)
+void type_py_interface_destroy(struct type_type *t, type_impl impl)
 {
 	PyObject *builtin = (PyObject *)impl;
 
@@ -271,7 +265,7 @@ void type_py_interface_destroy(type t, type_impl impl)
 	}
 }
 
-type_interface type_py_singleton(void)
+struct type_interface_type *type_py_singleton(void)
 {
 	static struct type_interface_type py_type_interface = {
 		&type_py_interface_create,
@@ -281,11 +275,11 @@ type_interface type_py_singleton(void)
 	return &py_type_interface;
 }
 
-int function_py_interface_create(function func, function_impl impl)
+int function_py_interface_create(struct function_type *func, function_impl impl)
 {
-	loader_impl_py_function py_func = (loader_impl_py_function)impl;
+	struct loader_impl_py_function_type *py_func = (struct loader_impl_py_function_type *)impl;
 
-	signature s = function_signature(func);
+	struct signature_type *s = function_signature(func);
 
 	const size_t args_size = signature_count(s);
 
@@ -311,7 +305,7 @@ int function_py_interface_create(function func, function_impl impl)
 	return 0;
 }
 
-int future_py_interface_create(future f, future_impl impl)
+int future_py_interface_create(struct future_type *f, future_impl impl)
 {
 	(void)f;
 	(void)impl;
@@ -319,9 +313,9 @@ int future_py_interface_create(future f, future_impl impl)
 	return 0;
 }
 
-void future_py_interface_destroy(future f, future_impl impl)
+void future_py_interface_destroy(struct future_type *f, future_impl impl)
 {
-	loader_impl_py_future py_future = (loader_impl_py_future)impl;
+	struct loader_impl_py_future_type *py_future = (struct loader_impl_py_future_type *)impl;
 
 	(void)f;
 
@@ -336,7 +330,7 @@ void future_py_interface_destroy(future f, future_impl impl)
 	}
 }
 
-future_interface future_py_singleton(void)
+struct future_interface_type *future_py_singleton(void)
 {
 	static struct future_interface_type py_future_interface = {
 		&future_py_interface_create,
@@ -347,11 +341,11 @@ future_interface future_py_singleton(void)
 	return &py_future_interface;
 }
 
-int py_object_interface_create(object obj, object_impl impl)
+int py_object_interface_create(struct object_type *obj, object_impl impl)
 {
 	(void)obj;
 
-	loader_impl_py_object py_obj = impl;
+	struct loader_impl_py_object_type *py_obj = impl;
 
 	py_obj->impl = NULL;
 	py_obj->obj = NULL;
@@ -360,13 +354,13 @@ int py_object_interface_create(object obj, object_impl impl)
 }
 
 /* TODO: get and set is actually the same as static_get and static_set but applied to an object instead of a class */
-value py_object_interface_get(object obj, object_impl impl, struct accessor_type *accessor)
+struct value_type *py_object_interface_get(struct object_type *obj, object_impl impl, struct accessor_type *accessor)
 {
 	(void)obj;
 
 	py_loader_thread_acquire();
 
-	loader_impl_py_object py_object = (loader_impl_py_object)impl;
+	struct loader_impl_py_object_type *py_object = (struct loader_impl_py_object_type *)impl;
 	PyObject *pyobject_object = py_object->obj;
 	PyObject *key_py_str = PyUnicode_FromString(attribute_name(accessor->data.attr));
 	PyObject *generic_attr = PyObject_GenericGetAttr(pyobject_object, key_py_str);
@@ -379,7 +373,7 @@ value py_object_interface_get(object obj, object_impl impl, struct accessor_type
 		return NULL;
 	}
 
-	value v = py_loader_impl_capi_to_value(py_object->impl, generic_attr, py_loader_impl_capi_to_value_type(py_object->impl, generic_attr));
+	struct value_type *v = py_loader_impl_capi_to_value(py_object->impl, generic_attr, py_loader_impl_capi_to_value_type(py_object->impl, generic_attr));
 	Py_DecRef(generic_attr);
 
 	py_loader_thread_release();
@@ -387,13 +381,13 @@ value py_object_interface_get(object obj, object_impl impl, struct accessor_type
 	return v;
 }
 
-int py_object_interface_set(object obj, object_impl impl, struct accessor_type *accessor, value v)
+int py_object_interface_set(struct object_type *obj, object_impl impl, struct accessor_type *accessor, struct value_type *v)
 {
 	(void)obj;
 
 	py_loader_thread_acquire();
 
-	loader_impl_py_object py_object = (loader_impl_py_object)impl;
+	struct loader_impl_py_object_type *py_object = (struct loader_impl_py_object_type *)impl;
 	PyObject *pyobject_object = py_object->obj;
 	PyObject *key_py_str = PyUnicode_FromString(attribute_name(accessor->data.attr));
 	PyObject *py_value = py_loader_impl_value_to_capi(py_object->impl, value_type_id(v), v);
@@ -412,18 +406,18 @@ int py_object_interface_set(object obj, object_impl impl, struct accessor_type *
 	return result;
 }
 
-value py_object_interface_method_invoke(object obj, object_impl impl, method m, object_args args, size_t argc)
+struct value_type *py_object_interface_method_invoke(struct object_type *obj, object_impl impl, struct method_type *m, struct value_type *args[], size_t argc)
 {
 	(void)obj;
 
-	loader_impl_py_object obj_impl = (loader_impl_py_object)impl;
+	struct loader_impl_py_object_type *obj_impl = (struct loader_impl_py_object_type *)impl;
 
 	if (obj_impl == NULL || obj_impl->obj == NULL)
 	{
 		return NULL;
 	}
 
-	value ret = NULL;
+	struct value_type *ret = NULL;
 	PyObject *stack_args[PY_LOADER_IMPL_METHOD_ARGS_STACK_SIZE];
 	PyObject **py_args = argc < PY_LOADER_IMPL_METHOD_ARGS_STACK_SIZE ? stack_args : malloc(sizeof(PyObject *) * (argc + 1));
 
@@ -507,7 +501,7 @@ release:
 	return ret;
 }
 
-value py_object_interface_method_await(object obj, object_impl impl, method m, object_args args, size_t size, object_resolve_callback resolve, object_reject_callback reject, void *ctx)
+struct value_type *py_object_interface_method_await(struct object_type *obj, object_impl impl, struct method_type *m, struct value_type *args[], size_t size, object_resolve_callback resolve, object_reject_callback reject, void *ctx)
 {
 	// TODO
 	(void)obj;
@@ -522,7 +516,7 @@ value py_object_interface_method_await(object obj, object_impl impl, method m, o
 	return NULL;
 }
 
-int py_object_interface_destructor(object obj, object_impl impl)
+int py_object_interface_destructor(struct object_type *obj, object_impl impl)
 {
 	(void)obj;
 	(void)impl;
@@ -532,11 +526,11 @@ int py_object_interface_destructor(object obj, object_impl impl)
 	return 0;
 }
 
-void py_object_interface_destroy(object obj, object_impl impl)
+void py_object_interface_destroy(struct object_type *obj, object_impl impl)
 {
 	(void)obj;
 
-	loader_impl_py_object py_object = (loader_impl_py_object)impl;
+	struct loader_impl_py_object_type *py_object = (struct loader_impl_py_object_type *)impl;
 
 	if (py_object != NULL)
 	{
@@ -552,7 +546,7 @@ void py_object_interface_destroy(object obj, object_impl impl)
 	}
 }
 
-object_interface py_object_interface_singleton(void)
+struct object_interface_type *py_object_interface_singleton(void)
 {
 	static struct object_interface_type py_object_interface = {
 		&py_object_interface_create,
@@ -567,11 +561,11 @@ object_interface py_object_interface_singleton(void)
 	return &py_object_interface;
 }
 
-int py_class_interface_create(klass cls, class_impl impl)
+int py_class_interface_create(struct class_type *cls, class_impl impl)
 {
 	(void)cls;
 
-	loader_impl_py_class py_cls = impl;
+	struct loader_impl_py_class_type *py_cls = impl;
 
 	py_cls->cls = NULL;
 	py_cls->impl = NULL;
@@ -579,20 +573,20 @@ int py_class_interface_create(klass cls, class_impl impl)
 	return 0;
 }
 
-object py_class_interface_constructor(klass cls, class_impl impl, const char *name, constructor ctor, class_args args, size_t argc)
+struct object_type *py_class_interface_constructor(struct class_type *cls, class_impl impl, const char *name, struct constructor_type *ctor, struct value_type *args[], size_t argc)
 {
 	(void)ctor;
 
-	loader_impl_py_class py_cls = impl;
+	struct loader_impl_py_class_type *py_cls = impl;
 
-	loader_impl_py_object py_obj = malloc(sizeof(struct loader_impl_py_object_type));
+	struct loader_impl_py_object_type *py_obj = malloc(sizeof(struct loader_impl_py_object_type));
 
 	if (py_obj == NULL)
 	{
 		return NULL;
 	}
 
-	object obj = object_create(name, ACCESSOR_TYPE_STATIC, py_obj, &py_object_interface_singleton, cls);
+	struct object_type *obj = object_create(name, ACCESSOR_TYPE_STATIC, py_obj, &py_object_interface_singleton, cls);
 
 	if (obj == NULL)
 	{
@@ -641,11 +635,11 @@ object py_class_interface_constructor(klass cls, class_impl impl, const char *na
 	return obj;
 }
 
-value py_class_interface_static_get(klass cls, class_impl impl, struct accessor_type *accessor)
+struct value_type *py_class_interface_static_get(struct class_type *cls, class_impl impl, struct accessor_type *accessor)
 {
 	(void)cls;
 
-	loader_impl_py_class py_class = (loader_impl_py_class)impl;
+	struct loader_impl_py_class_type *py_class = (struct loader_impl_py_class_type *)impl;
 	PyObject *pyobject_class = py_class->cls;
 	char *attr_name = attribute_name(accessor->data.attr);
 
@@ -667,7 +661,7 @@ value py_class_interface_static_get(klass cls, class_impl impl, struct accessor_
 		return NULL;
 	}
 
-	value v = py_loader_impl_capi_to_value(py_class->impl, generic_attr, py_loader_impl_capi_to_value_type(py_class->impl, generic_attr));
+	struct value_type *v = py_loader_impl_capi_to_value(py_class->impl, generic_attr, py_loader_impl_capi_to_value_type(py_class->impl, generic_attr));
 	Py_DecRef(generic_attr);
 
 	py_loader_thread_release();
@@ -675,11 +669,11 @@ value py_class_interface_static_get(klass cls, class_impl impl, struct accessor_
 	return v;
 }
 
-int py_class_interface_static_set(klass cls, class_impl impl, struct accessor_type *accessor, value v)
+int py_class_interface_static_set(struct class_type *cls, class_impl impl, struct accessor_type *accessor, struct value_type *v)
 {
 	(void)cls;
 
-	loader_impl_py_class py_class = (loader_impl_py_class)impl;
+	struct loader_impl_py_class_type *py_class = (struct loader_impl_py_class_type *)impl;
 	char *attr_name = attribute_name(accessor->data.attr);
 
 	if (attr_name == NULL)
@@ -701,18 +695,18 @@ int py_class_interface_static_set(klass cls, class_impl impl, struct accessor_ty
 	return result;
 }
 
-value py_class_interface_static_invoke(klass cls, class_impl impl, method m, class_args args, size_t argc)
+struct value_type *py_class_interface_static_invoke(struct class_type *cls, class_impl impl, struct method_type *m, struct value_type *args[], size_t argc)
 {
 	(void)cls;
 
-	loader_impl_py_class cls_impl = (loader_impl_py_class)impl;
+	struct loader_impl_py_class_type *cls_impl = (struct loader_impl_py_class_type *)impl;
 
 	if (cls_impl == NULL || cls_impl->cls == NULL)
 	{
 		return NULL;
 	}
 
-	value ret = NULL;
+	struct value_type *ret = NULL;
 	char *static_method_name = method_name(m);
 
 	py_loader_thread_acquire();
@@ -728,12 +722,15 @@ value py_class_interface_static_invoke(klass cls, class_impl impl, method m, cla
 
 	if (args_tuple == NULL)
 	{
+		Py_DecRef(method);
 		goto cleanup;
 	}
 
 	for (size_t i = 0; i < argc; i++)
 	{
-		PyTuple_SET_ITEM(args_tuple, i, py_loader_impl_value_to_capi(cls_impl->impl, value_type_id(args[i]), args[i]));
+		PyObject *arg = py_loader_impl_value_to_capi(cls_impl->impl, value_type_id(args[i]), args[i]);
+
+		PyTuple_SET_ITEM(args_tuple, i, arg != NULL ? arg : Py_ReturnNone());
 	}
 
 	PyObject *python_object = PyObject_Call(method, args_tuple, NULL);
@@ -743,10 +740,11 @@ value py_class_interface_static_invoke(klass cls, class_impl impl, method m, cla
 
 	if (python_object == NULL)
 	{
+		ret = py_loader_impl_throwable_value(loader_impl_get(cls_impl->impl));
 		goto cleanup;
 	}
 
-	ret = py_loader_impl_capi_to_value(impl, python_object, py_loader_impl_capi_to_value_type(cls_impl->impl, python_object));
+	ret = py_loader_impl_capi_to_value(cls_impl->impl, python_object, py_loader_impl_capi_to_value_type(cls_impl->impl, python_object));
 
 	Py_DecRef(python_object);
 
@@ -755,7 +753,7 @@ cleanup:
 	return ret;
 }
 
-value py_class_interface_static_await(klass cls, class_impl impl, method m, class_args args, size_t size, class_resolve_callback resolve, class_reject_callback reject, void *ctx)
+struct value_type *py_class_interface_static_await(struct class_type *cls, class_impl impl, struct method_type *m, struct value_type *args[], size_t size, class_resolve_callback resolve, class_reject_callback reject, void *ctx)
 {
 	// TODO
 	(void)cls;
@@ -770,9 +768,9 @@ value py_class_interface_static_await(klass cls, class_impl impl, method m, clas
 	return NULL;
 }
 
-void py_class_interface_destroy(klass cls, class_impl impl)
+void py_class_interface_destroy(struct class_type *cls, class_impl impl)
 {
-	loader_impl_py_class py_class = (loader_impl_py_class)impl;
+	struct loader_impl_py_class_type *py_class = (struct loader_impl_py_class_type *)impl;
 
 	(void)cls;
 
@@ -787,7 +785,7 @@ void py_class_interface_destroy(klass cls, class_impl impl)
 	}
 }
 
-class_interface py_class_interface_singleton(void)
+struct class_interface_type *py_class_interface_singleton(void)
 {
 	static struct class_interface_type py_class_interface = {
 		&py_class_interface_create,
@@ -802,7 +800,7 @@ class_interface py_class_interface_singleton(void)
 	return &py_class_interface;
 }
 
-int py_loader_impl_check_future(loader_impl_py py_impl, PyObject *obj)
+int py_loader_impl_check_future(struct loader_impl_py_type *py_impl, PyObject *obj)
 {
 	PyObject *args_tuple = PyTuple_New(1);
 
@@ -831,17 +829,17 @@ int py_loader_impl_check_future(loader_impl_py py_impl, PyObject *obj)
 	return ret;
 }
 
-PyObject *py_loader_impl_get_running_loop(loader_impl_py py_impl)
+PyObject *py_loader_impl_get_running_loop(struct loader_impl_py_type *py_impl)
 {
 	return PyObject_CallFunctionObjArgs(py_impl->asyncio_get_running_loop, NULL);
 }
 
-PyObject *py_loader_impl_future_create(loader_impl_py py_impl, PyObject *loop)
+PyObject *py_loader_impl_future_create(struct loader_impl_py_type *py_impl, PyObject *loop)
 {
 	return PyObject_CallFunctionObjArgs(py_impl->thread_background_future_create, loop, NULL);
 }
 
-static int py_loader_impl_future_settle(loader_impl_py py_impl, PyObject *func, PyObject *loop, PyObject *f, PyObject *obj)
+static int py_loader_impl_future_settle(struct loader_impl_py_type *py_impl, PyObject *func, PyObject *loop, PyObject *f, PyObject *obj)
 {
 	PyObject *result = PyObject_CallFunctionObjArgs(func, loop, f, obj, NULL);
 
@@ -860,17 +858,17 @@ static int py_loader_impl_future_settle(loader_impl_py py_impl, PyObject *func, 
 	return 0;
 }
 
-int py_loader_impl_future_resolve(loader_impl_py py_impl, PyObject *loop, PyObject *f, PyObject *value)
+int py_loader_impl_future_resolve(struct loader_impl_py_type *py_impl, PyObject *loop, PyObject *f, PyObject *value)
 {
 	return py_loader_impl_future_settle(py_impl, py_impl->thread_background_future_resolve, loop, f, value);
 }
 
-int py_loader_impl_future_reject(loader_impl_py py_impl, PyObject *loop, PyObject *f, PyObject *exception)
+int py_loader_impl_future_reject(struct loader_impl_py_type *py_impl, PyObject *loop, PyObject *f, PyObject *exception)
 {
 	return py_loader_impl_future_settle(py_impl, py_impl->thread_background_future_reject, loop, f, exception);
 }
 
-int py_loader_impl_check_async(loader_impl_py py_impl, PyObject *func)
+int py_loader_impl_check_async(struct loader_impl_py_type *py_impl, PyObject *func)
 {
 	PyObject *result = PyObject_CallFunctionObjArgs(py_impl->asyncio_iscoroutinefunction, func, NULL);
 
@@ -891,7 +889,7 @@ int py_loader_impl_check_async(loader_impl_py py_impl, PyObject *func)
 	return ret;
 }
 
-int py_loader_impl_check_class(loader_impl_py py_impl, PyObject *obj)
+int py_loader_impl_check_class(struct loader_impl_py_type *py_impl, PyObject *obj)
 {
 	PyObject *is_class = PyObject_CallFunction(py_impl->inspect_isclass, "O", obj);
 
@@ -908,9 +906,9 @@ int py_loader_impl_check_class(loader_impl_py py_impl, PyObject *obj)
 	return result;
 }
 
-type_id py_loader_impl_capi_to_value_type(loader_impl impl, PyObject *obj)
+type_id py_loader_impl_capi_to_value_type(struct loader_impl_type *impl, PyObject *obj)
 {
-	loader_impl_py py_impl = loader_impl_get(impl);
+	struct loader_impl_py_type *py_impl = loader_impl_get(impl);
 
 	if (PyBool_Check(obj))
 	{
@@ -1001,9 +999,9 @@ type_id py_loader_impl_capi_to_value_type(loader_impl impl, PyObject *obj)
 	}
 }
 
-value py_loader_impl_capi_to_value(loader_impl impl, PyObject *obj, type_id id)
+struct value_type *py_loader_impl_capi_to_value(struct loader_impl_type *impl, PyObject *obj, type_id id)
 {
-	value v = NULL;
+	struct value_type *v = NULL;
 
 	if (id == TYPE_BOOL)
 	{
@@ -1053,7 +1051,7 @@ value py_loader_impl_capi_to_value(loader_impl impl, PyObject *obj, type_id id)
 		{
 			if (PyErr_Occurred() != NULL)
 			{
-				loader_impl_py py_impl = loader_impl_get(impl);
+				struct loader_impl_py_type *py_impl = loader_impl_get(impl);
 
 				py_loader_impl_error_print(py_impl);
 			}
@@ -1084,7 +1082,7 @@ value py_loader_impl_capi_to_value(loader_impl impl, PyObject *obj, type_id id)
 	else if (id == TYPE_ARRAY)
 	{
 		Py_ssize_t iterator, length = 0;
-		value *array_value;
+		struct value_type **array_value;
 		Py_ssize_t (*get_size)(PyObject *);
 		PyObject *(*get_item)(PyObject *, Py_ssize_t);
 
@@ -1117,7 +1115,7 @@ value py_loader_impl_capi_to_value(loader_impl impl, PyObject *obj, type_id id)
 	else if (id == TYPE_MAP)
 	{
 		Py_ssize_t key_iterator, iterator, keys_size, length = 0;
-		value *map_value;
+		struct value_type **map_value;
 		PyObject *keys;
 
 		keys = PyDict_Keys(obj);
@@ -1153,7 +1151,7 @@ value py_loader_impl_capi_to_value(loader_impl impl, PyObject *obj, type_id id)
 
 			PyObject *element, *key;
 
-			value *array_value;
+			struct value_type **array_value;
 
 			key = PyList_GetItem(keys, iterator);
 
@@ -1164,7 +1162,7 @@ value py_loader_impl_capi_to_value(loader_impl impl, PyObject *obj, type_id id)
 				{
 					if (PyErr_Occurred() != NULL)
 					{
-						loader_impl_py py_impl = loader_impl_get(impl);
+						struct loader_impl_py_type *py_impl = loader_impl_get(impl);
 
 						py_loader_impl_error_print(py_impl);
 					}
@@ -1218,10 +1216,10 @@ value py_loader_impl_capi_to_value(loader_impl impl, PyObject *obj, type_id id)
 		}
 		else
 		{
-			loader_impl_py py_impl = loader_impl_get(impl);
+			struct loader_impl_py_type *py_impl = loader_impl_get(impl);
 			size_t args_count = py_loader_impl_discover_callable_args_count(py_impl, obj);
-			loader_impl_py_function py_func = malloc(sizeof(struct loader_impl_py_function_type));
-			function f = NULL;
+			struct loader_impl_py_function_type *py_func = malloc(sizeof(struct loader_impl_py_function_type));
+			struct function_type *f = NULL;
 
 			if (py_func == NULL)
 			{
@@ -1250,9 +1248,9 @@ value py_loader_impl_capi_to_value(loader_impl impl, PyObject *obj, type_id id)
 	}
 	else if (id == TYPE_FUTURE)
 	{
-		loader_impl_py_future py_future = malloc(sizeof(struct loader_impl_py_future_type));
+		struct loader_impl_py_future_type *py_future = malloc(sizeof(struct loader_impl_py_future_type));
 
-		future f;
+		struct future_type *f;
 
 		if (py_future == NULL)
 		{
@@ -1268,7 +1266,7 @@ value py_loader_impl_capi_to_value(loader_impl impl, PyObject *obj, type_id id)
 			return NULL;
 		}
 
-		loader_impl_py py_impl = loader_impl_get(impl);
+		struct loader_impl_py_type *py_impl = loader_impl_get(impl);
 
 		py_future->impl = impl;
 		py_future->py_impl = py_impl;
@@ -1296,14 +1294,14 @@ value py_loader_impl_capi_to_value(loader_impl impl, PyObject *obj, type_id id)
 			return py_loader_impl_object_copy(obj);
 		}
 
-		value obj_cls = py_loader_impl_class_value(impl, loader_impl_get(impl), (PyObject *)Py_TYPE(obj));
+		struct value_type *obj_cls = py_loader_impl_class_value(impl, loader_impl_get(impl), (PyObject *)Py_TYPE(obj));
 
 		if (obj_cls == NULL)
 		{
 			return NULL;
 		}
 
-		loader_impl_py_object py_obj = malloc(sizeof(struct loader_impl_py_object_type));
+		struct loader_impl_py_object_type *py_obj = malloc(sizeof(struct loader_impl_py_object_type));
 
 		if (py_obj == NULL)
 		{
@@ -1313,8 +1311,8 @@ value py_loader_impl_capi_to_value(loader_impl impl, PyObject *obj, type_id id)
 
 		/* Not using class_new() here because the object is already instantiated in the runtime */
 		/* So we must avoid calling it's constructor again */
-		klass c = value_to_class(obj_cls);
-		object o = object_create(class_name(c), ACCESSOR_TYPE_STATIC, py_obj, &py_object_interface_singleton, c);
+		struct class_type *c = value_to_class(obj_cls);
+		struct object_type *o = object_create(class_name(c), ACCESSOR_TYPE_STATIC, py_obj, &py_object_interface_singleton, c);
 
 		/* The object holds its own reference to the class */
 		value_type_destroy(obj_cls);
@@ -1357,7 +1355,7 @@ value py_loader_impl_capi_to_value(loader_impl impl, PyObject *obj, type_id id)
 	return v;
 }
 
-PyObject *py_loader_impl_value_to_capi(loader_impl impl, type_id id, value v)
+PyObject *py_loader_impl_value_to_capi(struct loader_impl_type *impl, type_id id, struct value_type *v)
 {
 	if (id == TYPE_BOOL)
 	{
@@ -1439,7 +1437,7 @@ PyObject *py_loader_impl_value_to_capi(loader_impl impl, type_id id, value v)
 	}
 	else if (id == TYPE_ARRAY)
 	{
-		value *array_value = value_to_array(v);
+		struct value_type **array_value = value_to_array(v);
 
 		Py_ssize_t iterator, array_size = (Py_ssize_t)value_type_count(v);
 
@@ -1447,7 +1445,7 @@ PyObject *py_loader_impl_value_to_capi(loader_impl impl, type_id id, value v)
 
 		for (iterator = 0; iterator < array_size; ++iterator)
 		{
-			PyObject *item = py_loader_impl_value_to_capi(impl, value_type_id((value)array_value[iterator]), (value)array_value[iterator]);
+			PyObject *item = py_loader_impl_value_to_capi(impl, value_type_id((struct value_type *)array_value[iterator]), (struct value_type *)array_value[iterator]);
 
 			if (PyList_SetItem(list, iterator, item) != 0)
 			{
@@ -1459,7 +1457,7 @@ PyObject *py_loader_impl_value_to_capi(loader_impl impl, type_id id, value v)
 	}
 	else if (id == TYPE_MAP)
 	{
-		value *map_value = value_to_map(v);
+		struct value_type **map_value = value_to_map(v);
 
 		Py_ssize_t iterator, map_size = (Py_ssize_t)value_type_count(v);
 
@@ -1467,10 +1465,10 @@ PyObject *py_loader_impl_value_to_capi(loader_impl impl, type_id id, value v)
 
 		for (iterator = 0; iterator < map_size; ++iterator)
 		{
-			value *pair_value = value_to_array(map_value[iterator]);
+			struct value_type **pair_value = value_to_array(map_value[iterator]);
 
-			PyObject *key = py_loader_impl_value_to_capi(impl, value_type_id((value)pair_value[0]), (value)pair_value[0]);
-			PyObject *item = py_loader_impl_value_to_capi(impl, value_type_id((value)pair_value[1]), (value)pair_value[1]);
+			PyObject *key = py_loader_impl_value_to_capi(impl, value_type_id((struct value_type *)pair_value[0]), (struct value_type *)pair_value[0]);
+			PyObject *item = py_loader_impl_value_to_capi(impl, value_type_id((struct value_type *)pair_value[1]), (struct value_type *)pair_value[1]);
 
 			if (PyDict_SetItem(dict, key, item) != 0)
 			{
@@ -1497,10 +1495,10 @@ PyObject *py_loader_impl_value_to_capi(loader_impl impl, type_id id, value v)
 	}
 	else if (id == TYPE_FUTURE)
 	{
-		loader_impl_py py_impl = loader_impl_get(impl);
+		struct loader_impl_py_type *py_impl = loader_impl_get(impl);
 		PyObject *f, *loop_future, *coroutine;
 		PyThreadState *thread_state;
-		void *ret;
+		struct value_type *ret;
 
 		/* The future is settled in the background loop, so the conversion does not need a running loop,
 		and the returned coroutine can be awaited later from any loop (i.e asyncio.run(async_fn())) */
@@ -1560,12 +1558,12 @@ PyObject *py_loader_impl_value_to_capi(loader_impl impl, type_id id, value v)
 	}
 	else if (id == TYPE_CLASS)
 	{
-		klass cls = value_to_class(v);
+		struct class_type *cls = value_to_class(v);
 
 		/* If the class comes from this loader, unwrap it and return the original Python class */
 		if (class_interface_get(cls) == py_class_interface_singleton())
 		{
-			loader_impl_py_class py_cls = (loader_impl_py_class)class_impl_get(cls);
+			struct loader_impl_py_class_type *py_cls = (struct loader_impl_py_class_type *)class_impl_get(cls);
 
 			if (py_cls != NULL && py_cls->cls != NULL)
 			{
@@ -1578,12 +1576,12 @@ PyObject *py_loader_impl_value_to_capi(loader_impl impl, type_id id, value v)
 	}
 	else if (id == TYPE_OBJECT)
 	{
-		object obj = value_to_object(v);
+		struct object_type *obj = value_to_object(v);
 
 		/* If the object comes from this loader, unwrap it and return the original Python object */
 		if (object_interface_get(obj) == py_object_interface_singleton())
 		{
-			loader_impl_py_object py_obj = (loader_impl_py_object)object_impl_get(obj);
+			struct loader_impl_py_object_type *py_obj = (struct loader_impl_py_object_type *)object_impl_get(obj);
 
 			if (py_obj != NULL && py_obj->obj != NULL)
 			{
@@ -1599,7 +1597,7 @@ PyObject *py_loader_impl_value_to_capi(loader_impl impl, type_id id, value v)
 		/* Build a Python Exception instance from the metacall exception, so
 		 * the caller receives a usable Python object instead of NULL.
 		 * Mirrors node_loader_impl.cpp */
-		exception ex = value_to_exception(v);
+		struct exception_type *ex = value_to_exception(v);
 		const char *message = exception_message(ex);
 
 		PyObject *args = PyTuple_New(1);
@@ -1615,16 +1613,34 @@ PyObject *py_loader_impl_value_to_capi(loader_impl impl, type_id id, value v)
 	{
 		/* Unwrap the throwable and convert the inner value, mirroring the
 		 * node_loader behaviour at node_loader_impl.cpp */
-		throwable th = value_to_throwable(v);
-		value inner = throwable_value(th);
+		struct throwable_type *th = value_to_throwable(v);
+		struct value_type *inner = throwable_value(th);
 
 		return py_loader_impl_value_to_capi(impl, value_type_id(inner), inner);
 	}
+	else if (id == TYPE_TYPE)
+	{
+		/* TODO: Implement types in Python, meanwhile return an exception instance with the error */
+		PyObject *args = PyTuple_New(1);
+		PyObject *msg = PyUnicode_FromString("Python Loader type is not implemented");
+		PyTuple_SetItem(args, 0, msg);
+
+		PyObject *exc_instance = PyObject_CallObject(PyExc_TypeErrorPtr(), args);
+		Py_DecRef(args);
+
+		return exc_instance;
+	}
 	else if (id == TYPE_TEMPLATE)
 	{
-		/* TODO */
-		log_write("metacall", LOG_LEVEL_ERROR, "TODO: Python template not implemented yet for arguments");
-		return Py_ReturnNone();
+		/* TODO: Implement templates in Python, meanwhile return an exception instance with the error */
+		PyObject *args = PyTuple_New(1);
+		PyObject *msg = PyUnicode_FromString("Python Loader template is not implemented");
+		PyTuple_SetItem(args, 0, msg);
+
+		PyObject *exc_instance = PyObject_CallObject(PyExc_TypeErrorPtr(), args);
+		Py_DecRef(args);
+
+		return exc_instance;
 	}
 	else
 	{
@@ -1650,7 +1666,7 @@ PyObject *py_task_callback_handler_impl(PyObject *self, PyObject *py_future)
 		return Py_ReturnNone();
 	}
 
-	loader_impl_py_await_invoke_callback_state callback_state = PyCapsule_GetPointer(capsule, NULL);
+	struct loader_impl_py_await_invoke_callback_state_type *callback_state = PyCapsule_GetPointer(capsule, NULL);
 	Py_DecRef(capsule);
 
 	/* py_future should never raise InvalidStateError exception here */
@@ -1660,7 +1676,7 @@ PyObject *py_task_callback_handler_impl(PyObject *self, PyObject *py_future)
 	PyObject *result = PyObject_CallMethodObjArgs(py_future, result_str, NULL);
 	Py_DecRef(result_str);
 
-	value v = NULL, ret = NULL;
+	struct value_type *v = NULL, *ret = NULL;
 
 	if (result != NULL)
 	{
@@ -1706,7 +1722,7 @@ PyObject *py_task_callback_handler_impl(PyObject *self, PyObject *py_future)
 		py_loader_thread_acquire();
 	}
 
-	loader_impl impl = callback_state->impl;
+	struct loader_impl_type *impl = callback_state->impl;
 
 	Py_DecRef(callback_state->coroutine);
 
@@ -1735,14 +1751,14 @@ PyObject *py_task_callback_handler_impl(PyObject *self, PyObject *py_future)
 	}
 }
 
-function_return function_py_interface_invoke(function func, function_impl impl, function_args args, size_t args_size)
+struct value_type *function_py_interface_invoke(struct function_type *func, function_impl impl, struct value_type *args[], size_t args_size)
 {
-	loader_impl_py_function py_func = (loader_impl_py_function)impl;
-	signature s = function_signature(func);
+	struct loader_impl_py_function_type *py_func = (struct loader_impl_py_function_type *)impl;
+	struct signature_type *s = function_signature(func);
 	const size_t signature_args_size = signature_count(s);
-	type ret_type = signature_get_return(s);
-	loader_impl_py py_impl = loader_impl_get(py_func->impl);
-	value v = NULL;
+	struct type_type *ret_type = signature_get_return(s);
+	struct loader_impl_py_type *py_impl = loader_impl_get(py_func->impl);
+	struct value_type *v = NULL;
 
 	py_loader_thread_acquire();
 
@@ -1760,8 +1776,8 @@ function_return function_py_interface_invoke(function func, function_impl impl, 
 
 	for (size_t args_count = 0; args_count < args_size; ++args_count)
 	{
-		type t = args_count < signature_args_size ? signature_get_type(s, args_count) : NULL;
-		type_id id = t == NULL ? value_type_id((value)args[args_count]) : type_index(t);
+		struct type_type *t = args_count < signature_args_size ? signature_get_type(s, args_count) : NULL;
+		type_id id = t == NULL ? value_type_id((struct value_type *)args[args_count]) : type_index(t);
 		values[args_count] = py_loader_impl_value_to_capi(py_func->impl, id, args[args_count]);
 
 		if (values[args_count] != NULL)
@@ -1806,34 +1822,34 @@ finalize:
 	return v;
 }
 
-function_return function_py_interface_await(function func, function_impl impl, function_args args, size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context)
+struct value_type *function_py_interface_await(struct function_type *func, function_impl impl, struct value_type *args[], size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context)
 {
-	loader_impl_py_function py_func = (loader_impl_py_function)impl;
-	signature s = function_signature(func);
+	struct loader_impl_py_function_type *py_func = (struct loader_impl_py_function_type *)impl;
+	struct signature_type *s = function_signature(func);
 	const size_t args_size = size;
 	const size_t signature_args_size = signature_count(s);
-	type ret_type = signature_get_return(s);
+	struct type_type *ret_type = signature_get_return(s);
 	PyObject *pyfuture = NULL;
 	size_t args_count;
-	loader_impl_py py_impl = loader_impl_get(py_func->impl);
+	struct loader_impl_py_type *py_impl = loader_impl_get(py_func->impl);
 	PyObject *tuple_args;
 
 	py_loader_thread_acquire();
 
 	/* Allocate dynamically more space for values in case of variable arguments */
-	void **values = args_size > signature_args_size ? malloc(sizeof(void *) * args_size) : py_func->values;
+	PyObject **values = args_size > signature_args_size ? malloc(sizeof(PyObject *) * args_size) : py_func->values;
 
 	tuple_args = PyTuple_New(args_size);
 
 	for (args_count = 0; args_count < args_size; ++args_count)
 	{
-		type t = args_count < signature_args_size ? signature_get_type(s, args_count) : NULL;
+		struct type_type *t = args_count < signature_args_size ? signature_get_type(s, args_count) : NULL;
 
 		type_id id = TYPE_INVALID;
 
 		if (t == NULL)
 		{
-			id = value_type_id((value)args[args_count]);
+			id = value_type_id((struct value_type *)args[args_count]);
 		}
 		else
 		{
@@ -1866,7 +1882,7 @@ function_return function_py_interface_await(function func, function_impl impl, f
 	}
 
 	/* Use this capsule to handle the callback pointers to the python task callback */
-	loader_impl_py_await_invoke_callback_state callback_state = malloc(sizeof(struct loader_impl_py_await_invoke_callback_state_type));
+	struct loader_impl_py_await_invoke_callback_state_type *callback_state = malloc(sizeof(struct loader_impl_py_await_invoke_callback_state_type));
 
 	if (callback_state == NULL)
 	{
@@ -1915,7 +1931,7 @@ function_return function_py_interface_await(function func, function_impl impl, f
 
 	if (pyfuture != NULL)
 	{
-		value v = NULL;
+		struct value_type *v = NULL;
 
 		type_id id = TYPE_INVALID;
 
@@ -1952,9 +1968,9 @@ error:
 	return NULL;
 }
 
-void function_py_interface_destroy(function func, function_impl impl)
+void function_py_interface_destroy(struct function_type *func, function_impl impl)
 {
-	loader_impl_py_function py_func = (loader_impl_py_function)impl;
+	struct loader_impl_py_function_type *py_func = (struct loader_impl_py_function_type *)impl;
 
 	if (py_func != NULL)
 	{
@@ -1973,7 +1989,7 @@ void function_py_interface_destroy(function func, function_impl impl)
 	}
 }
 
-function_interface function_py_singleton(void)
+struct function_interface_type *function_py_singleton(void)
 {
 	static struct function_interface_type py_function_interface = {
 		&function_py_interface_create,
@@ -1985,7 +2001,7 @@ function_interface function_py_singleton(void)
 	return &py_function_interface;
 }
 
-int py_loader_impl_get_builtin_type(loader_impl impl, loader_impl_py py_impl, type_id id, const char *name)
+int py_loader_impl_get_builtin_type(struct loader_impl_type *impl, struct loader_impl_py_type *py_impl, type_id id, const char *name)
 {
 	PyObject *builtin = PyObject_GetAttrString(py_impl->builtins_module, name);
 
@@ -1994,7 +2010,7 @@ int py_loader_impl_get_builtin_type(loader_impl impl, loader_impl_py py_impl, ty
 		goto error_get_builtin;
 	}
 
-	type builtin_type = type_create(id, name, builtin, &type_py_singleton);
+	struct type_type *builtin_type = type_create(id, name, builtin, &type_py_singleton);
 
 	if (builtin_type == NULL)
 	{
@@ -2003,20 +2019,19 @@ int py_loader_impl_get_builtin_type(loader_impl impl, loader_impl_py py_impl, ty
 
 	if (loader_impl_type_define(impl, type_name(builtin_type), builtin_type) != 0)
 	{
-		goto error_define_type;
+		type_destroy(builtin_type);
+		return 1;
 	}
 
 	return 0;
 
-error_define_type:
-	type_destroy(builtin_type);
 error_create_type:
 	Py_DecRef(builtin);
 error_get_builtin:
 	return 1;
 }
 
-int py_loader_impl_import_module(loader_impl_py py_impl, PyObject **module, const char *name)
+int py_loader_impl_import_module(struct loader_impl_py_type *py_impl, PyObject **module, const char *name)
 {
 	*module = PyImport_ImportModule(name);
 
@@ -2029,7 +2044,7 @@ int py_loader_impl_import_module(loader_impl_py py_impl, PyObject **module, cons
 	return 0;
 }
 
-int py_loader_impl_initialize_inspect_types(loader_impl impl, loader_impl_py py_impl)
+int py_loader_impl_initialize_inspect_types(struct loader_impl_type *impl, struct loader_impl_py_type *py_impl)
 {
 	if (py_loader_impl_import_module(py_impl, &py_impl->builtins_module, "builtins") != 0)
 	{
@@ -2084,7 +2099,7 @@ error_import_module:
 	return 1;
 }
 
-int py_loader_impl_initialize_inspect(loader_impl impl, loader_impl_py py_impl)
+int py_loader_impl_initialize_inspect(struct loader_impl_type *impl, struct loader_impl_py_type *py_impl)
 {
 	if (py_loader_impl_import_module(py_impl, &py_impl->inspect_module, "inspect") != 0)
 	{
@@ -2148,7 +2163,7 @@ error_import_module:
 
 static void *py_loader_impl_asyncio_thread_worker(void *data)
 {
-	loader_impl_py py_impl = (loader_impl_py)data;
+	struct loader_impl_py_type *py_impl = (struct loader_impl_py_type *)data;
 
 	py_loader_thread_acquire();
 
@@ -2175,7 +2190,7 @@ static void *py_loader_impl_asyncio_thread_worker(void *data)
 	return NULL;
 }
 
-int py_loader_impl_initialize_asyncio_module(loader_impl_py py_impl, const int host)
+int py_loader_impl_initialize_asyncio_module(struct loader_impl_py_type *py_impl, const int host)
 {
 	PyObject *module_name = PyUnicode_DecodeFSDefault("asyncio");
 	py_impl->asyncio_module = PyImport_Import(module_name);
@@ -2272,7 +2287,7 @@ error_after_asyncio_module:
 	return 1;
 }
 
-int py_loader_impl_initialize_traceback(loader_impl impl, loader_impl_py py_impl)
+int py_loader_impl_initialize_traceback(struct loader_impl_type *impl, struct loader_impl_py_type *py_impl)
 {
 	(void)impl;
 
@@ -2301,7 +2316,7 @@ error_import_module:
 }
 
 #if DEBUG_ENABLED && DEBUG_PRINT_ENABLED
-int py_loader_impl_initialize_gc(loader_impl_py py_impl)
+int py_loader_impl_initialize_gc(struct loader_impl_py_type *py_impl)
 {
 	PyObject *flags;
 
@@ -2373,7 +2388,7 @@ error_import_module:
 }
 #endif
 
-int py_loader_impl_initialize_import(loader_impl_py py_impl)
+int py_loader_impl_initialize_import(struct loader_impl_py_type *py_impl)
 {
 	static const char import_module_str[] =
 #if PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION >= 5
@@ -2469,7 +2484,7 @@ error_import_compile:
 	return 1;
 }
 
-int py_loader_impl_initialize_thread_background_module(loader_impl_py py_impl)
+int py_loader_impl_initialize_thread_background_module(struct loader_impl_py_type *py_impl)
 {
 	static const char thread_background_module_str[] =
 		"import asyncio\n"
@@ -2707,7 +2722,7 @@ error_thread_background_compile:
 	return 1;
 }
 
-int py_loader_impl_initialize_sys_executable(loader_impl_py py_impl)
+int py_loader_impl_initialize_sys_executable(struct loader_impl_py_type *py_impl)
 {
 	portability_executable_path_str exe_path_str = { 0 };
 	portability_executable_path_length length = 0;
@@ -2743,7 +2758,7 @@ int py_loader_impl_initialize_sys_executable(loader_impl_py py_impl)
 	return 0;
 }
 
-int py_loader_impl_initialize_argv(loader_impl_py py_impl, int argc, char **argv)
+int py_loader_impl_initialize_argv(struct loader_impl_py_type *py_impl, int argc, char **argv)
 {
 	Py_ssize_t iterator, array_size = (Py_ssize_t)(argc - 1);
 	PyObject *list = PyList_New(array_size);
@@ -2781,10 +2796,10 @@ error_set_item:
 	return 1;
 }
 
-loader_impl_data py_loader_impl_initialize(loader_impl impl, configuration config)
+loader_impl_data py_loader_impl_initialize(struct loader_impl_type *impl, struct configuration_type *config)
 {
 	const int host = loader_impl_get_option_host(impl);
-	loader_impl_py py_impl = malloc(sizeof(struct loader_impl_py_type));
+	struct loader_impl_py_type *py_impl = malloc(sizeof(struct loader_impl_py_type));
 	int traceback_initialized = 1;
 #if DEBUG_ENABLED && DEBUG_PRINT_ENABLED
 	int gc_initialized = 1;
@@ -3004,9 +3019,9 @@ error_alloc_py_impl:
 	return NULL;
 }
 
-int py_loader_impl_execution_path(loader_impl impl, const loader_path path)
+int py_loader_impl_execution_path(struct loader_impl_type *impl, const loader_path path)
 {
-	loader_impl_py py_impl = loader_impl_get(impl);
+	struct loader_impl_py_type *py_impl = loader_impl_get(impl);
 
 	if (py_impl == NULL)
 	{
@@ -3047,9 +3062,9 @@ clear_current_path:
 	return result;
 }
 
-loader_impl_py_handle py_loader_impl_handle_create(size_t size)
+struct loader_impl_py_handle_type *py_loader_impl_handle_create(size_t size)
 {
-	loader_impl_py_handle py_handle = malloc(sizeof(struct loader_impl_py_handle_type));
+	struct loader_impl_py_handle_type *py_handle = malloc(sizeof(struct loader_impl_py_handle_type));
 
 	if (py_handle == NULL)
 	{
@@ -3078,7 +3093,7 @@ error_alloc_handle:
 	return NULL;
 }
 
-void py_loader_impl_module_destroy(loader_impl_py_handle_module module)
+void py_loader_impl_module_destroy(struct loader_impl_py_handle_module_type *module)
 {
 	if (module->name != NULL)
 	{
@@ -3104,7 +3119,7 @@ void py_loader_impl_module_destroy(loader_impl_py_handle_module module)
 	}
 }
 
-void py_loader_impl_handle_destroy(loader_impl_py_handle py_handle)
+void py_loader_impl_handle_destroy(struct loader_impl_py_handle_type *py_handle)
 {
 	py_loader_thread_acquire();
 
@@ -3119,7 +3134,7 @@ void py_loader_impl_handle_destroy(loader_impl_py_handle py_handle)
 	free(py_handle);
 }
 
-int py_loader_impl_load_from_file_path(loader_impl_py py_impl, loader_impl_py_handle_module module, const loader_path path, PyObject **exception, int run_main)
+int py_loader_impl_load_from_file_path(struct loader_impl_py_type *py_impl, struct loader_impl_py_handle_module_type *module, const loader_path path, PyObject **exception, int run_main)
 {
 	if (run_main == 0)
 	{
@@ -3194,7 +3209,7 @@ error_name_create:
 	return 1;
 }
 
-int py_loader_impl_load_from_module(loader_impl_py py_impl, loader_impl_py_handle_module module, const loader_path path, PyObject **exception)
+int py_loader_impl_load_from_module(struct loader_impl_py_type *py_impl, struct loader_impl_py_handle_module_type *module, const loader_path path, PyObject **exception)
 {
 	size_t length = strlen(path);
 
@@ -3254,7 +3269,7 @@ int py_loader_impl_import_exception(PyObject *exception)
 	return /*PyErr_GivenExceptionMatches(exception, PyExc_ImportErrorPtr()) ||*/ PyErr_GivenExceptionMatches(exception, PyExc_FileNotFoundErrorPtr());
 }
 
-int py_loader_impl_load_from_file_relative(loader_impl_py py_impl, loader_impl_py_handle_module module, const loader_path path, PyObject **exception, int run_main)
+int py_loader_impl_load_from_file_relative(struct loader_impl_py_type *py_impl, struct loader_impl_py_handle_module_type *module, const loader_path path, PyObject **exception, int run_main)
 {
 	PyObject *system_paths = PySys_GetObject("path");
 
@@ -3291,7 +3306,7 @@ int py_loader_impl_load_from_file_relative(loader_impl_py py_impl, loader_impl_p
 	return 1;
 }
 
-static void py_loader_impl_load_from_file_exception(loader_impl_py py_impl, const loader_path path, PyObject *exception)
+static void py_loader_impl_load_from_file_exception(struct loader_impl_py_type *py_impl, const loader_path path, PyObject *exception)
 {
 	log_write("metacall", LOG_LEVEL_ERROR, "Python Error: Exception raised while loading the module '%s'", path);
 
@@ -3314,10 +3329,10 @@ static void py_loader_impl_load_from_file_exception(loader_impl_py py_impl, cons
 	}
 }
 
-loader_handle py_loader_impl_load_from_file(loader_impl impl, const loader_path paths[], size_t size, void *data)
+loader_handle py_loader_impl_load_from_file(struct loader_impl_type *impl, const loader_path paths[], size_t size, struct value_type *data)
 {
-	loader_impl_py py_impl = loader_impl_get(impl);
-	loader_impl_py_handle py_handle = py_loader_impl_handle_create(size);
+	struct loader_impl_py_type *py_impl = loader_impl_get(impl);
+	struct loader_impl_py_handle_type *py_handle = py_loader_impl_handle_create(size);
 	int run_main = 1;
 	size_t iterator;
 	PyObject *exception = NULL;
@@ -3428,7 +3443,7 @@ error_create_handle:
 	return NULL;
 }
 
-PyObject *py_loader_impl_load_from_memory_compile(loader_impl_py py_impl, const loader_name name, const char *buffer)
+PyObject *py_loader_impl_load_from_memory_compile(struct loader_impl_py_type *py_impl, const loader_name name, const char *buffer)
 {
 	PyObject *compiled = Py_CompileString(buffer, name, Py_file_input);
 
@@ -3445,9 +3460,9 @@ PyObject *py_loader_impl_load_from_memory_compile(loader_impl_py py_impl, const 
 	return instance;
 }
 
-loader_handle py_loader_impl_load_from_memory(loader_impl impl, const loader_name name, const char *buffer, size_t size, void *data)
+loader_handle py_loader_impl_load_from_memory(struct loader_impl_type *impl, const loader_name name, const char *buffer, size_t size, struct value_type *data)
 {
-	loader_impl_py_handle py_handle = py_loader_impl_handle_create(1);
+	struct loader_impl_py_handle_type *py_handle = py_loader_impl_handle_create(1);
 
 	(void)size;
 	(void)data;
@@ -3465,7 +3480,7 @@ loader_handle py_loader_impl_load_from_memory(loader_impl impl, const loader_nam
 		goto error_import_module;
 	}
 
-	loader_impl_py py_impl = loader_impl_get(impl);
+	struct loader_impl_py_type *py_impl = loader_impl_get(impl);
 
 	py_handle->modules[0].instance = py_loader_impl_load_from_memory_compile(py_impl, name, buffer);
 
@@ -3497,7 +3512,7 @@ error_create_handle:
 	return NULL;
 }
 
-loader_handle py_loader_impl_load_from_package(loader_impl impl, const loader_path path, void *data)
+loader_handle py_loader_impl_load_from_package(struct loader_impl_type *impl, const loader_path path, struct value_type *data)
 {
 	/* TODO */
 
@@ -3508,13 +3523,13 @@ loader_handle py_loader_impl_load_from_package(loader_impl impl, const loader_pa
 	return NULL;
 }
 
-int py_loader_impl_clear(loader_impl impl, loader_handle handle)
+int py_loader_impl_clear(struct loader_impl_type *impl, loader_handle handle)
 {
 	(void)impl;
 
 	if (handle != NULL)
 	{
-		loader_impl_py_handle py_handle = (loader_impl_py_handle)handle;
+		struct loader_impl_py_handle_type *py_handle = (struct loader_impl_py_handle_type *)handle;
 
 		py_loader_impl_handle_destroy(py_handle);
 
@@ -3524,9 +3539,9 @@ int py_loader_impl_clear(loader_impl impl, loader_handle handle)
 	return 1;
 }
 
-type py_loader_impl_discover_type(loader_impl impl, PyObject *annotation, const char *func_name, const char *parameter_name)
+struct type_type *py_loader_impl_discover_type(struct loader_impl_type *impl, PyObject *annotation, const char *func_name, const char *parameter_name)
 {
-	type t = NULL;
+	struct type_type *t = NULL;
 
 	if (annotation == NULL)
 	{
@@ -3567,7 +3582,7 @@ type py_loader_impl_discover_type(loader_impl impl, PyObject *annotation, const 
 	return t;
 }
 
-size_t py_loader_impl_discover_callable_args_count(loader_impl_py py_impl, PyObject *callable)
+size_t py_loader_impl_discover_callable_args_count(struct loader_impl_py_type *py_impl, PyObject *callable)
 {
 	/* TODO: Improve this in the future, adding positional arguments, variable arguments and others */
 	size_t args_count = 0;
@@ -3612,9 +3627,9 @@ unsupported_callable:
 	return args_count;
 }
 
-int py_loader_impl_discover_func(loader_impl impl, PyObject *func, function f)
+int py_loader_impl_discover_func(struct loader_impl_type *impl, PyObject *func, struct function_type *f)
 {
-	loader_impl_py py_impl = loader_impl_get(impl);
+	struct loader_impl_py_type *py_impl = loader_impl_get(impl);
 	PyObject *args = PyTuple_New(1);
 
 	if (args == NULL)
@@ -3630,7 +3645,7 @@ int py_loader_impl_discover_func(loader_impl impl, PyObject *func, function f)
 
 	if (result != NULL)
 	{
-		signature s = function_signature(f);
+		struct signature_type *s = function_signature(f);
 		const char *func_name = function_name(f);
 		PyObject *parameters = PyObject_GetAttrString(result, "parameters");
 		PyObject *return_annotation = PyObject_GetAttrString(result, "return_annotation");
@@ -3665,7 +3680,7 @@ int py_loader_impl_discover_func(loader_impl impl, PyObject *func, function f)
 					PyObject *name = PyObject_GetAttrString(parameter, "name");
 					const char *parameter_name = PyUnicode_AsUTF8(name);
 					PyObject *annotation = PyObject_GetAttrString(parameter, "annotation");
-					type t = py_loader_impl_discover_type(impl, annotation, func_name, parameter_name);
+					struct type_type *t = py_loader_impl_discover_type(impl, annotation, func_name, parameter_name);
 					signature_set(s, iterator, parameter_name, t);
 					Py_DecRef(name);
 					Py_DecRef(annotation);
@@ -3692,7 +3707,7 @@ int py_loader_impl_discover_func(loader_impl impl, PyObject *func, function f)
 
 		if (PyCFunction_Check(func))
 		{
-			signature s = function_signature(f);
+			struct signature_type *s = function_signature(f);
 
 			signature_set_return(s, NULL);
 
@@ -3703,9 +3718,9 @@ int py_loader_impl_discover_func(loader_impl impl, PyObject *func, function f)
 	return 1;
 }
 
-int py_loader_impl_discover_method(loader_impl impl, PyObject *callable, method m, bool is_static)
+int py_loader_impl_discover_method(struct loader_impl_type *impl, PyObject *callable, struct method_type *m, bool is_static)
 {
-	loader_impl_py py_impl = loader_impl_get(impl);
+	struct loader_impl_py_type *py_impl = loader_impl_get(impl);
 	PyObject *args = PyTuple_New(1);
 
 	if (args == NULL)
@@ -3729,7 +3744,7 @@ int py_loader_impl_discover_method(loader_impl impl, PyObject *callable, method 
 
 	if (result != NULL)
 	{
-		signature s = method_signature(m);
+		struct signature_type *s = method_signature(m);
 		const char *m_name = method_name(m);
 		PyObject *parameters = PyObject_GetAttrString(result, "parameters");
 		PyObject *return_annotation = PyObject_GetAttrString(result, "return_annotation");
@@ -3764,7 +3779,7 @@ int py_loader_impl_discover_method(loader_impl impl, PyObject *callable, method 
 					PyObject *name = PyObject_GetAttrString(parameter, "name");
 					const char *parameter_name = PyUnicode_AsUTF8(name);
 					PyObject *annotation = PyObject_GetAttrString(parameter, "annotation");
-					type t = py_loader_impl_discover_type(impl, annotation, m_name, parameter_name);
+					struct type_type *t = py_loader_impl_discover_type(impl, annotation, m_name, parameter_name);
 					signature_set(s, iterator, parameter_name, t);
 					Py_DecRef(name);
 					Py_DecRef(annotation);
@@ -3789,7 +3804,7 @@ int py_loader_impl_discover_method(loader_impl impl, PyObject *callable, method 
 
 		if (PyCFunction_Check(callable))
 		{
-			signature s = method_signature(m);
+			struct signature_type *s = method_signature(m);
 
 			signature_set_return(s, NULL);
 
@@ -3800,9 +3815,9 @@ int py_loader_impl_discover_method(loader_impl impl, PyObject *callable, method 
 	return 1;
 }
 
-type py_loader_impl_get_type(loader_impl impl, PyObject *obj)
+struct type_type *py_loader_impl_get_type(struct loader_impl_type *impl, PyObject *obj)
 {
-	type t = NULL;
+	struct type_type *t = NULL;
 	PyObject *builtin = PyObject_Type(obj); /* Increments reference count of the type */
 
 	if (!(builtin != NULL && PyType_Check(builtin)))
@@ -3846,7 +3861,7 @@ builtin_error:
 	return t;
 }
 
-int py_loader_impl_discover_constructor(loader_impl impl, PyObject *py_class, klass c)
+int py_loader_impl_discover_constructor(struct loader_impl_type *impl, PyObject *py_class, struct class_type *c)
 {
 	int ret = 0;
 
@@ -3856,7 +3871,7 @@ int py_loader_impl_discover_constructor(loader_impl impl, PyObject *py_class, kl
 		return 1;
 	}
 
-	loader_impl_py py_impl = loader_impl_get(impl);
+	struct loader_impl_py_type *py_impl = loader_impl_get(impl);
 	PyObject *args = PyTuple_New(1);
 
 	if (args == NULL)
@@ -3889,7 +3904,7 @@ int py_loader_impl_discover_constructor(loader_impl impl, PyObject *py_class, kl
 		if (parameter_list != NULL && PyList_Check(parameter_list))
 		{
 			Py_ssize_t parameter_list_size = PyMapping_Size(parameters);
-			constructor ctor = constructor_create(parameter_list_size > 0 ? (size_t)parameter_list_size - 1 : 0, VISIBILITY_PUBLIC);
+			struct constructor_type *ctor = constructor_create(parameter_list_size > 0 ? (size_t)parameter_list_size - 1 : 0, VISIBILITY_PUBLIC);
 			size_t parameter_count = 0;
 
 			/* Start at 1 because we do not count the 'self' parameter */
@@ -3905,7 +3920,7 @@ int py_loader_impl_discover_constructor(loader_impl impl, PyObject *py_class, kl
 				PyObject *name = PyObject_GetAttrString(parameter, "name");
 				const char *parameter_name = PyUnicode_AsUTF8(name);
 				PyObject *annotation = PyObject_GetAttrString(parameter, "annotation");
-				type t = py_loader_impl_discover_type(impl, annotation, "__init__", parameter_name);
+				struct type_type *t = py_loader_impl_discover_type(impl, annotation, "__init__", parameter_name);
 				constructor_set(ctor, parameter_count++, parameter_name, t);
 				Py_DecRef(name);
 				Py_DecRef(annotation);
@@ -3927,14 +3942,14 @@ int py_loader_impl_discover_constructor(loader_impl impl, PyObject *py_class, kl
 	return ret;
 }
 
-int py_loader_impl_discover_class(loader_impl impl, PyObject *py_class, klass c)
+int py_loader_impl_discover_class(struct loader_impl_type *impl, PyObject *py_class, struct class_type *c)
 {
-	loader_impl_py py_impl = loader_impl_get(impl);
+	struct loader_impl_py_type *py_impl = loader_impl_get(impl);
 
 	/* Inspect the constructor */
 	if (py_loader_impl_discover_constructor(impl, py_class, c) != 0)
 	{
-		constructor ctor = constructor_create(0, VISIBILITY_PUBLIC);
+		struct constructor_type *ctor = constructor_create(0, VISIBILITY_PUBLIC);
 
 		if (class_register_constructor(c, ctor) != 0)
 		{
@@ -4020,7 +4035,7 @@ int py_loader_impl_discover_class(loader_impl impl, PyObject *py_class, klass c)
 					func_synchronicity = ASYNCHRONOUS;
 				}
 
-				method m = method_create(c,
+				struct method_type *m = method_create(c,
 					PyUnicode_AsUTF8(tuple_key),
 					args_count,
 					NULL,			   /* There's no need to pass the method implementation (tuple_val) here,
@@ -4048,7 +4063,7 @@ int py_loader_impl_discover_class(loader_impl impl, PyObject *py_class, klass c)
 			else
 			{
 				const char *name = PyUnicode_AsUTF8(tuple_key);
-				type t = py_loader_impl_get_type(impl, tuple_val);
+				struct type_type *t = py_loader_impl_get_type(impl, tuple_val);
 
 				if (t == NULL)
 				{
@@ -4056,8 +4071,8 @@ int py_loader_impl_discover_class(loader_impl impl, PyObject *py_class, klass c)
 					continue;
 				}
 
-				attribute static_attr = attribute_create(c, name, t, NULL, VISIBILITY_PUBLIC, NULL);
-				attribute attr = attribute_create(c, name, t, NULL, VISIBILITY_PUBLIC, NULL);
+				struct attribute_type *static_attr = attribute_create(c, name, t, NULL, VISIBILITY_PUBLIC, NULL);
+				struct attribute_type *attr = attribute_create(c, name, t, NULL, VISIBILITY_PUBLIC, NULL);
 
 				/* In Python all attributes can work as static or non-static, so we register both */
 				class_register_static_attribute(c, static_attr);
@@ -4073,7 +4088,7 @@ int py_loader_impl_discover_class(loader_impl impl, PyObject *py_class, klass c)
 }
 
 /*
-static int py_loader_impl_validate_object(loader_impl impl, PyObject *obj, object o)
+static int py_loader_impl_validate_object(struct loader_impl_type *impl, PyObject *obj, struct object_type *o)
 {
 	if (PyObject_HasAttrString(obj, "__dict__"))
 	{
@@ -4082,8 +4097,8 @@ static int py_loader_impl_validate_object(loader_impl impl, PyObject *obj, objec
 
 		while (PyDict_Next(PyObject_GetAttrString(obj, "__dict__"), &pos, &dict_key, &dict_val))
 		{
-			value attribute_key = py_loader_impl_capi_to_value(impl, dict_key, py_loader_impl_capi_to_value_type(dict_key));
-			value attribute_val = py_loader_impl_capi_to_value(impl, dict_val, py_loader_impl_capi_to_value_type(dict_val));
+			struct value_type *attribute_key = py_loader_impl_capi_to_value(impl, dict_key, py_loader_impl_capi_to_value_type(dict_key));
+			struct value_type *attribute_val = py_loader_impl_capi_to_value(impl, dict_val, py_loader_impl_capi_to_value_type(dict_val));
 
 			log_write("metacall", LOG_LEVEL_DEBUG, "Discover object member %s, type %s",
 					  PyUnicode_AsUTF8(dict_key),
@@ -4096,17 +4111,17 @@ static int py_loader_impl_validate_object(loader_impl impl, PyObject *obj, objec
 }
 */
 
-value py_loader_impl_class_value(loader_impl impl, loader_impl_py py_impl, PyObject *py_class)
+struct value_type *py_loader_impl_class_value(struct loader_impl_type *impl, struct loader_impl_py_type *py_impl, PyObject *py_class)
 {
 	/* Reuse the class, so the introspection is done only once per Python type */
-	value v = (value)set_get(py_impl->class_cache, (set_key)py_class);
+	struct value_type *v = (struct value_type *)set_get(py_impl->class_cache, (set_key)py_class);
 
 	if (v != NULL)
 	{
 		return value_type_copy(v);
 	}
 
-	loader_impl_py_class py_cls = malloc(sizeof(struct loader_impl_py_class_type));
+	struct loader_impl_py_class_type *py_cls = malloc(sizeof(struct loader_impl_py_class_type));
 
 	if (py_cls == NULL)
 	{
@@ -4122,7 +4137,7 @@ value py_loader_impl_class_value(loader_impl impl, loader_impl_py py_impl, PyObj
 		name = ((PyTypeObject *)py_class)->tp_name;
 	}
 
-	klass c = class_create(name, ACCESSOR_TYPE_STATIC, py_cls, &py_class_interface_singleton);
+	struct class_type *c = class_create(name, ACCESSOR_TYPE_STATIC, py_cls, &py_class_interface_singleton);
 
 	Py_DecRef(qualname);
 
@@ -4163,7 +4178,7 @@ value py_loader_impl_class_value(loader_impl impl, loader_impl_py py_impl, PyObj
 	return value_type_copy(v);
 }
 
-void py_loader_impl_class_cache_destroy(loader_impl_py py_impl)
+void py_loader_impl_class_cache_destroy(struct loader_impl_py_type *py_impl)
 {
 	struct set_iterator_type it;
 
@@ -4182,7 +4197,7 @@ void py_loader_impl_class_cache_destroy(loader_impl_py py_impl)
 	py_impl->class_cache = NULL;
 }
 
-int py_loader_impl_discover_module(loader_impl impl, PyObject *module, context ctx)
+int py_loader_impl_discover_module(struct loader_impl_type *impl, PyObject *module, struct context_type *ctx)
 {
 	py_loader_thread_acquire();
 
@@ -4196,7 +4211,7 @@ int py_loader_impl_discover_module(loader_impl impl, PyObject *module, context c
 	PyObject *module_dict = PyModule_GetDict(module);
 	Py_ssize_t position = 0;
 	PyObject *module_dict_key = NULL, *module_dict_val = NULL;
-	loader_impl_py py_impl = loader_impl_get(impl);
+	struct loader_impl_py_type *py_impl = loader_impl_get(impl);
 
 	while (PyDict_Next(module_dict, &position, &module_dict_key, &module_dict_val))
 	{
@@ -4205,8 +4220,8 @@ int py_loader_impl_discover_module(loader_impl impl, PyObject *module, context c
 		{
 			/* This special case for our own classes skips the introspection phase */
 			const char *cls_name = PyUnicode_AsUTF8(module_dict_key);
-			scope sp = context_scope(ctx);
-			value v = py_loader_impl_class_copy(module_dict_val);
+			struct scope_type *sp = context_scope(ctx);
+			struct value_type *v = py_loader_impl_class_copy(module_dict_val);
 
 			if (scope_define(sp, cls_name, v) != 0)
 			{
@@ -4223,7 +4238,7 @@ int py_loader_impl_discover_module(loader_impl impl, PyObject *module, context c
 
 			log_write("metacall", LOG_LEVEL_DEBUG, "Introspection: class name %s", cls_name);
 
-			value v = py_loader_impl_class_value(impl, py_impl, module_dict_val);
+			struct value_type *v = py_loader_impl_class_value(impl, py_impl, module_dict_val);
 
 			if (v == NULL)
 			{
@@ -4231,7 +4246,7 @@ int py_loader_impl_discover_module(loader_impl impl, PyObject *module, context c
 				return 1;
 			}
 
-			scope sp = context_scope(ctx);
+			struct scope_type *sp = context_scope(ctx);
 
 			if (scope_define(sp, cls_name, v) != 0)
 			{
@@ -4244,8 +4259,8 @@ int py_loader_impl_discover_module(loader_impl impl, PyObject *module, context c
 		{
 			/* This special case for our own functions skips the introspection phase */
 			const char *func_name = PyUnicode_AsUTF8(module_dict_key);
-			scope sp = context_scope(ctx);
-			value v = py_loader_impl_func_copy(module_dict_val);
+			struct scope_type *sp = context_scope(ctx);
+			struct value_type *v = py_loader_impl_func_copy(module_dict_val);
 
 			if (scope_define(sp, func_name, v) != 0)
 			{
@@ -4258,7 +4273,7 @@ int py_loader_impl_discover_module(loader_impl impl, PyObject *module, context c
 		{
 			const char *func_name = PyUnicode_AsUTF8(module_dict_key);
 			size_t discover_args_count = py_loader_impl_discover_callable_args_count(py_impl, module_dict_val);
-			loader_impl_py_function py_func = malloc(sizeof(struct loader_impl_py_function_type));
+			struct loader_impl_py_function_type *py_func = malloc(sizeof(struct loader_impl_py_function_type));
 
 			if (py_func == NULL)
 			{
@@ -4270,14 +4285,14 @@ int py_loader_impl_discover_module(loader_impl impl, PyObject *module, context c
 			py_func->func = module_dict_val;
 			py_func->impl = impl;
 
-			function f = function_create(func_name, discover_args_count, py_func, &function_py_singleton);
+			struct function_type *f = function_create(func_name, discover_args_count, py_func, &function_py_singleton);
 
 			log_write("metacall", LOG_LEVEL_DEBUG, "Introspection: function %s, args count %" PRIuS, func_name, discover_args_count);
 
 			if (py_loader_impl_discover_func(impl, module_dict_val, f) == 0)
 			{
-				scope sp = context_scope(ctx);
-				value v = value_create_function(f);
+				struct scope_type *sp = context_scope(ctx);
+				struct value_type *v = value_create_function(f);
 				if (scope_define(sp, func_name, v) != 0)
 				{
 					py_loader_thread_release();
@@ -4298,9 +4313,9 @@ int py_loader_impl_discover_module(loader_impl impl, PyObject *module, context c
 	return 0;
 }
 
-int py_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx)
+int py_loader_impl_discover(struct loader_impl_type *impl, loader_handle handle, struct context_type *ctx)
 {
-	loader_impl_py_handle py_handle = (loader_impl_py_handle)handle;
+	struct loader_impl_py_handle_type *py_handle = (struct loader_impl_py_handle_type *)handle;
 
 	for (size_t iterator = 0; iterator < py_handle->size; ++iterator)
 	{
@@ -4315,7 +4330,7 @@ int py_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx)
 	return 0;
 }
 
-void py_loader_impl_error_print(loader_impl_py py_impl)
+void py_loader_impl_error_print(struct loader_impl_py_type *py_impl)
 {
 	static const char error_format_str[] = "Python %s: %s\n%s";
 	static const char separator_str[] = "";
@@ -4360,30 +4375,30 @@ void py_loader_impl_error_print(loader_impl_py py_impl)
 	PyErr_Restore(type, value, traceback);
 }
 
-value py_loader_impl_throwable_value(loader_impl_py py_impl)
+struct value_type *py_loader_impl_throwable_value(struct loader_impl_py_type *py_impl)
 {
 	PyObject *type_obj = NULL, *value_obj = NULL, *traceback_obj = NULL;
 
 	PyErr_Fetch(&type_obj, &value_obj, &traceback_obj);
 
-	value v = py_loader_impl_exception_value(py_impl, type_obj, value_obj, traceback_obj);
+	struct value_type *v = py_loader_impl_exception_value(py_impl, type_obj, value_obj, traceback_obj);
 
 	PyErr_Clear();
 
 	/* The exception has been raised in Python, so it is returned as a throwable */
-	throwable th = throwable_create(v);
+	struct throwable_type *th = throwable_create(v);
 
 	return value_create_throwable(th);
 }
 
-value py_loader_impl_exception_value(loader_impl_py py_impl, PyObject *type_obj, PyObject *value_obj, PyObject *traceback_obj)
+struct value_type *py_loader_impl_exception_value(struct loader_impl_py_type *py_impl, PyObject *type_obj, PyObject *value_obj, PyObject *traceback_obj)
 {
 	static const char separator_str[] = "";
 	static const char traceback_not_found[] = "Traceback not available";
 	PyObject *value_str_obj, *traceback_str_obj;
 	PyObject *traceback_list, *separator;
 	const char *type_str, *value_str, *traceback_str;
-	value ret = NULL;
+	struct value_type *ret = NULL;
 
 	value_str_obj = PyObject_Str(value_obj);
 
@@ -4406,7 +4421,7 @@ value py_loader_impl_exception_value(loader_impl_py py_impl, PyObject *type_obj,
 	traceback_str = traceback_str_obj ? PyUnicode_AsUTF8(traceback_str_obj) : NULL;
 #endif
 
-	exception ex = exception_create_const(value_str, type_str, 0, traceback_str ? traceback_str : traceback_not_found);
+	struct exception_type *ex = exception_create_const(value_str, type_str, 0, traceback_str ? traceback_str : traceback_not_found);
 
 	ret = value_create_exception(ex);
 
@@ -4420,7 +4435,7 @@ value py_loader_impl_exception_value(loader_impl_py py_impl, PyObject *type_obj,
 
 #if DEBUG_ENABLED && DEBUG_PRINT_ENABLED
 	#if (defined(__ADDRESS_SANITIZER__) || defined(__MEMORY_SANITIZER__))
-void py_loader_impl_gc_print(loader_impl_py py_impl)
+void py_loader_impl_gc_print(struct loader_impl_py_type *py_impl)
 {
 	static const char garbage_format_str[] = "Python Garbage Collector:\n%s";
 	PyObject *garbage_repr, *garbage_list = PyObject_GetAttrString(py_impl->gc_module, "garbage");
@@ -4489,7 +4504,7 @@ void py_loader_impl_sys_path_print(PyObject *sys_path_list)
 }
 #endif
 
-int py_loader_impl_finalize(loader_impl_py py_impl, const int host)
+int py_loader_impl_finalize(struct loader_impl_py_type *py_impl, const int host)
 {
 	if (Py_IsInitialized() != 0)
 	{
@@ -4515,10 +4530,10 @@ int py_loader_impl_finalize(loader_impl_py py_impl, const int host)
 	return 0;
 }
 
-int py_loader_impl_destroy(loader_impl impl)
+int py_loader_impl_destroy(struct loader_impl_type *impl)
 {
 	const int host = loader_impl_get_option_host(impl);
-	loader_impl_py py_impl = loader_impl_get(impl);
+	struct loader_impl_py_type *py_impl = loader_impl_get(impl);
 	int result = 0;
 
 	if (py_impl == NULL)

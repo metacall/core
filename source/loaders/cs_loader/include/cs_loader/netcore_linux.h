@@ -99,7 +99,7 @@ private:
 
 	std::string tpaList;
 
-	dynlink libHandle = NULL;
+	struct dynlink_type *libHandle = NULL;
 
 	bool ConfigAssemblyName();
 

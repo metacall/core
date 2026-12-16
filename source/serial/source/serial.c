@@ -26,7 +26,7 @@
 /* -- Macros -- */
 
 #define serial_iface(s) \
-	plugin_iface_type(s, serial_interface)
+	plugin_iface_type(s, struct serial_interface_type *)
 
 /* -- Member Data -- */
 
@@ -49,22 +49,22 @@ int serial_initialize(void)
 		NULL);
 }
 
-serial serial_create(const char *name)
+struct plugin_type *serial_create(const char *name)
 {
 	return plugin_manager_create(&serial_manager, name, NULL, NULL);
 }
 
-const char *serial_extension(serial s)
+const char *serial_extension(struct plugin_type *s)
 {
 	return serial_iface(s)->extension();
 }
 
-const char *serial_name(serial s)
+const char *serial_name(struct plugin_type *s)
 {
 	return plugin_name(s);
 }
 
-char *serial_serialize(serial s, value v, size_t *size, memory_allocator allocator)
+char *serial_serialize(struct plugin_type *s, struct value_type *v, size_t *size, struct memory_allocator_type *allocator)
 {
 	if (s == NULL || v == NULL || size == NULL)
 	{
@@ -97,7 +97,7 @@ char *serial_serialize(serial s, value v, size_t *size, memory_allocator allocat
 	return buffer;
 }
 
-value serial_deserialize(serial s, const char *buffer, size_t size, memory_allocator allocator)
+struct value_type *serial_deserialize(struct plugin_type *s, const char *buffer, size_t size, struct memory_allocator_type *allocator)
 {
 	if (s == NULL || buffer == NULL || size == 0)
 	{
@@ -115,7 +115,7 @@ value serial_deserialize(serial s, const char *buffer, size_t size, memory_alloc
 		return NULL;
 	}
 
-	value v = serial_iface(s)->deserialize(handle, buffer, size);
+	struct value_type *v = serial_iface(s)->deserialize(handle, buffer, size);
 
 	if (v == NULL)
 	{
@@ -130,7 +130,7 @@ value serial_deserialize(serial s, const char *buffer, size_t size, memory_alloc
 	return v;
 }
 
-int serial_clear(serial s)
+int serial_clear(struct plugin_type *s)
 {
 	return plugin_manager_clear(&serial_manager, s);
 }

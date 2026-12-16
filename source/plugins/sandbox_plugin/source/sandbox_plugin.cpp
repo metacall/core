@@ -48,7 +48,7 @@ void add_syscalls_to_seccomp(scmp_filter_ctx ctx, const int *syscalls, const int
 	}
 }
 
-void *sandbox_initialize(size_t argc, void *args[], void *data)
+metacall_value_t *sandbox_initialize(size_t argc, metacall_value_t *args[], void *data)
 {
 	scmp_filter_ctx ctx;
 
@@ -67,7 +67,7 @@ void *sandbox_initialize(size_t argc, void *args[], void *data)
 	return metacall_value_create_ptr(ctx);
 }
 
-void *sandbox_uname(size_t argc, void *args[], void *data)
+metacall_value_t *sandbox_uname(size_t argc, metacall_value_t *args[], void *data)
 {
 	scmp_filter_ctx ctx;
 
@@ -83,7 +83,7 @@ void *sandbox_uname(size_t argc, void *args[], void *data)
 }
 
 /* [Note] This function shouldn't be called to disable io, because metacall's basic operation is loading which is io operation */
-void *sandbox_io(size_t argc, void *args[], void *data)
+metacall_value_t *sandbox_io(size_t argc, metacall_value_t *args[], void *data)
 {
 	scmp_filter_ctx ctx;
 
@@ -126,7 +126,7 @@ void *sandbox_io(size_t argc, void *args[], void *data)
 	return metacall_value_create_int(0);
 }
 
-void *sandbox_sockets(size_t argc, void *args[], void *data)
+metacall_value_t *sandbox_sockets(size_t argc, metacall_value_t *args[], void *data)
 {
 	scmp_filter_ctx ctx;
 
@@ -162,7 +162,7 @@ void *sandbox_sockets(size_t argc, void *args[], void *data)
 	return metacall_value_create_int(0);
 }
 
-void *sandbox_ipc(size_t argc, void *args[], void *data)
+metacall_value_t *sandbox_ipc(size_t argc, metacall_value_t *args[], void *data)
 {
 	scmp_filter_ctx ctx;
 
@@ -192,7 +192,7 @@ void *sandbox_ipc(size_t argc, void *args[], void *data)
 	return metacall_value_create_int(0);
 }
 
-void *sandbox_process(size_t argc, void *args[], void *data)
+metacall_value_t *sandbox_process(size_t argc, metacall_value_t *args[], void *data)
 {
 	scmp_filter_ctx ctx;
 
@@ -231,7 +231,7 @@ void *sandbox_process(size_t argc, void *args[], void *data)
 	return metacall_value_create_int(0);
 }
 
-void *sandbox_filesystems(size_t argc, void *args[], void *data)
+metacall_value_t *sandbox_filesystems(size_t argc, metacall_value_t *args[], void *data)
 {
 	scmp_filter_ctx ctx;
 
@@ -290,7 +290,7 @@ void *sandbox_filesystems(size_t argc, void *args[], void *data)
 	return metacall_value_create_int(0);
 }
 
-void *sandbox_time(size_t argc, void *args[], void *data)
+metacall_value_t *sandbox_time(size_t argc, metacall_value_t *args[], void *data)
 {
 	scmp_filter_ctx ctx;
 
@@ -327,7 +327,7 @@ void *sandbox_time(size_t argc, void *args[], void *data)
 	return metacall_value_create_int(0);
 }
 
-void *sandbox_memory(size_t argc, void *args[], void *data)
+metacall_value_t *sandbox_memory(size_t argc, metacall_value_t *args[], void *data)
 {
 	scmp_filter_ctx ctx;
 
@@ -359,7 +359,7 @@ void *sandbox_memory(size_t argc, void *args[], void *data)
 	return metacall_value_create_int(0);
 }
 
-void *sandbox_signals(size_t argc, void *args[], void *data)
+metacall_value_t *sandbox_signals(size_t argc, metacall_value_t *args[], void *data)
 {
 	scmp_filter_ctx ctx;
 
@@ -397,7 +397,7 @@ void *sandbox_signals(size_t argc, void *args[], void *data)
 	return metacall_value_create_int(0);
 }
 
-void *sandbox_destroy(size_t argc, void *args[], void *data)
+metacall_value_t *sandbox_destroy(size_t argc, metacall_value_t *args[], void *data)
 {
 	scmp_filter_ctx ctx;
 
@@ -429,7 +429,7 @@ static int sandbox_plugin_post_fork_callback(metacall_pid id, void *data)
 	#endif /* METACALL_FORK_SAFE */
 #endif
 
-int sandbox_plugin(void *loader, void *handle)
+int sandbox_plugin(metacall_loader_t *loader, metacall_handle_t *handle)
 {
 	EXTENSION_FUNCTION(METACALL_PTR, sandbox_initialize, METACALL_BOOL);
 	EXTENSION_FUNCTION(METACALL_INT, sandbox_uname, METACALL_PTR, METACALL_BOOL);

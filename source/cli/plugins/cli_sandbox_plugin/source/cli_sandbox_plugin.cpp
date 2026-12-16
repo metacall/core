@@ -26,15 +26,15 @@
 
 #define SANDBOXING_NOT_INITIALIZED_ERROR "Sandboxing has not been initialized, enable it by passing --sandboxing to the CLI"
 
-void *sandboxing_handle = NULL;
-void *sandboxing_context = NULL;
+metacall_handle_t *sandboxing_handle = NULL;
+metacall_value_t *sandboxing_context = NULL;
 
-void *sandboxing(size_t argc, void *args[], void *data)
+metacall_value_t *sandboxing(size_t argc, metacall_value_t *args[], void *data)
 {
 	/* Validate function parameters */
 	EXTENSION_FUNCTION_CHECK("Failed to initialize sandboxing", METACALL_BOOL);
 
-	void *init_args[] = {
+	metacall_value_t *init_args[] = {
 		metacall_value_create_bool(1L) /* Allow everything by default */
 	};
 
@@ -51,19 +51,19 @@ void *sandboxing(size_t argc, void *args[], void *data)
 	return metacall_value_create_int(0);
 }
 
-void *sandboxing_destroy(size_t argc, void *args[], void *data)
+metacall_value_t *sandboxing_destroy(size_t argc, metacall_value_t *args[], void *data)
 {
 	/* Validate function parameters */
 	EXTENSION_FUNCTION_CHECK("Failed to destroy sandboxing");
 
 	if (sandboxing_context != NULL)
 	{
-		void *destroy_args[] = {
+		metacall_value_t *destroy_args[] = {
 			sandboxing_context
 		};
 
 		/* Destroy sandboxing context */
-		void *ret = metacallhv_s(sandboxing_handle, "sandbox_destroy", destroy_args, sizeof(destroy_args) / sizeof(destroy_args[0]));
+		metacall_value_t *ret = metacallhv_s(sandboxing_handle, "sandbox_destroy", destroy_args, sizeof(destroy_args) / sizeof(destroy_args[0]));
 
 		metacall_value_destroy(sandboxing_context);
 
@@ -77,7 +77,7 @@ void *sandboxing_destroy(size_t argc, void *args[], void *data)
 	return metacall_value_create_int(0);
 }
 
-void *disable_filesystem(size_t argc, void *args[], void *data)
+metacall_value_t *disable_filesystem(size_t argc, metacall_value_t *args[], void *data)
 {
 	/* Validate function parameters */
 	EXTENSION_FUNCTION_CHECK("Failed to disable filesystem", METACALL_BOOL);
@@ -89,19 +89,19 @@ void *disable_filesystem(size_t argc, void *args[], void *data)
 	}
 
 	/* Disable filesystem */
-	void *fs_args[] = {
+	metacall_value_t *fs_args[] = {
 		sandboxing_context,
 		metacall_value_create_bool(0L)
 	};
 
-	void *ret = metacallhv_s(sandboxing_handle, "sandbox_filesystems", fs_args, sizeof(fs_args) / sizeof(fs_args[0]));
+	metacall_value_t *ret = metacallhv_s(sandboxing_handle, "sandbox_filesystems", fs_args, sizeof(fs_args) / sizeof(fs_args[0]));
 
 	metacall_value_destroy(fs_args[1]);
 
 	return ret;
 }
 
-void *disable_io(size_t argc, void *args[], void *data)
+metacall_value_t *disable_io(size_t argc, metacall_value_t *args[], void *data)
 {
 	/* Validate function parameters */
 	EXTENSION_FUNCTION_CHECK("Failed to disable io", METACALL_BOOL);
@@ -113,19 +113,19 @@ void *disable_io(size_t argc, void *args[], void *data)
 	}
 
 	/* Disable io */
-	void *io_args[] = {
+	metacall_value_t *io_args[] = {
 		sandboxing_context,
 		metacall_value_create_bool(0L)
 	};
 
-	void *ret = metacallhv_s(sandboxing_handle, "sandbox_io", io_args, sizeof(io_args) / sizeof(io_args[0]));
+	metacall_value_t *ret = metacallhv_s(sandboxing_handle, "sandbox_io", io_args, sizeof(io_args) / sizeof(io_args[0]));
 
 	metacall_value_destroy(io_args[1]);
 
 	return ret;
 }
 
-void *disable_time(size_t argc, void *args[], void *data)
+metacall_value_t *disable_time(size_t argc, metacall_value_t *args[], void *data)
 {
 	/* Validate function parameters */
 	EXTENSION_FUNCTION_CHECK("Failed to disable time", METACALL_BOOL);
@@ -137,19 +137,19 @@ void *disable_time(size_t argc, void *args[], void *data)
 	}
 
 	/* Disable time */
-	void *time_args[] = {
+	metacall_value_t *time_args[] = {
 		sandboxing_context,
 		metacall_value_create_bool(0L)
 	};
 
-	void *ret = metacallhv_s(sandboxing_handle, "sandbox_time", time_args, sizeof(time_args) / sizeof(time_args[0]));
+	metacall_value_t *ret = metacallhv_s(sandboxing_handle, "sandbox_time", time_args, sizeof(time_args) / sizeof(time_args[0]));
 
 	metacall_value_destroy(time_args[1]);
 
 	return ret;
 }
 
-int cli_sandbox_plugin(void *loader, void *handle)
+int cli_sandbox_plugin(metacall_loader_t *loader, metacall_handle_t *handle)
 {
 	/* Initialize the sandbox plugin */
 	sandboxing_handle = metacall_handle("ext", "plugins/sandbox_plugin/sandbox_plugin");
@@ -157,7 +157,7 @@ int cli_sandbox_plugin(void *loader, void *handle)
 	if (sandboxing_handle != NULL)
 	{
 		/* Get CMD handle */
-		void *cli_cmd_handle = cli_cmd_plugin();
+		metacall_handle_t *cli_cmd_handle = cli_cmd_plugin();
 
 		if (cli_cmd_handle == NULL)
 		{

@@ -29,7 +29,7 @@
 extern "C" {
 #endif
 
-RB_LOADER_API loader_impl_interface rb_loader_impl_interface_singleton(void);
+RB_LOADER_API struct loader_impl_interface_type *rb_loader_impl_interface_singleton(void);
 
 RB_LOADER_API const char *rb_loader_print_info(void);
 

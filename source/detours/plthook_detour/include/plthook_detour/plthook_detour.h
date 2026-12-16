@@ -41,7 +41,7 @@ extern "C" {
 *    Returns pointer to interface to be used by implementation
 *
 */
-PLTHOOK_DETOUR_API detour_interface plthook_detour_impl_interface_singleton(void);
+PLTHOOK_DETOUR_API struct detour_interface_type *plthook_detour_impl_interface_singleton(void);
 
 /**
 *  @brief

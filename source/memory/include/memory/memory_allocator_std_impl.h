@@ -43,8 +43,6 @@ typedef void *(*memory_allocator_std_impl_realloc)(void *, size_t);
 
 typedef void (*memory_allocator_std_impl_free)(void *);
 
-typedef struct memory_allocator_std_ctx_type *memory_allocator_std_ctx;
-
 /* -- Member Data -- */
 
 struct memory_allocator_std_ctx_type
@@ -56,7 +54,7 @@ struct memory_allocator_std_ctx_type
 
 /* -- Methods -- */
 
-MEMORY_API memory_allocator_iface memory_allocator_std_iface(void);
+MEMORY_API struct memory_allocator_iface_type *memory_allocator_std_iface(void);
 
 #ifdef __cplusplus
 }

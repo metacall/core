@@ -47,7 +47,7 @@ static PyObject *Py_FalseStructPtr = NULL;
 static PyObject *Py_TrueStructPtr = NULL;
 #endif
 
-int py_loader_symbol_fallback_initialize(dynlink py_library)
+int py_loader_symbol_fallback_initialize(struct dynlink_type *py_library)
 {
 #if defined(_WIN32) && defined(_MSC_VER)
 	dynlink_symbol_addr address;
@@ -443,7 +443,7 @@ __attribute__((weak)) Py_ssize_t _Py_RefTotal;
 
 static dynlink_symbol_addr py_loader_symbol(const char *name)
 {
-	dynlink proc = dynlink_load_self(DYNLINK_FLAGS_BIND_NOW | DYNLINK_FLAGS_BIND_GLOBAL);
+	struct dynlink_type *proc = dynlink_load_self(DYNLINK_FLAGS_BIND_NOW | DYNLINK_FLAGS_BIND_GLOBAL);
 	dynlink_symbol_addr addr = NULL;
 
 	if (proc == NULL)

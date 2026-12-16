@@ -44,7 +44,7 @@
 	#include <unistd.h>
 #endif
 
-void *c_function(size_t argc, void *args[], void *data)
+metacall_value_t *c_function(size_t argc, metacall_value_t *args[], void *data)
 {
 	(void)argc;
 	(void)data;
@@ -63,7 +63,7 @@ TEST_F(metacall_test, DefaultConstructor)
 {
 	metacall_print_info();
 
-	metacall_log_stdio_type log_stdio = { stdout };
+	metacall_log_stdio_t log_stdio = { stdout };
 
 	ASSERT_EQ((int)0, (int)metacall_log(METACALL_LOG_STDIO, (void *)&log_stdio));
 
@@ -98,9 +98,9 @@ TEST_F(metacall_test, DefaultConstructor)
 
 	/* Native register */
 	{
-		void *ret = NULL;
+		metacall_value_t *ret = NULL;
 
-		void *func = NULL;
+		metacall_function_t *func = NULL;
 
 		int result = 0;
 
@@ -152,7 +152,7 @@ TEST_F(metacall_test, DefaultConstructor)
 
 		long iterator;
 
-		void *ret = NULL;
+		metacall_value_t *ret = NULL;
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_file("py", py_scripts, sizeof(py_scripts) / sizeof(py_scripts[0]), NULL));
 
@@ -223,9 +223,9 @@ TEST_F(metacall_test, DefaultConstructor)
 		/* Testing Python Buffer */
 		char buffer[] = { 0, 1, 2, 3, 4 };
 
-		void *buffer_value = metacall_value_create_buffer((void *)buffer, sizeof(buffer));
+		metacall_value_t *buffer_value = metacall_value_create_buffer((void *)buffer, sizeof(buffer));
 
-		void *args[] = {
+		metacall_value_t *args[] = {
 			buffer_value
 		};
 
@@ -290,9 +290,9 @@ TEST_F(metacall_test, DefaultConstructor)
 			char padding[100];
 		} corrupted_value = { 0, 0, 0, { 0 } };
 
-		void *corrupted_args[] = {
-			(void *)&corrupted_value,
-			(void *)&corrupted_value
+		metacall_value_t *corrupted_args[] = {
+			(metacall_value_t *)(void *)&corrupted_value,
+			(metacall_value_t *)(void *)&corrupted_value
 		};
 
 		EXPECT_EQ((void *)NULL, (void *)metacallfv_s(metacall_function("multiply"), corrupted_args, 2));
@@ -329,7 +329,7 @@ TEST_F(metacall_test, DefaultConstructor)
 			"hello.rb", "second.rb"
 		};
 
-		void *ret = NULL;
+		metacall_value_t *ret = NULL;
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_file("rb", rb_scripts, sizeof(rb_scripts) / sizeof(rb_scripts[0]), NULL));
 
@@ -373,7 +373,7 @@ TEST_F(metacall_test, DefaultConstructor)
 
 		EXPECT_NE((void *)NULL, (void *)ret);
 
-		void **v_array = metacall_value_to_array(ret);
+		metacall_value_t **v_array = metacall_value_to_array(ret);
 
 		EXPECT_EQ((long)metacall_value_to_long(v_array[0]), (long)9923);
 		EXPECT_EQ((long)metacall_value_to_long(v_array[1]), (long)9931);
@@ -404,7 +404,7 @@ TEST_F(metacall_test, DefaultConstructor)
 			"divide.js", "third.js"
 		};
 
-		void *ret = NULL;
+		metacall_value_t *ret = NULL;
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_file("js", js_scripts, sizeof(js_scripts) / sizeof(js_scripts[0]), NULL));
 
@@ -441,7 +441,7 @@ TEST_F(metacall_test, DefaultConstructor)
 			"empty.mock"
 		};
 
-		void *ret = NULL;
+		metacall_value_t *ret = NULL;
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_file("mock", mock_scripts, sizeof(mock_scripts) / sizeof(mock_scripts[0]), NULL));
 
@@ -520,7 +520,7 @@ TEST_F(metacall_test, DefaultConstructor)
 			"\t}\n"
 			"module.exports = { nodmem };\n";
 
-		void *ret = NULL;
+		metacall_value_t *ret = NULL;
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_file("node", node_scripts, sizeof(node_scripts) / sizeof(node_scripts[0]), NULL));
 
@@ -562,7 +562,7 @@ TEST_F(metacall_test, DefaultConstructor)
 			"favicon.ico"
 		};
 
-		void *ret = NULL;
+		metacall_value_t *ret = NULL;
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_file("file", file_scripts, sizeof(file_scripts) / sizeof(file_scripts[0]), NULL));
 
@@ -588,7 +588,7 @@ TEST_F(metacall_test, DefaultConstructor)
 	{
 		size_t size = 0;
 
-		struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+		metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 		void *allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 

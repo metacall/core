@@ -47,37 +47,21 @@ enum metacall_log_id
 	METACALL_LOG_CUSTOM
 };
 
-/* -- Forward Declarations -- */
-
-struct metacall_log_stdio_type;
-
-struct metacall_log_file_type;
-
-struct metacall_log_socket_type;
-
-struct metacall_log_syslog_type;
-
-struct metacall_log_nginx_type;
-
-struct metacall_log_custom_va_list_type;
-
-struct metacall_log_custom_type;
-
 /* -- Type Definitions -- */
 
-typedef struct metacall_log_stdio_type *metacall_log_stdio;
+typedef struct metacall_log_stdio_type metacall_log_stdio_t;
 
-typedef struct metacall_log_file_type *metacall_log_file;
+typedef struct metacall_log_file_type metacall_log_file_t;
 
-typedef struct metacall_log_socket_type *metacall_log_socket;
+typedef struct metacall_log_socket_type metacall_log_socket_t;
 
-typedef struct metacall_log_syslog_type *metacall_log_syslog;
+typedef struct metacall_log_syslog_type metacall_log_syslog_t;
 
-typedef struct metacall_log_nginx_type *metacall_log_nginx;
+typedef struct metacall_log_nginx_type metacall_log_nginx_t;
 
-typedef struct metacall_log_custom_va_list_type *metacall_log_custom_va_list;
+typedef struct metacall_log_custom_va_list_type metacall_log_custom_va_list_t;
 
-typedef struct metacall_log_custom_type *metacall_log_custom;
+typedef struct metacall_log_custom_type metacall_log_custom_t;
 
 /* -- Member Data -- */
 
@@ -118,9 +102,9 @@ struct metacall_log_custom_va_list_type
 struct metacall_log_custom_type
 {
 	void *context;
-	size_t (*format_size)(void *, const char *, uint64_t, size_t, const char *, const char *, const char *, const char *, metacall_log_custom_va_list);
-	size_t (*format_serialize)(void *, void *, const size_t, const char *, uint64_t, size_t, const char *, const char *, const char *, const char *, metacall_log_custom_va_list);
-	size_t (*format_deserialize)(void *, const void *, const size_t, const char *, uint64_t, size_t, const char *, const char *, const char *, const char *, metacall_log_custom_va_list);
+	size_t (*format_size)(void *, const char *, uint64_t, size_t, const char *, const char *, const char *, const char *, metacall_log_custom_va_list_t *);
+	size_t (*format_serialize)(void *, void *, const size_t, const char *, uint64_t, size_t, const char *, const char *, const char *, const char *, metacall_log_custom_va_list_t *);
+	size_t (*format_deserialize)(void *, const void *, const size_t, const char *, uint64_t, size_t, const char *, const char *, const char *, const char *, metacall_log_custom_va_list_t *);
 	int (*stream_write)(void *, const char *, const size_t);
 	int (*stream_flush)(void *);
 };
@@ -135,7 +119,7 @@ struct metacall_log_custom_type
 *    Type of log to be created
 *
 *  @param[in] ctx
-*    Context of the log (a pointer to metacall_log_{stdio, file, socket, syslog, nginx, custom}_type)
+*    Context of the log (a pointer to metacall_log_{stdio, file, socket, syslog, nginx, custom}_t)
 *
 *  @return
 *    Zero if success, different from zero otherwise

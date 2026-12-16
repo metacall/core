@@ -72,30 +72,27 @@
 	#pragma GCC diagnostic pop
 #endif
 
-typedef struct loader_impl_llvm_function_type
+struct loader_impl_llvm_function_type
 {
 	// TODO: The reference to LLVM function must be stored here
 	void *todo;
+};
 
-} *loader_impl_llvm_function;
-
-typedef struct loader_impl_llvm_handle_type
+struct loader_impl_llvm_handle_type
 {
 	// TODO: The references to LLVM modules must be stored here
 	// This should contain a vector with all LLVM modules loaded (input.ll)
 	void *todo;
+};
 
-} *loader_impl_llvm_handle;
-
-typedef struct loader_impl_llvm_type
+struct loader_impl_llvm_type
 {
 	// TODO: The reference to LLVM interpreter must be stored here (Is this correct?)
 	llvm::LLVMContext context;
 	llvm::SMDiagnostic error;
+};
 
-} *loader_impl_llvm;
-
-int type_llvm_interface_create(type t, type_impl impl)
+int type_llvm_interface_create(struct type_type *t, type_impl impl)
 {
 	/* TODO */
 
@@ -105,7 +102,7 @@ int type_llvm_interface_create(type t, type_impl impl)
 	return 0;
 }
 
-void type_llvm_interface_destroy(type t, type_impl impl)
+void type_llvm_interface_destroy(struct type_type *t, type_impl impl)
 {
 	/* TODO */
 
@@ -113,7 +110,7 @@ void type_llvm_interface_destroy(type t, type_impl impl)
 	(void)impl;
 }
 
-type_interface type_llvm_singleton(void)
+struct type_interface_type *type_llvm_singleton(void)
 {
 	static struct type_interface_type llvm_type_interface = {
 		&type_llvm_interface_create,
@@ -123,7 +120,7 @@ type_interface type_llvm_singleton(void)
 	return &llvm_type_interface;
 }
 
-int function_llvm_interface_create(function func, function_impl impl)
+int function_llvm_interface_create(struct function_type *func, function_impl impl)
 {
 	/* TODO */
 
@@ -133,7 +130,7 @@ int function_llvm_interface_create(function func, function_impl impl)
 	return 0;
 }
 
-function_return function_llvm_interface_invoke(function func, function_impl impl, function_args args, size_t size)
+struct value_type *function_llvm_interface_invoke(struct function_type *func, function_impl impl, struct value_type *args[], size_t size)
 {
 	/* TODO */
 
@@ -145,7 +142,7 @@ function_return function_llvm_interface_invoke(function func, function_impl impl
 	return NULL;
 }
 
-function_return function_llvm_interface_await(function func, function_impl impl, function_args args, size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context)
+struct value_type *function_llvm_interface_await(struct function_type *func, function_impl impl, struct value_type *args[], size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context)
 {
 	/* TODO */
 
@@ -160,7 +157,7 @@ function_return function_llvm_interface_await(function func, function_impl impl,
 	return NULL;
 }
 
-void function_llvm_interface_destroy(function func, function_impl impl)
+void function_llvm_interface_destroy(struct function_type *func, function_impl impl)
 {
 	/* TODO */
 
@@ -168,7 +165,7 @@ void function_llvm_interface_destroy(function func, function_impl impl)
 	(void)impl;
 }
 
-function_interface function_llvm_singleton(void)
+struct function_interface_type *function_llvm_singleton(void)
 {
 	static struct function_interface_type llvm_function_interface = {
 		&function_llvm_interface_create,
@@ -180,7 +177,7 @@ function_interface function_llvm_singleton(void)
 	return &llvm_function_interface;
 }
 
-int llvm_loader_impl_register_types(loader_impl impl)
+int llvm_loader_impl_register_types(struct loader_impl_type *impl)
 {
 	static struct
 	{
@@ -205,7 +202,7 @@ int llvm_loader_impl_register_types(loader_impl impl)
 	for (auto &pair : type_id_name_pair)
 	{
 		// TODO: Do we need to pass the builtin?
-		type builtin_type = type_create(pair.id, pair.name, /* builtin */ NULL, &type_llvm_singleton);
+		struct type_type *builtin_type = type_create(pair.id, pair.name, /* builtin */ NULL, &type_llvm_singleton);
 
 		if (builtin_type == NULL)
 		{
@@ -224,9 +221,9 @@ int llvm_loader_impl_register_types(loader_impl impl)
 	return 0;
 }
 
-loader_impl_data llvm_loader_impl_initialize(loader_impl impl, configuration config)
+loader_impl_data llvm_loader_impl_initialize(struct loader_impl_type *impl, struct configuration_type *config)
 {
-	loader_impl_llvm llvm_impl = new loader_impl_llvm_type();
+	struct loader_impl_llvm_type *llvm_impl = new loader_impl_llvm_type();
 
 	if (llvm_impl == nullptr)
 	{
@@ -256,10 +253,10 @@ loader_impl_data llvm_loader_impl_initialize(loader_impl impl, configuration con
 	return llvm_impl;
 }
 
-int llvm_loader_impl_execution_path(loader_impl impl, const loader_path path)
+int llvm_loader_impl_execution_path(struct loader_impl_type *impl, const loader_path path)
 {
-	loader_impl_llvm llvm_impl = static_cast<loader_impl_llvm>(loader_impl_get(impl));
-	loader_impl_llvm_handle llvm_handle = new loader_impl_llvm_handle_type();
+	struct loader_impl_llvm_type *llvm_impl = static_cast<struct loader_impl_llvm_type *>(loader_impl_get(impl));
+	struct loader_impl_llvm_handle_type *llvm_handle = new loader_impl_llvm_handle_type();
 
 	if (llvm_handle == nullptr)
 	{
@@ -275,10 +272,10 @@ int llvm_loader_impl_execution_path(loader_impl impl, const loader_path path)
 	return 0;
 }
 
-loader_handle llvm_loader_impl_load_from_file(loader_impl impl, const loader_path paths[], size_t size, void *data)
+loader_handle llvm_loader_impl_load_from_file(struct loader_impl_type *impl, const loader_path paths[], size_t size, struct value_type *data)
 {
-	loader_impl_llvm llvm_impl = static_cast<loader_impl_llvm>(loader_impl_get(impl));
-	loader_impl_llvm_handle llvm_handle = new loader_impl_llvm_handle_type();
+	struct loader_impl_llvm_type *llvm_impl = static_cast<struct loader_impl_llvm_type *>(loader_impl_get(impl));
+	struct loader_impl_llvm_handle_type *llvm_handle = new loader_impl_llvm_handle_type();
 
 	if (llvm_handle == nullptr)
 	{
@@ -298,10 +295,10 @@ loader_handle llvm_loader_impl_load_from_file(loader_impl impl, const loader_pat
 	return static_cast<loader_handle>(llvm_handle);
 }
 
-loader_handle llvm_loader_impl_load_from_memory(loader_impl impl, const loader_name name, const char *buffer, size_t size, void *data)
+loader_handle llvm_loader_impl_load_from_memory(struct loader_impl_type *impl, const loader_name name, const char *buffer, size_t size, struct value_type *data)
 {
-	loader_impl_llvm llvm_impl = static_cast<loader_impl_llvm>(loader_impl_get(impl));
-	loader_impl_llvm_handle llvm_handle = new loader_impl_llvm_handle_type();
+	struct loader_impl_llvm_type *llvm_impl = static_cast<struct loader_impl_llvm_type *>(loader_impl_get(impl));
+	struct loader_impl_llvm_handle_type *llvm_handle = new loader_impl_llvm_handle_type();
 
 	if (llvm_handle == nullptr)
 	{
@@ -322,10 +319,10 @@ loader_handle llvm_loader_impl_load_from_memory(loader_impl impl, const loader_n
 	return static_cast<loader_handle>(llvm_handle);
 }
 
-loader_handle llvm_loader_impl_load_from_package(loader_impl impl, const loader_path path, void *data)
+loader_handle llvm_loader_impl_load_from_package(struct loader_impl_type *impl, const loader_path path, struct value_type *data)
 {
-	loader_impl_llvm llvm_impl = static_cast<loader_impl_llvm>(loader_impl_get(impl));
-	loader_impl_llvm_handle llvm_handle = new loader_impl_llvm_handle_type();
+	struct loader_impl_llvm_type *llvm_impl = static_cast<struct loader_impl_llvm_type *>(loader_impl_get(impl));
+	struct loader_impl_llvm_handle_type *llvm_handle = new loader_impl_llvm_handle_type();
 
 	if (llvm_handle == nullptr)
 	{
@@ -344,10 +341,10 @@ loader_handle llvm_loader_impl_load_from_package(loader_impl impl, const loader_
 	return static_cast<loader_handle>(llvm_handle);
 }
 
-int llvm_loader_impl_clear(loader_impl impl, loader_handle handle)
+int llvm_loader_impl_clear(struct loader_impl_type *impl, loader_handle handle)
 {
-	loader_impl_llvm llvm_impl = static_cast<loader_impl_llvm>(loader_impl_get(impl));
-	loader_impl_llvm_handle llvm_handle = static_cast<loader_impl_llvm_handle>(handle);
+	struct loader_impl_llvm_type *llvm_impl = static_cast<struct loader_impl_llvm_type *>(loader_impl_get(impl));
+	struct loader_impl_llvm_handle_type *llvm_handle = static_cast<struct loader_impl_llvm_handle_type *>(handle);
 
 	/* TODO */
 	// Clear the array of modules from the llvm_handle and free all the memory related to it
@@ -359,10 +356,10 @@ int llvm_loader_impl_clear(loader_impl impl, loader_handle handle)
 	return 0;
 }
 
-int llvm_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx)
+int llvm_loader_impl_discover(struct loader_impl_type *impl, loader_handle handle, struct context_type *ctx)
 {
-	loader_impl_llvm llvm_impl = static_cast<loader_impl_llvm>(loader_impl_get(impl));
-	loader_impl_llvm_handle llvm_handle = static_cast<loader_impl_llvm_handle>(handle);
+	struct loader_impl_llvm_type *llvm_impl = static_cast<struct loader_impl_llvm_type *>(loader_impl_get(impl));
+	struct loader_impl_llvm_handle_type *llvm_handle = static_cast<struct loader_impl_llvm_handle_type *>(handle);
 
 	/* TODO */
 	// Iterate all the modules loaded by this llvm_handle,
@@ -375,9 +372,9 @@ int llvm_loader_impl_discover(loader_impl impl, loader_handle handle, context ct
 	return 0;
 }
 
-int llvm_loader_impl_destroy(loader_impl impl)
+int llvm_loader_impl_destroy(struct loader_impl_type *impl)
 {
-	loader_impl_llvm llvm_impl = static_cast<loader_impl_llvm>(loader_impl_get(impl));
+	struct loader_impl_llvm_type *llvm_impl = static_cast<struct loader_impl_llvm_type *>(loader_impl_get(impl));
 
 	/* Destroy children loaders */
 	loader_unload_children(impl);

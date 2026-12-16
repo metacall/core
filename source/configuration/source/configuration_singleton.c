@@ -21,8 +21,8 @@
 
 struct configuration_singleton_type
 {
-	set scopes;
-	configuration global;
+	struct set_type *scopes;
+	struct configuration_type *global;
 };
 
 /* -- Member Data -- */
@@ -32,18 +32,18 @@ static struct configuration_singleton_type configuration_singleton_default = {
 	NULL
 };
 
-configuration_singleton configuration_singleton_ptr = &configuration_singleton_default;
+struct configuration_singleton_type *configuration_singleton_ptr = &configuration_singleton_default;
 
 /* -- Methods -- */
 
-configuration_singleton configuration_singleton_instance(void)
+struct configuration_singleton_type *configuration_singleton_instance(void)
 {
 	return configuration_singleton_ptr;
 }
 
-int configuration_singleton_initialize(configuration global)
+int configuration_singleton_initialize(struct configuration_type *global)
 {
-	configuration_singleton singleton = configuration_singleton_instance();
+	struct configuration_singleton_type *singleton = configuration_singleton_instance();
 
 	if (singleton->scopes != NULL && singleton->global != NULL)
 	{
@@ -75,9 +75,9 @@ int configuration_singleton_initialize(configuration global)
 	return 0;
 }
 
-int configuration_singleton_register(configuration config)
+int configuration_singleton_register(struct configuration_type *config)
 {
-	configuration_singleton singleton = configuration_singleton_instance();
+	struct configuration_singleton_type *singleton = configuration_singleton_instance();
 
 	if (set_get(singleton->scopes, (const set_key)configuration_object_name(config)) != NULL)
 	{
@@ -87,16 +87,16 @@ int configuration_singleton_register(configuration config)
 	return set_insert(singleton->scopes, (const set_key)configuration_object_name(config), config);
 }
 
-configuration configuration_singleton_get(const char *name)
+struct configuration_type *configuration_singleton_get(const char *name)
 {
-	configuration_singleton singleton = configuration_singleton_instance();
+	struct configuration_singleton_type *singleton = configuration_singleton_instance();
 
 	return set_get(singleton->scopes, (const set_key)name);
 }
 
-int configuration_singleton_clear(configuration config)
+int configuration_singleton_clear(struct configuration_type *config)
 {
-	configuration_singleton singleton = configuration_singleton_instance();
+	struct configuration_singleton_type *singleton = configuration_singleton_instance();
 
 	if (set_get(singleton->scopes, (const set_key)configuration_object_name(config)) == NULL)
 	{
@@ -113,7 +113,7 @@ int configuration_singleton_clear(configuration config)
 
 void configuration_singleton_destroy(void)
 {
-	configuration_singleton singleton = configuration_singleton_instance();
+	struct configuration_singleton_type *singleton = configuration_singleton_instance();
 
 	singleton->global = NULL;
 
@@ -123,7 +123,7 @@ void configuration_singleton_destroy(void)
 
 		for (set_iterator_begin(&it, singleton->scopes); set_iterator_end(&it) != 0; set_iterator_next(&it))
 		{
-			configuration config = set_iterator_value(&it);
+			struct configuration_type *config = set_iterator_value(&it);
 
 			configuration_object_destroy(config);
 		}

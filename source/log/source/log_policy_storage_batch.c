@@ -20,10 +20,6 @@
 
 struct log_policy_storage_batch_data_type;
 
-/* -- Type Definitions -- */
-
-typedef struct log_policy_storage_batch_data_type *log_policy_storage_batch_data;
-
 /* -- Member Data -- */
 
 struct log_policy_storage_batch_data_type
@@ -35,17 +31,17 @@ struct log_policy_storage_batch_data_type
 
 /* -- Private Methods -- */
 
-static int log_policy_storage_batch_create(log_policy policy, const log_policy_ctor ctor);
+static int log_policy_storage_batch_create(struct log_policy_type *policy, const log_policy_ctor ctor);
 
-static int log_policy_storage_batch_append(log_policy policy, const log_record record);
+static int log_policy_storage_batch_append(struct log_policy_type *policy, struct log_record_type *const record);
 
-static int log_policy_storage_batch_flush(log_policy policy);
+static int log_policy_storage_batch_flush(struct log_policy_type *policy);
 
-static int log_policy_storage_batch_destroy(log_policy policy);
+static int log_policy_storage_batch_destroy(struct log_policy_type *policy);
 
 /* -- Methods -- */
 
-log_policy_interface log_policy_storage_batch_interface(void)
+struct log_policy_interface_type *log_policy_storage_batch_interface(void)
 {
 	static struct log_policy_storage_impl_type log_policy_storage_batch_impl_obj = {
 		&log_policy_storage_batch_append,
@@ -61,11 +57,11 @@ log_policy_interface log_policy_storage_batch_interface(void)
 	return &policy_interface_storage;
 }
 
-static int log_policy_storage_batch_create(log_policy policy, const log_policy_ctor ctor)
+static int log_policy_storage_batch_create(struct log_policy_type *policy, const log_policy_ctor ctor)
 {
-	log_policy_storage_batch_data batch_data = malloc(sizeof(struct log_policy_storage_batch_data_type));
+	struct log_policy_storage_batch_data_type *batch_data = malloc(sizeof(struct log_policy_storage_batch_data_type));
 
-	const log_policy_storage_batch_ctor batch_ctor = ctor;
+	struct log_policy_storage_batch_ctor_type *const batch_ctor = ctor;
 
 	if (batch_data == NULL)
 	{
@@ -97,7 +93,7 @@ static int log_policy_storage_batch_create(log_policy policy, const log_policy_c
 	return 0;
 }
 
-static int log_policy_storage_batch_append(log_policy policy, const log_record record)
+static int log_policy_storage_batch_append(struct log_policy_type *policy, struct log_record_type *const record)
 {
 	(void)policy;
 	(void)record;
@@ -107,7 +103,7 @@ static int log_policy_storage_batch_append(log_policy policy, const log_record r
 	return 0;
 }
 
-static int log_policy_storage_batch_flush(log_policy policy)
+static int log_policy_storage_batch_flush(struct log_policy_type *policy)
 {
 	(void)policy;
 
@@ -116,9 +112,9 @@ static int log_policy_storage_batch_flush(log_policy policy)
 	return 0;
 }
 
-static int log_policy_storage_batch_destroy(log_policy policy)
+static int log_policy_storage_batch_destroy(struct log_policy_type *policy)
 {
-	log_policy_storage_batch_data batch_data = log_policy_instance(policy);
+	struct log_policy_storage_batch_data_type *batch_data = log_policy_instance(policy);
 
 	if (batch_data != NULL)
 	{

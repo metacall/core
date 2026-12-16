@@ -48,9 +48,9 @@ TEST_F(metacall_python_exception_test, DefaultConstructor)
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory("py", buffer, sizeof(buffer), NULL));
 
-		void *ret = metacall("py_throw_error");
+		metacall_value_t *ret = metacall("py_throw_error");
 
-		struct metacall_exception_type ex;
+		metacall_error_t ex;
 
 		EXPECT_EQ((int)0, (int)metacall_error_from_value(ret, &ex));
 

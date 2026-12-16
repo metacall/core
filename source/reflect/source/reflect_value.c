@@ -29,10 +29,6 @@
 
 struct value_impl_type;
 
-/* -- Type Definitions -- */
-
-typedef struct value_impl_type *value_impl;
-
 /* -- Member Data -- */
 
 struct value_impl_type
@@ -61,23 +57,23 @@ static const char value_impl_magic_free[] = "value_impl_magic_free";
 *  @return
 *    Pointer to the header of a value
 */
-value_impl value_descriptor(value v);
+struct value_impl_type *value_descriptor(struct value_type *v);
 
 /* -- Methods -- */
 
-value_impl value_descriptor(value v)
+struct value_impl_type *value_descriptor(struct value_type *v)
 {
 	if (v == NULL)
 	{
 		return NULL;
 	}
 
-	return (value_impl)(((uintptr_t)v) - sizeof(struct value_impl_type));
+	return (struct value_impl_type *)(((uintptr_t)v) - sizeof(struct value_impl_type));
 }
 
-value value_alloc(size_t bytes)
+struct value_type *value_alloc(size_t bytes)
 {
-	value_impl impl = malloc(sizeof(struct value_impl_type) + bytes);
+	struct value_impl_type *impl = malloc(sizeof(struct value_impl_type) + bytes);
 
 	if (impl == NULL)
 	{
@@ -90,12 +86,12 @@ value value_alloc(size_t bytes)
 	impl->finalizer = NULL;
 	impl->finalizer_data = NULL;
 
-	return (value)(((uintptr_t)impl) + sizeof(struct value_impl_type));
+	return (struct value_type *)(((uintptr_t)impl) + sizeof(struct value_impl_type));
 }
 
-value value_create(const void *data, size_t bytes)
+struct value_type *value_create(const void *data, size_t bytes)
 {
-	value v = value_alloc(bytes);
+	struct value_type *v = value_alloc(bytes);
 
 	if (v == NULL)
 	{
@@ -107,18 +103,18 @@ value value_create(const void *data, size_t bytes)
 	return v;
 }
 
-int value_validate(value v)
+int value_validate(struct value_type *v)
 {
-	value_impl impl = value_descriptor(v);
+	struct value_impl_type *impl = value_descriptor(v);
 
 	return !(impl != NULL && impl->magic == (uintptr_t)value_impl_magic_alloc);
 }
 
-value value_copy(value v)
+struct value_type *value_copy(struct value_type *v)
 {
 	size_t size = value_size(v);
 
-	value copy = value_alloc(size);
+	struct value_type *copy = value_alloc(size);
 
 	if (copy == NULL)
 	{
@@ -130,12 +126,12 @@ value value_copy(value v)
 	return copy;
 }
 
-void value_move(value src, value dst)
+void value_move(struct value_type *src, struct value_type *dst)
 {
 	if (src != NULL && dst != NULL)
 	{
-		value_impl impl_src = value_descriptor(src);
-		value_impl impl_dst = value_descriptor(dst);
+		struct value_impl_type *impl_src = value_descriptor(src);
+		struct value_impl_type *impl_dst = value_descriptor(dst);
 
 		impl_dst->finalizer = impl_src->finalizer;
 		impl_dst->finalizer_data = impl_src->finalizer_data;
@@ -145,9 +141,9 @@ void value_move(value src, value dst)
 	}
 }
 
-size_t value_size(value v)
+size_t value_size(struct value_type *v)
 {
-	value_impl impl = value_descriptor(v);
+	struct value_impl_type *impl = value_descriptor(v);
 
 	if (impl == NULL)
 	{
@@ -157,9 +153,9 @@ size_t value_size(value v)
 	return impl->bytes;
 }
 
-void value_ref_inc(value v)
+void value_ref_inc(struct value_type *v)
 {
-	value_impl impl = value_descriptor(v);
+	struct value_impl_type *impl = value_descriptor(v);
 
 	if (impl != NULL)
 	{
@@ -167,9 +163,9 @@ void value_ref_inc(value v)
 	}
 }
 
-void value_ref_dec(value v)
+void value_ref_dec(struct value_type *v)
 {
-	value_impl impl = value_descriptor(v);
+	struct value_impl_type *impl = value_descriptor(v);
 
 	if (impl != NULL)
 	{
@@ -182,9 +178,9 @@ void value_ref_dec(value v)
 	}
 }
 
-void value_finalizer(value v, value_finalizer_cb finalizer, void *finalizer_data)
+void value_finalizer(struct value_type *v, value_finalizer_cb finalizer, void *finalizer_data)
 {
-	value_impl impl = value_descriptor(v);
+	struct value_impl_type *impl = value_descriptor(v);
 
 	if (impl != NULL)
 	{
@@ -193,7 +189,7 @@ void value_finalizer(value v, value_finalizer_cb finalizer, void *finalizer_data
 	}
 }
 
-void *value_data(value v)
+void *value_data(struct value_type *v)
 {
 	if (v == NULL)
 	{
@@ -207,7 +203,7 @@ void *value_data(value v)
 	return v;
 }
 
-value value_container(void *data)
+struct value_type *value_container(void *data)
 {
 	if (data == NULL)
 	{
@@ -218,10 +214,10 @@ value value_container(void *data)
 	* the first byte of the value is the data itself, so returning
 	* the data as (value) has the same effect as container_of(data, struct value, data)
 	*/
-	return (value)data;
+	return (struct value_type *)data;
 }
 
-void value_to(value v, void *data, size_t bytes)
+void value_to(struct value_type *v, void *data, size_t bytes)
 {
 	void *src = value_data(v);
 
@@ -231,7 +227,7 @@ void value_to(value v, void *data, size_t bytes)
 	}
 }
 
-value value_from(value v, const void *data, size_t bytes)
+struct value_type *value_from(struct value_type *v, const void *data, size_t bytes)
 {
 	void *dest = value_data(v);
 
@@ -250,9 +246,9 @@ value value_from(value v, const void *data, size_t bytes)
 	return v;
 }
 
-void value_destroy(value v)
+void value_destroy(struct value_type *v)
 {
-	value_impl impl = value_descriptor(v);
+	struct value_impl_type *impl = value_descriptor(v);
 
 	if (impl != NULL && impl->ref_count <= 1)
 	{

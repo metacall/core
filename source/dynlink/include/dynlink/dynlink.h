@@ -70,7 +70,7 @@ DYNLINK_API const char *dynlink_extension(void);
 *  @return
 *    A handle to the dynamically linked shared object
 */
-DYNLINK_API dynlink dynlink_load(const char *path, const char *name, dynlink_flags flags);
+DYNLINK_API struct dynlink_type *dynlink_load(const char *path, const char *name, dynlink_flags flags);
 
 /**
 *  @brief
@@ -85,7 +85,7 @@ DYNLINK_API dynlink dynlink_load(const char *path, const char *name, dynlink_fla
 *  @return
 *    A handle to the dynamically linked shared object
 */
-DYNLINK_API dynlink dynlink_load_absolute(const char *path, dynlink_flags flags);
+DYNLINK_API struct dynlink_type *dynlink_load_absolute(const char *path, dynlink_flags flags);
 
 /**
 *  @brief
@@ -97,7 +97,7 @@ DYNLINK_API dynlink dynlink_load_absolute(const char *path, dynlink_flags flags)
 *  @return
 *    A handle to the current process
 */
-DYNLINK_API dynlink dynlink_load_self(dynlink_flags flags);
+DYNLINK_API struct dynlink_type *dynlink_load_self(dynlink_flags flags);
 
 /**
 *  @brief
@@ -109,7 +109,7 @@ DYNLINK_API dynlink dynlink_load_self(dynlink_flags flags);
 *  @return
 *    Reference to the name of the dynamically linked shared object
 */
-DYNLINK_API const char *dynlink_get_name(dynlink handle);
+DYNLINK_API const char *dynlink_get_name(struct dynlink_type *handle);
 
 /**
 *  @brief
@@ -121,7 +121,7 @@ DYNLINK_API const char *dynlink_get_name(dynlink handle);
 *  @return
 *    Reference to the path of the dynamically linked shared object
 */
-DYNLINK_API const char *dynlink_get_path(dynlink handle);
+DYNLINK_API const char *dynlink_get_path(struct dynlink_type *handle);
 
 /**
 *  @brief
@@ -133,7 +133,7 @@ DYNLINK_API const char *dynlink_get_path(dynlink handle);
 *  @return
 *    Linking flags of dynamically linked shared object
 */
-DYNLINK_API dynlink_flags dynlink_get_flags(dynlink handle);
+DYNLINK_API dynlink_flags dynlink_get_flags(struct dynlink_type *handle);
 
 /**
 *  @brief
@@ -145,7 +145,7 @@ DYNLINK_API dynlink_flags dynlink_get_flags(dynlink handle);
 *  @return
 *    The implementation dependant handle representing the dynamically linked shared object
 */
-DYNLINK_API dynlink_impl dynlink_get_impl(dynlink handle);
+DYNLINK_API dynlink_impl dynlink_get_impl(struct dynlink_type *handle);
 
 /**
 *  @brief
@@ -163,7 +163,7 @@ DYNLINK_API dynlink_impl dynlink_get_impl(dynlink handle);
 *  @return
 *    Returns zero on correct dynamic linking, distinct from zero otherwise
 */
-DYNLINK_API int dynlink_symbol(dynlink handle, const char *symbol_name, dynlink_symbol_addr *symbol_address);
+DYNLINK_API int dynlink_symbol(struct dynlink_type *handle, const char *symbol_name, dynlink_symbol_addr *symbol_address);
 
 /**
 *  @brief
@@ -172,7 +172,7 @@ DYNLINK_API int dynlink_symbol(dynlink handle, const char *symbol_name, dynlink_
 *  @param[in] handle
 *    Handle of dynamically linked shared object
 */
-DYNLINK_API void dynlink_unload(dynlink handle);
+DYNLINK_API void dynlink_unload(struct dynlink_type *handle);
 
 /**
 *  @brief

@@ -37,15 +37,14 @@
 #include <map>
 #include <string>
 
-typedef struct loader_impl_cob_handle_type
+struct loader_impl_cob_handle_type
 {
 	std::map<std::string, void *> funcs;
-
-} *loader_impl_cob_handle;
+};
 
 static void *loader_impl_cob_ptr = NULL;
 
-int function_cob_interface_create(function func, function_impl impl)
+int function_cob_interface_create(struct function_type *func, function_impl impl)
 {
 	(void)func;
 	(void)impl;
@@ -53,7 +52,7 @@ int function_cob_interface_create(function func, function_impl impl)
 	return 0;
 }
 
-function_return function_cob_interface_invoke(function func, function_impl impl, function_args args, size_t size)
+struct value_type *function_cob_interface_invoke(struct function_type *func, function_impl impl, struct value_type *args[], size_t size)
 {
 	const char *name = function_name(func);
 
@@ -85,7 +84,7 @@ function_return function_cob_interface_invoke(function func, function_impl impl,
 	}
 }
 
-function_return function_cob_interface_await(function func, function_impl impl, function_args args, size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context)
+struct value_type *function_cob_interface_await(struct function_type *func, function_impl impl, struct value_type *args[], size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context)
 {
 	/* TODO */
 
@@ -100,13 +99,13 @@ function_return function_cob_interface_await(function func, function_impl impl, 
 	return NULL;
 }
 
-void function_cob_interface_destroy(function func, function_impl impl)
+void function_cob_interface_destroy(struct function_type *func, function_impl impl)
 {
 	(void)func;
 	(void)impl;
 }
 
-function_interface function_cob_singleton(void)
+struct function_interface_type *function_cob_singleton(void)
 {
 	static struct function_interface_type cob_interface = {
 		&function_cob_interface_create,
@@ -118,7 +117,7 @@ function_interface function_cob_singleton(void)
 	return &cob_interface;
 }
 
-loader_impl_data cob_loader_impl_initialize(loader_impl impl, configuration config)
+loader_impl_data cob_loader_impl_initialize(struct loader_impl_type *impl, struct configuration_type *config)
 {
 	(void)impl;
 	(void)config;
@@ -144,7 +143,7 @@ loader_impl_data cob_loader_impl_initialize(loader_impl impl, configuration conf
 	return &loader_impl_cob_ptr;
 }
 
-int cob_loader_impl_execution_path(loader_impl impl, const loader_path path)
+int cob_loader_impl_execution_path(struct loader_impl_type *impl, const loader_path path)
 {
 	(void)impl;
 	(void)path;
@@ -156,9 +155,9 @@ int cob_loader_impl_execution_path(loader_impl impl, const loader_path path)
 	return 0;
 }
 
-loader_handle cob_loader_impl_load_from_file(loader_impl impl, const loader_path paths[], size_t size, void *data)
+loader_handle cob_loader_impl_load_from_file(struct loader_impl_type *impl, const loader_path paths[], size_t size, struct value_type *data)
 {
-	loader_impl_cob_handle cob_handle = new loader_impl_cob_handle_type();
+	struct loader_impl_cob_handle_type *cob_handle = new loader_impl_cob_handle_type();
 
 	(void)impl;
 	(void)data;
@@ -203,7 +202,7 @@ loader_handle cob_loader_impl_load_from_file(loader_impl impl, const loader_path
 	return cob_handle;
 }
 
-loader_handle cob_loader_impl_load_from_memory(loader_impl impl, const loader_name name, const char *buffer, size_t size, void *data)
+loader_handle cob_loader_impl_load_from_memory(struct loader_impl_type *impl, const loader_name name, const char *buffer, size_t size, struct value_type *data)
 {
 	(void)impl;
 	(void)name;
@@ -216,7 +215,7 @@ loader_handle cob_loader_impl_load_from_memory(loader_impl impl, const loader_na
 	return NULL;
 }
 
-loader_handle cob_loader_impl_load_from_package(loader_impl impl, const loader_path path, void *data)
+loader_handle cob_loader_impl_load_from_package(struct loader_impl_type *impl, const loader_path path, struct value_type *data)
 {
 	(void)impl;
 	(void)path;
@@ -227,9 +226,9 @@ loader_handle cob_loader_impl_load_from_package(loader_impl impl, const loader_p
 	return NULL;
 }
 
-int cob_loader_impl_clear(loader_impl impl, loader_handle handle)
+int cob_loader_impl_clear(struct loader_impl_type *impl, loader_handle handle)
 {
-	loader_impl_cob_handle cob_handle = static_cast<loader_impl_cob_handle>(handle);
+	struct loader_impl_cob_handle_type *cob_handle = static_cast<struct loader_impl_cob_handle_type *>(handle);
 
 	(void)impl;
 
@@ -243,19 +242,19 @@ int cob_loader_impl_clear(loader_impl impl, loader_handle handle)
 	return 0;
 }
 
-int cob_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx)
+int cob_loader_impl_discover(struct loader_impl_type *impl, loader_handle handle, struct context_type *ctx)
 {
-	loader_impl_cob_handle cob_handle = static_cast<loader_impl_cob_handle>(handle);
+	struct loader_impl_cob_handle_type *cob_handle = static_cast<struct loader_impl_cob_handle_type *>(handle);
 
-	scope sp = context_scope(ctx);
+	struct scope_type *sp = context_scope(ctx);
 
 	(void)impl;
 
 	for (const auto &func : cob_handle->funcs)
 	{
-		function f = function_create(func.first.c_str(), 0, func.second, &function_cob_singleton);
+		struct function_type *f = function_create(func.first.c_str(), 0, func.second, &function_cob_singleton);
 
-		value v = value_create_function(f);
+		struct value_type *v = value_create_function(f);
 
 		if (scope_define(sp, function_name(f), v))
 		{
@@ -267,7 +266,7 @@ int cob_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx
 	return 0;
 }
 
-int cob_loader_impl_destroy(loader_impl impl)
+int cob_loader_impl_destroy(struct loader_impl_type *impl)
 {
 	(void)impl;
 

@@ -78,7 +78,7 @@ DYNLINK_API void dynlink_impl_get_name(const char *name, dynlink_path destinatio
 *  @return
 *    A pointer to the dynamically linked shared object implementation
 */
-DYNLINK_API dynlink_impl dynlink_impl_load(dynlink handle);
+DYNLINK_API dynlink_impl dynlink_impl_load(struct dynlink_type *handle);
 
 /**
 *  @brief
@@ -99,7 +99,7 @@ DYNLINK_API dynlink_impl dynlink_impl_load(dynlink handle);
 *  @return
 *    Returns zero on correct dynamic linking, distinct from zero otherwise
 */
-DYNLINK_API int dynlink_impl_symbol(dynlink handle, dynlink_impl impl, const char *symbol_name, dynlink_symbol_addr *symbol_address);
+DYNLINK_API int dynlink_impl_symbol(struct dynlink_type *handle, dynlink_impl impl, const char *symbol_name, dynlink_symbol_addr *symbol_address);
 
 /**
 *  @brief
@@ -111,7 +111,7 @@ DYNLINK_API int dynlink_impl_symbol(dynlink handle, dynlink_impl impl, const cha
 *  @param[in] impl
 *    Pointer to the dynamically linked shared object implementation
 */
-DYNLINK_API void dynlink_impl_unload(dynlink handle, dynlink_impl impl);
+DYNLINK_API void dynlink_impl_unload(struct dynlink_type *handle, dynlink_impl impl);
 
 #ifdef __cplusplus
 }

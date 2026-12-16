@@ -59,7 +59,7 @@ TEST_F(metacall_python_port_https_test, DefaultConstructor)
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory("py", buffer, sizeof(buffer), NULL));
 
-		void *ret = metacall("fetch_http_py", "www.google.com");
+		metacall_value_t *ret = metacall("fetch_http_py", "www.google.com");
 
 		static const char prefix[] = "<!doctype html>";
 

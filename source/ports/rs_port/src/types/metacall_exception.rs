@@ -1,25 +1,22 @@
 use super::{MetaCallStringConversionError, MetaCallValue};
+use crate::metacall_value_t;
 use crate::{
     bindings::{
-        metacall_exception_type, metacall_throwable_value, metacall_value_create_exception,
-        metacall_value_destroy, metacall_value_to_exception, metacall_value_to_throwable,
+        metacall_error_exception, metacall_error_from_value, metacall_error_t,
+        metacall_throwable_value, metacall_value_destroy, metacall_value_to_throwable,
     },
     cast, cstring,
 };
 use std::{
-    ffi::{c_char, c_void, CStr},
+    ffi::{c_char, CStr},
     fmt::{self, Debug, Formatter},
-    sync::Arc,
+    ptr,
 };
-
-unsafe impl Send for metacall_exception_type {}
-unsafe impl Sync for metacall_exception_type {}
 
 /// Represents MetaCall exception. You can create an exception with [new](#method.new).
 pub struct MetaCallException {
-    exception_struct: Arc<metacall_exception_type>,
     leak: bool,
-    value: *mut c_void,
+    value: *mut metacall_value_t,
 }
 
 unsafe impl Send for MetaCallException {}
@@ -28,7 +25,6 @@ unsafe impl Sync for MetaCallException {}
 impl Clone for MetaCallException {
     fn clone(&self) -> Self {
         Self {
-            exception_struct: self.exception_struct.clone(),
             leak: true,
             value: self.value,
         }
@@ -48,44 +44,38 @@ impl MetaCallException {
         stacktrace: impl ToString,
         code: i64,
     ) -> Result<Self, MetaCallStringConversionError> {
-        let message = cstring!(message)?.into_raw();
-        let label = cstring!(label)?.into_raw();
-        let stacktrace = cstring!(stacktrace)?.into_raw();
-        let mut exception_struct = metacall_exception_type {
-            message: message.cast(),
-            label: label.cast(),
-            stacktrace: stacktrace.cast(),
-            code,
-        };
-        let exception_ptr = unsafe {
-            metacall_value_create_exception(&mut exception_struct as *mut _ as *mut c_void)
+        let message = cstring!(message)?;
+        let label = cstring!(label)?;
+        let stacktrace = cstring!(stacktrace)?;
+        let value = unsafe {
+            metacall_error_exception(message.as_ptr(), label.as_ptr(), code, stacktrace.as_ptr())
         };
 
-        Ok(Self {
-            exception_struct: Arc::new(exception_struct),
-            value: exception_ptr,
-            leak: false,
-        })
+        Ok(Self { leak: false, value })
     }
 
     #[doc(hidden)]
-    pub fn new_raw(value: *mut c_void) -> Self {
-        let exception = unsafe { metacall_value_to_exception(value) };
-        Self {
-            exception_struct: Arc::new(unsafe { *(exception as *mut metacall_exception_type) }),
-            leak: false,
-            value,
-        }
+    pub fn new_raw(value: *mut metacall_value_t) -> Self {
+        Self { leak: false, value }
     }
 
     #[doc(hidden)]
-    pub fn new_raw_leak(value: *mut c_void) -> Self {
-        let exception = unsafe { metacall_value_to_exception(value) };
-        Self {
-            exception_struct: Arc::new(unsafe { *(exception as *mut metacall_exception_type) }),
-            leak: true,
-            value,
-        }
+    pub fn new_raw_leak(value: *mut metacall_value_t) -> Self {
+        Self { leak: true, value }
+    }
+
+    /// The fields point to the strings of the exception value
+    fn error(&self) -> metacall_error_t {
+        let mut error = metacall_error_t {
+            message: ptr::null(),
+            label: ptr::null(),
+            code: 0,
+            stacktrace: ptr::null(),
+        };
+
+        unsafe { metacall_error_from_value(self.value, &mut error) };
+
+        error
     }
 
     fn string_convertor(string: *const c_char) -> String {
@@ -94,23 +84,23 @@ impl MetaCallException {
 
     /// Gets the exception message.
     pub fn get_message(&self) -> String {
-        Self::string_convertor(self.exception_struct.message)
+        Self::string_convertor(self.error().message)
     }
     /// Gets the exception label.
     pub fn get_label(&self) -> String {
-        Self::string_convertor(self.exception_struct.label)
+        Self::string_convertor(self.error().label)
     }
     /// Gets the exception stacktrace.
     pub fn get_stacktrace(&self) -> String {
-        Self::string_convertor(self.exception_struct.stacktrace)
+        Self::string_convertor(self.error().stacktrace)
     }
     /// Gets the exception code.
     pub fn get_code(&self) -> i64 {
-        self.exception_struct.code
+        self.error().code
     }
 
     #[doc(hidden)]
-    pub fn into_raw(mut self) -> *mut c_void {
+    pub fn into_raw(mut self) -> *mut metacall_value_t {
         self.leak = true;
 
         self.value
@@ -131,8 +121,8 @@ pub enum MetaCallThrowableValue<T: MetaCallValue> {
 /// Represents MetaCall throwable. Keep in mind that it's not supported to pass a throwable as an argument.
 pub struct MetaCallThrowable {
     leak: bool,
-    value_ptr: *mut c_void,
-    value: *mut c_void,
+    value_ptr: *mut metacall_value_t,
+    value: *mut metacall_value_t,
 }
 unsafe impl Send for MetaCallThrowable {}
 unsafe impl Sync for MetaCallThrowable {}
@@ -153,7 +143,7 @@ impl Debug for MetaCallThrowable {
 
 impl MetaCallThrowable {
     #[doc(hidden)]
-    pub fn new_raw(value_ptr: *mut c_void) -> Self {
+    pub fn new_raw(value_ptr: *mut metacall_value_t) -> Self {
         let throwable_value =
             unsafe { metacall_throwable_value(metacall_value_to_throwable(value_ptr)) };
         Self {
@@ -164,7 +154,7 @@ impl MetaCallThrowable {
     }
 
     #[doc(hidden)]
-    pub fn new_raw_leak(value_ptr: *mut c_void) -> Self {
+    pub fn new_raw_leak(value_ptr: *mut metacall_value_t) -> Self {
         let throwable_value =
             unsafe { metacall_throwable_value(metacall_value_to_throwable(value_ptr)) };
         Self {
@@ -194,7 +184,7 @@ impl MetaCallThrowable {
     }
 
     #[doc(hidden)]
-    pub fn into_raw(self) -> *mut c_void {
+    pub fn into_raw(self) -> *mut metacall_value_t {
         // It's not implemented in any loader as the time of writing this block of code.
         // Feel free to implement as any loader adopted accepting Throwable as an argument.
 

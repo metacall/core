@@ -23,10 +23,6 @@ extern "C" {
 
 struct configuration_singleton_type;
 
-/* -- Type Definitions -- */
-
-typedef struct configuration_singleton_type *configuration_singleton;
-
 /* -- Methods -- */
 
 /**
@@ -37,7 +33,7 @@ typedef struct configuration_singleton_type *configuration_singleton;
 *    Pointer to configuration singleton instance
 *
 */
-CONFIGURATION_API configuration_singleton configuration_singleton_instance(void);
+CONFIGURATION_API struct configuration_singleton_type *configuration_singleton_instance(void);
 
 /**
 *  @brief
@@ -50,7 +46,7 @@ CONFIGURATION_API configuration_singleton configuration_singleton_instance(void)
 *    Returns zero on correct configuration singleton initialization, distinct from zero otherwise
 *
 */
-CONFIGURATION_API int configuration_singleton_initialize(configuration global);
+CONFIGURATION_API int configuration_singleton_initialize(struct configuration_type *global);
 
 /**
 *  @brief
@@ -63,7 +59,7 @@ CONFIGURATION_API int configuration_singleton_initialize(configuration global);
 *    Returns zero on correct configuration singleton insertion, distinct from zero otherwise
 *
 */
-CONFIGURATION_API int configuration_singleton_register(configuration config);
+CONFIGURATION_API int configuration_singleton_register(struct configuration_type *config);
 
 /**
 *  @brief
@@ -76,7 +72,7 @@ CONFIGURATION_API int configuration_singleton_register(configuration config);
 *    Returns pointer to configuration object if exists, null otherwise
 *
 */
-CONFIGURATION_API configuration configuration_singleton_get(const char *name);
+CONFIGURATION_API struct configuration_type *configuration_singleton_get(const char *name);
 
 /**
 *  @brief
@@ -89,7 +85,7 @@ CONFIGURATION_API configuration configuration_singleton_get(const char *name);
 *    Returns zero on correct configuration singleton removing, distinct from zero otherwise
 *
 */
-CONFIGURATION_API int configuration_singleton_clear(configuration config);
+CONFIGURATION_API int configuration_singleton_clear(struct configuration_type *config);
 
 /**
 *  @brief

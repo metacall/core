@@ -51,13 +51,11 @@ typedef void *log_policy_data;
 
 typedef void *log_policy_ctor;
 
-typedef int (*log_policy_interface_create)(log_policy, const log_policy_ctor);
+typedef int (*log_policy_interface_create)(struct log_policy_type *, const log_policy_ctor);
 
-typedef int (*log_policy_interface_destroy)(log_policy);
+typedef int (*log_policy_interface_destroy)(struct log_policy_type *);
 
-typedef struct log_policy_interface_type *log_policy_interface;
-
-typedef log_policy_interface (*log_policy_singleton)(void);
+typedef struct log_policy_interface_type *(*log_policy_singleton)(void);
 
 /* -- Member Data -- */
 
@@ -70,23 +68,23 @@ struct log_policy_interface_type
 
 /* -- Methods -- */
 
-LOG_API log_policy log_policy_create(enum log_aspect_id aspect_id, const log_policy_interface iface, const log_policy_ctor ctor);
+LOG_API struct log_policy_type *log_policy_create(enum log_aspect_id aspect_id, struct log_policy_interface_type *const iface, const log_policy_ctor ctor);
 
-LOG_API void log_policy_instantiate(log_policy policy, log_policy_data instance, const log_policy_id id);
+LOG_API void log_policy_instantiate(struct log_policy_type *policy, log_policy_data instance, const log_policy_id id);
 
-LOG_API void log_policy_classify(log_policy policy, log_aspect aspect);
+LOG_API void log_policy_classify(struct log_policy_type *policy, struct log_aspect_type *aspect);
 
-LOG_API log_aspect log_policy_aspect(log_policy policy);
+LOG_API struct log_aspect_type *log_policy_aspect(struct log_policy_type *policy);
 
-LOG_API enum log_aspect_id log_policy_aspect_id(log_policy policy);
+LOG_API enum log_aspect_id log_policy_aspect_id(struct log_policy_type *policy);
 
-LOG_API log_policy_data log_policy_instance(log_policy policy);
+LOG_API log_policy_data log_policy_instance(struct log_policy_type *policy);
 
-LOG_API log_policy_interface log_policy_behavior(log_policy policy);
+LOG_API struct log_policy_interface_type *log_policy_behavior(struct log_policy_type *policy);
 
-LOG_API log_policy_impl log_policy_derived(log_policy policy);
+LOG_API log_policy_impl log_policy_derived(struct log_policy_type *policy);
 
-LOG_API int log_policy_destroy(log_policy policy);
+LOG_API int log_policy_destroy(struct log_policy_type *policy);
 
 #ifdef __cplusplus
 }

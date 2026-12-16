@@ -35,7 +35,7 @@ TEST_F(metacall_typescript_call_map_test, DefaultConstructor)
 
 	ASSERT_EQ((int)0, (int)metacall_initialize());
 
-	struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+	metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 	void *allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 
@@ -52,7 +52,7 @@ TEST_F(metacall_typescript_call_map_test, DefaultConstructor)
 		/* Test typed sum */
 		static const char args_map[] = "{\"left\":10,\"right\":2}";
 
-		void *ret = metacallfms(metacall_function("typed_sum"), args_map, sizeof(args_map), allocator);
+		metacall_value_t *ret = metacallfms(metacall_function("typed_sum"), args_map, sizeof(args_map), allocator);
 
 		EXPECT_NE((void *)NULL, (void *)ret);
 

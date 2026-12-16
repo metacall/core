@@ -1,3 +1,4 @@
+use crate::metacall_value_t;
 use crate::{
     bindings::metacall_value_id,
     types::{
@@ -5,7 +6,7 @@ use crate::{
         MetaCallObject, MetaCallPointer, MetaCallThrowable, MetaCallValue,
     },
 };
-use std::{collections::HashMap, ffi::c_void};
+use std::collections::HashMap;
 
 fn metacallobj_result_wrap<T: MetaCallValue>(
     v: Result<T, Box<dyn MetaCallValue>>,
@@ -16,7 +17,9 @@ fn metacallobj_result_wrap<T: MetaCallValue>(
     }
 }
 
-pub fn raw_to_metacallobj<T: MetaCallValue>(ret: *mut c_void) -> Result<T, Box<dyn MetaCallValue>> {
+pub fn raw_to_metacallobj<T: MetaCallValue>(
+    ret: *mut metacall_value_t,
+) -> Result<T, Box<dyn MetaCallValue>> {
     // Box<dyn MetaCallValue> accepts any type, so it has no id to compare with
     if T::get_metacall_id() == metacall_value_id::METACALL_INVALID {
         return <T>::from_metacall_raw(ret);
@@ -39,7 +42,7 @@ pub fn raw_to_metacallobj<T: MetaCallValue>(ret: *mut c_void) -> Result<T, Box<d
     }
 }
 pub fn raw_to_metacallobj_leak<T: MetaCallValue>(
-    ret: *mut c_void,
+    ret: *mut metacall_value_t,
 ) -> Result<T, Box<dyn MetaCallValue>> {
     // Box<dyn MetaCallValue> accepts any type, so it has no id to compare with
     if T::get_metacall_id() == metacall_value_id::METACALL_INVALID {
@@ -63,7 +66,7 @@ pub fn raw_to_metacallobj_leak<T: MetaCallValue>(
     }
 }
 
-pub fn raw_to_metacallobj_untyped(ret: *mut c_void) -> Box<dyn MetaCallValue> {
+pub fn raw_to_metacallobj_untyped(ret: *mut metacall_value_t) -> Box<dyn MetaCallValue> {
     match (ret.is_null(), unsafe { metacall_value_id(ret) }) {
         (true, _) => metacallobj_result_wrap(MetaCallNull::from_metacall_raw(ret)),
         (_, metacall_value_id::METACALL_BOOL) => {
@@ -128,7 +131,7 @@ pub fn raw_to_metacallobj_untyped(ret: *mut c_void) -> Box<dyn MetaCallValue> {
         _ => metacallobj_result_wrap(MetaCallNull::from_metacall_raw(ret)),
     }
 }
-pub fn raw_to_metacallobj_untyped_leak(ret: *mut c_void) -> Box<dyn MetaCallValue> {
+pub fn raw_to_metacallobj_untyped_leak(ret: *mut metacall_value_t) -> Box<dyn MetaCallValue> {
     match (ret.is_null(), unsafe { metacall_value_id(ret) }) {
         (true, _) => metacallobj_result_wrap(MetaCallNull::from_metacall_raw_leak(ret)),
         (_, metacall_value_id::METACALL_BOOL) => {
@@ -194,18 +197,18 @@ pub fn raw_to_metacallobj_untyped_leak(ret: *mut c_void) -> Box<dyn MetaCallValu
     }
 }
 
-pub fn metacallobj_to_raw(arg: impl MetaCallValue) -> *mut c_void {
+pub fn metacallobj_to_raw(arg: impl MetaCallValue) -> *mut metacall_value_t {
     arg.into_metacall_raw()
 }
 pub fn metacallobj_to_raw_args(
     args: impl IntoIterator<Item = impl MetaCallValue>,
-) -> Vec<*mut c_void> {
+) -> Vec<*mut metacall_value_t> {
     args.into_iter()
         .map(|arg| arg.into_metacall_raw())
-        .collect::<Vec<*mut c_void>>()
+        .collect::<Vec<*mut metacall_value_t>>()
 }
 
-pub fn metacallobj_untyped_to_raw(ret: Box<dyn MetaCallValue>) -> Option<*mut c_void> {
+pub fn metacallobj_untyped_to_raw(ret: Box<dyn MetaCallValue>) -> Option<*mut metacall_value_t> {
     if let Some(v) = ret.downcast_ref::<bool>() {
         return Some(v.into_metacall_raw());
     } else if let Some(v) = ret.downcast_ref::<char>() {

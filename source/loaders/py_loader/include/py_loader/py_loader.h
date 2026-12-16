@@ -29,7 +29,7 @@
 extern "C" {
 #endif
 
-PY_LOADER_API loader_impl_interface py_loader_impl_interface_singleton(void);
+PY_LOADER_API struct loader_impl_interface_type *py_loader_impl_interface_singleton(void);
 
 PY_LOADER_API const char *py_loader_print_info(void);
 

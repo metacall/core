@@ -31,13 +31,13 @@ void *metacall_allocator_create(enum metacall_allocator_id allocator_id, void *c
 	switch (allocator_id)
 	{
 		case METACALL_ALLOCATOR_STD: {
-			metacall_allocator_std std_ctx = (metacall_allocator_std)ctx;
+			metacall_allocator_std_t *std_ctx = (metacall_allocator_std_t *)ctx;
 
 			return memory_allocator_std(std_ctx->malloc, std_ctx->realloc, std_ctx->free);
 		}
 
 		case METACALL_ALLOCATOR_NGINX: {
-			metacall_allocator_nginx nginx_ctx = (metacall_allocator_nginx)ctx;
+			metacall_allocator_nginx_t *nginx_ctx = (metacall_allocator_nginx_t *)ctx;
 
 			return memory_allocator_nginx((void *)nginx_ctx->pool,
 				(memory_allocator_nginx_impl_palloc)nginx_ctx->palloc,
@@ -51,20 +51,20 @@ void *metacall_allocator_create(enum metacall_allocator_id allocator_id, void *c
 
 void *metacall_allocator_alloc(void *allocator, size_t size)
 {
-	return memory_allocator_allocate((memory_allocator)allocator, size);
+	return memory_allocator_allocate((struct memory_allocator_type *)allocator, size);
 }
 
 void *metacall_allocator_realloc(void *allocator, void *data, size_t size, size_t new_size)
 {
-	return memory_allocator_reallocate((memory_allocator)allocator, data, size, new_size);
+	return memory_allocator_reallocate((struct memory_allocator_type *)allocator, data, size, new_size);
 }
 
 void metacall_allocator_free(void *allocator, void *data)
 {
-	memory_allocator_deallocate((memory_allocator)allocator, data);
+	memory_allocator_deallocate((struct memory_allocator_type *)allocator, data);
 }
 
 void metacall_allocator_destroy(void *allocator)
 {
-	memory_allocator_destroy((memory_allocator)allocator);
+	memory_allocator_destroy((struct memory_allocator_type *)allocator);
 }

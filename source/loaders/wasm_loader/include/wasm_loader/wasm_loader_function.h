@@ -34,11 +34,11 @@
 extern "C" {
 #endif
 
-typedef struct loader_impl_wasm_function_type *loader_impl_wasm_function;
+struct loader_impl_wasm_function_type;
 
-WASM_LOADER_API function_interface function_wasm_singleton(void);
+WASM_LOADER_API struct function_interface_type *function_wasm_singleton(void);
 
-WASM_LOADER_API loader_impl_wasm_function loader_impl_wasm_function_create(const wasm_func_t *func, size_t args_size);
+WASM_LOADER_API struct loader_impl_wasm_function_type *loader_impl_wasm_function_create(const wasm_func_t *func, size_t args_size);
 
 #ifdef __cplusplus
 }

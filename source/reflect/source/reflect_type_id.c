@@ -42,6 +42,7 @@ static const char *type_id_name_map[] = {
 	"Object",
 	"Exception",
 	"Throwable",
+	"Type",
 	"Template"
 };
 
@@ -137,6 +138,11 @@ int type_id_exception(type_id id)
 int type_id_throwable(type_id id)
 {
 	return !(id == TYPE_THROWABLE);
+}
+
+int type_id_type(type_id id)
+{
+	return !(id == TYPE_TYPE);
 }
 
 int type_id_template(type_id id)

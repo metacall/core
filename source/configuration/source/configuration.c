@@ -61,7 +61,7 @@ static int configuration_path_from_library_path(dynlink_path library_relative_pa
 
 int configuration_initialize(const char *reader, const char *path, void *allocator)
 {
-	configuration global = NULL;
+	struct configuration_type *global = NULL;
 
 	if (serial_initialize() != 0)
 	{
@@ -198,9 +198,9 @@ configuration_error:
 	return 1;
 }
 
-configuration configuration_create(const char *scope, const char *path, const char *parent, void *allocator)
+struct configuration_type *configuration_create(const char *scope, const char *path, const char *parent, void *allocator)
 {
-	configuration config = configuration_singleton_get(scope);
+	struct configuration_type *config = configuration_singleton_get(scope);
 
 	if (config != NULL)
 	{
@@ -228,14 +228,14 @@ configuration configuration_create(const char *scope, const char *path, const ch
 	return config;
 }
 
-configuration configuration_scope(const char *name)
+struct configuration_type *configuration_scope(const char *name)
 {
 	if (name == NULL)
 	{
 		return NULL;
 	}
 
-	configuration config = configuration_singleton_get(name);
+	struct configuration_type *config = configuration_singleton_get(name);
 
 	if (config != NULL)
 	{
@@ -259,7 +259,7 @@ configuration configuration_scope(const char *name)
 	return config;
 }
 
-value configuration_value(configuration config, const char *key)
+struct value_type *configuration_value(struct configuration_type *config, const char *key)
 {
 	if (config == NULL)
 	{
@@ -269,14 +269,14 @@ value configuration_value(configuration config, const char *key)
 	return configuration_object_get(config, key);
 }
 
-value configuration_value_type(configuration config, const char *key, type_id id)
+struct value_type *configuration_value_type(struct configuration_type *config, const char *key, type_id id)
 {
 	if (config == NULL)
 	{
 		return NULL;
 	}
 
-	value v = configuration_object_get(config, key);
+	struct value_type *v = configuration_object_get(config, key);
 
 	if (v == NULL)
 	{
@@ -291,17 +291,17 @@ value configuration_value_type(configuration config, const char *key, type_id id
 	return v;
 }
 
-int configuration_define(configuration config, const char *key, value v)
+int configuration_define(struct configuration_type *config, const char *key, struct value_type *v)
 {
 	return configuration_object_set(config, key, v);
 }
 
-int configuration_undefine(configuration config, const char *key)
+int configuration_undefine(struct configuration_type *config, const char *key)
 {
 	return configuration_object_remove(config, key);
 }
 
-int configuration_clear(configuration config)
+int configuration_clear(struct configuration_type *config)
 {
 	int result = configuration_singleton_clear(config);
 

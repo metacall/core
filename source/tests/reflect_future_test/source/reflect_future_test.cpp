@@ -25,7 +25,7 @@
 
 static int future_destroy_count = 0;
 
-static int future_test_interface_create(future f, future_impl impl)
+static int future_test_interface_create(struct future_type *f, future_impl impl)
 {
 	(void)f;
 	(void)impl;
@@ -33,7 +33,7 @@ static int future_test_interface_create(future f, future_impl impl)
 	return 0;
 }
 
-static future_return future_test_interface_await(future f, future_impl impl, future_resolve_callback resolve_callback, future_reject_callback reject_callback, void *context)
+static struct value_type *future_test_interface_await(struct future_type *f, future_impl impl, future_resolve_callback resolve_callback, future_reject_callback reject_callback, void *context)
 {
 	(void)f;
 	(void)reject_callback;
@@ -41,7 +41,7 @@ static future_return future_test_interface_await(future f, future_impl impl, fut
 	return resolve_callback(value_create_int(*static_cast<int *>(impl)), context);
 }
 
-static void future_test_interface_destroy(future f, future_impl impl)
+static void future_test_interface_destroy(struct future_type *f, future_impl impl)
 {
 	(void)f;
 	(void)impl;
@@ -49,7 +49,7 @@ static void future_test_interface_destroy(future f, future_impl impl)
 	++future_destroy_count;
 }
 
-static future_interface future_test_singleton(void)
+static struct future_interface_type *future_test_singleton(void)
 {
 	static struct future_interface_type interface_instance = {
 		&future_test_interface_create,
@@ -60,7 +60,7 @@ static future_interface future_test_singleton(void)
 	return &interface_instance;
 }
 
-static value future_test_resolve(value v, void *context)
+static struct value_type *future_test_resolve(struct value_type *v, void *context)
 {
 	(void)context;
 
@@ -80,22 +80,22 @@ TEST_F(reflect_future_test, CopyKeepsFutureAlive)
 {
 	int result = 15;
 
-	value v = value_create_future(future_create(&result, &future_test_singleton));
+	struct value_type *v = value_create_future(future_create(&result, &future_test_singleton));
 
-	ASSERT_NE((value)NULL, (value)v);
+	ASSERT_NE((struct value_type *)NULL, (struct value_type *)v);
 
-	value cpy = value_type_copy(v);
+	struct value_type *cpy = value_type_copy(v);
 
-	ASSERT_NE((value)NULL, (value)cpy);
+	ASSERT_NE((struct value_type *)NULL, (struct value_type *)cpy);
 
 	/* Destroying the original must not destroy the future shared with the copy */
 	value_type_destroy(v);
 
 	EXPECT_EQ((int)0, (int)future_destroy_count);
 
-	value ret = future_await(value_to_future(cpy), &future_test_resolve, NULL, NULL);
+	struct value_type *ret = future_await(value_to_future(cpy), &future_test_resolve, NULL, NULL);
 
-	ASSERT_NE((value)NULL, (value)ret);
+	ASSERT_NE((struct value_type *)NULL, (struct value_type *)ret);
 	EXPECT_EQ((int)15, (int)value_to_int(ret));
 
 	value_type_destroy(ret);
@@ -110,17 +110,17 @@ TEST_F(reflect_future_test, CopyArrayOfFutures)
 {
 	int result = 20;
 
-	value array = value_create_array(NULL, 1);
+	struct value_type *array = value_create_array(NULL, 1);
 
-	ASSERT_NE((value)NULL, (value)array);
+	ASSERT_NE((struct value_type *)NULL, (struct value_type *)array);
 
-	value *array_ptr = value_to_array(array);
+	struct value_type **array_ptr = value_to_array(array);
 
 	array_ptr[0] = value_create_future(future_create(&result, &future_test_singleton));
 
-	value cpy = value_type_copy(array);
+	struct value_type *cpy = value_type_copy(array);
 
-	ASSERT_NE((value)NULL, (value)cpy);
+	ASSERT_NE((struct value_type *)NULL, (struct value_type *)cpy);
 
 	value_type_destroy(array);
 

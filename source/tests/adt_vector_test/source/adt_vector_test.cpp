@@ -31,7 +31,7 @@ TEST_F(adt_vector_test, DefaultConstructor)
 {
 	static const size_t capacity = 50;
 
-	vector v = vector_create_reserve_type(size_t, capacity);
+	struct vector_type *v = vector_create_reserve_type(size_t, capacity);
 
 	ASSERT_EQ((size_t)vector_type_size(v), (size_t)sizeof(size_t));
 	ASSERT_EQ((size_t)vector_size(v), (size_t)0);
@@ -53,9 +53,9 @@ TEST_F(adt_vector_test, DefaultConstructor)
 	vector_destroy(v);
 }
 
-static vector insert_empty_create_sequence()
+static struct vector_type *insert_empty_create_sequence()
 {
-	vector v = vector_create_type(size_t);
+	struct vector_type *v = vector_create_type(size_t);
 
 	for (size_t i = 0; i < 4; ++i)
 	{
@@ -68,7 +68,7 @@ static vector insert_empty_create_sequence()
 TEST_F(adt_vector_test, InsertEmptyAtFront)
 {
 	// 0 1 2 3 -> insert at 0 -> 0 0 1 2 3
-	vector v = insert_empty_create_sequence();
+	struct vector_type *v = insert_empty_create_sequence();
 
 	vector_insert_empty(v, 0);
 
@@ -85,7 +85,7 @@ TEST_F(adt_vector_test, InsertEmptyAtFront)
 TEST_F(adt_vector_test, InsertEmptyAtMiddle)
 {
 	// 0 1 2 3 -> insert at 1 -> 0 1 1 2 3
-	vector v = insert_empty_create_sequence();
+	struct vector_type *v = insert_empty_create_sequence();
 
 	vector_insert_empty(v, 1);
 
@@ -102,7 +102,7 @@ TEST_F(adt_vector_test, InsertEmptyAtMiddle)
 TEST_F(adt_vector_test, InsertEmptyAtEnd)
 {
 	// 0 1 2 3 -> insert at 4 -> 0 1 2 3 X (nothing to move, last slot uninitialized)
-	vector v = insert_empty_create_sequence();
+	struct vector_type *v = insert_empty_create_sequence();
 
 	vector_insert_empty(v, 4);
 
@@ -118,7 +118,7 @@ TEST_F(adt_vector_test, InsertEmptyAtEnd)
 TEST_F(adt_vector_test, RemoveKeepsCapacity)
 {
 	// 0 .. 15 fills the minimum capacity, removing must not grow it
-	vector v = vector_create_type(size_t);
+	struct vector_type *v = vector_create_type(size_t);
 
 	for (size_t i = 0; i < 16; ++i)
 	{
@@ -150,7 +150,7 @@ TEST_F(adt_vector_test, RemoveKeepsCapacity)
 TEST_F(adt_vector_test, RemoveShrinksCapacity)
 {
 	// 0 .. 63, capacity only shrinks once size drops below capacity / 8
-	vector v = vector_create_reserve_type(size_t, 64);
+	struct vector_type *v = vector_create_reserve_type(size_t, 64);
 
 	for (size_t i = 0; i < 64; ++i)
 	{

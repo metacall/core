@@ -42,7 +42,7 @@ TEST_F(metacall_typescript_node_test, DefaultConstructor)
 			"typedfunc/typedfunc.ts"
 		};
 
-		void *ret = NULL;
+		metacall_value_t *ret = NULL;
 
 		/* Load scripts */
 		EXPECT_EQ((int)0, (int)metacall_load_from_file("ts", ts_scripts, sizeof(ts_scripts) / sizeof(ts_scripts[0]), NULL));
@@ -57,11 +57,11 @@ TEST_F(metacall_typescript_node_test, DefaultConstructor)
 		metacall_value_destroy(ret);
 
 		/* Test arrays */
-		void *array_args[] = {
+		metacall_value_t *array_args[] = {
 			metacall_value_create_array(NULL, 3)
 		};
 
-		void **array_value = metacall_value_to_array(array_args[0]);
+		metacall_value_t **array_value = metacall_value_to_array(array_args[0]);
 
 		array_value[0] = metacall_value_create_double(3.0);
 		array_value[1] = metacall_value_create_double(5.0);
@@ -78,15 +78,15 @@ TEST_F(metacall_typescript_node_test, DefaultConstructor)
 		metacall_value_destroy(array_args[0]);
 
 		/* Test records */
-		void *record_args[] = {
+		metacall_value_t *record_args[] = {
 			metacall_value_create_map(NULL, 1)
 		};
 
-		void **map_value = metacall_value_to_map(record_args[0]);
+		metacall_value_t **map_value = metacall_value_to_map(record_args[0]);
 
 		map_value[0] = metacall_value_create_array(NULL, 2);
 
-		void **tupla = metacall_value_to_array(map_value[0]);
+		metacall_value_t **tupla = metacall_value_to_array(map_value[0]);
 
 		static const char key[] = "element";
 
@@ -121,7 +121,7 @@ TEST_F(metacall_typescript_node_test, DefaultConstructor)
 	{
 		size_t size = 0;
 
-		struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+		metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 		void *allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 

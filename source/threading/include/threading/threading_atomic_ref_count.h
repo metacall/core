@@ -46,23 +46,19 @@ extern "C" {
 
 /* -- Member Data -- */
 
-typedef struct
+struct threading_atomic_ref_count_type
 {
 #if defined(__THREAD_SANITIZER__)
 	uintmax_t count;
-	threading_mutex_type m;
+	struct threading_mutex_type m;
 #else
 	atomic_uintmax_t count;
 #endif
-} threading_atomic_ref_count_type;
-
-/* -- Type Definitions -- */
-
-typedef threading_atomic_ref_count_type *threading_atomic_ref_count;
+};
 
 /* -- Methods -- */
 
-static inline void threading_atomic_ref_count_store(threading_atomic_ref_count ref, uintmax_t v)
+static inline void threading_atomic_ref_count_store(struct threading_atomic_ref_count_type *ref, uintmax_t v)
 {
 #if defined(__THREAD_SANITIZER__)
 	threading_mutex_store(&ref->m, &ref->count, &v, sizeof(uintmax_t));
@@ -71,7 +67,7 @@ static inline void threading_atomic_ref_count_store(threading_atomic_ref_count r
 #endif
 }
 
-static inline void threading_atomic_ref_count_initialize(threading_atomic_ref_count ref)
+static inline void threading_atomic_ref_count_initialize(struct threading_atomic_ref_count_type *ref)
 {
 #if defined(__THREAD_SANITIZER__)
 	uintmax_t init = THREADING_ATOMIC_REF_COUNT_MIN;
@@ -84,7 +80,7 @@ static inline void threading_atomic_ref_count_initialize(threading_atomic_ref_co
 #endif
 }
 
-static inline uintmax_t threading_atomic_ref_count_load(threading_atomic_ref_count ref)
+static inline uintmax_t threading_atomic_ref_count_load(struct threading_atomic_ref_count_type *ref)
 {
 #if defined(__THREAD_SANITIZER__)
 	uintmax_t result = 0;
@@ -97,7 +93,7 @@ static inline uintmax_t threading_atomic_ref_count_load(threading_atomic_ref_cou
 #endif
 }
 
-static inline int threading_atomic_ref_count_increment(threading_atomic_ref_count ref)
+static inline int threading_atomic_ref_count_increment(struct threading_atomic_ref_count_type *ref)
 {
 #if defined(__THREAD_SANITIZER__)
 	int result = 0;
@@ -132,7 +128,7 @@ static inline int threading_atomic_ref_count_increment(threading_atomic_ref_coun
 #endif
 }
 
-static inline int threading_atomic_ref_count_decrement(threading_atomic_ref_count ref)
+static inline int threading_atomic_ref_count_decrement(struct threading_atomic_ref_count_type *ref)
 {
 #if defined(__THREAD_SANITIZER__)
 	int result = 0;
@@ -172,7 +168,7 @@ static inline int threading_atomic_ref_count_decrement(threading_atomic_ref_coun
 #endif
 }
 
-static inline void threading_atomic_ref_count_destroy(threading_atomic_ref_count ref)
+static inline void threading_atomic_ref_count_destroy(struct threading_atomic_ref_count_type *ref)
 {
 #if defined(__THREAD_SANITIZER__)
 	threading_mutex_destroy(&ref->m);

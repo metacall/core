@@ -21,9 +21,9 @@
 extern "C" {
 #endif
 
-/* -- Type Definitions -- */
+/* -- Forward Declarations -- */
 
-typedef plugin detour;
+struct plugin_type;
 
 /**
 *  @brief
@@ -46,7 +46,7 @@ DETOUR_API int detour_initialize(void);
 *    Pointer to detour on correct initialization, null otherwise
 *
 */
-DETOUR_API detour detour_create(const char *name);
+DETOUR_API struct plugin_type *detour_create(const char *name);
 
 /**
 *  @brief
@@ -59,7 +59,7 @@ DETOUR_API detour detour_create(const char *name);
 *    Static const string with detour name
 *
 */
-DETOUR_API const char *detour_name(detour d);
+DETOUR_API const char *detour_name(struct plugin_type *d);
 
 /**
 *  @brief
@@ -75,7 +75,7 @@ DETOUR_API const char *detour_name(detour d);
 *    Pointer to the detour handle
 *
 */
-DETOUR_API detour_handle detour_load_file(detour d, const char *path);
+DETOUR_API struct detour_handle_type *detour_load_file(struct plugin_type *d, const char *path);
 
 /**
 *  @brief
@@ -91,7 +91,7 @@ DETOUR_API detour_handle detour_load_file(detour d, const char *path);
 *    Pointer to the detour handle
 *
 */
-DETOUR_API detour_handle detour_load_handle(detour d, dynlink library);
+DETOUR_API struct detour_handle_type *detour_load_handle(struct plugin_type *d, struct dynlink_type *library);
 
 /**
 *  @brief
@@ -108,7 +108,7 @@ DETOUR_API detour_handle detour_load_handle(detour d, dynlink library);
 *    Pointer to the detour handle
 *
 */
-DETOUR_API detour_handle detour_load_address(detour d, void (*address)(void));
+DETOUR_API struct detour_handle_type *detour_load_address(struct plugin_type *d, void (*address)(void));
 
 /**
 *  @brief
@@ -133,7 +133,7 @@ DETOUR_API detour_handle detour_load_address(detour d, void (*address)(void));
 *    Return zero on success, different from zero otherwise
 *
 */
-DETOUR_API int detour_enumerate(detour d, detour_handle handle, unsigned int *position, const char **name, void (***address)(void));
+DETOUR_API int detour_enumerate(struct plugin_type *d, struct detour_handle_type *handle, unsigned int *position, const char **name, void (***address)(void));
 
 /**
 *  @brief
@@ -158,7 +158,7 @@ DETOUR_API int detour_enumerate(detour d, detour_handle handle, unsigned int *po
 *    Return zero if success, different from zero otherwise
 *
 */
-DETOUR_API int detour_replace(detour d, detour_handle handle, const char *function_name, void (*function_addr)(void), void (**function_trampoline)(void));
+DETOUR_API int detour_replace(struct plugin_type *d, struct detour_handle_type *handle, const char *function_name, void (*function_addr)(void), void (**function_trampoline)(void));
 
 /**
 *  @brief
@@ -171,7 +171,7 @@ DETOUR_API int detour_replace(detour d, detour_handle handle, const char *functi
 *    Reference to the detour handle
 *
 */
-DETOUR_API void detour_unload(detour d, detour_handle handle);
+DETOUR_API void detour_unload(struct plugin_type *d, struct detour_handle_type *handle);
 
 /**
 *  @brief
@@ -184,7 +184,7 @@ DETOUR_API void detour_unload(detour d, detour_handle handle);
 *    Return zero on correct destruction, different from zero otherwise
 *
 */
-DETOUR_API int detour_clear(detour d);
+DETOUR_API int detour_clear(struct plugin_type *d);
 
 /**
 *  @brief

@@ -178,22 +178,20 @@ union loader_impl_handle_safe_cast
 	uv_handle_t *handle;
 };
 
-typedef struct loader_impl_node_function_type
+struct loader_impl_node_function_type
 {
-	loader_impl impl;
-	loader_impl_node node_impl;
+	struct loader_impl_type *impl;
+	struct loader_impl_node_type *node_impl;
 	napi_ref func_ref;
 	napi_value *argv;
+};
 
-} *loader_impl_node_function;
-
-typedef struct loader_impl_node_future_type
+struct loader_impl_node_future_type
 {
-	loader_impl impl;
-	loader_impl_node node_impl;
+	struct loader_impl_type *impl;
+	struct loader_impl_node_type *node_impl;
 	napi_ref promise_ref;
-
-} *loader_impl_node_future;
+};
 
 template <typename T>
 struct loader_impl_async_safe_type
@@ -438,152 +436,152 @@ struct loader_impl_threadsafe_type
 
 struct loader_impl_async_initialize_safe_type
 {
-	loader_impl_node node_impl;
+	struct loader_impl_node_type *node_impl;
 	char *loader_library_path;
 	int result;
 
-	loader_impl_async_initialize_safe_type(loader_impl_node node_impl, char *loader_library_path) :
+	loader_impl_async_initialize_safe_type(struct loader_impl_node_type *node_impl, char *loader_library_path) :
 		node_impl(node_impl), loader_library_path(loader_library_path), result(0) {}
 };
 
 struct loader_impl_async_execution_path_safe_type
 {
-	loader_impl_node node_impl;
+	struct loader_impl_node_type *node_impl;
 	const char *path;
 
-	loader_impl_async_execution_path_safe_type(loader_impl_node node_impl, const char *path) :
+	loader_impl_async_execution_path_safe_type(struct loader_impl_node_type *node_impl, const char *path) :
 		node_impl(node_impl), path(path) {}
 };
 
 struct loader_impl_async_load_from_file_safe_type
 {
-	loader_impl_node node_impl;
+	struct loader_impl_node_type *node_impl;
 	const loader_path *paths;
 	size_t size;
 	napi_ref handle_ref;
 
-	loader_impl_async_load_from_file_safe_type(loader_impl_node node_impl, const loader_path *paths, size_t size) :
+	loader_impl_async_load_from_file_safe_type(struct loader_impl_node_type *node_impl, const loader_path *paths, size_t size) :
 		node_impl(node_impl), paths(paths), size(size), handle_ref(nullptr) {}
 };
 
 struct loader_impl_async_load_from_memory_safe_type
 {
-	loader_impl_node node_impl;
+	struct loader_impl_node_type *node_impl;
 	const char *name;
 	const char *buffer;
 	size_t size;
 	napi_ref handle_ref;
 
-	loader_impl_async_load_from_memory_safe_type(loader_impl_node node_impl, const char *name, const char *buffer, size_t size) :
+	loader_impl_async_load_from_memory_safe_type(struct loader_impl_node_type *node_impl, const char *name, const char *buffer, size_t size) :
 		node_impl(node_impl), name(name), buffer(buffer), size(size), handle_ref(nullptr) {}
 };
 
 struct loader_impl_async_clear_safe_type
 {
-	loader_impl_node node_impl;
+	struct loader_impl_node_type *node_impl;
 	napi_ref handle_ref;
 
-	loader_impl_async_clear_safe_type(loader_impl_node node_impl, napi_ref handle_ref) :
+	loader_impl_async_clear_safe_type(struct loader_impl_node_type *node_impl, napi_ref handle_ref) :
 		node_impl(node_impl), handle_ref(handle_ref) {}
 };
 
 struct loader_impl_async_discover_function_safe_type
 {
-	loader_impl_node node_impl;
+	struct loader_impl_node_type *node_impl;
 	napi_value func;
 
-	loader_impl_async_discover_function_safe_type(loader_impl_node node_impl, napi_value func) :
+	loader_impl_async_discover_function_safe_type(struct loader_impl_node_type *node_impl, napi_value func) :
 		node_impl(node_impl), func(func) {}
 };
 
 struct loader_impl_async_discover_safe_type
 {
-	loader_impl_node node_impl;
+	struct loader_impl_node_type *node_impl;
 	napi_ref handle_ref;
-	context ctx;
+	struct context_type *ctx;
 	int result;
 
-	loader_impl_async_discover_safe_type(loader_impl_node node_impl, napi_ref handle_ref, context ctx) :
+	loader_impl_async_discover_safe_type(struct loader_impl_node_type *node_impl, napi_ref handle_ref, struct context_type *ctx) :
 		node_impl(node_impl), handle_ref(handle_ref), ctx(ctx), result(0) {}
 };
 
 struct loader_impl_async_func_call_safe_type
 {
-	loader_impl_node node_impl;
-	function func;
-	loader_impl_node_function node_func;
-	void **args;
+	struct loader_impl_node_type *node_impl;
+	struct function_type *func;
+	struct loader_impl_node_function_type *node_func;
+	struct value_type **args;
 	size_t size;
 	napi_value recv;
-	function_return ret;
+	struct value_type *ret;
 
-	loader_impl_async_func_call_safe_type(loader_impl_node node_impl, function func, loader_impl_node_function node_func, function_args args, size_t size) :
-		node_impl(node_impl), func(func), node_func(node_func), args(static_cast<void **>(args)), size(size), recv(nullptr), ret(NULL) {}
+	loader_impl_async_func_call_safe_type(struct loader_impl_node_type *node_impl, struct function_type *func, struct loader_impl_node_function_type *node_func, struct value_type *args[], size_t size) :
+		node_impl(node_impl), func(func), node_func(node_func), args(args), size(size), recv(nullptr), ret(NULL) {}
 };
 
 struct loader_impl_async_func_await_safe_type
 {
-	loader_impl_node node_impl;
-	function func;
-	loader_impl_node_function node_func;
-	void **args;
+	struct loader_impl_node_type *node_impl;
+	struct function_type *func;
+	struct loader_impl_node_function_type *node_func;
+	struct value_type **args;
 	size_t size;
 	function_resolve_callback resolve_callback;
 	function_reject_callback reject_callback;
 	void *context;
 	napi_value recv;
-	function_return ret;
+	struct value_type *ret;
 
-	loader_impl_async_func_await_safe_type(loader_impl_node node_impl, function func, loader_impl_node_function node_func, function_args args, size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context) :
-		node_impl(node_impl), func(func), node_func(node_func), args(static_cast<void **>(args)), size(size), resolve_callback(resolve_callback), reject_callback(reject_callback), context(context), recv(nullptr), ret(NULL) {}
+	loader_impl_async_func_await_safe_type(struct loader_impl_node_type *node_impl, struct function_type *func, struct loader_impl_node_function_type *node_func, struct value_type *args[], size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context) :
+		node_impl(node_impl), func(func), node_func(node_func), args(args), size(size), resolve_callback(resolve_callback), reject_callback(reject_callback), context(context), recv(nullptr), ret(NULL) {}
 };
 
 struct loader_impl_async_future_await_safe_type
 {
-	loader_impl_node node_impl;
-	future f;
-	loader_impl_node_future node_future;
+	struct loader_impl_node_type *node_impl;
+	struct future_type *f;
+	struct loader_impl_node_future_type *node_future;
 	function_resolve_callback resolve_callback;
 	function_reject_callback reject_callback;
 	void *context;
 	napi_value recv;
-	future_return ret;
+	struct value_type *ret;
 
-	loader_impl_async_future_await_safe_type(loader_impl_node node_impl, future f, loader_impl_node_future node_future, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context) :
+	loader_impl_async_future_await_safe_type(struct loader_impl_node_type *node_impl, struct future_type *f, struct loader_impl_node_future_type *node_future, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context) :
 		node_impl(node_impl), f(f), node_future(node_future), resolve_callback(resolve_callback), reject_callback(reject_callback), context(context), recv(nullptr), ret(NULL) {}
 };
 
 struct loader_impl_async_func_destroy_safe_type
 {
-	loader_impl_node node_impl;
-	loader_impl_node_function node_func;
+	struct loader_impl_node_type *node_impl;
+	struct loader_impl_node_function_type *node_func;
 
-	loader_impl_async_func_destroy_safe_type(loader_impl_node node_impl, loader_impl_node_function node_func) :
+	loader_impl_async_func_destroy_safe_type(struct loader_impl_node_type *node_impl, struct loader_impl_node_function_type *node_func) :
 		node_impl(node_impl), node_func(node_func) {}
 };
 
 struct loader_impl_async_future_delete_safe_type
 {
-	loader_impl_node node_impl;
-	future f;
-	loader_impl_node_future node_future;
+	struct loader_impl_node_type *node_impl;
+	struct future_type *f;
+	struct loader_impl_node_future_type *node_future;
 
-	loader_impl_async_future_delete_safe_type(loader_impl_node node_impl, future f, loader_impl_node_future node_future) :
+	loader_impl_async_future_delete_safe_type(struct loader_impl_node_type *node_impl, struct future_type *f, struct loader_impl_node_future_type *node_future) :
 		node_impl(node_impl), f(f), node_future(node_future) {}
 };
 
 struct loader_impl_async_destroy_safe_type
 {
-	loader_impl_node node_impl;
+	struct loader_impl_node_type *node_impl;
 	bool has_finished;
 
-	loader_impl_async_destroy_safe_type(loader_impl_node node_impl) :
+	loader_impl_async_destroy_safe_type(struct loader_impl_node_type *node_impl) :
 		node_impl(node_impl), has_finished(false) {}
 };
 
 static void *node_loader_impl_register(void *node_impl_ptr, void *env_ptr, void *function_table_object_ptr);
 
-typedef struct node_loader_impl_startup_args_type
+struct node_loader_impl_startup_args_type
 {
 	/* Executable path */
 	portability_executable_path_str exe_path_str = { 0 };
@@ -617,7 +615,7 @@ typedef struct node_loader_impl_startup_args_type
 		}
 	}
 
-	int initialize(loader_impl_node node_impl, configuration config)
+	int initialize(struct loader_impl_node_type *node_impl, struct configuration_type *config)
 	{
 		/* Get the executable */
 		if (portability_executable_path(exe_path_str, &length) != 0)
@@ -691,7 +689,7 @@ typedef struct node_loader_impl_startup_args_type
 
 		return 0;
 	}
-} *node_loader_impl_startup_args;
+};
 
 struct loader_impl_node_type
 {
@@ -739,7 +737,7 @@ struct loader_impl_node_type
 	uv_prepare_t destroy_prepare{};
 	uv_check_t destroy_check{};
 	std::atomic_bool event_loop_empty{ false };
-	loader_impl impl = nullptr;
+	struct loader_impl_type *impl = nullptr;
 };
 
 template <typename T>
@@ -751,7 +749,7 @@ struct loader_impl_threadsafe_async_type
 	loader_impl_threadsafe_async_type() :
 		initialized(false) {}
 
-	int initialize(loader_impl_node node_impl, void (*async_cb)(uv_async_t *))
+	int initialize(struct loader_impl_node_type *node_impl, void (*async_cb)(uv_async_t *))
 	{
 		int result = uv_async_init(node_impl->thread_loop, &async_handle, async_cb);
 
@@ -788,15 +786,15 @@ struct loader_impl_threadsafe_async_type
 
 struct loader_impl_async_handle_promise_safe_type
 {
-	loader_impl_node node_impl;
+	struct loader_impl_node_type *node_impl;
 	napi_env env;
 	napi_deferred deferred;
-	void *result;
+	struct value_type *result;
 	napi_status (*deferred_fn)(napi_env, napi_deferred, napi_value);
 	const char *error_str;
 	loader_impl_threadsafe_async_type<loader_impl_async_handle_promise_safe_type> threadsafe_async;
 
-	loader_impl_async_handle_promise_safe_type(loader_impl_node node_impl, napi_env env) :
+	loader_impl_async_handle_promise_safe_type(struct loader_impl_node_type *node_impl, napi_env env) :
 		node_impl(node_impl), env(env), result(NULL) {}
 
 	static void release(loader_impl_async_handle_promise_safe_type *handle_promise_safe)
@@ -825,35 +823,34 @@ struct loader_impl_async_handle_promise_safe_type
 	}
 };
 
-typedef struct loader_impl_napi_to_value_callback_closure_type
+struct loader_impl_napi_to_value_callback_closure_type
 {
-	value func;
-	loader_impl_node node_impl;
-
-} *loader_impl_napi_to_value_callback_closure;
+	struct value_type *func;
+	struct loader_impl_node_type *node_impl;
+};
 
 /* Type conversion */
 static napi_value node_loader_impl_napi_to_value_callback(napi_env env, napi_callback_info info);
 
 /* Function */
-static int function_node_interface_create(function func, function_impl impl);
+static int function_node_interface_create(struct function_type *func, function_impl impl);
 
-static function_return function_node_interface_invoke(function func, function_impl impl, function_args args, size_t size);
+static struct value_type *function_node_interface_invoke(struct function_type *func, function_impl impl, struct value_type *args[], size_t size);
 
-static function_return function_node_interface_await(function func, function_impl impl, function_args args, size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context);
+static struct value_type *function_node_interface_await(struct function_type *func, function_impl impl, struct value_type *args[], size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context);
 
-static void function_node_interface_destroy(function func, function_impl impl);
+static void function_node_interface_destroy(struct function_type *func, function_impl impl);
 
-static function_interface function_node_singleton(void);
+static struct function_interface_type *function_node_singleton(void);
 
 /* Future */
-static int future_node_interface_create(future f, future_impl impl);
+static int future_node_interface_create(struct future_type *f, future_impl impl);
 
-static future_return future_node_interface_await(future f, future_impl impl, future_resolve_callback resolve_callback, future_reject_callback reject_callback, void *context);
+static struct value_type *future_node_interface_await(struct future_type *f, future_impl impl, future_resolve_callback resolve_callback, future_reject_callback reject_callback, void *context);
 
-static void future_node_interface_destroy(future f, future_impl impl);
+static void future_node_interface_destroy(struct future_type *f, future_impl impl);
 
-static future_interface future_node_singleton(void);
+static struct future_interface_type *future_node_singleton(void);
 
 /* JavaScript Thread Safe */
 static void node_loader_impl_initialize_safe(napi_env env, loader_impl_async_initialize_safe_type *initialize_safe);
@@ -876,7 +873,7 @@ static void node_loader_impl_load_from_memory_safe(napi_env env, loader_impl_asy
 
 static void node_loader_impl_clear_safe(napi_env env, loader_impl_async_clear_safe_type *clear_safe);
 
-static value node_loader_impl_discover_function_safe(napi_env env, loader_impl_async_discover_function_safe_type *discover_function_safe);
+static struct value_type *node_loader_impl_discover_function_safe(napi_env env, loader_impl_async_discover_function_safe_type *discover_function_safe);
 
 static void node_loader_impl_discover_safe(napi_env env, loader_impl_async_discover_safe_type *discover_safe);
 
@@ -884,7 +881,7 @@ static void node_loader_impl_handle_promise_safe(napi_env env, loader_impl_async
 
 static void node_loader_impl_destroy_safe(napi_env env, loader_impl_async_destroy_safe_type *destroy_safe);
 
-static void node_loader_impl_destroy_hook(loader_impl_node node_impl);
+static void node_loader_impl_destroy_hook(struct loader_impl_node_type *node_impl);
 
 static char *node_loader_impl_get_property_as_char(napi_env env, napi_value obj, const char *prop);
 
@@ -901,9 +898,9 @@ static void node_loader_impl_thread_log(void *data);
 static void node_loader_impl_walk_async_handles_count(uv_handle_t *handle, void *arg);
 #endif
 
-static uint64_t node_loader_impl_async_handles_count(loader_impl_node node_impl);
+static uint64_t node_loader_impl_async_handles_count(struct loader_impl_node_type *node_impl);
 
-static void node_loader_impl_try_destroy(loader_impl_node node_impl);
+static void node_loader_impl_try_destroy(struct loader_impl_node_type *node_impl);
 
 #if defined(_WIN32) && defined(_MSC_VER) && (_MSC_VER >= 1200)
 /* Required for the DelayLoad hook interposition, solves bug of NodeJS extensions requiring node.exe instead of node.dll */
@@ -912,10 +909,10 @@ static HMODULE (*get_module_handle_a_ptr)(_In_opt_ LPCSTR) = NULL;
 static HMODULE (*get_module_handle_w_ptr)(_In_opt_ LPCWSTR) = NULL;
 static BOOL(WINAPI *get_module_handle_ex_w_ptr)(_In_ DWORD, _In_opt_ LPCWSTR, _Outptr_result_maybenull_ HMODULE *) = NULL;
 static BOOL(WINAPI *get_module_handle_ex_a_ptr)(_In_ DWORD, _In_opt_ LPCSTR, _Outptr_result_maybenull_ HMODULE *) = NULL;
-static detour_handle node_module_handle_a_handle = NULL;
-static detour_handle node_module_handle_w_handle = NULL;
-static detour_handle node_module_handle_ex_w_handle = NULL;
-static detour_handle node_module_handle_ex_a_handle = NULL;
+static struct detour_handle_type *node_module_handle_a_handle = NULL;
+static struct detour_handle_type *node_module_handle_w_handle = NULL;
+static struct detour_handle_type *node_module_handle_ex_w_handle = NULL;
+static struct detour_handle_type *node_module_handle_ex_a_handle = NULL;
 #endif
 
 /* -- Methods -- */
@@ -1073,9 +1070,9 @@ void node_loader_impl_exception(napi_env env, napi_status status)
 	}
 }
 
-value node_loader_impl_exception_value(loader_impl_node node_impl, napi_env env, napi_status status, napi_value recv)
+struct value_type *node_loader_impl_exception_value(struct loader_impl_node_type *node_impl, napi_env env, napi_status status, napi_value recv)
 {
-	value ret = NULL;
+	struct value_type *ret = NULL;
 
 	if (status != napi_ok)
 	{
@@ -1091,9 +1088,9 @@ value node_loader_impl_exception_value(loader_impl_node node_impl, napi_env env,
 
 			const char *message = (error_info != nullptr && error_info->error_message != nullptr) ? error_info->error_message : "Error message not available";
 
-			exception ex = exception_create_const(message, "ExceptionPending", (int64_t)(error_info != nullptr ? error_info->error_code : status), "");
+			struct exception_type *ex = exception_create_const(message, "ExceptionPending", (int64_t)(error_info != nullptr ? error_info->error_code : status), "");
 
-			throwable th = throwable_create(value_create_exception(ex));
+			struct throwable_type *th = throwable_create(value_create_exception(ex));
 
 			ret = value_create_throwable(th);
 
@@ -1117,21 +1114,21 @@ value node_loader_impl_exception_value(loader_impl_node node_impl, napi_env env,
 
 			if (result == false)
 			{
-				value thrown_value = node_loader_impl_napi_to_value(node_impl, env, recv, error);
+				struct value_type *thrown_value = node_loader_impl_napi_to_value(node_impl, env, recv, error);
 
-				throwable th = throwable_create(thrown_value);
+				struct throwable_type *th = throwable_create(thrown_value);
 
 				ret = value_create_throwable(th);
 			}
 			else
 			{
-				exception ex = exception_create(
+				struct exception_type *ex = exception_create(
 					node_loader_impl_get_property_as_char(env, error, "message"),
 					node_loader_impl_get_property_as_char(env, error, "code"),
 					(int64_t)status,
 					node_loader_impl_get_property_as_char(env, error, "stack"));
 
-				throwable th = throwable_create(value_create_exception(ex));
+				struct throwable_type *th = throwable_create(value_create_exception(ex));
 
 				ret = value_create_throwable(th);
 			}
@@ -1183,7 +1180,7 @@ void node_loader_impl_finalizer_impl(napi_env env, napi_value v, void *data, T f
 #endif
 }
 
-void node_loader_impl_finalizer(napi_env env, napi_value v, void *data)
+void node_loader_impl_finalizer(napi_env env, napi_value v, struct value_type *data)
 {
 	if (value_type_id(data) == TYPE_NULL)
 	{
@@ -1192,7 +1189,7 @@ void node_loader_impl_finalizer(napi_env env, napi_value v, void *data)
 	}
 
 	auto finalizer = [](napi_env, void *finalize_data, void *) {
-		value_type_destroy(finalize_data);
+		value_type_destroy(static_cast<struct value_type *>(finalize_data));
 	};
 
 	node_loader_impl_finalizer_impl(env, v, data, finalizer);
@@ -1247,9 +1244,9 @@ char *node_loader_impl_get_property_as_char(napi_env env, napi_value obj, const 
 	return str;
 }
 
-value node_loader_impl_napi_to_value(loader_impl_node node_impl, napi_env env, napi_value recv, napi_value v)
+struct value_type *node_loader_impl_napi_to_value(struct loader_impl_node_type *node_impl, napi_env env, napi_value recv, napi_value v)
 {
-	value ret = NULL;
+	struct value_type *ret = NULL;
 	napi_valuetype valuetype{};
 
 	napi_status status = napi_typeof(env, v, &valuetype);
@@ -1313,7 +1310,7 @@ value node_loader_impl_napi_to_value(loader_impl_node node_impl, napi_env env, n
 		{
 			uint32_t iterator, length = 0;
 
-			value *array_value;
+			struct value_type **array_value;
 
 			status = napi_get_array_length(env, v, &length);
 
@@ -1348,7 +1345,7 @@ value node_loader_impl_napi_to_value(loader_impl_node node_impl, napi_env env, n
 		}
 		else if (napi_is_error(env, v, &result) == napi_ok && result == true)
 		{
-			exception ex = exception_create(
+			struct exception_type *ex = exception_create(
 				node_loader_impl_get_property_as_char(env, v, "message"),
 				node_loader_impl_get_property_as_char(env, v, "code"),
 				0,
@@ -1368,13 +1365,13 @@ value node_loader_impl_napi_to_value(loader_impl_node node_impl, napi_env env, n
 		}
 		else if (napi_is_promise(env, v, &result) == napi_ok && result == true)
 		{
-			loader_impl_node_future node_future = new loader_impl_node_future_type();
+			struct loader_impl_node_future_type *node_future = new loader_impl_node_future_type();
 
-			future f;
+			struct future_type *f;
 
 			if (node_future == nullptr)
 			{
-				return static_cast<function_return>(NULL);
+				return static_cast<struct value_type *>(NULL);
 			}
 
 			f = future_create(node_future, &future_node_singleton);
@@ -1383,7 +1380,7 @@ value node_loader_impl_napi_to_value(loader_impl_node node_impl, napi_env env, n
 			{
 				delete node_future;
 
-				return static_cast<function_return>(NULL);
+				return static_cast<struct value_type *>(NULL);
 			}
 
 			ret = value_create_future(f);
@@ -1417,7 +1414,7 @@ value node_loader_impl_napi_to_value(loader_impl_node node_impl, napi_env env, n
 
 			ret = value_create_map(NULL, static_cast<size_t>(length));
 
-			value *map_value = value_to_map(ret);
+			struct value_type **map_value = value_to_map(ret);
 
 			for (uint32_t iterator = 0; iterator < length; ++iterator)
 			{
@@ -1427,7 +1424,7 @@ value node_loader_impl_napi_to_value(loader_impl_node node_impl, napi_env env, n
 				/* Create tupla */
 				map_value[iterator] = value_create_array(NULL, 2);
 
-				value *tupla = value_to_array(map_value[iterator]);
+				struct value_type **tupla = value_to_array(map_value[iterator]);
 
 				/* Get key from object */
 				status = napi_get_element(env, keys, iterator, &key);
@@ -1490,9 +1487,9 @@ napi_value node_loader_impl_napi_to_value_callback(napi_env env, napi_callback_i
 	napi_get_cb_info(env, info, &argc, nullptr, nullptr, nullptr);
 
 	napi_value *argv = new napi_value[argc];
-	void **args = new void *[argc];
+	struct value_type **args = new struct value_type *[argc];
 	napi_value recv = nullptr;
-	loader_impl_async_safe_cast<loader_impl_napi_to_value_callback_closure> closure_cast = { nullptr };
+	loader_impl_async_safe_cast<struct loader_impl_napi_to_value_callback_closure_type *> closure_cast = { nullptr };
 
 	napi_get_cb_info(env, info, &argc, argv, &recv, &closure_cast.ptr);
 
@@ -1504,7 +1501,7 @@ napi_value node_loader_impl_napi_to_value_callback(napi_env env, napi_callback_i
 		args[iterator] = node_loader_impl_napi_to_value(closure_cast.safe->node_impl, env, recv, argv[iterator]);
 	}
 
-	void *ret = metacallfv_s(value_to_function(closure_cast.safe->func), args, argc);
+	struct value_type *ret = metacallfv_s(value_to_function(closure_cast.safe->func), args, argc);
 
 	napi_value result = node_loader_impl_value_to_napi(closure_cast.safe->node_impl, env, ret);
 
@@ -1529,7 +1526,7 @@ napi_value node_loader_impl_napi_to_value_callback(napi_env env, napi_callback_i
 	return result;
 }
 
-napi_value node_loader_impl_value_to_napi(loader_impl_node node_impl, napi_env env, value arg_value)
+napi_value node_loader_impl_value_to_napi(struct loader_impl_node_type *node_impl, napi_env env, struct value_type *arg_value)
 {
 	type_id id = value_type_id(arg_value);
 	napi_status status;
@@ -1615,7 +1612,7 @@ napi_value node_loader_impl_value_to_napi(loader_impl_node node_impl, napi_env e
 	}
 	else if (id == TYPE_ARRAY)
 	{
-		value *array_value = value_to_array(arg_value);
+		struct value_type **array_value = value_to_array(arg_value);
 
 		size_t array_size = value_type_count(arg_value);
 
@@ -1628,7 +1625,7 @@ napi_value node_loader_impl_value_to_napi(loader_impl_node node_impl, napi_env e
 		for (iterator = 0; iterator < array_size; ++iterator)
 		{
 			/* TODO: Review recursion overflow */
-			napi_value element_v = node_loader_impl_value_to_napi(node_impl, env, static_cast<value>(array_value[iterator]));
+			napi_value element_v = node_loader_impl_value_to_napi(node_impl, env, static_cast<struct value_type *>(array_value[iterator]));
 
 			status = napi_set_element(env, v, iterator, element_v);
 
@@ -1637,7 +1634,7 @@ napi_value node_loader_impl_value_to_napi(loader_impl_node node_impl, napi_env e
 	}
 	else if (id == TYPE_MAP)
 	{
-		value *map_value = value_to_map(arg_value);
+		struct value_type **map_value = value_to_map(arg_value);
 
 		size_t iterator, map_size = value_type_count(arg_value);
 
@@ -1647,12 +1644,12 @@ napi_value node_loader_impl_value_to_napi(loader_impl_node node_impl, napi_env e
 
 		for (iterator = 0; iterator < map_size; ++iterator)
 		{
-			value *pair_value = value_to_array(map_value[iterator]);
+			struct value_type **pair_value = value_to_array(map_value[iterator]);
 
 			const char *key = value_to_string(pair_value[0]);
 
 			/* TODO: Review recursion overflow */
-			napi_value element_v = node_loader_impl_value_to_napi(node_impl, env, static_cast<value>(pair_value[1]));
+			napi_value element_v = node_loader_impl_value_to_napi(node_impl, env, static_cast<struct value_type *>(pair_value[1]));
 
 			status = napi_set_named_property(env, v, key, element_v);
 
@@ -1674,7 +1671,7 @@ napi_value node_loader_impl_value_to_napi(loader_impl_node node_impl, napi_env e
 	}
 	else if (id == TYPE_FUNCTION)
 	{
-		loader_impl_napi_to_value_callback_closure closure = new loader_impl_napi_to_value_callback_closure_type();
+		struct loader_impl_napi_to_value_callback_closure_type *closure = new loader_impl_napi_to_value_callback_closure_type();
 
 		closure->func = value_type_copy(arg_value);
 		closure->node_impl = node_impl;
@@ -1684,7 +1681,7 @@ napi_value node_loader_impl_value_to_napi(loader_impl_node node_impl, napi_env e
 		node_loader_impl_exception(env, status);
 
 		auto finalizer = [](napi_env, void *finalize_data, void *) {
-			loader_impl_napi_to_value_callback_closure closure = static_cast<loader_impl_napi_to_value_callback_closure>(finalize_data);
+			struct loader_impl_napi_to_value_callback_closure_type *closure = static_cast<struct loader_impl_napi_to_value_callback_closure_type *>(finalize_data);
 			value_type_destroy(closure->func);
 			delete closure;
 		};
@@ -1711,7 +1708,7 @@ napi_value node_loader_impl_value_to_napi(loader_impl_node node_impl, napi_env e
 		node_loader_impl_exception(env, status);
 
 		/*
-		klass cls = value_to_class(arg_value);
+		struct class_type *cls = value_to_class(arg_value);
 
 		napi_define_class(env, cls->name, NAPI_AUTO_LENGTH, )
 		*/
@@ -1731,7 +1728,7 @@ napi_value node_loader_impl_value_to_napi(loader_impl_node node_impl, napi_env e
 	{
 		napi_value message_value = nullptr, label_value = nullptr, stack_value = nullptr;
 
-		exception ex = value_to_exception(arg_value);
+		struct exception_type *ex = value_to_exception(arg_value);
 
 		status = napi_create_string_utf8(env, exception_message(ex), strlen(exception_message(ex)), &message_value);
 
@@ -1765,14 +1762,41 @@ napi_value node_loader_impl_value_to_napi(loader_impl_node node_impl, napi_env e
 	}
 	else if (id == TYPE_THROWABLE)
 	{
-		throwable th = value_to_throwable(arg_value);
+		struct throwable_type *th = value_to_throwable(arg_value);
 
 		return node_loader_impl_value_to_napi(node_impl, env, throwable_value(th));
 	}
+	else if (id == TYPE_TYPE)
+	{
+		/* TODO: Implement types in NodeJS, meanwhile return an error with the message */
+		napi_value error_code, error_message;
+
+		status = napi_create_string_utf8(env, "NodeJSLoader", NAPI_AUTO_LENGTH, &error_code);
+
+		node_loader_impl_exception(env, status);
+
+		status = napi_create_string_utf8(env, "NodeJS Loader type is not implemented", NAPI_AUTO_LENGTH, &error_message);
+
+		node_loader_impl_exception(env, status);
+
+		status = napi_create_error(env, error_code, error_message, &v);
+
+		node_loader_impl_exception(env, status);
+	}
 	else if (id == TYPE_TEMPLATE)
 	{
-		/* TODO: Implement templates in NodeJS */
-		status = napi_get_undefined(env, &v);
+		/* TODO: Implement templates in NodeJS, meanwhile return an error with the message */
+		napi_value error_code, error_message;
+
+		status = napi_create_string_utf8(env, "NodeJSLoader", NAPI_AUTO_LENGTH, &error_code);
+
+		node_loader_impl_exception(env, status);
+
+		status = napi_create_string_utf8(env, "NodeJS Loader template is not implemented", NAPI_AUTO_LENGTH, &error_message);
+
+		node_loader_impl_exception(env, status);
+
+		status = napi_create_error(env, error_code, error_message, &v);
 
 		node_loader_impl_exception(env, status);
 	}
@@ -1788,16 +1812,16 @@ napi_value node_loader_impl_value_to_napi(loader_impl_node node_impl, napi_env e
 	return v;
 }
 
-void node_loader_impl_env(loader_impl_node node_impl, napi_env env)
+void node_loader_impl_env(struct loader_impl_node_type *node_impl, napi_env env)
 {
 	node_impl->env = env;
 }
 
-int function_node_interface_create(function func, function_impl impl)
+int function_node_interface_create(struct function_type *func, function_impl impl)
 {
-	loader_impl_node_function node_func = static_cast<loader_impl_node_function>(impl);
+	struct loader_impl_node_function_type *node_func = static_cast<struct loader_impl_node_function_type *>(impl);
 
-	signature s = function_signature(func);
+	struct signature_type *s = function_signature(func);
 
 	const size_t args_size = signature_count(s);
 
@@ -1842,16 +1866,16 @@ struct loader_impl_threadsafe_invoke_safe_type
 	}
 };
 
-function_return function_node_interface_invoke(function func, function_impl impl, function_args args, size_t size)
+struct value_type *function_node_interface_invoke(struct function_type *func, function_impl impl, struct value_type *args[], size_t size)
 {
-	loader_impl_node_function node_func = static_cast<loader_impl_node_function>(impl);
+	struct loader_impl_node_function_type *node_func = static_cast<struct loader_impl_node_function_type *>(impl);
 
 	if (node_func == nullptr)
 	{
 		return NULL;
 	}
 
-	loader_impl_node node_impl = node_func->node_impl;
+	struct loader_impl_node_type *node_impl = node_func->node_impl;
 	loader_impl_async_func_call_safe_type func_call_safe(node_impl, func, node_func, args, size);
 
 	/* Check if we are in the JavaScript thread */
@@ -1869,16 +1893,16 @@ function_return function_node_interface_invoke(function func, function_impl impl
 	return func_call_safe.ret;
 }
 
-function_return function_node_interface_await(function func, function_impl impl, function_args args, size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context)
+struct value_type *function_node_interface_await(struct function_type *func, function_impl impl, struct value_type *args[], size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context)
 {
-	loader_impl_node_function node_func = static_cast<loader_impl_node_function>(impl);
+	struct loader_impl_node_function_type *node_func = static_cast<struct loader_impl_node_function_type *>(impl);
 
 	if (node_func == nullptr)
 	{
 		return NULL;
 	}
 
-	loader_impl_node node_impl = node_func->node_impl;
+	struct loader_impl_node_type *node_impl = node_func->node_impl;
 	loader_impl_async_func_await_safe_type func_await_safe(node_impl, func, node_func, args, size, resolve_callback, reject_callback, context);
 
 	/* Check if we are in the JavaScript thread */
@@ -1896,9 +1920,9 @@ function_return function_node_interface_await(function func, function_impl impl,
 	return func_await_safe.ret;
 }
 
-void function_node_interface_destroy(function func, function_impl impl)
+void function_node_interface_destroy(struct function_type *func, function_impl impl)
 {
-	loader_impl_node_function node_func = static_cast<loader_impl_node_function>(impl);
+	struct loader_impl_node_function_type *node_func = static_cast<struct loader_impl_node_function_type *>(impl);
 
 	(void)func;
 
@@ -1909,7 +1933,7 @@ void function_node_interface_destroy(function func, function_impl impl)
 
 	if (loader_is_destroyed(node_func->impl) != 0)
 	{
-		loader_impl_node node_impl = node_func->node_impl;
+		struct loader_impl_node_type *node_impl = node_func->node_impl;
 		loader_impl_async_func_destroy_safe_type func_destroy_safe(node_impl, node_func);
 
 		/* Check if we are in the JavaScript thread */
@@ -1932,7 +1956,7 @@ void function_node_interface_destroy(function func, function_impl impl)
 	delete node_func;
 }
 
-function_interface function_node_singleton()
+struct function_interface_type *function_node_singleton()
 {
 	static struct function_interface_type node_function_interface = {
 		&function_node_interface_create,
@@ -1944,7 +1968,7 @@ function_interface function_node_singleton()
 	return &node_function_interface;
 }
 
-int future_node_interface_create(future f, future_impl impl)
+int future_node_interface_create(struct future_type *f, future_impl impl)
 {
 	(void)f;
 	(void)impl;
@@ -1952,16 +1976,16 @@ int future_node_interface_create(future f, future_impl impl)
 	return 0;
 }
 
-future_return future_node_interface_await(future f, future_impl impl, future_resolve_callback resolve_callback, future_reject_callback reject_callback, void *context)
+struct value_type *future_node_interface_await(struct future_type *f, future_impl impl, future_resolve_callback resolve_callback, future_reject_callback reject_callback, void *context)
 {
-	loader_impl_node_future node_future = static_cast<loader_impl_node_future>(impl);
+	struct loader_impl_node_future_type *node_future = static_cast<struct loader_impl_node_future_type *>(impl);
 
 	if (node_future == nullptr)
 	{
 		return NULL;
 	}
 
-	loader_impl_node node_impl = node_future->node_impl;
+	struct loader_impl_node_type *node_impl = node_future->node_impl;
 	loader_impl_async_future_await_safe_type future_await_safe(node_impl, f, node_future, resolve_callback, reject_callback, context);
 
 	/* Check if we are in the JavaScript thread */
@@ -1979,9 +2003,9 @@ future_return future_node_interface_await(future f, future_impl impl, future_res
 	return future_await_safe.ret;
 }
 
-void future_node_interface_destroy(future f, future_impl impl)
+void future_node_interface_destroy(struct future_type *f, future_impl impl)
 {
-	loader_impl_node_future node_future = static_cast<loader_impl_node_future>(impl);
+	struct loader_impl_node_future_type *node_future = static_cast<struct loader_impl_node_future_type *>(impl);
 
 	if (node_future == nullptr)
 	{
@@ -1990,7 +2014,7 @@ void future_node_interface_destroy(future f, future_impl impl)
 
 	if (loader_is_destroyed(node_future->impl) != 0)
 	{
-		loader_impl_node node_impl = node_future->node_impl;
+		struct loader_impl_node_type *node_impl = node_future->node_impl;
 		loader_impl_async_future_delete_safe_type future_delete_safe(node_impl, f, node_future);
 
 		/* Check if we are in the JavaScript thread */
@@ -2010,7 +2034,7 @@ void future_node_interface_destroy(future f, future_impl impl)
 	delete node_future;
 }
 
-future_interface future_node_singleton()
+struct future_interface_type *future_node_singleton()
 {
 	static struct future_interface_type node_future_interface = {
 		&future_node_interface_create,
@@ -2028,7 +2052,7 @@ void node_loader_impl_initialize_safe(napi_env env, loader_impl_async_initialize
 	napi_value initialize_str_value = nullptr;
 	bool result = false;
 	napi_handle_scope handle_scope = nullptr;
-	loader_impl_node node_impl = initialize_safe->node_impl;
+	struct loader_impl_node_type *node_impl = initialize_safe->node_impl;
 
 	/* Create scope */
 	napi_status status = napi_open_handle_scope(env, &handle_scope);
@@ -2099,7 +2123,7 @@ void node_loader_impl_execution_path_safe(napi_env env, loader_impl_async_execut
 	napi_value execution_path_str_value = nullptr;
 	bool result = false;
 	napi_handle_scope handle_scope = nullptr;
-	loader_impl_node node_impl = execution_path_safe->node_impl;
+	struct loader_impl_node_type *node_impl = execution_path_safe->node_impl;
 
 	/* Create scope */
 	napi_status status = napi_open_handle_scope(env, &handle_scope);
@@ -2167,9 +2191,9 @@ void node_loader_impl_func_call_safe(napi_env env, loader_impl_async_func_call_s
 {
 	napi_handle_scope handle_scope = nullptr;
 	size_t args_size = func_call_safe->size;
-	value *args = func_call_safe->args;
-	loader_impl_node_function node_func = func_call_safe->node_func;
-	signature s = function_signature(func_call_safe->func);
+	struct value_type **args = func_call_safe->args;
+	struct loader_impl_node_function_type *node_func = func_call_safe->node_func;
+	struct signature_type *s = function_signature(func_call_safe->func);
 	const size_t signature_args_size = signature_count(s);
 
 	/* Allocate dynamically more space for values in case of variable arguments */
@@ -2225,10 +2249,10 @@ void node_loader_impl_func_call_safe(napi_env env, loader_impl_async_func_call_s
 	}
 }
 
-napi_value node_loader_impl_async_func_resolve(loader_impl_node node_impl, napi_env env, function_resolve_callback resolve, napi_value recv, napi_value v, void *context)
+napi_value node_loader_impl_async_func_resolve(struct loader_impl_node_type *node_impl, napi_env env, function_resolve_callback resolve, napi_value recv, napi_value v, void *context)
 {
 	napi_value result = nullptr;
-	value arg, ret;
+	struct value_type *arg, *ret;
 
 	if (node_impl == nullptr || resolve == NULL)
 	{
@@ -2267,10 +2291,10 @@ napi_value node_loader_impl_async_func_resolve(loader_impl_node node_impl, napi_
 	return result;
 }
 
-napi_value node_loader_impl_async_func_reject(loader_impl_node node_impl, napi_env env, function_reject_callback reject, napi_value recv, napi_value v, void *context)
+napi_value node_loader_impl_async_func_reject(struct loader_impl_node_type *node_impl, napi_env env, function_reject_callback reject, napi_value recv, napi_value v, void *context)
 {
 	napi_value result = nullptr;
-	value arg, ret;
+	struct value_type *arg, *ret;
 
 	if (node_impl == nullptr || reject == NULL)
 	{
@@ -2311,7 +2335,7 @@ napi_value node_loader_impl_async_func_reject(loader_impl_node node_impl, napi_e
 
 void node_loader_impl_async_func_await_finalize(napi_env, void *finalize_data, void *)
 {
-	loader_impl_async_func_await_trampoline trampoline = static_cast<loader_impl_async_func_await_trampoline>(finalize_data);
+	struct loader_impl_async_func_await_trampoline_type *trampoline = static_cast<struct loader_impl_async_func_await_trampoline_type *>(finalize_data);
 
 	delete trampoline;
 }
@@ -2364,13 +2388,13 @@ void node_loader_impl_func_await_safe(napi_env env, loader_impl_async_func_await
 		else
 		{
 			/* Allocate trampoline object */
-			loader_impl_async_func_await_trampoline trampoline = new loader_impl_async_func_await_trampoline_type();
+			struct loader_impl_async_func_await_trampoline_type *trampoline = new loader_impl_async_func_await_trampoline_type();
 
 			if (trampoline != nullptr)
 			{
-				signature s = function_signature(func_await_safe->func);
+				struct signature_type *s = function_signature(func_await_safe->func);
 				const size_t signature_args_size = signature_count(s);
-				loader_impl_node_function node_func = func_await_safe->node_func;
+				struct loader_impl_node_function_type *node_func = func_await_safe->node_func;
 
 				/* Get function reference */
 				status = napi_get_reference_value(env, node_func->func_ref, &argv[0]);
@@ -2391,7 +2415,7 @@ void node_loader_impl_func_await_safe(napi_env env, loader_impl_async_func_await
 
 				/* Get function data */
 				size_t args_size = func_await_safe->size;
-				value *args = static_cast<value *>(func_await_safe->args);
+				struct value_type **args = func_await_safe->args;
 
 				/* Allocate dynamically more space for values in case of variable arguments */
 				napi_value *func_argv = args_size > signature_args_size ? new napi_value[args_size] : node_func->argv;
@@ -2521,7 +2545,7 @@ void node_loader_impl_future_await_safe(napi_env env, loader_impl_async_future_a
 		else
 		{
 			/* Allocate trampoline object */
-			loader_impl_async_func_await_trampoline trampoline = new loader_impl_async_func_await_trampoline_type();
+			struct loader_impl_async_func_await_trampoline_type *trampoline = new loader_impl_async_func_await_trampoline_type();
 
 			if (trampoline != nullptr)
 			{
@@ -2858,14 +2882,14 @@ void node_loader_impl_clear_safe(napi_env env, loader_impl_async_clear_safe_type
 	node_loader_impl_exception(env, status);
 }
 
-value node_loader_impl_discover_function_safe(napi_env env, loader_impl_async_discover_function_safe_type *discover_function_safe)
+struct value_type *node_loader_impl_discover_function_safe(napi_env env, loader_impl_async_discover_function_safe_type *discover_function_safe)
 {
 	static const char discover_function_str[] = "discover_function";
 	napi_value discover_function_str_value = nullptr;
 	napi_value function_table_object = nullptr;
 	bool result = false;
 	napi_handle_scope handle_scope = nullptr;
-	value function_value = NULL;
+	struct value_type *function_value = NULL;
 
 	/* Create scope */
 	napi_status status = napi_open_handle_scope(env, &handle_scope);
@@ -3046,7 +3070,7 @@ value node_loader_impl_discover_function_safe(napi_env env, loader_impl_async_di
 		}
 
 		/* Create node function */
-		loader_impl_node_function node_func = new loader_impl_node_function_type();
+		struct loader_impl_node_function_type *node_func = new loader_impl_node_function_type();
 
 		/* Create reference to function pointer */
 		status = napi_create_reference(env, discover_function_safe->func, 1, &node_func->func_ref);
@@ -3057,11 +3081,11 @@ value node_loader_impl_discover_function_safe(napi_env env, loader_impl_async_di
 		node_func->impl = discover_function_safe->node_impl->impl;
 
 		/* Create function */
-		function f = function_create(func_name_str, (size_t)function_sig_length, node_func, &function_node_singleton);
+		struct function_type *f = function_create(func_name_str, (size_t)function_sig_length, node_func, &function_node_singleton);
 
 		if (f != NULL)
 		{
-			signature s = function_signature(f);
+			struct signature_type *s = function_signature(f);
 			bool is_async = false;
 
 			/* Set function async */
@@ -3411,7 +3435,7 @@ void node_loader_impl_discover_safe(napi_env env, loader_impl_async_discover_saf
 				}
 
 				/* Create node function */
-				loader_impl_node_function node_func = new loader_impl_node_function_type();
+				struct loader_impl_node_function_type *node_func = new loader_impl_node_function_type();
 
 				/* Create reference to function pointer */
 				status = napi_create_reference(env, function_ptr, 1, &node_func->func_ref);
@@ -3422,12 +3446,12 @@ void node_loader_impl_discover_safe(napi_env env, loader_impl_async_discover_saf
 				node_func->impl = discover_safe->node_impl->impl;
 
 				/* Create function */
-				function f = function_create(func_name_str, (size_t)function_sig_length, node_func, &function_node_singleton);
+				struct function_type *f = function_create(func_name_str, (size_t)function_sig_length, node_func, &function_node_singleton);
 
 				if (f != NULL)
 				{
-					signature s = function_signature(f);
-					scope sp = context_scope(discover_safe->ctx);
+					struct signature_type *s = function_signature(f);
+					struct scope_type *sp = context_scope(discover_safe->ctx);
 					bool is_async = false;
 
 					/* Set function async */
@@ -3549,7 +3573,7 @@ void node_loader_impl_discover_safe(napi_env env, loader_impl_async_discover_saf
 						}
 					}
 
-					value v = value_create_function(f);
+					struct value_type *v = value_create_function(f);
 
 					if (scope_define(sp, function_name(f), v) != 0)
 					{
@@ -3794,7 +3818,7 @@ BOOL WINAPI get_module_handle_ex_a_hook(_In_ DWORD dwFlags, _In_opt_ LPCSTR lpMo
 
 void *node_loader_impl_register(void *node_impl_ptr, void *env_ptr, void *function_table_object_ptr)
 {
-	loader_impl_node node_impl = static_cast<loader_impl_node>(node_impl_ptr);
+	struct loader_impl_node_type *node_impl = static_cast<struct loader_impl_node_type *>(node_impl_ptr);
 	napi_env env;
 	napi_value function_table_object = nullptr;
 	napi_value global = nullptr;
@@ -3906,7 +3930,7 @@ void *node_loader_impl_register(void *node_impl_ptr, void *env_ptr, void *functi
 	{
 		/* As the library handle is correctly resolved here, either to executable, library of the executable,
 		or the loader dependency we can directly get the handle of this dependency */
-		dynlink node_library = loader_impl_dependency(node_impl->impl, "node");
+		struct dynlink_type *node_library = loader_impl_dependency(node_impl->impl, "node");
 
 		node_loader_node_dll_handle = static_cast<HMODULE>(dynlink_get_impl(node_library));
 
@@ -3916,7 +3940,7 @@ void *node_loader_impl_register(void *node_impl_ptr, void *env_ptr, void *functi
 			return NULL;
 		}
 
-		detour d = detour_create(metacall_detour());
+		struct plugin_type *d = detour_create(metacall_detour());
 
 		/* Hook GetModuleHandleExW first: get_module_handle_ex_w_ptr must be non-NULL
 		   before GetModuleHandleA/W hooks fire, since node_loader_is_caller_node_extension()
@@ -4050,8 +4074,8 @@ void *node_loader_impl_register(void *node_impl_ptr, void *env_ptr, void *functi
 
 void node_loader_impl_thread(void *data)
 {
-	loader_impl_node node_impl = static_cast<loader_impl_node>(data);
-	node_loader_impl_startup_args args = &node_impl->thread_data;
+	struct loader_impl_node_type *node_impl = static_cast<struct loader_impl_node_type *>(data);
+	struct node_loader_impl_startup_args_type *args = &node_impl->thread_data;
 
 	/* Lock node implementation mutex */
 	uv_mutex_lock(&node_impl->mutex);
@@ -4145,7 +4169,7 @@ void node_loader_impl_thread(void *data)
 #ifdef __ANDROID__
 void node_loader_impl_thread_log(void *data)
 {
-	loader_impl_node node_impl = *(static_cast<loader_impl_node *>(data));
+	struct loader_impl_node_type *node_impl = *(static_cast<struct loader_impl_node_type **>(data));
 	char buffer[128];
 	size_t size = 0;
 
@@ -4164,7 +4188,7 @@ void node_loader_impl_thread_log(void *data)
 }
 #endif
 
-static int node_loader_impl_initialize_types(loader_impl impl)
+static int node_loader_impl_initialize_types(struct loader_impl_type *impl)
 {
 	static struct
 	{
@@ -4189,7 +4213,7 @@ static int node_loader_impl_initialize_types(loader_impl impl)
 
 	for (index = 0; index < size; ++index)
 	{
-		type t = type_create(type_id_name_pair[index].id, type_id_name_pair[index].name, NULL, NULL);
+		struct type_type *t = type_create(type_id_name_pair[index].id, type_id_name_pair[index].name, NULL, NULL);
 
 		if (t != NULL)
 		{
@@ -4204,9 +4228,9 @@ static int node_loader_impl_initialize_types(loader_impl impl)
 	return 0;
 }
 
-loader_impl_data node_loader_impl_initialize(loader_impl impl, configuration config)
+loader_impl_data node_loader_impl_initialize(struct loader_impl_type *impl, struct configuration_type *config)
 {
-	loader_impl_node node_impl;
+	struct loader_impl_node_type *node_impl;
 
 	node_impl = new loader_impl_node_type();
 
@@ -4366,9 +4390,9 @@ loader_impl_data node_loader_impl_initialize(loader_impl impl, configuration con
 	return node_impl;
 }
 
-napi_value node_loader_impl_register_bootstrap_startup(loader_impl_node node_impl, napi_env env)
+napi_value node_loader_impl_register_bootstrap_startup(struct loader_impl_node_type *node_impl, napi_env env)
 {
-	node_loader_impl_startup_args args = &node_impl->thread_data;
+	struct node_loader_impl_startup_args_type *args = &node_impl->thread_data;
 	napi_value argv[4] = {}, v = nullptr;
 	napi_status status;
 
@@ -4400,9 +4424,9 @@ napi_value node_loader_impl_register_bootstrap_startup(loader_impl_node node_imp
 	return v;
 }
 
-int node_loader_impl_execution_path(loader_impl impl, const loader_path path)
+int node_loader_impl_execution_path(struct loader_impl_type *impl, const loader_path path)
 {
-	loader_impl_node node_impl = static_cast<loader_impl_node>(loader_impl_get(impl));
+	struct loader_impl_node_type *node_impl = static_cast<struct loader_impl_node_type *>(loader_impl_get(impl));
 
 	if (node_impl == nullptr)
 	{
@@ -4435,9 +4459,9 @@ int node_loader_impl_execution_path(loader_impl impl, const loader_path path)
 	return 0;
 }
 
-loader_handle node_loader_impl_load_from_file(loader_impl impl, const loader_path paths[], size_t size, void *data)
+loader_handle node_loader_impl_load_from_file(struct loader_impl_type *impl, const loader_path paths[], size_t size, struct value_type *data)
 {
-	loader_impl_node node_impl = static_cast<loader_impl_node>(loader_impl_get(impl));
+	struct loader_impl_node_type *node_impl = static_cast<struct loader_impl_node_type *>(loader_impl_get(impl));
 
 	(void)data;
 
@@ -4463,9 +4487,9 @@ loader_handle node_loader_impl_load_from_file(loader_impl impl, const loader_pat
 	return static_cast<loader_handle>(load_from_file_safe.handle_ref);
 }
 
-loader_handle node_loader_impl_load_from_memory(loader_impl impl, const loader_name name, const char *buffer, size_t size, void *data)
+loader_handle node_loader_impl_load_from_memory(struct loader_impl_type *impl, const loader_name name, const char *buffer, size_t size, struct value_type *data)
 {
-	loader_impl_node node_impl = static_cast<loader_impl_node>(loader_impl_get(impl));
+	struct loader_impl_node_type *node_impl = static_cast<struct loader_impl_node_type *>(loader_impl_get(impl));
 
 	(void)data;
 
@@ -4491,7 +4515,7 @@ loader_handle node_loader_impl_load_from_memory(loader_impl impl, const loader_n
 	return static_cast<loader_handle>(load_from_memory_safe.handle_ref);
 }
 
-loader_handle node_loader_impl_load_from_package(loader_impl impl, const loader_path path, void *data)
+loader_handle node_loader_impl_load_from_package(struct loader_impl_type *impl, const loader_path path, struct value_type *data)
 {
 	/* TODO */
 
@@ -4502,9 +4526,9 @@ loader_handle node_loader_impl_load_from_package(loader_impl impl, const loader_
 	return NULL;
 }
 
-int node_loader_impl_clear(loader_impl impl, loader_handle handle)
+int node_loader_impl_clear(struct loader_impl_type *impl, loader_handle handle)
 {
-	loader_impl_node node_impl = static_cast<loader_impl_node>(loader_impl_get(impl));
+	struct loader_impl_node_type *node_impl = static_cast<struct loader_impl_node_type *>(loader_impl_get(impl));
 	napi_ref handle_ref = static_cast<napi_ref>(handle);
 
 	if (node_impl == NULL || handle_ref == NULL)
@@ -4529,9 +4553,9 @@ int node_loader_impl_clear(loader_impl impl, loader_handle handle)
 	return 0;
 }
 
-int node_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx)
+int node_loader_impl_discover(struct loader_impl_type *impl, loader_handle handle, struct context_type *ctx)
 {
-	loader_impl_node node_impl = static_cast<loader_impl_node>(loader_impl_get(impl));
+	struct loader_impl_node_type *node_impl = static_cast<struct loader_impl_node_type *>(loader_impl_get(impl));
 	napi_ref handle_ref = static_cast<napi_ref>(handle);
 
 	if (node_impl == nullptr || handle == nullptr || ctx == NULL)
@@ -4556,7 +4580,7 @@ int node_loader_impl_discover(loader_impl impl, loader_handle handle, context ct
 	return discover_safe.result;
 }
 
-void node_loader_impl_handle_promise(loader_impl_async_handle_promise_safe_type *handle_promise_safe, void *result, napi_status (*deferred_fn)(napi_env, napi_deferred, napi_value), const char error_str[])
+void node_loader_impl_handle_promise(loader_impl_async_handle_promise_safe_type *handle_promise_safe, struct value_type *result, napi_status (*deferred_fn)(napi_env, napi_deferred, napi_value), const char error_str[])
 {
 	handle_promise_safe->result = metacall_value_copy(result);
 	handle_promise_safe->deferred_fn = deferred_fn;
@@ -4575,7 +4599,7 @@ void node_loader_impl_handle_promise(loader_impl_async_handle_promise_safe_type 
 	}
 }
 
-napi_value node_loader_impl_promise_await(loader_impl_node node_impl, napi_env env, const char *name, value *args, size_t size)
+napi_value node_loader_impl_promise_await(struct loader_impl_node_type *node_impl, napi_env env, const char *name, struct value_type **args, size_t size)
 {
 	loader_impl_async_handle_promise_safe_type *handle_promise_safe = new loader_impl_async_handle_promise_safe_type(node_impl, env);
 
@@ -4617,7 +4641,7 @@ napi_value node_loader_impl_promise_await(loader_impl_node node_impl, napi_env e
 
 	handle_promise_safe->threadsafe_async.async_handle.data = static_cast<void *>(handle_promise_safe);
 
-	auto resolve = [](void *result, void *data) -> void * {
+	auto resolve = [](struct value_type *result, void *data) -> struct value_type * {
 		static const char promise_error_str[] = "Failed to resolve the promise";
 
 		loader_impl_async_handle_promise_safe_type *handle_promise_safe = static_cast<loader_impl_async_handle_promise_safe_type *>(data);
@@ -4627,7 +4651,7 @@ napi_value node_loader_impl_promise_await(loader_impl_node node_impl, napi_env e
 		return NULL;
 	};
 
-	auto reject = [](void *result, void *data) -> void * {
+	auto reject = [](struct value_type *result, void *data) -> struct value_type * {
 		static const char promise_error_str[] = "Failed to reject the promise";
 
 		loader_impl_async_handle_promise_safe_type *handle_promise_safe = static_cast<loader_impl_async_handle_promise_safe_type *>(data);
@@ -4638,7 +4662,7 @@ napi_value node_loader_impl_promise_await(loader_impl_node node_impl, napi_env e
 	};
 
 	/* Await to the function */
-	void *ret = metacall_await_s(name, args, size, resolve, reject, handle_promise_safe);
+	struct value_type *ret = metacall_await_s(name, args, size, resolve, reject, handle_promise_safe);
 
 	if (ret == NULL || metacall_value_id(ret) == METACALL_THROWABLE)
 	{
@@ -4664,7 +4688,7 @@ napi_value node_loader_impl_promise_await(loader_impl_node node_impl, napi_env e
 	return promise;
 }
 
-static void node_loader_impl_destroy_close_cb(loader_impl_node node_impl, napi_env env)
+static void node_loader_impl_destroy_close_cb(struct loader_impl_node_type *node_impl, napi_env env)
 {
 	if (--node_impl->extra_active_handles == 0)
 	{
@@ -4696,7 +4720,7 @@ static void node_loader_impl_destroy_close_cb(loader_impl_node node_impl, napi_e
 static void node_loader_impl_destroy_prepare_close_cb(uv_handle_t *handle)
 {
 	uv_prepare_t *prepare = (uv_prepare_t *)handle;
-	loader_impl_node node_impl = container_of(prepare, struct loader_impl_node_type, destroy_prepare);
+	struct loader_impl_node_type *node_impl = container_of(prepare, struct loader_impl_node_type, destroy_prepare);
 
 	node_loader_impl_destroy_close_cb(node_impl, node_impl->env);
 }
@@ -4704,12 +4728,12 @@ static void node_loader_impl_destroy_prepare_close_cb(uv_handle_t *handle)
 static void node_loader_impl_destroy_check_close_cb(uv_handle_t *handle)
 {
 	uv_check_t *check = (uv_check_t *)handle;
-	loader_impl_node node_impl = container_of(check, struct loader_impl_node_type, destroy_check);
+	struct loader_impl_node_type *node_impl = container_of(check, struct loader_impl_node_type, destroy_check);
 
 	node_loader_impl_destroy_close_cb(node_impl, node_impl->env);
 }
 
-static void node_loader_impl_destroy_cb(loader_impl_node node_impl)
+static void node_loader_impl_destroy_cb(struct loader_impl_node_type *node_impl)
 {
 #if (!defined(NDEBUG) || defined(DEBUG) || defined(_DEBUG) || defined(__DEBUG) || defined(__DEBUG__))
 	node_loader_impl_print_handles(node_impl);
@@ -4734,19 +4758,19 @@ static void node_loader_impl_destroy_cb(loader_impl_node node_impl)
 
 static void node_loader_impl_destroy_prepare_cb(uv_prepare_t *handle)
 {
-	loader_impl_node node_impl = container_of(handle, struct loader_impl_node_type, destroy_prepare);
+	struct loader_impl_node_type *node_impl = container_of(handle, struct loader_impl_node_type, destroy_prepare);
 
 	node_loader_impl_destroy_cb(node_impl);
 }
 
 static void node_loader_impl_destroy_check_cb(uv_check_t *handle)
 {
-	loader_impl_node node_impl = container_of(handle, struct loader_impl_node_type, destroy_check);
+	struct loader_impl_node_type *node_impl = container_of(handle, struct loader_impl_node_type, destroy_check);
 
 	node_loader_impl_destroy_cb(node_impl);
 }
 
-void node_loader_impl_destroy_hook(loader_impl_node node_impl)
+void node_loader_impl_destroy_hook(struct loader_impl_node_type *node_impl)
 {
 	node_impl->extra_active_handles.store(2);
 	uv_prepare_init(node_impl->thread_loop, &node_impl->destroy_prepare);
@@ -4760,7 +4784,7 @@ void node_loader_impl_destroy_safe(napi_env env, loader_impl_async_destroy_safe_
 	napi_status status;
 	napi_handle_scope handle_scope;
 
-	loader_impl_node node_impl = destroy_safe->node_impl;
+	struct loader_impl_node_type *node_impl = destroy_safe->node_impl;
 
 	/* Create scope */
 	status = napi_open_handle_scope(env, &handle_scope);
@@ -4816,7 +4840,7 @@ void node_loader_impl_walk_async_handles_count(uv_handle_t *handle, void *arg)
 }
 #endif
 
-uint64_t node_loader_impl_async_closing_handles_count(loader_impl_node node_impl)
+uint64_t node_loader_impl_async_closing_handles_count(struct loader_impl_node_type *node_impl)
 {
 #if defined(WIN32) || defined(_WIN32)
 	return (uint64_t)(node_impl->thread_loop->pending_reqs_tail != NULL) +
@@ -4835,7 +4859,7 @@ uint64_t node_loader_impl_async_closing_handles_count(loader_impl_node node_impl
 #endif
 }
 
-uint64_t node_loader_impl_async_handles_count(loader_impl_node node_impl)
+uint64_t node_loader_impl_async_handles_count(struct loader_impl_node_type *node_impl)
 {
 #if (defined(__APPLE__) && defined(__MACH__)) || defined(__MACOSX__)
 	uint64_t active_handles = 0;
@@ -4852,7 +4876,7 @@ uint64_t node_loader_impl_async_handles_count(loader_impl_node node_impl)
 #endif
 }
 
-uint64_t node_loader_impl_user_async_handles_count(loader_impl_node node_impl)
+uint64_t node_loader_impl_user_async_handles_count(struct loader_impl_node_type *node_impl)
 {
 	uint64_t active_handles = node_loader_impl_async_handles_count(node_impl);
 	uint64_t extra_active_handles = node_impl->extra_active_handles.load();
@@ -4892,7 +4916,7 @@ uint64_t node_loader_impl_user_async_handles_count(loader_impl_node node_impl)
 	return active_handles - total_base_handles;
 }
 
-void node_loader_impl_print_handles(loader_impl_node node_impl)
+void node_loader_impl_print_handles(struct loader_impl_node_type *node_impl)
 {
 	(void)node_impl;
 
@@ -4955,7 +4979,7 @@ static napi_value node_loader_impl_destroy_flush_finalizers_callback(napi_env en
 	return nullptr;
 }
 
-static void node_loader_impl_destroy_flush_finalizers_register(loader_impl_node node_impl, napi_env env)
+static void node_loader_impl_destroy_flush_finalizers_register(struct loader_impl_node_type *node_impl, napi_env env)
 {
 	napi_status status;
 	napi_value global, process, on, argv[2];
@@ -4986,7 +5010,7 @@ static void node_loader_impl_destroy_flush_finalizers_register(loader_impl_node 
 }
 #endif
 
-void node_loader_impl_destroy_safe_impl(loader_impl_node node_impl, napi_env env)
+void node_loader_impl_destroy_safe_impl(struct loader_impl_node_type *node_impl, napi_env env)
 {
 	napi_status status;
 	napi_handle_scope handle_scope;
@@ -5051,7 +5075,7 @@ void node_loader_impl_destroy_safe_impl(loader_impl_node node_impl, napi_env env
 	loader_set_destroyed(node_impl->impl);
 }
 
-int node_loader_impl_destroy_host(loader_impl_node node_impl, napi_env env)
+int node_loader_impl_destroy_host(struct loader_impl_node_type *node_impl, napi_env env)
 {
 	/* When running in host mode, the destroy is issued by the host itself from the JavaScript thread (i.e process.on('exit')),
 	* destroy the loader through MetaCall, so it can be deallocated later on without destroying the runtime again */
@@ -5060,7 +5084,7 @@ int node_loader_impl_destroy_host(loader_impl_node node_impl, napi_env env)
 	return loader_destroy_runtime(node_impl->impl);
 }
 
-void node_loader_impl_try_destroy(loader_impl_node node_impl)
+void node_loader_impl_try_destroy(struct loader_impl_node_type *node_impl)
 {
 	loader_impl_async_destroy_safe_type destroy_safe(node_impl);
 
@@ -5085,9 +5109,9 @@ void node_loader_impl_try_destroy(loader_impl_node node_impl)
 	}
 }
 
-int node_loader_impl_destroy(loader_impl impl)
+int node_loader_impl_destroy(struct loader_impl_type *impl)
 {
-	loader_impl_node node_impl = static_cast<loader_impl_node>(loader_impl_get(impl));
+	struct loader_impl_node_type *node_impl = static_cast<struct loader_impl_node_type *>(loader_impl_get(impl));
 
 	if (node_impl == NULL)
 	{
@@ -5126,7 +5150,7 @@ int node_loader_impl_destroy(loader_impl impl)
 	/* On Windows, destroy the node extension hooking mechanism */
 #if defined(_WIN32) && defined(_MSC_VER) && (_MSC_VER >= 1200)
 	{
-		detour d = detour_create(metacall_detour());
+		struct plugin_type *d = detour_create(metacall_detour());
 
 		/* Restore IAT entries and unload in reverse-dependency order:
 		   A and W depend on get_module_handle_ex_w_ptr, so ExW must be last.

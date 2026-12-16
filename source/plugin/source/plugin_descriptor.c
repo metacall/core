@@ -26,9 +26,9 @@
 
 /* -- Methods -- */
 
-plugin_descriptor plugin_descriptor_create(char *path, char *library_name, char *symbol_iface_name)
+struct plugin_descriptor_type *plugin_descriptor_create(char *path, char *library_name, char *symbol_iface_name)
 {
-	plugin_descriptor descriptor = malloc(sizeof(struct plugin_descriptor_type));
+	struct plugin_descriptor_type *descriptor = malloc(sizeof(struct plugin_descriptor_type));
 
 	if (descriptor == NULL)
 	{
@@ -43,7 +43,7 @@ plugin_descriptor plugin_descriptor_create(char *path, char *library_name, char 
 
 	log_write("metacall", LOG_LEVEL_DEBUG, "Loading plugin: %s", library_name);
 
-	dynlink handle = dynlink_load(path, library_name, DYNLINK_FLAGS_BIND_LAZY | DYNLINK_FLAGS_BIND_GLOBAL);
+	struct dynlink_type *handle = dynlink_load(path, library_name, DYNLINK_FLAGS_BIND_LAZY | DYNLINK_FLAGS_BIND_GLOBAL);
 
 	if (handle == NULL)
 	{
@@ -77,7 +77,7 @@ plugin_descriptor plugin_descriptor_create(char *path, char *library_name, char 
 	return descriptor;
 }
 
-void plugin_descriptor_destroy(plugin_descriptor descriptor)
+void plugin_descriptor_destroy(struct plugin_descriptor_type *descriptor)
 {
 	if (descriptor != NULL)
 	{

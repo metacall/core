@@ -41,31 +41,31 @@ struct class_type
 	char *name;
 	enum accessor_type_id accessor;
 	class_impl impl;
-	class_interface interface;
-	threading_atomic_ref_count_type ref;
-	vector constructors;
-	map methods;
-	map static_methods;
-	set attributes;
-	set static_attributes;
+	struct class_interface_type *interface;
+	struct threading_atomic_ref_count_type ref;
+	struct vector_type *constructors;
+	struct map_type *methods;
+	struct map_type *static_methods;
+	struct set_type *attributes;
+	struct set_type *static_attributes;
 };
 
 reflect_memory_tracker(class_stats);
 
-static value class_metadata_name(klass cls);
-static value class_metadata_constructors(klass cls);
-static value class_metadata_methods_impl(const char name[], size_t size, map methods);
-static value class_metadata_methods(klass cls);
-static value class_metadata_static_methods(klass cls);
-static value class_metadata_attributes_impl(const char name[], size_t size, set attributes);
-static value class_metadata_attributes(klass cls);
-static value class_metadata_static_attributes(klass cls);
-static method class_get_method_type_safe(vector v, type_id ret, type_id args[], size_t size);
-static void class_constructors_destroy(klass cls);
+static struct value_type *class_metadata_name(struct class_type *cls);
+static struct value_type *class_metadata_constructors(struct class_type *cls);
+static struct value_type *class_metadata_methods_impl(const char name[], size_t size, struct map_type *methods);
+static struct value_type *class_metadata_methods(struct class_type *cls);
+static struct value_type *class_metadata_static_methods(struct class_type *cls);
+static struct value_type *class_metadata_attributes_impl(const char name[], size_t size, struct set_type *attributes);
+static struct value_type *class_metadata_attributes(struct class_type *cls);
+static struct value_type *class_metadata_static_attributes(struct class_type *cls);
+static struct method_type *class_get_method_type_safe(struct vector_type *v, type_id ret, type_id args[], size_t size);
+static void class_constructors_destroy(struct class_type *cls);
 
-klass class_create(const char *name, enum accessor_type_id accessor, class_impl impl, class_impl_interface_singleton singleton)
+struct class_type *class_create(const char *name, enum accessor_type_id accessor, class_impl impl, class_impl_interface_singleton singleton)
 {
-	klass cls = malloc(sizeof(struct class_type));
+	struct class_type *cls = malloc(sizeof(struct class_type));
 
 	if (cls == NULL)
 	{
@@ -98,7 +98,7 @@ klass class_create(const char *name, enum accessor_type_id accessor, class_impl 
 	cls->accessor = accessor;
 	threading_atomic_ref_count_initialize(&cls->ref);
 	cls->interface = singleton ? singleton() : NULL;
-	cls->constructors = vector_create_type(constructor);
+	cls->constructors = vector_create_type(struct constructor_type *);
 	cls->methods = map_create(&hash_callback_str, &comparable_callback_str);
 	cls->static_methods = map_create(&hash_callback_str, &comparable_callback_str);
 	cls->attributes = set_create(&hash_callback_str, &comparable_callback_str);
@@ -128,7 +128,7 @@ klass class_create(const char *name, enum accessor_type_id accessor, class_impl 
 	return cls;
 }
 
-int class_increment_reference(klass cls)
+int class_increment_reference(struct class_type *cls)
 {
 	if (cls == NULL)
 	{
@@ -145,7 +145,7 @@ int class_increment_reference(klass cls)
 	return 0;
 }
 
-int class_decrement_reference(klass cls)
+int class_decrement_reference(struct class_type *cls)
 {
 	if (cls == NULL)
 	{
@@ -162,12 +162,12 @@ int class_decrement_reference(klass cls)
 	return 0;
 }
 
-class_impl class_impl_get(klass cls)
+class_impl class_impl_get(struct class_type *cls)
 {
 	return cls->impl;
 }
 
-class_interface class_interface_get(klass cls)
+struct class_interface_type *class_interface_get(struct class_type *cls)
 {
 	if (cls != NULL)
 	{
@@ -177,27 +177,27 @@ class_interface class_interface_get(klass cls)
 	return NULL;
 }
 
-void class_attributes_begin(klass cls, set_iterator it)
+void class_attributes_begin(struct class_type *cls, struct set_iterator_type *it)
 {
 	set_iterator_begin(it, cls != NULL ? cls->attributes : NULL);
 }
 
-void class_static_attributes_begin(klass cls, set_iterator it)
+void class_static_attributes_begin(struct class_type *cls, struct set_iterator_type *it)
 {
 	set_iterator_begin(it, cls != NULL ? cls->static_attributes : NULL);
 }
 
-void class_methods_begin(klass cls, map_iterator it)
+void class_methods_begin(struct class_type *cls, struct map_iterator_type *it)
 {
 	map_iterator_begin(it, cls != NULL ? cls->methods : NULL);
 }
 
-void class_static_methods_begin(klass cls, map_iterator it)
+void class_static_methods_begin(struct class_type *cls, struct map_iterator_type *it)
 {
 	map_iterator_begin(it, cls != NULL ? cls->static_methods : NULL);
 }
 
-const char *class_name(klass cls)
+const char *class_name(struct class_type *cls)
 {
 	if (cls != NULL)
 	{
@@ -207,11 +207,11 @@ const char *class_name(klass cls)
 	return NULL;
 }
 
-value class_metadata_name(klass cls)
+struct value_type *class_metadata_name(struct class_type *cls)
 {
 	static const char class_str[] = "name";
-	value name = value_create_array(NULL, 2);
-	value *name_array;
+	struct value_type *name = value_create_array(NULL, 2);
+	struct value_type **name_array;
 
 	if (name == NULL)
 	{
@@ -241,12 +241,12 @@ value class_metadata_name(klass cls)
 	return name;
 }
 
-value class_metadata_constructors(klass cls)
+struct value_type *class_metadata_constructors(struct class_type *cls)
 {
 	static const char constructors_str[] = "constructors";
 	size_t iterator, size = vector_size(cls->constructors);
-	value *v_array, v = value_create_array(NULL, 2);
-	value *ctors_array;
+	struct value_type **v_array, *v = value_create_array(NULL, 2);
+	struct value_type **ctors_array;
 
 	if (v == NULL)
 	{
@@ -274,16 +274,16 @@ value class_metadata_constructors(klass cls)
 
 	for (iterator = 0; iterator < size; ++iterator)
 	{
-		ctors_array[iterator] = constructor_metadata(vector_at_type(cls->constructors, iterator, constructor));
+		ctors_array[iterator] = constructor_metadata(vector_at_type(cls->constructors, iterator, struct constructor_type *));
 	}
 
 	return v;
 }
 
-value class_metadata_methods_impl(const char name[], size_t size, map methods)
+struct value_type *class_metadata_methods_impl(const char name[], size_t size, struct map_type *methods)
 {
-	value v = value_create_array(NULL, 2);
-	value *v_array;
+	struct value_type *v = value_create_array(NULL, 2);
+	struct value_type **v_array;
 	struct map_iterator_type it;
 	size_t count;
 
@@ -309,9 +309,9 @@ value class_metadata_methods_impl(const char name[], size_t size, map methods)
 
 	for (map_iterator_begin(&it, methods), count = 0; map_iterator_end(&it) != 0; map_iterator_next(&it))
 	{
-		value *method_array = value_to_array(v_array[1]);
+		struct value_type **method_array = value_to_array(v_array[1]);
 
-		method_array[count++] = method_metadata((method)map_iterator_value(&it));
+		method_array[count++] = method_metadata((struct method_type *)map_iterator_value(&it));
 	}
 
 	return v;
@@ -320,22 +320,22 @@ error_value:
 	return NULL;
 }
 
-value class_metadata_methods(klass cls)
+struct value_type *class_metadata_methods(struct class_type *cls)
 {
 	static const char name[] = "methods";
 	return class_metadata_methods_impl(name, sizeof(name), cls->methods);
 }
 
-value class_metadata_static_methods(klass cls)
+struct value_type *class_metadata_static_methods(struct class_type *cls)
 {
 	static const char name[] = "static_methods";
 	return class_metadata_methods_impl(name, sizeof(name), cls->static_methods);
 }
 
-value class_metadata_attributes_impl(const char name[], size_t size, set attributes)
+struct value_type *class_metadata_attributes_impl(const char name[], size_t size, struct set_type *attributes)
 {
-	value v = value_create_array(NULL, 2);
-	value *v_array;
+	struct value_type *v = value_create_array(NULL, 2);
+	struct value_type **v_array;
 	struct set_iterator_type it;
 	size_t count;
 
@@ -361,7 +361,7 @@ value class_metadata_attributes_impl(const char name[], size_t size, set attribu
 
 	for (set_iterator_begin(&it, attributes), count = 0; set_iterator_end(&it) != 0; set_iterator_next(&it))
 	{
-		value *attribute_array = value_to_array(v_array[1]);
+		struct value_type **attribute_array = value_to_array(v_array[1]);
 
 		attribute_array[count++] = attribute_metadata(set_iterator_value(&it));
 	}
@@ -372,19 +372,19 @@ error_value:
 	return NULL;
 }
 
-value class_metadata_attributes(klass cls)
+struct value_type *class_metadata_attributes(struct class_type *cls)
 {
 	static const char name[] = "attributes";
 	return class_metadata_attributes_impl(name, sizeof(name), cls->attributes);
 }
 
-value class_metadata_static_attributes(klass cls)
+struct value_type *class_metadata_static_attributes(struct class_type *cls)
 {
 	static const char name[] = "static_attributes";
 	return class_metadata_attributes_impl(name, sizeof(name), cls->static_attributes);
 }
 
-value class_metadata(klass cls)
+struct value_type *class_metadata(struct class_type *cls)
 {
 	/* The structure of the metadata is:
 	* {
@@ -402,7 +402,7 @@ value class_metadata(klass cls)
 	*/
 
 	/* Create class map (name + constructors + methods + static_methods + attributes + static_attributes) */
-	value *c_map, c = value_create_map(NULL, 6);
+	struct value_type **c_map, *c = value_create_map(NULL, 6);
 
 	if (c == NULL)
 	{
@@ -466,11 +466,11 @@ error_value:
 	return NULL;
 }
 
-object class_new(klass cls, const char *name, constructor ctor, class_args args, size_t argc)
+struct object_type *class_new(struct class_type *cls, const char *name, struct constructor_type *ctor, struct value_type *args[], size_t argc)
 {
 	if (cls != NULL && cls->interface != NULL && cls->interface->constructor != NULL)
 	{
-		object obj = cls->interface->constructor(cls, cls->impl, name, ctor, args, argc);
+		struct object_type *obj = cls->interface->constructor(cls, cls->impl, name, ctor, args, argc);
 
 		if (obj == NULL)
 		{
@@ -485,12 +485,12 @@ object class_new(klass cls, const char *name, constructor ctor, class_args args,
 	return NULL;
 }
 
-value class_static_get(klass cls, const char *key)
+struct value_type *class_static_get(struct class_type *cls, const char *key)
 {
 	if (cls != NULL && cls->interface != NULL && cls->interface->static_get != NULL && key != NULL)
 	{
 		struct accessor_type accessor;
-		attribute attr = set_get(cls->static_attributes, (set_key)key);
+		struct attribute_type *attr = set_get(cls->static_attributes, (set_key)key);
 
 		if (attr == NULL)
 		{
@@ -514,7 +514,7 @@ value class_static_get(klass cls, const char *key)
 			accessor.id = ACCESSOR_TYPE_STATIC;
 		}
 
-		value v = cls->interface->static_get(cls, cls->impl, &accessor);
+		struct value_type *v = cls->interface->static_get(cls, cls->impl, &accessor);
 
 		if (v == NULL)
 		{
@@ -527,12 +527,12 @@ value class_static_get(klass cls, const char *key)
 	return NULL;
 }
 
-int class_static_set(klass cls, const char *key, value v)
+int class_static_set(struct class_type *cls, const char *key, struct value_type *v)
 {
 	if (cls != NULL && cls->interface != NULL && cls->interface->static_set != NULL && key != NULL && v != NULL)
 	{
 		struct accessor_type accessor;
-		attribute attr = set_get(cls->static_attributes, (set_key)key);
+		struct attribute_type *attr = set_get(cls->static_attributes, (set_key)key);
 
 		if (attr == NULL)
 		{
@@ -568,7 +568,7 @@ int class_static_set(klass cls, const char *key, value v)
 	return 1;
 }
 
-vector class_constructors(klass cls)
+struct vector_type *class_constructors(struct class_type *cls)
 {
 	if (cls == NULL)
 	{
@@ -578,17 +578,17 @@ vector class_constructors(klass cls)
 	return cls->constructors;
 }
 
-constructor class_default_constructor(klass cls)
+struct constructor_type *class_default_constructor(struct class_type *cls)
 {
 	if (cls == NULL)
 	{
 		return NULL;
 	}
 
-	return (constructor)vector_at(cls->constructors, 0);
+	return (struct constructor_type *)vector_at(cls->constructors, 0);
 }
 
-constructor class_constructor(klass cls, type_id args[], size_t size)
+struct constructor_type *class_constructor(struct class_type *cls, type_id args[], size_t size)
 {
 	/* This method tries to find a valid constructor with correct types,
 	* if this cannot be achieved, we return the default constructor and
@@ -607,12 +607,12 @@ constructor class_constructor(klass cls, type_id args[], size_t size)
 	}
 	else if (constructor_size == 1)
 	{
-		return vector_at_type(cls->constructors, 0, constructor);
+		return vector_at_type(cls->constructors, 0, struct constructor_type *);
 	}
 
 	for (iterator = 0; iterator < constructor_size; ++iterator)
 	{
-		constructor ctor = vector_at_type(cls->constructors, iterator, constructor);
+		struct constructor_type *ctor = vector_at_type(cls->constructors, iterator, struct constructor_type *);
 
 		if (constructor_compare(ctor, args, size) == 0)
 		{
@@ -621,10 +621,10 @@ constructor class_constructor(klass cls, type_id args[], size_t size)
 	}
 
 	/* Return default constructor if there is not a match */
-	return vector_at_type(cls->constructors, 0, constructor);
+	return vector_at_type(cls->constructors, 0, struct constructor_type *);
 }
 
-vector class_static_methods(klass cls, const char *key)
+struct vector_type *class_static_methods(struct class_type *cls, const char *key)
 {
 	if (cls == NULL || key == NULL)
 	{
@@ -634,7 +634,7 @@ vector class_static_methods(klass cls, const char *key)
 	return map_get(cls->static_methods, (map_key)key);
 }
 
-vector class_methods(klass cls, const char *key)
+struct vector_type *class_methods(struct class_type *cls, const char *key)
 {
 	if (cls == NULL || key == NULL)
 	{
@@ -644,7 +644,7 @@ vector class_methods(klass cls, const char *key)
 	return map_get(cls->methods, (map_key)key);
 }
 
-method class_get_method_type_safe(vector v, type_id ret, type_id args[], size_t size)
+struct method_type *class_get_method_type_safe(struct vector_type *v, type_id ret, type_id args[], size_t size)
 {
 	if (v != NULL)
 	{
@@ -652,7 +652,7 @@ method class_get_method_type_safe(vector v, type_id ret, type_id args[], size_t 
 
 		for (iterator = 0; iterator < method_size; ++iterator)
 		{
-			method m = vector_at_type(v, iterator, method);
+			struct method_type *m = vector_at_type(v, iterator, struct method_type *);
 
 			if (signature_compare(method_signature(m), ret, args, size) == 0)
 			{
@@ -667,17 +667,17 @@ method class_get_method_type_safe(vector v, type_id ret, type_id args[], size_t 
 	return NULL;
 }
 
-method class_static_method(klass cls, const char *key, type_id ret, type_id args[], size_t size)
+struct method_type *class_static_method(struct class_type *cls, const char *key, type_id ret, type_id args[], size_t size)
 {
 	return class_get_method_type_safe(class_static_methods(cls, key), ret, args, size);
 }
 
-method class_method(klass cls, const char *key, type_id ret, type_id args[], size_t size)
+struct method_type *class_method(struct class_type *cls, const char *key, type_id ret, type_id args[], size_t size)
 {
 	return class_get_method_type_safe(class_methods(cls, key), ret, args, size);
 }
 
-attribute class_static_attribute(klass cls, const char *key)
+struct attribute_type *class_static_attribute(struct class_type *cls, const char *key)
 {
 	if (cls == NULL || key == NULL)
 	{
@@ -687,7 +687,7 @@ attribute class_static_attribute(klass cls, const char *key)
 	return set_get(cls->static_attributes, (set_key)key);
 }
 
-attribute class_attribute(klass cls, const char *key)
+struct attribute_type *class_attribute(struct class_type *cls, const char *key)
 {
 	if (cls == NULL || key == NULL)
 	{
@@ -697,7 +697,7 @@ attribute class_attribute(klass cls, const char *key)
 	return set_get(cls->attributes, (set_key)key);
 }
 
-int class_register_constructor(klass cls, constructor ctor)
+int class_register_constructor(struct class_type *cls, struct constructor_type *ctor)
 {
 	if (cls == NULL || ctor == NULL)
 	{
@@ -709,7 +709,7 @@ int class_register_constructor(klass cls, constructor ctor)
 	return 0;
 }
 
-int class_register_static_method(klass cls, method m)
+int class_register_static_method(struct class_type *cls, struct method_type *m)
 {
 	if (cls == NULL || m == NULL)
 	{
@@ -719,7 +719,7 @@ int class_register_static_method(klass cls, method m)
 	return map_insert(cls->static_methods, (map_key)method_name(m), m);
 }
 
-int class_register_method(klass cls, method m)
+int class_register_method(struct class_type *cls, struct method_type *m)
 {
 	if (cls == NULL || m == NULL)
 	{
@@ -729,7 +729,7 @@ int class_register_method(klass cls, method m)
 	return map_insert(cls->methods, (map_key)method_name(m), m);
 }
 
-int class_register_static_attribute(klass cls, attribute attr)
+int class_register_static_attribute(struct class_type *cls, struct attribute_type *attr)
 {
 	if (cls == NULL || attr == NULL)
 	{
@@ -739,7 +739,7 @@ int class_register_static_attribute(klass cls, attribute attr)
 	return set_insert(cls->static_attributes, (set_key)attribute_name(attr), attr);
 }
 
-int class_register_attribute(klass cls, attribute attr)
+int class_register_attribute(struct class_type *cls, struct attribute_type *attr)
 {
 	if (cls == NULL || attr == NULL)
 	{
@@ -749,11 +749,11 @@ int class_register_attribute(klass cls, attribute attr)
 	return set_insert(cls->attributes, (set_key)attribute_name(attr), attr);
 }
 
-value class_static_call(klass cls, method m, class_args args, size_t argc)
+struct value_type *class_static_call(struct class_type *cls, struct method_type *m, struct value_type *args[], size_t argc)
 {
 	if (cls != NULL && cls->interface != NULL && cls->interface->static_invoke != NULL && m != NULL)
 	{
-		value v = cls->interface->static_invoke(cls, cls->impl, m, args, argc);
+		struct value_type *v = cls->interface->static_invoke(cls, cls->impl, m, args, argc);
 
 		if (v == NULL)
 		{
@@ -768,11 +768,11 @@ value class_static_call(klass cls, method m, class_args args, size_t argc)
 	return NULL;
 }
 
-value class_static_await(klass cls, method m, class_args args, size_t size, class_resolve_callback resolve_callback, class_reject_callback reject_callback, void *context)
+struct value_type *class_static_await(struct class_type *cls, struct method_type *m, struct value_type *args[], size_t size, class_resolve_callback resolve_callback, class_reject_callback reject_callback, void *context)
 {
 	if (cls != NULL && cls->interface != NULL && cls->interface->static_invoke != NULL && m != NULL)
 	{
-		value v = cls->interface->static_await(cls, cls->impl, m, args, size, resolve_callback, reject_callback, context);
+		struct value_type *v = cls->interface->static_await(cls, cls->impl, m, args, size, resolve_callback, reject_callback, context);
 
 		if (v == NULL)
 		{
@@ -787,13 +787,13 @@ value class_static_await(klass cls, method m, class_args args, size_t size, clas
 	return NULL;
 }
 
-void class_constructors_destroy(klass cls)
+void class_constructors_destroy(struct class_type *cls)
 {
 	size_t iterator, size = vector_size(cls->constructors);
 
 	for (iterator = 0; iterator < size; ++iterator)
 	{
-		constructor ctor = vector_at_type(cls->constructors, iterator, constructor);
+		struct constructor_type *ctor = vector_at_type(cls->constructors, iterator, struct constructor_type *);
 
 		constructor_destroy(ctor);
 	}
@@ -804,7 +804,7 @@ void class_stats_debug(void)
 	reflect_memory_tracker_print(class_stats, "CLASSES");
 }
 
-void class_destroy(klass cls)
+void class_destroy(struct class_type *cls)
 {
 	if (cls != NULL)
 	{

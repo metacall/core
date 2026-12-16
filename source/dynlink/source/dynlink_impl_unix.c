@@ -46,7 +46,7 @@ const char *dynlink_impl_interface_extension_unix(void)
 	return extension_unix;
 }
 
-dynlink_impl dynlink_impl_interface_load_unix(dynlink handle)
+dynlink_impl dynlink_impl_interface_load_unix(struct dynlink_type *handle)
 {
 	dynlink_flags flags = dynlink_get_flags(handle);
 	int flags_impl;
@@ -101,7 +101,7 @@ dynlink_impl dynlink_impl_interface_load_unix(dynlink handle)
 	return (dynlink_impl)impl;
 }
 
-int dynlink_impl_interface_symbol_unix(dynlink handle, dynlink_impl impl, const char *name, dynlink_symbol_addr *addr)
+int dynlink_impl_interface_symbol_unix(struct dynlink_type *handle, dynlink_impl impl, const char *name, dynlink_symbol_addr *addr)
 {
 	void *symbol = dlsym(impl, name);
 
@@ -112,7 +112,7 @@ int dynlink_impl_interface_symbol_unix(dynlink handle, dynlink_impl impl, const 
 	return (*addr == NULL);
 }
 
-int dynlink_impl_interface_unload_unix(dynlink handle, dynlink_impl impl)
+int dynlink_impl_interface_unload_unix(struct dynlink_type *handle, dynlink_impl impl)
 {
 	dynlink_flags flags = dynlink_get_flags(handle);
 
@@ -141,7 +141,7 @@ int dynlink_impl_interface_unload_unix(dynlink handle, dynlink_impl impl)
 #endif
 }
 
-dynlink_impl_interface dynlink_impl_interface_singleton(void)
+struct dynlink_impl_interface_type *dynlink_impl_interface_singleton(void)
 {
 	static struct dynlink_impl_interface_type impl_interface_unix = {
 		&dynlink_impl_interface_prefix_unix,

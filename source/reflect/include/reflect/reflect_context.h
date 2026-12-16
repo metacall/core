@@ -31,21 +31,19 @@ extern "C" {
 
 struct context_type;
 
-typedef struct context_type *context;
+REFLECT_API struct context_type *context_create(const char *name);
 
-REFLECT_API context context_create(const char *name);
+REFLECT_API const char *context_name(struct context_type *ctx);
 
-REFLECT_API const char *context_name(context ctx);
+REFLECT_API struct scope_type *context_scope(struct context_type *ctx);
 
-REFLECT_API scope context_scope(context ctx);
+REFLECT_API int context_append(struct context_type *dest, struct context_type *src);
 
-REFLECT_API int context_append(context dest, context src);
+REFLECT_API int context_contains(struct context_type *dest, struct context_type *src, char **duplicated);
 
-REFLECT_API int context_contains(context dest, context src, char **duplicated);
+REFLECT_API int context_remove(struct context_type *dest, struct context_type *src);
 
-REFLECT_API int context_remove(context dest, context src);
-
-REFLECT_API void context_destroy(context ctx);
+REFLECT_API void context_destroy(struct context_type *ctx);
 
 #ifdef __cplusplus
 }

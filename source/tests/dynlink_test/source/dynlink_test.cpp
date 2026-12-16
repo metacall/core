@@ -62,9 +62,9 @@ TEST_F(dynlink_test, DefaultConstructor)
 
 	/* Test loading symbols from current process */
 	{
-		dynlink proc = dynlink_load_self(DYNLINK_FLAGS_BIND_LAZY | DYNLINK_FLAGS_BIND_GLOBAL);
+		struct dynlink_type *proc = dynlink_load_self(DYNLINK_FLAGS_BIND_LAZY | DYNLINK_FLAGS_BIND_GLOBAL);
 
-		ASSERT_NE((dynlink)proc, (dynlink)(NULL));
+		ASSERT_NE((struct dynlink_type *)proc, (struct dynlink_type *)(NULL));
 
 		dynlink_symbol_addr addr;
 
@@ -95,9 +95,9 @@ TEST_F(dynlink_test, DefaultConstructor)
 
 		/* Test library loading */
 		{
-			dynlink handle = dynlink_load(path, library_name, DYNLINK_FLAGS_BIND_NOW | DYNLINK_FLAGS_BIND_GLOBAL);
+			struct dynlink_type *handle = dynlink_load(path, library_name, DYNLINK_FLAGS_BIND_NOW | DYNLINK_FLAGS_BIND_GLOBAL);
 
-			ASSERT_NE(handle, (dynlink)NULL);
+			ASSERT_NE(handle, (struct dynlink_type *)NULL);
 
 			log_write("metacall", LOG_LEVEL_DEBUG, "Dynamic linked shared object file: %s", dynlink_get_path(handle));
 
@@ -138,9 +138,9 @@ TEST_F(dynlink_test, DefaultConstructor)
 
 			portability_path_join(path, strlen(path) + 1, library_name_platform, strlen(library_name_platform) + 1, absolute_path, PORTABILITY_PATH_SIZE);
 
-			dynlink handle = dynlink_load_absolute(absolute_path, DYNLINK_FLAGS_BIND_NOW | DYNLINK_FLAGS_BIND_GLOBAL);
+			struct dynlink_type *handle = dynlink_load_absolute(absolute_path, DYNLINK_FLAGS_BIND_NOW | DYNLINK_FLAGS_BIND_GLOBAL);
 
-			ASSERT_NE(handle, (dynlink)NULL);
+			ASSERT_NE(handle, (struct dynlink_type *)NULL);
 
 			log_write("metacall", LOG_LEVEL_DEBUG, "Dynamic linked shared object absolute path: %s", absolute_path);
 			log_write("metacall", LOG_LEVEL_DEBUG, "Dynamic linked shared object file name:     %s", dynlink_get_path(handle));
@@ -184,9 +184,9 @@ TEST_F(dynlink_test, DefaultConstructor)
 
 			portability_path_join(path, strlen(path) + 1, library_name_platform, strlen(library_name_platform) + 1, absolute_path, PORTABILITY_PATH_SIZE);
 
-			dynlink handle = dynlink_load_absolute(absolute_path, DYNLINK_FLAGS_BIND_NOW | DYNLINK_FLAGS_BIND_LOCAL | DYNLINK_FLAGS_BIND_NODELETE);
+			struct dynlink_type *handle = dynlink_load_absolute(absolute_path, DYNLINK_FLAGS_BIND_NOW | DYNLINK_FLAGS_BIND_LOCAL | DYNLINK_FLAGS_BIND_NODELETE);
 
-			ASSERT_NE(handle, (dynlink)NULL);
+			ASSERT_NE(handle, (struct dynlink_type *)NULL);
 
 			dynlink_symbol_addr mock_loader_print_info_addr;
 

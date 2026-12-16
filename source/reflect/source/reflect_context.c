@@ -27,14 +27,14 @@
 struct context_type
 {
 	char *name;
-	scope sp;
+	struct scope_type *sp;
 };
 
-context context_create(const char *name)
+struct context_type *context_create(const char *name)
 {
 	if (name != NULL)
 	{
-		context ctx = malloc(sizeof(struct context_type));
+		struct context_type *ctx = malloc(sizeof(struct context_type));
 
 		if (ctx != NULL)
 		{
@@ -62,7 +62,7 @@ context context_create(const char *name)
 	return NULL;
 }
 
-const char *context_name(context ctx)
+const char *context_name(struct context_type *ctx)
 {
 	if (ctx != NULL)
 	{
@@ -72,7 +72,7 @@ const char *context_name(context ctx)
 	return NULL;
 }
 
-scope context_scope(context ctx)
+struct scope_type *context_scope(struct context_type *ctx)
 {
 	if (ctx != NULL)
 	{
@@ -82,22 +82,22 @@ scope context_scope(context ctx)
 	return NULL;
 }
 
-int context_append(context dest, context src)
+int context_append(struct context_type *dest, struct context_type *src)
 {
 	return scope_append(dest->sp, src->sp);
 }
 
-int context_contains(context dest, context src, char **duplicated)
+int context_contains(struct context_type *dest, struct context_type *src, char **duplicated)
 {
 	return scope_contains(dest->sp, src->sp, duplicated);
 }
 
-int context_remove(context dest, context src)
+int context_remove(struct context_type *dest, struct context_type *src)
 {
 	return scope_remove(dest->sp, src->sp);
 }
 
-void context_destroy(context ctx)
+void context_destroy(struct context_type *ctx)
 {
 	if (ctx != NULL)
 	{

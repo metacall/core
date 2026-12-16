@@ -29,7 +29,7 @@
 extern "C" {
 #endif
 
-JAVA_LOADER_API loader_impl_interface java_loader_impl_interface_singleton(void);
+JAVA_LOADER_API struct loader_impl_interface_type *java_loader_impl_interface_singleton(void);
 
 JAVA_LOADER_API const char *java_loader_print_info(void);
 

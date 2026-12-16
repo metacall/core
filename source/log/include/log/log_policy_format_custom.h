@@ -29,12 +29,9 @@ struct log_policy_format_custom_va_list_type;
 
 /* -- Type Definitions -- */
 
-typedef struct log_policy_format_custom_ctor_type *log_policy_format_custom_ctor;
-typedef struct log_policy_format_custom_va_list_type *log_policy_format_custom_va_list;
-
-typedef size_t (*log_policy_format_custom_size_ptr)(void *, const char *, uint64_t, size_t, const char *, const char *, const char *, const char *, log_policy_format_custom_va_list);
-typedef size_t (*log_policy_format_custom_serialize_ptr)(void *, void *, const size_t, const char *, uint64_t, size_t, const char *, const char *, const char *, const char *, log_policy_format_custom_va_list);
-typedef size_t (*log_policy_format_custom_deserialize_ptr)(void *, const void *, const size_t, const char *, uint64_t, size_t, const char *, const char *, const char *, const char *, log_policy_format_custom_va_list);
+typedef size_t (*log_policy_format_custom_size_ptr)(void *, const char *, uint64_t, size_t, const char *, const char *, const char *, const char *, struct log_policy_format_custom_va_list_type *);
+typedef size_t (*log_policy_format_custom_serialize_ptr)(void *, void *, const size_t, const char *, uint64_t, size_t, const char *, const char *, const char *, const char *, struct log_policy_format_custom_va_list_type *);
+typedef size_t (*log_policy_format_custom_deserialize_ptr)(void *, const void *, const size_t, const char *, uint64_t, size_t, const char *, const char *, const char *, const char *, struct log_policy_format_custom_va_list_type *);
 
 /* -- Member Data -- */
 
@@ -53,7 +50,7 @@ struct log_policy_format_custom_ctor_type
 
 /* -- Methods -- */
 
-LOG_API log_policy_interface log_policy_format_custom_interface(void);
+LOG_API struct log_policy_interface_type *log_policy_format_custom_interface(void);
 
 #ifdef __cplusplus
 }

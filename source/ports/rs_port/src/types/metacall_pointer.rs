@@ -1,12 +1,10 @@
 use super::MetaCallValue;
+use crate::metacall_value_t;
 use crate::{
     bindings::{metacall_value_create_ptr, metacall_value_destroy, metacall_value_to_ptr},
     MetaCallNull,
 };
-use std::{
-    ffi::c_void,
-    fmt::{self, Debug, Formatter},
-};
+use std::fmt::{self, Debug, Formatter};
 
 /// Represents MetaCall pointer. This type cannot be used in other languages. This type is highly
 /// unsafe so be careful!
@@ -14,7 +12,7 @@ pub struct MetaCallPointer {
     leak: bool,
     rust_value: *mut Box<dyn MetaCallValue>,
     rust_value_leak: bool,
-    value: *mut c_void,
+    value: *mut metacall_value_t,
 }
 unsafe impl Send for MetaCallPointer {}
 unsafe impl Sync for MetaCallPointer {}
@@ -45,12 +43,12 @@ impl Debug for MetaCallPointer {
 }
 
 impl MetaCallPointer {
-    fn get_rust_value_ptr(value: *mut c_void) -> *mut Box<dyn MetaCallValue> {
+    fn get_rust_value_ptr(value: *mut metacall_value_t) -> *mut Box<dyn MetaCallValue> {
         unsafe { metacall_value_to_ptr(value) as *mut Box<dyn MetaCallValue> }
     }
 
     #[doc(hidden)]
-    pub fn new_raw(value: *mut c_void) -> Result<Self, Box<dyn MetaCallValue>> {
+    pub fn new_raw(value: *mut metacall_value_t) -> Result<Self, Box<dyn MetaCallValue>> {
         Ok(Self {
             leak: false,
             rust_value: Self::get_rust_value_ptr(value),
@@ -60,7 +58,7 @@ impl MetaCallPointer {
     }
 
     #[doc(hidden)]
-    pub fn new_raw_leak(value: *mut c_void) -> Result<Self, Box<dyn MetaCallValue>> {
+    pub fn new_raw_leak(value: *mut metacall_value_t) -> Result<Self, Box<dyn MetaCallValue>> {
         Ok(Self {
             leak: true,
             rust_value: Self::get_rust_value_ptr(value),
@@ -97,7 +95,7 @@ impl MetaCallPointer {
     }
 
     #[doc(hidden)]
-    pub fn into_raw(mut self) -> *mut c_void {
+    pub fn into_raw(mut self) -> *mut metacall_value_t {
         self.leak = true;
         self.rust_value_leak = true;
 

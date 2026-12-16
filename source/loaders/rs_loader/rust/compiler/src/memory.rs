@@ -1,3 +1,4 @@
+use crate::api::OpaqueType;
 use crate::{compile, CompilerState, RegistrationError, Source, TemplateInstantiation};
 
 use std::ffi::c_void;
@@ -12,11 +13,13 @@ pub struct MemoryRegistration {
 }
 impl MemoryRegistration {
     pub fn new(
+        loader_impl: OpaqueType,
         name: String,
         code: String,
         instantiations: &[TemplateInstantiation],
     ) -> Result<MemoryRegistration, RegistrationError> {
         let state = match compile(
+            loader_impl,
             Source::build(Source::Memory {
                 name: name.clone(),
                 code,
@@ -55,7 +58,7 @@ impl MemoryRegistration {
     pub fn discover(&self, loader_impl: *mut c_void, ctx: *mut c_void) -> Result<(), String> {
         match &self.dynlink {
             Some(dl) => {
-                registrator::register(&self.state, dl, loader_impl, ctx);
+                registrator::register(loader_impl, &self.state, dl, ctx);
                 Ok(())
             }
             None => Err(String::from("The Dynlink library is None")),

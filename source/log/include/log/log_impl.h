@@ -35,27 +35,27 @@ extern "C" {
 
 /* -- Methods -- */
 
-LOG_API log_aspect_interface log_impl_aspect_interface(enum log_aspect_id aspect_id);
+LOG_API struct log_aspect_interface_type *log_impl_aspect_interface(enum log_aspect_id aspect_id);
 
-LOG_API log_impl log_impl_create(const char *name);
+LOG_API struct log_impl_type *log_impl_create(const char *name);
 
-LOG_API void log_impl_define(log_impl impl, log_aspect aspect, enum log_aspect_id aspect_id);
+LOG_API void log_impl_define(struct log_impl_type *impl, struct log_aspect_type *aspect, enum log_aspect_id aspect_id);
 
-LOG_API const char *log_impl_name(log_impl impl);
+LOG_API const char *log_impl_name(struct log_impl_type *impl);
 
-LOG_API log_handle log_impl_handle(log_impl impl);
+LOG_API struct log_handle_type *log_impl_handle(struct log_impl_type *impl);
 
-LOG_API log_aspect log_impl_aspect(log_impl impl, enum log_aspect_id aspect_id);
+LOG_API struct log_aspect_type *log_impl_aspect(struct log_impl_type *impl, enum log_aspect_id aspect_id);
 
-LOG_API enum log_level_id log_impl_level(log_impl impl);
+LOG_API enum log_level_id log_impl_level(struct log_impl_type *impl);
 
-LOG_API void log_impl_verbosity(log_impl impl, enum log_level_id level);
+LOG_API void log_impl_verbosity(struct log_impl_type *impl, enum log_level_id level);
 
-LOG_API int log_impl_write(log_impl impl, const log_record_ctor record_ctor);
+LOG_API int log_impl_write(struct log_impl_type *impl, struct log_record_ctor_type *const record_ctor);
 
-LOG_API int log_impl_clear(log_impl impl);
+LOG_API int log_impl_clear(struct log_impl_type *impl);
 
-LOG_API int log_impl_destroy(log_impl impl);
+LOG_API int log_impl_destroy(struct log_impl_type *impl);
 
 #ifdef __cplusplus
 }

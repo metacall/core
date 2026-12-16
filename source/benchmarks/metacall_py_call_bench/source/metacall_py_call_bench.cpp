@@ -41,7 +41,7 @@ BENCHMARK_DEFINE_F(metacall_py_call_bench, call_va_args)
 		{
 			for (int64_t it = 0; it < call_count; ++it)
 			{
-				void *ret = metacall("int_mem_type", 0L, 0L);
+				metacall_value_t *ret = metacall("int_mem_type", 0L, 0L);
 
 				state.PauseTiming();
 
@@ -86,7 +86,7 @@ BENCHMARK_DEFINE_F(metacall_py_call_bench, call_array_args)
 		{
 			state.PauseTiming();
 
-			void *args[2] = {
+			metacall_value_t *args[2] = {
 				metacall_value_create_long(0L),
 				metacall_value_create_long(0L)
 			};
@@ -95,7 +95,7 @@ BENCHMARK_DEFINE_F(metacall_py_call_bench, call_array_args)
 
 			for (int64_t it = 0; it < call_count; ++it)
 			{
-				void *ret = metacallv("int_mem_type", args);
+				metacall_value_t *ret = metacallv("int_mem_type", args);
 
 				state.PauseTiming();
 

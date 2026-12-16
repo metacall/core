@@ -37,7 +37,6 @@
 
 #include <environment/environment_variable.h>
 
-#include <portability/portability_assert.h>
 #include <portability/portability_atexit.h>
 #include <portability/portability_constructor.h>
 
@@ -53,18 +52,11 @@
 
 /* -- Type Definitions -- */
 
-typedef value (*method_invoke_ptr)(void *, method, void *[], size_t);
-
-/* -- Static Assertions -- */
-
-portability_static_assert(((int)TEMPLATE_ARGUMENT_TYPE == (int)METACALL_TEMPLATE_ARGUMENT_TYPE) &&
-							  ((int)TEMPLATE_ARGUMENT_CLASS == (int)METACALL_TEMPLATE_ARGUMENT_CLASS) &&
-							  ((int)TEMPLATE_ARGUMENT_TEMPLATE == (int)METACALL_TEMPLATE_ARGUMENT_TEMPLATE),
-	"Internal reflect template argument kinds do not match with public metacall API template argument kinds");
+typedef struct value_type *(*method_invoke_ptr)(void *, struct method_type *, struct value_type *[], size_t);
 
 /* -- Global Variables -- */
 
-void *metacall_null_args[1] = { NULL };
+metacall_value_t *metacall_null_args[1] = { NULL };
 
 /* -- Private Variables -- */
 
@@ -73,15 +65,15 @@ static int metacall_log_null_flag = 1;
 static int metacall_config_flags = 0;
 static int metacall_initialize_argc = 0;
 static char **metacall_initialize_argv = NULL;
-static void *plugin_extension_handle = NULL;
-static void *plugin_core_handle = NULL;
+static metacall_handle_t *plugin_extension_handle = NULL;
+static metacall_handle_t *plugin_core_handle = NULL;
 static loader_path plugin_path = { 0 };
 
 /* -- Private Methods -- */
 
 static int metacall_plugin_extension_load(void);
-static void *metacallv_method(void *target, const char *name, method_invoke_ptr call, vector v, void *args[], size_t size);
-static type_id *metacall_type_ids(void *args[], size_t size);
+static struct value_type *metacallv_method(void *target, const char *name, method_invoke_ptr call, struct vector_type *v, struct value_type *args[], size_t size);
+static type_id *metacall_type_ids(struct value_type *args[], size_t size);
 static void metacall_detour_destructor(void);
 
 /* -- Costructors -- */
@@ -108,7 +100,7 @@ portability_constructor(metacall_constructor)
 			};
 
 			/* Initialize the loader options with a map defining its options to { "host": true } */
-			void **host_tuple, **options_map = metacall_value_to_map(config[0].options);
+			struct value_type **host_tuple, **options_map = metacall_value_to_map(config[0].options);
 
 			options_map[0] = metacall_value_create_array(NULL, 2);
 
@@ -164,7 +156,7 @@ int metacall_plugin_extension_load(void)
 	static const char plugin_suffix[] = "plugins";
 	const char *library_path = loader_library_path();
 	size_t plugin_path_size;
-	void *args[2];
+	struct value_type *args[2];
 	void *ret;
 	int result = 1;
 
@@ -223,7 +215,7 @@ void metacall_detour_destructor(void)
 
 int metacall_initialize(void)
 {
-	memory_allocator allocator;
+	struct memory_allocator_type *allocator;
 
 	if (metacall_initialize_flag == 0)
 	{
@@ -235,7 +227,7 @@ int metacall_initialize(void)
 	/* Initialize logs by default to stdout if none has been defined */
 	if (metacall_log_null_flag != 0 && log_size() == 0)
 	{
-		struct metacall_log_stdio_type log_stdio;
+		metacall_log_stdio_t log_stdio;
 
 		log_stdio.stream = stdout;
 
@@ -297,11 +289,11 @@ int metacall_initialize(void)
 
 	/* TODO: Improve log initialization and configuration */
 	{
-		configuration config = configuration_scope(CONFIGURATION_GLOBAL_SCOPE);
+		struct configuration_type *config = configuration_scope(CONFIGURATION_GLOBAL_SCOPE);
 
 		if (config != NULL)
 		{
-			value *level = configuration_value_type(config, "log_level", TYPE_STRING);
+			struct value_type *level = configuration_value_type(config, "log_level", TYPE_STRING);
 
 			if (level != NULL)
 			{
@@ -395,7 +387,7 @@ int metacall_is_initialized(const char *tag)
 
 int metacall_loader_types(const char *tag, struct metacall_loader_type **out_array, size_t *size)
 {
-	set types;
+	struct set_type *types;
 	struct set_iterator_type it;
 	size_t type_it = 0;
 
@@ -428,7 +420,7 @@ int metacall_loader_types(const char *tag, struct metacall_loader_type **out_arr
 
 	for (set_iterator_begin(&it, types); set_iterator_end(&it) != 0; set_iterator_next(&it), ++type_it)
 	{
-		type t = (type)set_iterator_value(&it);
+		struct type_type *t = value_to_type((struct value_type *)set_iterator_value(&it));
 
 		(*out_array)[type_it].name = type_name(t);
 		(*out_array)[type_it].id = type_index(t);
@@ -446,8 +438,9 @@ args_error:
 
 int metacall_loader_type(const char *tag, const char *name, struct metacall_loader_type *out)
 {
-	set types;
-	type t;
+	struct set_type *types;
+	struct value_type *v;
+	struct type_type *t;
 
 	if (out == NULL)
 	{
@@ -466,12 +459,14 @@ int metacall_loader_type(const char *tag, const char *name, struct metacall_load
 		goto type_error;
 	}
 
-	t = (type)set_get(types, (const set_key)name);
+	v = (struct value_type *)set_get(types, (const set_key)name);
 
-	if (t == NULL)
+	if (v == NULL)
 	{
 		goto type_error;
 	}
+
+	t = value_to_type(v);
 
 	out->name = type_name(t);
 	out->id = type_index(t);
@@ -536,12 +531,12 @@ int metacall_execution_path_s(const char *tag, size_t tag_length, const char *pa
 	return loader_execution_path(tag_impl, path_impl);
 }
 
-int metacall_load_from_file(const char *tag, const char *paths[], size_t size, void **handle)
+int metacall_load_from_file(const char *tag, const char *paths[], size_t size, metacall_handle_t **handle)
 {
 	return metacall_load_from_file_ex(tag, paths, size, handle, NULL);
 }
 
-int metacall_load_from_file_ex(const char *tag, const char *paths[], size_t size, void **handle, void *data)
+int metacall_load_from_file_ex(const char *tag, const char *paths[], size_t size, metacall_handle_t **handle, metacall_value_t *data)
 {
 	loader_path *path_impl;
 	size_t iterator;
@@ -587,35 +582,35 @@ input_error:
 	return result;
 }
 
-int metacall_load_from_memory(const char *tag, const char *buffer, size_t size, void **handle)
+int metacall_load_from_memory(const char *tag, const char *buffer, size_t size, metacall_handle_t **handle)
 {
 	return metacall_load_from_memory_ex(tag, buffer, size, handle, NULL);
 }
 
-int metacall_load_from_memory_ex(const char *tag, const char *buffer, size_t size, void **handle, void *data)
+int metacall_load_from_memory_ex(const char *tag, const char *buffer, size_t size, metacall_handle_t **handle, metacall_value_t *data)
 {
 	return loader_load_from_memory(tag, buffer, size, handle, data);
 }
 
-int metacall_load_from_package(const char *tag, const char *path, void **handle)
+int metacall_load_from_package(const char *tag, const char *path, metacall_handle_t **handle)
 {
 	return metacall_load_from_package_ex(tag, path, handle, NULL);
 }
 
-int metacall_load_from_package_ex(const char *tag, const char *path, void **handle, void *data)
+int metacall_load_from_package_ex(const char *tag, const char *path, metacall_handle_t **handle, metacall_value_t *data)
 {
 	return loader_load_from_package(tag, path, handle, data);
 }
 
-int metacall_load_from_configuration(const char *path, void **handle, void *allocator)
+int metacall_load_from_configuration(const char *path, metacall_handle_t **handle, void *allocator)
 {
 	return loader_load_from_configuration(path, handle, allocator);
 }
 
-void *metacallv(const char *name, void *args[])
+metacall_value_t *metacallv(const char *name, metacall_value_t *args[])
 {
-	value f_val = loader_get(name);
-	function f = NULL;
+	struct value_type *f_val = loader_get(name);
+	struct function_type *f = NULL;
 
 	if (value_type_id(f_val) == TYPE_FUNCTION)
 	{
@@ -625,10 +620,10 @@ void *metacallv(const char *name, void *args[])
 	return metacallfv(f, args);
 }
 
-void *metacallv_s(const char *name, void *args[], size_t size)
+metacall_value_t *metacallv_s(const char *name, metacall_value_t *args[], size_t size)
 {
-	value f_val = loader_get(name);
-	function f = NULL;
+	struct value_type *f_val = loader_get(name);
+	struct function_type *f = NULL;
 
 	if (value_type_id(f_val) == TYPE_FUNCTION)
 	{
@@ -638,7 +633,7 @@ void *metacallv_s(const char *name, void *args[], size_t size)
 	return metacallfv_s(f, args, size);
 }
 
-void *metacallhv(void *handle, const char *name, void *args[])
+metacall_value_t *metacallhv(metacall_handle_t *handle, const char *name, metacall_value_t *args[])
 {
 	if (loader_impl_handle_validate(handle) != 0)
 	{
@@ -647,8 +642,8 @@ void *metacallhv(void *handle, const char *name, void *args[])
 		return NULL;
 	}
 
-	value f_val = loader_handle_get(handle, name);
-	function f = NULL;
+	struct value_type *f_val = loader_handle_get(handle, name);
+	struct function_type *f = NULL;
 
 	if (value_type_id(f_val) == TYPE_FUNCTION)
 	{
@@ -658,7 +653,7 @@ void *metacallhv(void *handle, const char *name, void *args[])
 	return metacallfv(f, args);
 }
 
-void *metacallhv_s(void *handle, const char *name, void *args[], size_t size)
+metacall_value_t *metacallhv_s(metacall_handle_t *handle, const char *name, metacall_value_t *args[], size_t size)
 {
 	if (loader_impl_handle_validate(handle) != 0)
 	{
@@ -667,8 +662,8 @@ void *metacallhv_s(void *handle, const char *name, void *args[], size_t size)
 		return NULL;
 	}
 
-	value f_val = loader_handle_get(handle, name);
-	function f = NULL;
+	struct value_type *f_val = loader_handle_get(handle, name);
+	struct function_type *f = NULL;
 
 	if (value_type_id(f_val) == TYPE_FUNCTION)
 	{
@@ -678,10 +673,10 @@ void *metacallhv_s(void *handle, const char *name, void *args[], size_t size)
 	return metacallfv_s(f, args, size);
 }
 
-void *metacall(const char *name, ...)
+metacall_value_t *metacall(const char *name, ...)
 {
-	value f_val = loader_get(name);
-	function f = NULL;
+	struct value_type *f_val = loader_get(name);
+	struct function_type *f = NULL;
 
 	if (value_type_id(f_val) == TYPE_FUNCTION)
 	{
@@ -690,11 +685,11 @@ void *metacall(const char *name, ...)
 
 	if (f != NULL)
 	{
-		void *args[METACALL_ARGS_SIZE];
+		struct value_type *args[METACALL_ARGS_SIZE];
 
-		value ret = NULL;
+		struct value_type *ret = NULL;
 
-		signature s = function_signature(f);
+		struct signature_type *s = function_signature(f);
 
 		size_t iterator, args_count = signature_count(s);
 
@@ -704,7 +699,7 @@ void *metacall(const char *name, ...)
 
 		for (iterator = 0; iterator < args_count; ++iterator)
 		{
-			type t = signature_get_type(s, iterator);
+			struct type_type *t = signature_get_type(s, iterator);
 
 			type_id id = type_index(t);
 
@@ -764,7 +759,7 @@ void *metacall(const char *name, ...)
 
 		if (ret != NULL)
 		{
-			type t = signature_get_return(s);
+			struct type_type *t = signature_get_return(s);
 
 			if (t != NULL)
 			{
@@ -772,7 +767,7 @@ void *metacall(const char *name, ...)
 
 				if (id != value_type_id(ret))
 				{
-					value cast_ret = value_type_cast(ret, id);
+					struct value_type *cast_ret = value_type_cast(ret, id);
 
 					return (cast_ret == NULL) ? ret : cast_ret;
 				}
@@ -785,10 +780,10 @@ void *metacall(const char *name, ...)
 	return NULL;
 }
 
-void *metacallt(const char *name, const enum metacall_value_id ids[], ...)
+metacall_value_t *metacallt(const char *name, const enum metacall_value_id ids[], ...)
 {
-	value f_val = loader_get(name);
-	function f = NULL;
+	struct value_type *f_val = loader_get(name);
+	struct function_type *f = NULL;
 
 	if (value_type_id(f_val) == TYPE_FUNCTION)
 	{
@@ -797,11 +792,11 @@ void *metacallt(const char *name, const enum metacall_value_id ids[], ...)
 
 	if (f != NULL)
 	{
-		void *args[METACALL_ARGS_SIZE];
+		struct value_type *args[METACALL_ARGS_SIZE];
 
-		value ret = NULL;
+		struct value_type *ret = NULL;
 
-		signature s = function_signature(f);
+		struct signature_type *s = function_signature(f);
 
 		size_t iterator, args_count = signature_count(s);
 
@@ -811,7 +806,7 @@ void *metacallt(const char *name, const enum metacall_value_id ids[], ...)
 
 		for (iterator = 0; iterator < args_count; ++iterator)
 		{
-			type t = signature_get_type(s, iterator);
+			struct type_type *t = signature_get_type(s, iterator);
 
 			type_id id = type_index(t);
 
@@ -884,10 +879,10 @@ void *metacallt(const char *name, const enum metacall_value_id ids[], ...)
 	return NULL;
 }
 
-void *metacallt_s(const char *name, const enum metacall_value_id ids[], size_t size, ...)
+metacall_value_t *metacallt_s(const char *name, const enum metacall_value_id ids[], size_t size, ...)
 {
-	value f_val = loader_get(name);
-	function f = NULL;
+	struct value_type *f_val = loader_get(name);
+	struct function_type *f = NULL;
 
 	if (value_type_id(f_val) == TYPE_FUNCTION)
 	{
@@ -896,11 +891,11 @@ void *metacallt_s(const char *name, const enum metacall_value_id ids[], size_t s
 
 	if (f != NULL)
 	{
-		void *args[METACALL_ARGS_SIZE];
+		struct value_type *args[METACALL_ARGS_SIZE];
 
-		value ret = NULL;
+		struct value_type *ret = NULL;
 
-		signature s = function_signature(f);
+		struct signature_type *s = function_signature(f);
 
 		size_t iterator;
 
@@ -910,7 +905,7 @@ void *metacallt_s(const char *name, const enum metacall_value_id ids[], size_t s
 
 		for (iterator = 0; iterator < size; ++iterator)
 		{
-			type t = signature_get_type(s, iterator);
+			struct type_type *t = signature_get_type(s, iterator);
 
 			type_id id = type_index(t);
 
@@ -983,7 +978,7 @@ void *metacallt_s(const char *name, const enum metacall_value_id ids[], size_t s
 	return NULL;
 }
 
-void *metacallht_s(void *handle, const char *name, const enum metacall_value_id ids[], size_t size, ...)
+metacall_value_t *metacallht_s(metacall_handle_t *handle, const char *name, const enum metacall_value_id ids[], size_t size, ...)
 {
 	if (loader_impl_handle_validate(handle) != 0)
 	{
@@ -992,8 +987,8 @@ void *metacallht_s(void *handle, const char *name, const enum metacall_value_id 
 		return NULL;
 	}
 
-	value f_val = loader_handle_get(handle, name);
-	function f = NULL;
+	struct value_type *f_val = loader_handle_get(handle, name);
+	struct function_type *f = NULL;
 
 	if (value_type_id(f_val) == TYPE_FUNCTION)
 	{
@@ -1002,11 +997,11 @@ void *metacallht_s(void *handle, const char *name, const enum metacall_value_id 
 
 	if (f != NULL)
 	{
-		void *args[METACALL_ARGS_SIZE];
+		struct value_type *args[METACALL_ARGS_SIZE];
 
-		value ret = NULL;
+		struct value_type *ret = NULL;
 
-		signature s = function_signature(f);
+		struct signature_type *s = function_signature(f);
 
 		size_t iterator;
 
@@ -1016,7 +1011,7 @@ void *metacallht_s(void *handle, const char *name, const enum metacall_value_id 
 
 		for (iterator = 0; iterator < size; ++iterator)
 		{
-			type t = signature_get_type(s, iterator);
+			struct type_type *t = signature_get_type(s, iterator);
 
 			type_id id = type_index(t);
 
@@ -1089,10 +1084,10 @@ void *metacallht_s(void *handle, const char *name, const enum metacall_value_id 
 	return NULL;
 }
 
-void *metacall_function(const char *name)
+metacall_function_t *metacall_function(const char *name)
 {
-	value f_val = loader_get(name);
-	function f = NULL;
+	struct value_type *f_val = loader_get(name);
+	struct function_type *f = NULL;
 
 	if (value_type_id(f_val) == TYPE_FUNCTION)
 	{
@@ -1102,7 +1097,7 @@ void *metacall_function(const char *name)
 	return f;
 }
 
-int metacall_handle_initialize(void *loader, const char *name, void **handle_ptr)
+int metacall_handle_initialize(metacall_loader_t *loader, const char *name, metacall_handle_t **handle_ptr)
 {
 	if (loader == NULL)
 	{
@@ -1112,7 +1107,7 @@ int metacall_handle_initialize(void *loader, const char *name, void **handle_ptr
 	return loader_handle_initialize(loader, name, handle_ptr);
 }
 
-int metacall_handle_populate(void *handle_dest, void *handle_src)
+int metacall_handle_populate(metacall_handle_t *handle_dest, metacall_handle_t *handle_src)
 {
 	if (handle_dest == NULL || handle_src == NULL)
 	{
@@ -1122,7 +1117,7 @@ int metacall_handle_populate(void *handle_dest, void *handle_src)
 	return loader_handle_populate(handle_dest, handle_src);
 }
 
-void *metacall_handle_function(void *handle, const char *name)
+metacall_function_t *metacall_handle_function(metacall_handle_t *handle, const char *name)
 {
 	if (loader_impl_handle_validate(handle) != 0)
 	{
@@ -1131,8 +1126,8 @@ void *metacall_handle_function(void *handle, const char *name)
 		return NULL;
 	}
 
-	value f_val = loader_handle_get(handle, name);
-	function f = NULL;
+	struct value_type *f_val = loader_handle_get(handle, name);
+	struct function_type *f = NULL;
 
 	if (value_type_id(f_val) == TYPE_FUNCTION)
 	{
@@ -1142,12 +1137,12 @@ void *metacall_handle_function(void *handle, const char *name)
 	return f;
 }
 
-int metacall_function_parameter_type(void *func, size_t parameter, enum metacall_value_id *id)
+int metacall_function_parameter_type(metacall_function_t *func, size_t parameter, enum metacall_value_id *id)
 {
 	if (func != NULL)
 	{
-		function f = (function)func;
-		signature s = function_signature(f);
+		struct function_type *f = (struct function_type *)func;
+		struct signature_type *s = function_signature(f);
 
 		if (parameter < signature_count(s))
 		{
@@ -1162,12 +1157,12 @@ int metacall_function_parameter_type(void *func, size_t parameter, enum metacall
 	return 1;
 }
 
-int metacall_function_return_type(void *func, enum metacall_value_id *id)
+int metacall_function_return_type(metacall_function_t *func, enum metacall_value_id *id)
 {
 	if (func != NULL)
 	{
-		function f = (function)func;
-		signature s = function_signature(f);
+		struct function_type *f = (struct function_type *)func;
+		struct signature_type *s = function_signature(f);
 
 		*id = type_index(signature_get_return(s));
 
@@ -1179,13 +1174,13 @@ int metacall_function_return_type(void *func, enum metacall_value_id *id)
 	return 1;
 }
 
-size_t metacall_function_size(void *func)
+size_t metacall_function_size(metacall_function_t *func)
 {
-	function f = (function)func;
+	struct function_type *f = (struct function_type *)func;
 
 	if (f != NULL)
 	{
-		signature s = function_signature(f);
+		struct signature_type *s = function_signature(f);
 
 		return signature_count(s);
 	}
@@ -1193,9 +1188,9 @@ size_t metacall_function_size(void *func)
 	return 0;
 }
 
-int metacall_function_async(void *func)
+int metacall_function_async(metacall_function_t *func)
 {
-	function f = (function)func;
+	struct function_type *f = (struct function_type *)func;
 
 	if (f != NULL)
 	{
@@ -1205,10 +1200,10 @@ int metacall_function_async(void *func)
 	return -1;
 }
 
-void *metacall_template(const char *name)
+metacall_template_t *metacall_template(const char *name)
 {
-	value tpl_val = loader_get(name);
-	reflect_template tpl = NULL;
+	struct value_type *tpl_val = loader_get(name);
+	struct template_type *tpl = NULL;
 
 	if (value_type_id(tpl_val) == TYPE_TEMPLATE)
 	{
@@ -1218,10 +1213,10 @@ void *metacall_template(const char *name)
 	return tpl;
 }
 
-void *metacall_handle_template(void *handle, const char *name)
+metacall_template_t *metacall_handle_template(metacall_handle_t *handle, const char *name)
 {
-	value tpl_val;
-	reflect_template tpl = NULL;
+	struct value_type *tpl_val;
+	struct template_type *tpl = NULL;
 
 	if (loader_impl_handle_validate(handle) != 0)
 	{
@@ -1239,19 +1234,19 @@ void *metacall_handle_template(void *handle, const char *name)
 	return tpl;
 }
 
-size_t metacall_template_size(void *tpl)
+size_t metacall_template_size(metacall_template_t *tpl)
 {
-	return template_parameter_count((reflect_template)tpl);
+	return template_parameter_count((struct template_type *)tpl);
 }
 
-const char *metacall_template_parameter(void *tpl, size_t index)
+const char *metacall_template_parameter(metacall_template_t *tpl, size_t index)
 {
-	return template_parameter((reflect_template)tpl, index);
+	return template_parameter((struct template_type *)tpl, index);
 }
 
-static template_argument *metacall_template_arguments(reflect_template tpl, struct metacall_template_argument args[], size_t size)
+static struct template_argument_type *metacall_template_arguments(struct template_type *tpl, metacall_value_t *args[], size_t size)
 {
-	template_argument *template_args;
+	struct template_argument_type *template_args;
 	size_t iterator;
 
 	if (tpl == NULL || args == NULL || size == 0)
@@ -1260,7 +1255,7 @@ static template_argument *metacall_template_arguments(reflect_template tpl, stru
 		return NULL;
 	}
 
-	template_args = malloc(sizeof(template_argument) * size);
+	template_args = malloc(sizeof(struct template_argument_type) * size);
 
 	if (template_args == NULL)
 	{
@@ -1272,55 +1267,35 @@ static template_argument *metacall_template_arguments(reflect_template tpl, stru
 	for (iterator = 0; iterator < size; ++iterator)
 	{
 		template_args[iterator].name = template_parameter(tpl, iterator);
-		template_args[iterator].kind = (enum template_argument_id)args[iterator].kind;
-
-		switch (args[iterator].kind)
-		{
-			case METACALL_TEMPLATE_ARGUMENT_TYPE:
-				template_args[iterator].data.t = (type)args[iterator].data;
-				break;
-
-			case METACALL_TEMPLATE_ARGUMENT_CLASS:
-				template_args[iterator].data.cls = (klass)args[iterator].data;
-				break;
-
-			case METACALL_TEMPLATE_ARGUMENT_TEMPLATE:
-				template_args[iterator].data.tpl = (reflect_template)args[iterator].data;
-				break;
-
-			default:
-				/* The invalid kind is rejected by the validation */
-				template_args[iterator].data.t = NULL;
-				break;
-		}
+		template_args[iterator].v = args[iterator];
 	}
 
 	return template_args;
 }
 
-void *metacall_template_instantiate(void *tpl, struct metacall_template_argument args[], size_t size)
+metacall_value_t *metacall_template_instantiate(metacall_template_t *tpl, metacall_value_t *args[], size_t size)
 {
-	template_argument *template_args = metacall_template_arguments((reflect_template)tpl, args, size);
-	value v;
+	struct template_argument_type *template_args = metacall_template_arguments((struct template_type *)tpl, args, size);
+	struct value_type *v;
 
 	if (template_args == NULL)
 	{
 		return NULL;
 	}
 
-	v = template_instantiate((reflect_template)tpl, template_args, size);
+	v = template_instantiate((struct template_type *)tpl, template_args, size);
 
 	free(template_args);
 
 	return v;
 }
 
-void *metacall_handle(const char *tag, const char *name)
+metacall_handle_t *metacall_handle(const char *tag, const char *name)
 {
 	return (void *)loader_get_handle(tag, name);
 }
 
-const char *metacall_handle_id(void *handle)
+const char *metacall_handle_id(metacall_handle_t *handle)
 {
 	if (loader_impl_handle_validate(handle) != 0)
 	{
@@ -1332,7 +1307,7 @@ const char *metacall_handle_id(void *handle)
 	return loader_handle_id(handle);
 }
 
-void *metacall_handle_export(void *handle)
+metacall_value_t *metacall_handle_export(metacall_handle_t *handle)
 {
 	if (loader_impl_handle_validate(handle) != 0)
 	{
@@ -1344,13 +1319,13 @@ void *metacall_handle_export(void *handle)
 	return loader_handle_export(handle);
 }
 
-void *metacallfv(void *func, void *args[])
+metacall_value_t *metacallfv(metacall_function_t *func, metacall_value_t *args[])
 {
-	function f = (function)func;
+	struct function_type *f = (struct function_type *)func;
 
 	if (f != NULL)
 	{
-		signature s = function_signature(f);
+		struct signature_type *s = function_signature(f);
 
 		return metacallfv_s(func, args, signature_count(s));
 	}
@@ -1358,17 +1333,17 @@ void *metacallfv(void *func, void *args[])
 	return NULL;
 }
 
-void *metacallfv_s(void *func, void *args[], size_t size)
+metacall_value_t *metacallfv_s(metacall_function_t *func, metacall_value_t *args[], size_t size)
 {
-	function f = (function)func;
+	struct function_type *f = (struct function_type *)func;
 
 	if (f != NULL)
 	{
-		signature s = function_signature(f);
+		struct signature_type *s = function_signature(f);
 
 		size_t iterator;
 
-		value ret;
+		struct value_type *ret;
 
 		for (iterator = 0; iterator < size; ++iterator)
 		{
@@ -1379,15 +1354,15 @@ void *metacallfv_s(void *func, void *args[], size_t size)
 				return NULL;
 			}
 
-			type t = signature_get_type(s, iterator);
+			struct type_type *t = signature_get_type(s, iterator);
 
 			if (t != NULL)
 			{
 				type_id id = type_index(t);
 
-				if (id != value_type_id((value)args[iterator]))
+				if (id != value_type_id((struct value_type *)args[iterator]))
 				{
-					value cast_arg = value_type_cast((value)args[iterator], id);
+					struct value_type *cast_arg = value_type_cast((struct value_type *)args[iterator], id);
 
 					if (cast_arg != NULL)
 					{
@@ -1401,7 +1376,7 @@ void *metacallfv_s(void *func, void *args[], size_t size)
 
 		if (ret != NULL)
 		{
-			type t = signature_get_return(s);
+			struct type_type *t = signature_get_return(s);
 
 			if (t != NULL)
 			{
@@ -1409,7 +1384,7 @@ void *metacallfv_s(void *func, void *args[], size_t size)
 
 				if (id != value_type_id(ret))
 				{
-					value cast_ret = value_type_cast(ret, id);
+					struct value_type *cast_ret = value_type_cast(ret, id);
 
 					return (cast_ret == NULL) ? ret : cast_ret;
 				}
@@ -1422,17 +1397,17 @@ void *metacallfv_s(void *func, void *args[], size_t size)
 	return NULL;
 }
 
-void *metacallf(void *func, ...)
+metacall_value_t *metacallf(metacall_function_t *func, ...)
 {
-	function f = (function)func;
+	struct function_type *f = (struct function_type *)func;
 
 	if (f != NULL)
 	{
-		void *args[METACALL_ARGS_SIZE];
+		struct value_type *args[METACALL_ARGS_SIZE];
 
-		value ret = NULL;
+		struct value_type *ret = NULL;
 
-		signature s = function_signature(f);
+		struct signature_type *s = function_signature(f);
 
 		size_t iterator, args_count = signature_count(s);
 
@@ -1442,7 +1417,7 @@ void *metacallf(void *func, ...)
 
 		for (iterator = 0; iterator < args_count; ++iterator)
 		{
-			type t = signature_get_type(s, iterator);
+			struct type_type *t = signature_get_type(s, iterator);
 
 			type_id id = type_index(t);
 
@@ -1506,23 +1481,23 @@ void *metacallf(void *func, ...)
 	return NULL;
 }
 
-void *metacallfs(void *func, const char *buffer, size_t size, void *allocator)
+metacall_value_t *metacallfs(metacall_function_t *func, const char *buffer, size_t size, void *allocator)
 {
-	function f = (function)func;
+	struct function_type *f = (struct function_type *)func;
 
 	if (f != NULL)
 	{
-		signature s = function_signature(f);
+		struct signature_type *s = function_signature(f);
 
 		if (buffer == NULL || size == 0)
 		{
 			if (signature_count(s) == 0)
 			{
-				value ret = function_call(f, metacall_null_args, 0);
+				struct value_type *ret = function_call(f, metacall_null_args, 0);
 
 				if (ret != NULL)
 				{
-					type t = signature_get_return(s);
+					struct type_type *t = signature_get_return(s);
 
 					if (t != NULL)
 					{
@@ -1530,7 +1505,7 @@ void *metacallfs(void *func, const char *buffer, size_t size, void *allocator)
 
 						if (id != value_type_id(ret))
 						{
-							value cast_ret = value_type_cast(ret, id);
+							struct value_type *cast_ret = value_type_cast(ret, id);
 
 							return (cast_ret == NULL) ? ret : cast_ret;
 						}
@@ -1544,9 +1519,9 @@ void *metacallfs(void *func, const char *buffer, size_t size, void *allocator)
 		}
 		else
 		{
-			void *args[METACALL_ARGS_SIZE];
+			struct value_type *args[METACALL_ARGS_SIZE];
 
-			value *v_array, ret, v = (value)metacall_deserialize(metacall_serial(), buffer, size, allocator);
+			struct value_type **v_array, *ret, *v = (struct value_type *)metacall_deserialize(metacall_serial(), buffer, size, allocator);
 
 			size_t iterator, args_count;
 
@@ -1584,7 +1559,7 @@ void *metacallfs(void *func, const char *buffer, size_t size, void *allocator)
 
 			if (ret != NULL)
 			{
-				type t = signature_get_return(s);
+				struct type_type *t = signature_get_return(s);
 
 				if (t != NULL)
 				{
@@ -1592,7 +1567,7 @@ void *metacallfs(void *func, const char *buffer, size_t size, void *allocator)
 
 					if (id != value_type_id(ret))
 					{
-						value cast_ret = value_type_cast(ret, id);
+						struct value_type *cast_ret = value_type_cast(ret, id);
 
 						if (cast_ret != NULL)
 						{
@@ -1609,19 +1584,19 @@ void *metacallfs(void *func, const char *buffer, size_t size, void *allocator)
 	return NULL;
 }
 
-void *metacallfmv(void *func, void *keys[], void *values[])
+metacall_value_t *metacallfmv(metacall_function_t *func, metacall_value_t *keys[], metacall_value_t *values[])
 {
-	function f = (function)func;
+	struct function_type *f = (struct function_type *)func;
 
 	if (f != NULL)
 	{
-		void *args[METACALL_ARGS_SIZE];
+		struct value_type *args[METACALL_ARGS_SIZE];
 
-		signature s = function_signature(f);
+		struct signature_type *s = function_signature(f);
 
 		size_t iterator, args_count = signature_count(s);
 
-		value ret;
+		struct value_type *ret;
 
 		for (iterator = 0; iterator < args_count; ++iterator)
 		{
@@ -1639,7 +1614,7 @@ void *metacallfmv(void *func, void *keys[], void *values[])
 				return NULL;
 			}
 
-			type_id key_id = value_type_id((value)keys[iterator]);
+			type_id key_id = value_type_id((struct value_type *)keys[iterator]);
 
 			size_t index = METACALL_ARGS_SIZE;
 
@@ -1652,7 +1627,7 @@ void *metacallfmv(void *func, void *keys[], void *values[])
 			}
 			else if (type_id_integer(key_id) == 0)
 			{
-				value cast_key = value_type_cast((value)keys[iterator], TYPE_INT);
+				struct value_type *cast_key = value_type_cast((struct value_type *)keys[iterator], TYPE_INT);
 
 				int key_index;
 
@@ -1661,7 +1636,7 @@ void *metacallfmv(void *func, void *keys[], void *values[])
 					keys[iterator] = cast_key;
 				}
 
-				key_index = value_to_int((value)keys[iterator]);
+				key_index = value_to_int((struct value_type *)keys[iterator]);
 
 				if (key_index >= 0 && key_index < METACALL_ARGS_SIZE)
 				{
@@ -1672,15 +1647,15 @@ void *metacallfmv(void *func, void *keys[], void *values[])
 			/* If index is valid, cast values and build arguments */
 			if (index < METACALL_ARGS_SIZE)
 			{
-				type t = signature_get_type(s, iterator);
+				struct type_type *t = signature_get_type(s, iterator);
 
 				if (t != NULL)
 				{
 					type_id id = type_index(t);
 
-					if (id != value_type_id((value)values[iterator]))
+					if (id != value_type_id((struct value_type *)values[iterator]))
 					{
-						value cast_arg = value_type_cast((value)values[iterator], id);
+						struct value_type *cast_arg = value_type_cast((struct value_type *)values[iterator], id);
 
 						if (cast_arg != NULL)
 						{
@@ -1702,7 +1677,7 @@ void *metacallfmv(void *func, void *keys[], void *values[])
 
 		if (ret != NULL)
 		{
-			type t = signature_get_return(s);
+			struct type_type *t = signature_get_return(s);
 
 			if (t != NULL)
 			{
@@ -1710,7 +1685,7 @@ void *metacallfmv(void *func, void *keys[], void *values[])
 
 				if (id != value_type_id(ret))
 				{
-					value cast_ret = value_type_cast(ret, id);
+					struct value_type *cast_ret = value_type_cast(ret, id);
 
 					return (cast_ret == NULL) ? ret : cast_ret;
 				}
@@ -1723,23 +1698,23 @@ void *metacallfmv(void *func, void *keys[], void *values[])
 	return NULL;
 }
 
-void *metacallfms(void *func, const char *buffer, size_t size, void *allocator)
+metacall_value_t *metacallfms(metacall_function_t *func, const char *buffer, size_t size, void *allocator)
 {
-	function f = (function)func;
+	struct function_type *f = (struct function_type *)func;
 
 	if (f != NULL)
 	{
-		signature s = function_signature(f);
+		struct signature_type *s = function_signature(f);
 
 		if (buffer == NULL || size == 0)
 		{
 			if (signature_count(s) == 0)
 			{
-				value ret = function_call(f, metacall_null_args, 0);
+				struct value_type *ret = function_call(f, metacall_null_args, 0);
 
 				if (ret != NULL)
 				{
-					type t = signature_get_return(s);
+					struct type_type *t = signature_get_return(s);
 
 					if (t != NULL)
 					{
@@ -1747,7 +1722,7 @@ void *metacallfms(void *func, const char *buffer, size_t size, void *allocator)
 
 						if (id != value_type_id(ret))
 						{
-							value cast_ret = value_type_cast(ret, id);
+							struct value_type *cast_ret = value_type_cast(ret, id);
 
 							return (cast_ret == NULL) ? ret : cast_ret;
 						}
@@ -1761,10 +1736,10 @@ void *metacallfms(void *func, const char *buffer, size_t size, void *allocator)
 		}
 		else
 		{
-			void *keys[METACALL_ARGS_SIZE];
-			void *values[METACALL_ARGS_SIZE];
+			struct value_type *keys[METACALL_ARGS_SIZE];
+			struct value_type *values[METACALL_ARGS_SIZE];
 
-			value *v_map, ret, v = (value)metacall_deserialize(metacall_serial(), buffer, size, allocator);
+			struct value_type **v_map, *ret, *v = (struct value_type *)metacall_deserialize(metacall_serial(), buffer, size, allocator);
 
 			size_t iterator, args_count;
 
@@ -1792,8 +1767,8 @@ void *metacallfms(void *func, const char *buffer, size_t size, void *allocator)
 
 			for (iterator = 0; iterator < args_count; ++iterator)
 			{
-				value element = v_map[iterator];
-				value *v_element = value_to_array(element);
+				struct value_type *element = v_map[iterator];
+				struct value_type **v_element = value_to_array(element);
 
 				/* This step is necessary in order to handle type castings */
 				keys[iterator] = value_type_copy(v_element[0]);
@@ -1813,7 +1788,7 @@ void *metacallfms(void *func, const char *buffer, size_t size, void *allocator)
 
 			if (ret != NULL)
 			{
-				type t = signature_get_return(s);
+				struct type_type *t = signature_get_return(s);
 
 				if (t != NULL)
 				{
@@ -1821,7 +1796,7 @@ void *metacallfms(void *func, const char *buffer, size_t size, void *allocator)
 
 					if (id != value_type_id(ret))
 					{
-						value cast_ret = value_type_cast(ret, id);
+						struct value_type *cast_ret = value_type_cast(ret, id);
 
 						if (cast_ret != NULL)
 						{
@@ -1838,7 +1813,7 @@ void *metacallfms(void *func, const char *buffer, size_t size, void *allocator)
 	return NULL;
 }
 
-int metacall_register(const char *name, void *(*invoke)(size_t, void *[], void *), void **func, enum metacall_value_id return_type, size_t size, ...)
+int metacall_register(const char *name, metacall_value_t *(*invoke)(size_t, metacall_value_t *[], void *), metacall_value_t **func, enum metacall_value_id return_type, size_t size, ...)
 {
 	type_id types[METACALL_ARGS_SIZE];
 
@@ -1855,59 +1830,59 @@ int metacall_register(const char *name, void *(*invoke)(size_t, void *[], void *
 
 	va_end(va);
 
-	return loader_register(name, (loader_register_invoke)invoke, func, (type_id)return_type, size, (type_id *)types, NULL);
+	return loader_register(name, invoke, func, (type_id)return_type, size, (type_id *)types, NULL);
 }
 
-int metacall_registerv(const char *name, void *(*invoke)(size_t, void *[], void *), void **func, enum metacall_value_id return_type, size_t size, enum metacall_value_id types[])
+int metacall_registerv(const char *name, metacall_value_t *(*invoke)(size_t, metacall_value_t *[], void *), metacall_value_t **func, enum metacall_value_id return_type, size_t size, enum metacall_value_id types[])
 {
-	return loader_register(name, (loader_register_invoke)invoke, func, (type_id)return_type, size, (type_id *)types, NULL);
+	return loader_register(name, invoke, func, (type_id)return_type, size, (type_id *)types, NULL);
 }
 
-int metacall_registerv_closure(const char *name, void *(*invoke)(size_t, void *[], void *), void **func, enum metacall_value_id return_type, size_t size, enum metacall_value_id types[], void *data)
+int metacall_registerv_closure(const char *name, metacall_value_t *(*invoke)(size_t, metacall_value_t *[], void *), metacall_value_t **func, enum metacall_value_id return_type, size_t size, enum metacall_value_id types[], void *data)
 {
-	return loader_register(name, (loader_register_invoke)invoke, func, (type_id)return_type, size, (type_id *)types, data);
+	return loader_register(name, invoke, func, (type_id)return_type, size, (type_id *)types, data);
 }
 
-void *metacall_loader(const char *tag)
+metacall_loader_t *metacall_loader(const char *tag)
 {
 	return loader_get_impl(tag);
 }
 
-int metacall_register_loaderv(void *loader, void *handle, const char *name, void *(*invoke)(size_t, void *[], void *), enum metacall_value_id return_type, size_t size, enum metacall_value_id types[], void *data)
+int metacall_register_loaderv(metacall_loader_t *loader, metacall_handle_t *handle, const char *name, metacall_value_t *(*invoke)(size_t, metacall_value_t *[], void *), enum metacall_value_id return_type, size_t size, enum metacall_value_id types[], void *data)
 {
-	return loader_register_handle(loader, handle, name, (loader_register_invoke)invoke, (type_id)return_type, size, (type_id *)types, data);
+	return loader_register_handle(loader, handle, name, invoke, (type_id)return_type, size, (type_id *)types, data);
 }
 
-void *metacall_await(const char *name, void *args[], void *(*resolve_callback)(void *, void *), void *(*reject_callback)(void *, void *), void *data)
+metacall_value_t *metacall_await(const char *name, metacall_value_t *args[], metacall_value_t *(*resolve_callback)(metacall_value_t *, void *), metacall_value_t *(*reject_callback)(metacall_value_t *, void *), void *data)
 {
-	value f_val = loader_get(name);
-	function f = NULL;
+	struct value_type *f_val = loader_get(name);
+	struct function_type *f = NULL;
 
 	if (value_type_id(f_val) == TYPE_FUNCTION)
 	{
 		f = value_to_function(f_val);
 	}
 
-	signature s = function_signature(f);
+	struct signature_type *s = function_signature(f);
 
 	return function_await(f, args, signature_count(s), resolve_callback, reject_callback, data);
 }
 
-void *metacall_await_future(void *f, void *(*resolve_callback)(void *, void *), void *(*reject_callback)(void *, void *), void *data)
+metacall_value_t *metacall_await_future(metacall_future_t *f, metacall_value_t *(*resolve_callback)(metacall_value_t *, void *), metacall_value_t *(*reject_callback)(metacall_value_t *, void *), void *data)
 {
 	if (f != NULL)
 	{
-		return future_await((future)f, resolve_callback, reject_callback, data);
+		return future_await((struct future_type *)f, resolve_callback, reject_callback, data);
 	}
 
 	// TODO: Error handling
 	return NULL;
 }
 
-void *metacall_await_s(const char *name, void *args[], size_t size, void *(*resolve_callback)(void *, void *), void *(*reject_callback)(void *, void *), void *data)
+metacall_value_t *metacall_await_s(const char *name, metacall_value_t *args[], size_t size, metacall_value_t *(*resolve_callback)(metacall_value_t *, void *), metacall_value_t *(*reject_callback)(metacall_value_t *, void *), void *data)
 {
-	value f_val = loader_get(name);
-	function f = NULL;
+	struct value_type *f_val = loader_get(name);
+	struct function_type *f = NULL;
 
 	if (value_type_id(f_val) == TYPE_FUNCTION)
 	{
@@ -1917,32 +1892,32 @@ void *metacall_await_s(const char *name, void *args[], size_t size, void *(*reso
 	return function_await(f, args, size, resolve_callback, reject_callback, data);
 }
 
-void *metacallfv_await(void *func, void *args[], void *(*resolve_callback)(void *, void *), void *(*reject_callback)(void *, void *), void *data)
+metacall_value_t *metacallfv_await(metacall_function_t *func, metacall_value_t *args[], metacall_value_t *(*resolve_callback)(metacall_value_t *, void *), metacall_value_t *(*reject_callback)(metacall_value_t *, void *), void *data)
 {
-	function f = (function)func;
+	struct function_type *f = (struct function_type *)func;
 
-	signature s = function_signature(f);
+	struct signature_type *s = function_signature(f);
 
 	return function_await(func, args, signature_count(s), resolve_callback, reject_callback, data);
 }
 
-void *metacallfv_await_s(void *func, void *args[], size_t size, void *(*resolve_callback)(void *, void *), void *(*reject_callback)(void *, void *), void *data)
+metacall_value_t *metacallfv_await_s(metacall_function_t *func, metacall_value_t *args[], size_t size, metacall_value_t *(*resolve_callback)(metacall_value_t *, void *), metacall_value_t *(*reject_callback)(metacall_value_t *, void *), void *data)
 {
 	return function_await(func, args, size, resolve_callback, reject_callback, data);
 }
 
-void *metacallfv_await_struct_s(void *func, void *args[], size_t size, metacall_await_callbacks cb, void *data)
+metacall_value_t *metacallfv_await_struct_s(metacall_function_t *func, metacall_value_t *args[], size_t size, metacall_await_callbacks_t cb, void *data)
 {
 	return function_await(func, args, size, cb.resolve, cb.reject, data);
 }
 
-void *metacallfmv_await(void *func, void *keys[], void *values[], void *(*resolve_callback)(void *, void *), void *(*reject_callback)(void *, void *), void *data)
+metacall_value_t *metacallfmv_await(metacall_function_t *func, metacall_value_t *keys[], metacall_value_t *values[], metacall_value_t *(*resolve_callback)(metacall_value_t *, void *), metacall_value_t *(*reject_callback)(metacall_value_t *, void *), void *data)
 {
-	function f = (function)func;
+	struct function_type *f = (struct function_type *)func;
 
 	if (f != NULL)
 	{
-		signature s = function_signature(f);
+		struct signature_type *s = function_signature(f);
 
 		return metacallfmv_await_s(func, keys, values, signature_count(s), resolve_callback, reject_callback, data);
 	}
@@ -1952,19 +1927,19 @@ void *metacallfmv_await(void *func, void *keys[], void *values[], void *(*resolv
 }
 
 /* TODO: Unify code between metacallfmv and metacallfmv_await_s */
-void *metacallfmv_await_s(void *func, void *keys[], void *values[], size_t size, void *(*resolve_callback)(void *, void *), void *(*reject_callback)(void *, void *), void *data)
+metacall_value_t *metacallfmv_await_s(metacall_function_t *func, metacall_value_t *keys[], metacall_value_t *values[], size_t size, metacall_value_t *(*resolve_callback)(metacall_value_t *, void *), metacall_value_t *(*reject_callback)(metacall_value_t *, void *), void *data)
 {
-	function f = (function)func;
+	struct function_type *f = (struct function_type *)func;
 
 	if (f != NULL)
 	{
-		void *args[METACALL_ARGS_SIZE];
+		struct value_type *args[METACALL_ARGS_SIZE];
 
-		signature s = function_signature(f);
+		struct signature_type *s = function_signature(f);
 
 		size_t iterator;
 
-		value ret;
+		struct value_type *ret;
 
 		for (iterator = 0; iterator < size; ++iterator)
 		{
@@ -1982,7 +1957,7 @@ void *metacallfmv_await_s(void *func, void *keys[], void *values[], size_t size,
 				return NULL;
 			}
 
-			type_id key_id = value_type_id((value)keys[iterator]);
+			type_id key_id = value_type_id((struct value_type *)keys[iterator]);
 
 			size_t index = METACALL_ARGS_SIZE;
 
@@ -1995,7 +1970,7 @@ void *metacallfmv_await_s(void *func, void *keys[], void *values[], size_t size,
 			}
 			else if (type_id_integer(key_id) == 0)
 			{
-				value cast_key = value_type_cast((value)keys[iterator], TYPE_INT);
+				struct value_type *cast_key = value_type_cast((struct value_type *)keys[iterator], TYPE_INT);
 
 				int key_index;
 
@@ -2004,7 +1979,7 @@ void *metacallfmv_await_s(void *func, void *keys[], void *values[], size_t size,
 					keys[iterator] = cast_key;
 				}
 
-				key_index = value_to_int((value)keys[iterator]);
+				key_index = value_to_int((struct value_type *)keys[iterator]);
 
 				if (key_index >= 0 && key_index < METACALL_ARGS_SIZE)
 				{
@@ -2015,15 +1990,15 @@ void *metacallfmv_await_s(void *func, void *keys[], void *values[], size_t size,
 			/* If index is valid, cast values and build arguments */
 			if (index < METACALL_ARGS_SIZE)
 			{
-				type t = signature_get_type(s, iterator);
+				struct type_type *t = signature_get_type(s, iterator);
 
 				if (t != NULL)
 				{
 					type_id id = type_index(t);
 
-					if (id != value_type_id((value)values[iterator]))
+					if (id != value_type_id((struct value_type *)values[iterator]))
 					{
-						value cast_arg = value_type_cast((value)values[iterator], id);
+						struct value_type *cast_arg = value_type_cast((struct value_type *)values[iterator], id);
 
 						if (cast_arg != NULL)
 						{
@@ -2045,7 +2020,7 @@ void *metacallfmv_await_s(void *func, void *keys[], void *values[], size_t size,
 
 		if (ret != NULL)
 		{
-			type t = signature_get_return(s);
+			struct type_type *t = signature_get_return(s);
 
 			if (t != NULL)
 			{
@@ -2053,7 +2028,7 @@ void *metacallfmv_await_s(void *func, void *keys[], void *values[], size_t size,
 
 				if (id != value_type_id(ret))
 				{
-					value cast_ret = value_type_cast(ret, id);
+					struct value_type *cast_ret = value_type_cast(ret, id);
 
 					return (cast_ret == NULL) ? ret : cast_ret;
 				}
@@ -2066,23 +2041,23 @@ void *metacallfmv_await_s(void *func, void *keys[], void *values[], size_t size,
 	return NULL;
 }
 
-void *metacallfs_await(void *func, const char *buffer, size_t size, void *allocator, void *(*resolve_callback)(void *, void *), void *(*reject_callback)(void *, void *), void *data)
+metacall_value_t *metacallfs_await(metacall_function_t *func, const char *buffer, size_t size, void *allocator, metacall_value_t *(*resolve_callback)(metacall_value_t *, void *), metacall_value_t *(*reject_callback)(metacall_value_t *, void *), void *data)
 {
-	function f = (function)func;
+	struct function_type *f = (struct function_type *)func;
 
 	if (f != NULL)
 	{
-		signature s = function_signature(f);
+		struct signature_type *s = function_signature(f);
 
 		if (buffer == NULL || size == 0)
 		{
 			if (signature_count(s) == 0)
 			{
-				value ret = function_await(f, metacall_null_args, 0, resolve_callback, reject_callback, data);
+				struct value_type *ret = function_await(f, metacall_null_args, 0, resolve_callback, reject_callback, data);
 
 				if (ret != NULL)
 				{
-					type t = signature_get_return(s);
+					struct type_type *t = signature_get_return(s);
 
 					if (t != NULL)
 					{
@@ -2090,7 +2065,7 @@ void *metacallfs_await(void *func, const char *buffer, size_t size, void *alloca
 
 						if (id != value_type_id(ret))
 						{
-							value cast_ret = value_type_cast(ret, id);
+							struct value_type *cast_ret = value_type_cast(ret, id);
 
 							return (cast_ret == NULL) ? ret : cast_ret;
 						}
@@ -2104,9 +2079,9 @@ void *metacallfs_await(void *func, const char *buffer, size_t size, void *alloca
 		}
 		else
 		{
-			void *args[METACALL_ARGS_SIZE];
+			struct value_type *args[METACALL_ARGS_SIZE];
 
-			value *v_array, ret, v = (value)metacall_deserialize(metacall_serial(), buffer, size, allocator);
+			struct value_type **v_array, *ret, *v = (struct value_type *)metacall_deserialize(metacall_serial(), buffer, size, allocator);
 
 			size_t iterator, args_count;
 
@@ -2144,7 +2119,7 @@ void *metacallfs_await(void *func, const char *buffer, size_t size, void *alloca
 
 			if (ret != NULL)
 			{
-				type t = signature_get_return(s);
+				struct type_type *t = signature_get_return(s);
 
 				if (t != NULL)
 				{
@@ -2152,7 +2127,7 @@ void *metacallfs_await(void *func, const char *buffer, size_t size, void *alloca
 
 					if (id != value_type_id(ret))
 					{
-						value cast_ret = value_type_cast(ret, id);
+						struct value_type *cast_ret = value_type_cast(ret, id);
 
 						if (cast_ret != NULL)
 						{
@@ -2170,23 +2145,23 @@ void *metacallfs_await(void *func, const char *buffer, size_t size, void *alloca
 }
 
 /* TODO: Unify code between metacallfms and metacallfms_await */
-void *metacallfms_await(void *func, const char *buffer, size_t size, void *allocator, void *(*resolve_callback)(void *, void *), void *(*reject_callback)(void *, void *), void *data)
+metacall_value_t *metacallfms_await(metacall_function_t *func, const char *buffer, size_t size, void *allocator, metacall_value_t *(*resolve_callback)(metacall_value_t *, void *), metacall_value_t *(*reject_callback)(metacall_value_t *, void *), void *data)
 {
-	function f = (function)func;
+	struct function_type *f = (struct function_type *)func;
 
 	if (f != NULL)
 	{
-		signature s = function_signature(f);
+		struct signature_type *s = function_signature(f);
 
 		if (buffer == NULL || size == 0)
 		{
 			if (signature_count(s) == 0)
 			{
-				value ret = function_await(f, metacall_null_args, 0, resolve_callback, reject_callback, data);
+				struct value_type *ret = function_await(f, metacall_null_args, 0, resolve_callback, reject_callback, data);
 
 				if (ret != NULL)
 				{
-					type t = signature_get_return(s);
+					struct type_type *t = signature_get_return(s);
 
 					if (t != NULL)
 					{
@@ -2194,7 +2169,7 @@ void *metacallfms_await(void *func, const char *buffer, size_t size, void *alloc
 
 						if (id != value_type_id(ret))
 						{
-							value cast_ret = value_type_cast(ret, id);
+							struct value_type *cast_ret = value_type_cast(ret, id);
 
 							return (cast_ret == NULL) ? ret : cast_ret;
 						}
@@ -2208,10 +2183,10 @@ void *metacallfms_await(void *func, const char *buffer, size_t size, void *alloc
 		}
 		else
 		{
-			void *keys[METACALL_ARGS_SIZE];
-			void *values[METACALL_ARGS_SIZE];
+			struct value_type *keys[METACALL_ARGS_SIZE];
+			struct value_type *values[METACALL_ARGS_SIZE];
 
-			value *v_map, ret, v = (value)metacall_deserialize(metacall_serial(), buffer, size, allocator);
+			struct value_type **v_map, *ret, *v = (struct value_type *)metacall_deserialize(metacall_serial(), buffer, size, allocator);
 
 			size_t iterator, args_count;
 
@@ -2241,8 +2216,8 @@ void *metacallfms_await(void *func, const char *buffer, size_t size, void *alloc
 
 			for (iterator = 0; iterator < args_count; ++iterator)
 			{
-				value element = v_map[iterator];
-				value *v_element = value_to_array(element);
+				struct value_type *element = v_map[iterator];
+				struct value_type **v_element = value_to_array(element);
 
 				/* This step is necessary in order to handle type castings */
 				keys[iterator] = value_type_copy(v_element[0]);
@@ -2262,7 +2237,7 @@ void *metacallfms_await(void *func, const char *buffer, size_t size, void *alloc
 
 			if (ret != NULL)
 			{
-				type t = signature_get_return(s);
+				struct type_type *t = signature_get_return(s);
 
 				if (t != NULL)
 				{
@@ -2270,7 +2245,7 @@ void *metacallfms_await(void *func, const char *buffer, size_t size, void *alloc
 
 					if (id != value_type_id(ret))
 					{
-						value cast_ret = value_type_cast(ret, id);
+						struct value_type *cast_ret = value_type_cast(ret, id);
 
 						if (cast_ret != NULL)
 						{
@@ -2287,10 +2262,10 @@ void *metacallfms_await(void *func, const char *buffer, size_t size, void *alloc
 	return NULL;
 }
 
-void *metacall_class(const char *name)
+metacall_class_t *metacall_class(const char *name)
 {
-	value c_val = loader_get(name);
-	klass c = NULL;
+	struct value_type *c_val = loader_get(name);
+	struct class_type *c = NULL;
 
 	if (value_type_id(c_val) == TYPE_CLASS)
 	{
@@ -2300,13 +2275,34 @@ void *metacall_class(const char *name)
 	return c;
 }
 
-void *metacall_class_new(void *cls, const char *name, void *args[], size_t size)
+metacall_class_t *metacall_handle_class(metacall_handle_t *handle, const char *name)
+{
+	struct value_type *c_val;
+	struct class_type *c = NULL;
+
+	if (loader_impl_handle_validate(handle) != 0)
+	{
+		log_write("metacall", LOG_LEVEL_ERROR, "Handle %p passed to metacall_handle_class is not valid", handle);
+		return NULL;
+	}
+
+	c_val = loader_handle_get(handle, name);
+
+	if (value_type_id(c_val) == TYPE_CLASS)
+	{
+		c = value_to_class(c_val);
+	}
+
+	return c;
+}
+
+metacall_value_t *metacall_class_new(metacall_class_t *cls, const char *name, metacall_value_t *args[], size_t size)
 {
 	type_id *ids = metacall_type_ids(args, size);
 
-	constructor ctor = class_constructor(cls, ids, size);
+	struct constructor_type *ctor = class_constructor(cls, ids, size);
 
-	object o = class_new(cls, name, ctor, args, size);
+	struct object_type *o = class_new(cls, name, ctor, args, size);
 
 	if (ids != NULL)
 	{
@@ -2318,7 +2314,7 @@ void *metacall_class_new(void *cls, const char *name, void *args[], size_t size)
 		return NULL;
 	}
 
-	value v = value_create_object(o);
+	struct value_type *v = value_create_object(o);
 
 	if (v == NULL)
 	{
@@ -2328,17 +2324,17 @@ void *metacall_class_new(void *cls, const char *name, void *args[], size_t size)
 	return v;
 }
 
-void *metacall_class_static_get(void *cls, const char *key)
+metacall_value_t *metacall_class_static_get(metacall_class_t *cls, const char *key)
 {
 	return class_static_get(cls, key);
 }
 
-int metacall_class_static_set(void *cls, const char *key, void *v)
+int metacall_class_static_set(metacall_class_t *cls, const char *key, metacall_value_t *v)
 {
 	return class_static_set(cls, key, v);
 }
 
-void *metacallv_method(void *target, const char *name, method_invoke_ptr call, vector v, void *args[], size_t size)
+struct value_type *metacallv_method(void *target, const char *name, method_invoke_ptr call, struct vector_type *v, struct value_type *args[], size_t size)
 {
 	if (v == NULL)
 	{
@@ -2363,7 +2359,7 @@ void *metacallv_method(void *target, const char *name, method_invoke_ptr call, v
 		return NULL;
 	}
 
-	method m = vector_at_type(v, 0, method);
+	struct method_type *m = vector_at_type(v, 0, struct method_type *);
 
 	if (m == NULL)
 	{
@@ -2373,7 +2369,7 @@ void *metacallv_method(void *target, const char *name, method_invoke_ptr call, v
 		return NULL;
 	}
 
-	signature s = method_signature(m);
+	struct signature_type *s = method_signature(m);
 	size_t iterator;
 
 	for (iterator = 0; iterator < size; ++iterator)
@@ -2386,15 +2382,15 @@ void *metacallv_method(void *target, const char *name, method_invoke_ptr call, v
 			return NULL;
 		}
 
-		type t = signature_get_type(s, iterator);
+		struct type_type *t = signature_get_type(s, iterator);
 
 		if (t != NULL)
 		{
 			type_id id = type_index(t);
 
-			if (id != value_type_id((value)args[iterator]))
+			if (id != value_type_id((struct value_type *)args[iterator]))
 			{
-				value cast_arg = value_type_cast((value)args[iterator], id);
+				struct value_type *cast_arg = value_type_cast((struct value_type *)args[iterator], id);
 
 				if (cast_arg != NULL)
 				{
@@ -2404,13 +2400,13 @@ void *metacallv_method(void *target, const char *name, method_invoke_ptr call, v
 		}
 	}
 
-	value ret = call(target, m, args, size);
+	struct value_type *ret = call(target, m, args, size);
 
 	vector_destroy(v);
 
 	if (ret != NULL)
 	{
-		type t = signature_get_return(s);
+		struct type_type *t = signature_get_return(s);
 
 		if (t != NULL)
 		{
@@ -2418,7 +2414,7 @@ void *metacallv_method(void *target, const char *name, method_invoke_ptr call, v
 
 			if (id != value_type_id(ret))
 			{
-				value cast_ret = value_type_cast(ret, id);
+				struct value_type *cast_ret = value_type_cast(ret, id);
 
 				return (cast_ret == NULL) ? ret : cast_ret;
 			}
@@ -2428,12 +2424,12 @@ void *metacallv_method(void *target, const char *name, method_invoke_ptr call, v
 	return ret;
 }
 
-void *metacallv_class(void *cls, const char *name, void *args[], size_t size)
+metacall_value_t *metacallv_class(metacall_class_t *cls, const char *name, metacall_value_t *args[], size_t size)
 {
 	return metacallv_method(cls, name, (method_invoke_ptr)&class_static_call, class_static_methods(cls, name), args, size);
 }
 
-type_id *metacall_type_ids(void *args[], size_t size)
+type_id *metacall_type_ids(struct value_type *args[], size_t size)
 {
 	type_id *ids = NULL;
 
@@ -2453,11 +2449,11 @@ type_id *metacall_type_ids(void *args[], size_t size)
 	return ids;
 }
 
-void *metacallt_class(void *cls, const char *name, const enum metacall_value_id ret, void *args[], size_t size)
+metacall_value_t *metacallt_class(metacall_class_t *cls, const char *name, const enum metacall_value_id ret, metacall_value_t *args[], size_t size)
 {
 	type_id *ids = metacall_type_ids(args, size);
 
-	method m = class_static_method(cls, name, ret, ids, size);
+	struct method_type *m = class_static_method(cls, name, ret, ids, size);
 
 	if (ids != NULL)
 	{
@@ -2473,12 +2469,12 @@ void *metacallt_class(void *cls, const char *name, const enum metacall_value_id 
 	return class_static_call(cls, m, args, size);
 }
 
-void *metacallv_object(void *obj, const char *name, void *args[], size_t size)
+metacall_value_t *metacallv_object(metacall_object_t *obj, const char *name, metacall_value_t *args[], size_t size)
 {
 	return metacallv_method(obj, name, (method_invoke_ptr)&object_call, object_methods(obj, name), args, size);
 }
 
-void *metacallt_object(void *obj, const char *name, const enum metacall_value_id ret, void *args[], size_t size)
+metacall_value_t *metacallt_object(metacall_object_t *obj, const char *name, const enum metacall_value_id ret, metacall_value_t *args[], size_t size)
 {
 	type_id *ids = NULL;
 
@@ -2495,7 +2491,7 @@ void *metacallt_object(void *obj, const char *name, const enum metacall_value_id
 		}
 	}
 
-	method m = object_method(obj, name, ret, ids, size);
+	struct method_type *m = object_method(obj, name, ret, ids, size);
 
 	if (ids != NULL)
 	{
@@ -2511,26 +2507,26 @@ void *metacallt_object(void *obj, const char *name, const enum metacall_value_id
 	return object_call(obj, m, args, size);
 }
 
-void *metacall_object_get(void *obj, const char *key)
+metacall_value_t *metacall_object_get(metacall_object_t *obj, const char *key)
 {
 	return object_get(obj, key);
 }
 
-int metacall_object_set(void *obj, const char *key, void *v)
+int metacall_object_set(metacall_object_t *obj, const char *key, metacall_value_t *v)
 {
 	return object_set(obj, key, v);
 }
 
-void *metacall_throwable_value(void *th)
+metacall_value_t *metacall_throwable_value(metacall_throwable_t *th)
 {
 	return throwable_value(th);
 }
 
 char *metacall_inspect(size_t *size, void *allocator)
 {
-	serial s;
+	struct plugin_type *s;
 
-	value v = loader_metadata();
+	struct value_type *v = loader_metadata();
 
 	char *str;
 
@@ -2555,26 +2551,26 @@ char *metacall_inspect(size_t *size, void *allocator)
 	return str;
 }
 
-void *metacall_inspect_value(void)
+metacall_value_t *metacall_inspect_value(void)
 {
 	return loader_metadata();
 }
 
-char *metacall_serialize(const char *name, void *v, size_t *size, void *allocator)
+char *metacall_serialize(const char *name, metacall_value_t *v, size_t *size, void *allocator)
 {
-	serial s = serial_create(name);
+	struct plugin_type *s = serial_create(name);
 
-	return serial_serialize(s, (value)v, size, (memory_allocator)allocator);
+	return serial_serialize(s, (struct value_type *)v, size, (struct memory_allocator_type *)allocator);
 }
 
-void *metacall_deserialize(const char *name, const char *buffer, size_t size, void *allocator)
+metacall_value_t *metacall_deserialize(const char *name, const char *buffer, size_t size, void *allocator)
 {
-	serial s = serial_create(name);
+	struct plugin_type *s = serial_create(name);
 
-	return (void *)serial_deserialize(s, buffer, size, (memory_allocator)allocator);
+	return (void *)serial_deserialize(s, buffer, size, (struct memory_allocator_type *)allocator);
 }
 
-int metacall_clear(void *handle)
+int metacall_clear(metacall_handle_t *handle)
 {
 	if (loader_impl_handle_validate(handle) != 0)
 	{
@@ -2586,12 +2582,12 @@ int metacall_clear(void *handle)
 	return loader_clear(handle);
 }
 
-void *metacall_plugin_extension(void)
+metacall_handle_t *metacall_plugin_extension(void)
 {
 	return plugin_extension_handle;
 }
 
-void *metacall_plugin_core(void)
+metacall_handle_t *metacall_plugin_core(void)
 {
 	return plugin_core_handle;
 }

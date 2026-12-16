@@ -395,7 +395,7 @@ func TestValues(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		var ptr unsafe.Pointer
+		var ptr *metacallValue
 		goToValue(tt.input, &ptr)
 
 		if ptr == nil {
@@ -949,7 +949,7 @@ func TestMapConsumerTypeSwitch(t *testing.T) {
 	// Scenario 1: Uniform string keys (Fast path)
 	// Output: map[string]interface{}
 	inputStr := map[string]interface{}{"key": 1}
-	var ptrStr unsafe.Pointer
+	var ptrStr *metacallValue
 	goToValue(inputStr, &ptrStr)
 	defer valueDestroy(ptrStr)
 
@@ -966,7 +966,7 @@ func TestMapConsumerTypeSwitch(t *testing.T) {
 	// Scenario 2: Uniform non-string keys (Reflect path)
 	// Output: map[int]interface{}
 	inputInt := map[int]string{1: "one"}
-	var ptrInt unsafe.Pointer
+	var ptrInt *metacallValue
 	goToValue(inputInt, &ptrInt)
 	defer valueDestroy(ptrInt)
 
@@ -983,7 +983,7 @@ func TestMapConsumerTypeSwitch(t *testing.T) {
 	// Scenario 3: Mixed keys (Fallback path)
 	// Output: map[interface{}]interface{}
 	inputMixed := map[interface{}]interface{}{"str": 1, 2: "int"}
-	var ptrMixed unsafe.Pointer
+	var ptrMixed *metacallValue
 	goToValue(inputMixed, &ptrMixed)
 	defer valueDestroy(ptrMixed)
 

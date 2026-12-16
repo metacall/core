@@ -24,24 +24,20 @@
 
 struct configuration_impl_singleton_type;
 
-/* -- Type Definitions -- */
-
-typedef struct configuration_impl_singleton_type *configuration_impl_singleton;
-
 /* -- Member Data -- */
 
 struct configuration_impl_singleton_type
 {
-	serial s;
+	struct plugin_type *s;
 };
 
 /* -- Private Methods -- */
 
-static configuration_impl_singleton configuration_impl_singleton_instance(void);
+static struct configuration_impl_singleton_type *configuration_impl_singleton_instance(void);
 
 /* -- Methods -- */
 
-configuration_impl_singleton configuration_impl_singleton_instance(void)
+struct configuration_impl_singleton_type *configuration_impl_singleton_instance(void)
 {
 	static struct configuration_impl_singleton_type instance = {
 		NULL,
@@ -52,25 +48,25 @@ configuration_impl_singleton configuration_impl_singleton_instance(void)
 
 const char *configuration_impl_extension(void)
 {
-	configuration_impl_singleton singleton = configuration_impl_singleton_instance();
+	struct configuration_impl_singleton_type *singleton = configuration_impl_singleton_instance();
 
 	return serial_extension(singleton->s);
 }
 
 int configuration_impl_initialize(const char *name)
 {
-	configuration_impl_singleton singleton = configuration_impl_singleton_instance();
+	struct configuration_impl_singleton_type *singleton = configuration_impl_singleton_instance();
 
 	singleton->s = serial_create(name);
 
 	return !(singleton->s != NULL);
 }
 
-int configuration_impl_load(configuration config, void *allocator)
+int configuration_impl_load(struct configuration_type *config, void *allocator)
 {
-	configuration_impl_singleton singleton = configuration_impl_singleton_instance();
-	vector queue, childs;
-	set storage = set_create(&hash_callback_str, &comparable_callback_str);
+	struct configuration_impl_singleton_type *singleton = configuration_impl_singleton_instance();
+	struct vector_type *queue, *childs;
+	struct set_type *storage = set_create(&hash_callback_str, &comparable_callback_str);
 	int result = 1;
 
 	if (storage == NULL)
@@ -80,7 +76,7 @@ int configuration_impl_load(configuration config, void *allocator)
 		goto alloc_storage_error;
 	}
 
-	queue = vector_create(sizeof(configuration));
+	queue = vector_create(sizeof(struct configuration_type *));
 
 	if (queue == NULL)
 	{
@@ -89,7 +85,7 @@ int configuration_impl_load(configuration config, void *allocator)
 		goto alloc_queue_error;
 	}
 
-	childs = vector_create(sizeof(configuration));
+	childs = vector_create(sizeof(struct configuration_type *));
 
 	if (queue == NULL)
 	{
@@ -102,11 +98,11 @@ int configuration_impl_load(configuration config, void *allocator)
 
 	while (vector_size(queue) > 0)
 	{
-		configuration current = *((configuration *)vector_front(queue));
+		struct configuration_type *current = *((struct configuration_type **)vector_front(queue));
 
 		const char *source = configuration_object_source(current);
 
-		value v;
+		struct value_type *v;
 
 		vector_pop_front(queue);
 
@@ -116,7 +112,7 @@ int configuration_impl_load(configuration config, void *allocator)
 		}
 		else
 		{
-			v = serial_deserialize(singleton->s, source, strlen(source) + 1, (memory_allocator)allocator);
+			v = serial_deserialize(singleton->s, source, strlen(source) + 1, (struct memory_allocator_type *)allocator);
 
 			if (v == NULL)
 			{
@@ -141,7 +137,7 @@ int configuration_impl_load(configuration config, void *allocator)
 
 			for (iterator = 0; iterator < vector_size(childs); ++iterator)
 			{
-				configuration child = *((configuration *)vector_at(childs, iterator));
+				struct configuration_type *child = *((struct configuration_type **)vector_at(childs, iterator));
 
 				if (set_get(storage, (set_key)configuration_object_name(child)) == NULL)
 				{
@@ -180,7 +176,7 @@ alloc_storage_error:
 
 int configuration_impl_destroy(void)
 {
-	configuration_impl_singleton singleton = configuration_impl_singleton_instance();
+	struct configuration_impl_singleton_type *singleton = configuration_impl_singleton_instance();
 
 	return serial_clear(singleton->s);
 }

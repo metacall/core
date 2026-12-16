@@ -41,7 +41,7 @@ private:
 	}
 
 protected:
-	reflect_function functions[100]; // TODO: Improve this, make it dynamic
+	struct reflect_function_type functions[100]; // TODO: Improve this, make it dynamic
 	int functions_count;
 	char *dotnet_root;
 	char *dotnet_loader_assembly_path;
@@ -112,18 +112,18 @@ public:
 	bool load_assembly(const wchar_t *source);
 	bool load_assembly(const char *source);
 
-	execution_result *execute(const char *function);
-	execution_result *execute(const wchar_t *function);
+	struct execution_result_type *execute(const char *function);
+	struct execution_result_type *execute(const wchar_t *function);
 
-	execution_result *execute_with_params(const char *function, parameters *params);
-	execution_result *execute_with_params(const wchar_t *function, parameters *params);
+	struct execution_result_type *execute_with_params(const char *function, struct parameters_type *params);
+	struct execution_result_type *execute_with_params(const wchar_t *function, struct parameters_type *params);
 
 	bool create_delegates();
 
 	virtual bool create_delegate(const CHARSTRING *delegate_name, void **func) = 0;
 
-	reflect_function *get_functions(int *count);
-	void destroy_execution_result(execution_result *er);
+	struct reflect_function_type *get_functions(int *count);
+	void destroy_execution_result(struct execution_result_type *er);
 
 	void destroy(void);
 };

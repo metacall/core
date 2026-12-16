@@ -1,4 +1,5 @@
 use self::cast::metacallobj_untyped_to_raw;
+use crate::metacall_value_t;
 
 use super::{MetaCallNull, MetaCallValue};
 use crate::{
@@ -64,7 +65,7 @@ pub struct MetaCallFuture {
     leak: bool,
     reject: Option<MetaCallFutureHandler>,
     resolve: Option<MetaCallFutureHandler>,
-    value: *mut c_void,
+    value: *mut metacall_value_t,
 }
 unsafe impl Send for MetaCallFuture {}
 unsafe impl Sync for MetaCallFuture {}
@@ -117,7 +118,10 @@ type MetaCallFutureFFIData = (
     *mut dyn Any,
 );
 
-unsafe extern "C" fn resolver(resolve_data: *mut c_void, upper_data: *mut c_void) -> *mut c_void {
+unsafe extern "C" fn resolver(
+    resolve_data: *mut metacall_value_t,
+    upper_data: *mut c_void,
+) -> *mut metacall_value_t {
     let (resolve, _, data) = *Box::from_raw(upper_data as *mut MetaCallFutureFFIData);
 
     let user_data = if !data.is_null() {
@@ -137,7 +141,10 @@ unsafe extern "C" fn resolver(resolve_data: *mut c_void, upper_data: *mut c_void
 
     unsafe { metacall_value_create_null() }
 }
-unsafe extern "C" fn rejecter(reject_data: *mut c_void, upper_data: *mut c_void) -> *mut c_void {
+unsafe extern "C" fn rejecter(
+    reject_data: *mut metacall_value_t,
+    upper_data: *mut c_void,
+) -> *mut metacall_value_t {
     let (_, reject, data) = *Box::from_raw(upper_data as *mut MetaCallFutureFFIData);
 
     let user_data = if !data.is_null() {
@@ -160,7 +167,7 @@ unsafe extern "C" fn rejecter(reject_data: *mut c_void, upper_data: *mut c_void)
 
 impl MetaCallFuture {
     #[doc(hidden)]
-    pub fn new_raw(value: *mut c_void) -> Self {
+    pub fn new_raw(value: *mut metacall_value_t) -> Self {
         Self {
             data: null_mut::<()>(),
             leak: false,
@@ -171,7 +178,7 @@ impl MetaCallFuture {
     }
 
     #[doc(hidden)]
-    pub fn new_raw_leak(value: *mut c_void) -> Self {
+    pub fn new_raw_leak(value: *mut metacall_value_t) -> Self {
         Self {
             data: null_mut::<()>(),
             leak: true,
@@ -290,7 +297,7 @@ impl MetaCallFuture {
     }
 
     #[doc(hidden)]
-    pub fn into_raw(self) -> *mut c_void {
+    pub fn into_raw(self) -> *mut metacall_value_t {
         // TODO:
         // It's not implemented in any loader as the time of writing this block of code.
         // Feel free to implement as any loader adopted accepting Future as an argument.

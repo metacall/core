@@ -31,29 +31,27 @@ extern "C" {
 
 struct exception_type;
 
-typedef struct exception_type *exception;
+REFLECT_API struct exception_type *exception_create(char *message, char *label, int64_t code, char *stacktrace);
 
-REFLECT_API exception exception_create(char *message, char *label, int64_t code, char *stacktrace);
+REFLECT_API struct exception_type *exception_create_const(const char *message, const char *label, int64_t code, const char *stacktrace);
 
-REFLECT_API exception exception_create_const(const char *message, const char *label, int64_t code, const char *stacktrace);
+REFLECT_API struct exception_type *exception_create_message_const(char *message, const char *label, int64_t code, const char *stacktrace);
 
-REFLECT_API exception exception_create_message_const(char *message, const char *label, int64_t code, const char *stacktrace);
+REFLECT_API int exception_increment_reference(struct exception_type *ex);
 
-REFLECT_API int exception_increment_reference(exception ex);
+REFLECT_API int exception_decrement_reference(struct exception_type *ex);
 
-REFLECT_API int exception_decrement_reference(exception ex);
+REFLECT_API const char *exception_message(struct exception_type *ex);
 
-REFLECT_API const char *exception_message(exception ex);
+REFLECT_API const char *exception_label(struct exception_type *ex);
 
-REFLECT_API const char *exception_label(exception ex);
+REFLECT_API int64_t exception_error_code(struct exception_type *ex);
 
-REFLECT_API int64_t exception_error_code(exception ex);
-
-REFLECT_API const char *exception_stacktrace(exception ex);
+REFLECT_API const char *exception_stacktrace(struct exception_type *ex);
 
 REFLECT_API void exception_stats_debug(void);
 
-REFLECT_API void exception_destroy(exception ex);
+REFLECT_API void exception_destroy(struct exception_type *ex);
 
 #ifdef __cplusplus
 }

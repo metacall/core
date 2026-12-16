@@ -17,7 +17,7 @@
 extern "C" {
 #endif
 
-CS_LOADER_API loader_impl_interface cs_loader_impl_interface_singleton(void);
+CS_LOADER_API struct loader_impl_interface_type *cs_loader_impl_interface_singleton(void);
 
 CS_LOADER_API const char *cs_loader_print_info(void);
 

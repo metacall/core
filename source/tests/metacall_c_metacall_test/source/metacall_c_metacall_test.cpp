@@ -39,11 +39,11 @@ TEST_F(metacall_c_metacall_test, DefaultConstructor)
 		{ "libs", metacall::array(METACALL_LIBRARY) /* TODO: Right now we only support one lib */ }
 	};
 
-	void *handle = NULL;
+	metacall_handle_t *handle = NULL;
 
 	ASSERT_EQ((int)0, (int)metacall_load_from_package_ex("c", "metacall", &handle, options.to_raw()));
 
-	void *ret = metacall::metacallht_s(handle, "metacall_print_info", nullptr, 0);
+	metacall_value_t *ret = metacall::metacallht_s(handle, "metacall_print_info", nullptr, 0);
 
 	ASSERT_NE((void *)NULL, (void *)ret);
 
@@ -58,7 +58,7 @@ TEST_F(metacall_c_metacall_test, DefaultConstructor)
 	{
 		size_t size = 0;
 
-		struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+		metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 		void *allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 

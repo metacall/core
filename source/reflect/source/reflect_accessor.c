@@ -32,7 +32,7 @@ const char *accessor_key(struct accessor_type *accessor)
 	return accessor->data.key;
 }
 
-constructor accessor_constructor(struct accessor_type *accessor)
+struct constructor_type *accessor_constructor(struct accessor_type *accessor)
 {
 	if (accessor == NULL)
 	{
@@ -42,7 +42,7 @@ constructor accessor_constructor(struct accessor_type *accessor)
 	return accessor->data.ctor;
 }
 
-attribute accessor_attribute(struct accessor_type *accessor)
+struct attribute_type *accessor_attribute(struct accessor_type *accessor)
 {
 	if (accessor == NULL)
 	{
@@ -52,7 +52,7 @@ attribute accessor_attribute(struct accessor_type *accessor)
 	return accessor->data.attr;
 }
 
-method accessor_method(struct accessor_type *accessor)
+struct method_type *accessor_method(struct accessor_type *accessor)
 {
 	if (accessor == NULL)
 	{

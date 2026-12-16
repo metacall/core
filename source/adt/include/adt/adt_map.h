@@ -33,8 +33,6 @@ struct map_iterator_type;
 
 /* -- Type Definitions -- */
 
-typedef struct map_type *map;
-
 typedef hash map_hash;
 
 typedef comparable map_key;
@@ -47,56 +45,54 @@ typedef hash_callback map_cb_hash;
 
 typedef comparable_callback map_cb_compare;
 
-typedef int (*map_cb_iterate)(map, map_key, map_value, map_cb_iterate_args);
-
-typedef struct map_iterator_type *map_iterator;
+typedef int (*map_cb_iterate)(struct map_type *, map_key, map_value, map_cb_iterate_args);
 
 /* -- Member Data -- */
 
 struct map_iterator_type
 {
-	map m;
+	struct map_type *m;
 	size_t current_bucket;
 	size_t current_pair;
 };
 
 /* -- Methods -- */
 
-ADT_API map map_create(map_cb_hash hash_cb, map_cb_compare compare_cb);
+ADT_API struct map_type *map_create(map_cb_hash hash_cb, map_cb_compare compare_cb);
 
-ADT_API size_t map_size(map m);
+ADT_API size_t map_size(struct map_type *m);
 
-ADT_API int map_insert(map m, map_key key, map_value value);
+ADT_API int map_insert(struct map_type *m, map_key key, map_value value);
 
-ADT_API int map_insert_array(map m, map_key keys[], map_value values[], size_t size);
+ADT_API int map_insert_array(struct map_type *m, map_key keys[], map_value values[], size_t size);
 
-ADT_API vector map_get(map m, map_key key);
+ADT_API struct vector_type *map_get(struct map_type *m, map_key key);
 
-ADT_API int map_contains(map m, map_key key);
+ADT_API int map_contains(struct map_type *m, map_key key);
 
-ADT_API int map_contains_any(map dest, map src);
+ADT_API int map_contains_any(struct map_type *dest, struct map_type *src);
 
-ADT_API map_value map_remove(map m, map_key key);
+ADT_API map_value map_remove(struct map_type *m, map_key key);
 
-ADT_API vector map_remove_all(map m, map_key key);
+ADT_API struct vector_type *map_remove_all(struct map_type *m, map_key key);
 
-ADT_API void map_iterate(map m, map_cb_iterate iterate_cb, map_cb_iterate_args args);
+ADT_API void map_iterate(struct map_type *m, map_cb_iterate iterate_cb, map_cb_iterate_args args);
 
-ADT_API int map_append(map dest, map src);
+ADT_API int map_append(struct map_type *dest, struct map_type *src);
 
-ADT_API int map_clear(map m);
+ADT_API int map_clear(struct map_type *m);
 
-ADT_API void map_destroy(map m);
+ADT_API void map_destroy(struct map_type *m);
 
-ADT_API void map_iterator_begin(map_iterator it, map m);
+ADT_API void map_iterator_begin(struct map_iterator_type *it, struct map_type *m);
 
-ADT_API map_key map_iterator_key(map_iterator it);
+ADT_API map_key map_iterator_key(struct map_iterator_type *it);
 
-ADT_API map_value map_iterator_value(map_iterator it);
+ADT_API map_value map_iterator_value(struct map_iterator_type *it);
 
-ADT_API void map_iterator_next(map_iterator it);
+ADT_API void map_iterator_next(struct map_iterator_type *it);
 
-ADT_API int map_iterator_end(map_iterator it);
+ADT_API int map_iterator_end(struct map_iterator_type *it);
 
 #ifdef __cplusplus
 }

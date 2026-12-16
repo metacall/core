@@ -27,7 +27,7 @@ class metacall_c_test : public testing::Test
 protected:
 };
 
-void *sum_callback(size_t argc, void *args[], void *data)
+metacall_value_t *sum_callback(size_t argc, metacall_value_t *args[], void *data)
 {
 	int a = metacall_value_to_int(args[0]);
 	int b = metacall_value_to_int(args[1]);
@@ -41,18 +41,18 @@ void *sum_callback(size_t argc, void *args[], void *data)
 	return metacall_value_create_int(result);
 }
 
-void *test_string_reference(size_t argc, void *args[], void *data)
+metacall_value_t *test_string_reference(size_t argc, metacall_value_t *args[], void *data)
 {
 	(void)argc;
 	(void)data;
 
 	/* Get string from pointer */
-	printf("ptr %p\n", args[0]);
+	printf("ptr %p\n", (void *)args[0]);
 	fflush(stdout);
 
-	void *string_value = metacall_value_to_ptr(args[0]);
+	metacall_value_t *string_value = static_cast<metacall_value_t *>(metacall_value_to_ptr(args[0]));
 
-	printf("string ptr %p\n", string_value);
+	printf("string ptr %p\n", (void *)string_value);
 	printf("type id %s\n", metacall_value_type_name(string_value));
 	fflush(stdout);
 
@@ -93,7 +93,7 @@ TEST_F(metacall_c_test, DefaultConstructor)
 
 	ASSERT_EQ((int)0, (int)metacall_load_from_file("c", c_scripts, sizeof(c_scripts) / sizeof(c_scripts[0]), NULL));
 
-	void *ret = metacall("compiled_sum", 3, 4);
+	metacall_value_t *ret = metacall("compiled_sum", 3, 4);
 
 	EXPECT_NE((void *)NULL, (void *)ret);
 
@@ -107,13 +107,13 @@ TEST_F(metacall_c_test, DefaultConstructor)
 
 		/* Call by array */
 		{
-			void *args[] = {
+			metacall_value_t *args[] = {
 				metacall_value_create_array(NULL, 100),
 				metacall_value_create_int(10),
 				metacall_value_create_int(10)
 			};
 
-			void **array_ptr = metacall_value_to_array(args[0]);
+			metacall_value_t **array_ptr = metacall_value_to_array(args[0]);
 
 			for (int i = 0; i < 100; ++i)
 			{
@@ -140,7 +140,7 @@ TEST_F(metacall_c_test, DefaultConstructor)
 		{
 			int array[100];
 
-			void *args[] = {
+			metacall_value_t *args[] = {
 				metacall_value_create_ptr(array),
 				metacall_value_create_int(10),
 				metacall_value_create_int(10)
@@ -168,12 +168,12 @@ TEST_F(metacall_c_test, DefaultConstructor)
 
 		/* Call by array */
 		{
-			void *args[] = {
+			metacall_value_t *args[] = {
 				metacall_value_create_array(NULL, 100),
 				metacall_value_create_int(100)
 			};
 
-			void **array_ptr = metacall_value_to_array(args[0]);
+			metacall_value_t **array_ptr = metacall_value_to_array(args[0]);
 
 			for (int i = 0; i < 100; ++i)
 			{
@@ -203,7 +203,7 @@ TEST_F(metacall_c_test, DefaultConstructor)
 		{
 			int array[100];
 
-			void *args[] = {
+			metacall_value_t *args[] = {
 				metacall_value_create_ptr(array),
 				metacall_value_create_int(100)
 			};
@@ -262,11 +262,11 @@ TEST_F(metacall_c_test, DefaultConstructor)
 	/* Native register */
 	metacall_register("sum_callback", sum_callback, NULL, METACALL_INT, 2, METACALL_INT, METACALL_INT);
 
-	void *func = metacall_function("sum_callback");
+	metacall_function_t *func = metacall_function("sum_callback");
 
 	EXPECT_NE((void *)NULL, (void *)func);
 
-	void *args[] = {
+	metacall_value_t *args[] = {
 		metacall_value_create_function(func)
 	};
 
@@ -290,7 +290,7 @@ TEST_F(metacall_c_test, DefaultConstructor)
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory("c", c_buffer, sizeof(c_buffer), NULL));
 
-		void *ret = metacall("compiled_mult_memory", 3, 4);
+		metacall_value_t *ret = metacall("compiled_mult_memory", 3, 4);
 
 		EXPECT_NE((void *)NULL, (void *)ret);
 
@@ -302,22 +302,22 @@ TEST_F(metacall_c_test, DefaultConstructor)
 	/* References (Native) */
 	{
 		static const char str[] = "asd";
-		void *str_value = metacall_value_create_string(str, sizeof(str) - 1);
-		void *str_value_ref = metacall_value_reference(str_value);
+		metacall_value_t *str_value = metacall_value_create_string(str, sizeof(str) - 1);
+		metacall_value_t *str_value_ref = metacall_value_reference(str_value);
 
-		printf("ptr %p\n", str_value_ref);
-		printf("string %p\n", str_value);
+		printf("ptr %p\n", (void *)str_value_ref);
+		printf("string %p\n", (void *)str_value);
 		printf("string str %s\n", metacall_value_to_string(str_value));
 		fflush(stdout);
 
 		{
-			void *new_str_value = metacall_value_to_ptr(str_value_ref);
+			metacall_value_t *new_str_value = static_cast<metacall_value_t *>(metacall_value_to_ptr(str_value_ref));
 			char *new_str = metacall_value_to_string(new_str_value);
 
 			EXPECT_STREQ("asd", new_str);
 		}
 
-		void *args[] = {
+		metacall_value_t *args[] = {
 			str_value_ref
 		};
 
@@ -340,7 +340,7 @@ TEST_F(metacall_c_test, DefaultConstructor)
 		metacall_value_destroy(str_value);
 
 		/* It should contain the new string */
-		void *new_str = metacall_value_dereference(str_value_ref);
+		metacall_value_t *new_str = metacall_value_dereference(str_value_ref);
 
 		EXPECT_STREQ(metacall_value_to_string(new_str), "hello world");
 
@@ -351,16 +351,16 @@ TEST_F(metacall_c_test, DefaultConstructor)
 	/* References (C: string) */
 	{
 		static const char str[] = "asd";
-		void *str_value = metacall_value_create_string(str, sizeof(str) - 1);
-		void *str_value_ref = metacall_value_reference(str_value);
-		void *str_value_ref_ref = metacall_value_reference(str_value_ref);
+		metacall_value_t *str_value = metacall_value_create_string(str, sizeof(str) - 1);
+		metacall_value_t *str_value_ref = metacall_value_reference(str_value);
+		metacall_value_t *str_value_ref_ref = metacall_value_reference(str_value_ref);
 
-		printf("(R) ptr %p\n", str_value_ref);
-		printf("(R) string ptr %p\n", str_value);
+		printf("(R) ptr %p\n", (void *)str_value_ref);
+		printf("(R) string ptr %p\n", (void *)str_value);
 		printf("(R) string str %s\n", metacall_value_to_string(str_value));
 		fflush(stdout);
 
-		void *args[] = {
+		metacall_value_t *args[] = {
 			str_value_ref_ref
 		};
 
@@ -372,7 +372,7 @@ TEST_F(metacall_c_test, DefaultConstructor)
 
 		metacall_value_destroy(ret);
 
-		char *str_value_deref = static_cast<char *>(metacall_value_dereference(str_value_ref));
+		char *str_value_deref = static_cast<char *>(metacall_value_to_ptr(str_value_ref));
 
 		EXPECT_STREQ(str_value_deref, "yeet");
 
@@ -383,15 +383,15 @@ TEST_F(metacall_c_test, DefaultConstructor)
 
 	/* References (C: int) */
 	{
-		void *int_value = metacall_value_create_long(324444L);
-		void *int_value_ref = metacall_value_reference(int_value);
+		metacall_value_t *int_value = metacall_value_create_long(324444L);
+		metacall_value_t *int_value_ref = metacall_value_reference(int_value);
 
-		printf("(R) ptr %p\n", int_value_ref);
-		printf("(R) int ptr %p\n", int_value);
+		printf("(R) ptr %p\n", (void *)int_value_ref);
+		printf("(R) int ptr %p\n", (void *)int_value);
 		printf("(R) int value %ld\n", metacall_value_to_long(int_value));
 		fflush(stdout);
 
-		void *args[] = {
+		metacall_value_t *args[] = {
 			int_value_ref
 		};
 
@@ -413,7 +413,7 @@ TEST_F(metacall_c_test, DefaultConstructor)
 	{
 		size_t size = 0;
 
-		struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+		metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 		void *allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 

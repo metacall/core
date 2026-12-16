@@ -49,7 +49,24 @@ pub unsafe fn resolve_type(loader_impl: OpaqueType, param: &FunctionParameter) -
 
             unsafe { get_or_define_type(loader_impl, &param.rust_type, type_index(value)) }
         }
+        // Structs (i.e: Inner) are classes, the values are objects
+        FunctionType::Class(name) => unsafe { class_type(loader_impl, name) },
         ty => unsafe { get_loader_type(loader_impl, &ty.to_string()) },
+    }
+}
+
+/// Type of the objects of a class (i.e: Inner), it has the name of the class and it is created
+/// the first time it is needed like the containers
+///
+/// # Safety
+/// `loader_impl` must be a valid loader implementation.
+pub unsafe fn class_type(loader_impl: OpaqueType, name: &str) -> OpaqueType {
+    unsafe {
+        get_or_define_type(
+            loader_impl,
+            name,
+            PrimitiveMetacallProtocolTypes::Object.into(),
+        )
     }
 }
 

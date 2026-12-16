@@ -45,32 +45,32 @@ TEST_F(metacall_ruby_object_class_test, DefaultConstructor)
 		ASSERT_EQ((int)0, (int)metacall_load_from_file("rb", rb_scripts, sizeof(rb_scripts) / sizeof(rb_scripts[0]), NULL));
 
 		{
-			void *ret = metacall("return_class_function");
+			metacall_value_t *ret = metacall("return_class_function");
 			ASSERT_EQ((enum metacall_value_id)METACALL_CLASS, (enum metacall_value_id)metacall_value_id(ret));
-			void *cls = metacall_value_to_class(ret);
+			metacall_class_t *cls = metacall_value_to_class(ret);
 
-			void *static_var = metacall_class_static_get(cls, "@@class_hierarchy_var");
+			metacall_value_t *static_var = metacall_class_static_get(cls, "@@class_hierarchy_var");
 			ASSERT_EQ((enum metacall_value_id)METACALL_LONG, (enum metacall_value_id)metacall_value_id(static_var));
 			metacall_value_destroy(static_var);
 			metacall_value_destroy(ret);
 		}
 
 		{
-			void *ret = metacall("return_object_function");
+			metacall_value_t *ret = metacall("return_object_function");
 			ASSERT_EQ((enum metacall_value_id)METACALL_OBJECT, (enum metacall_value_id)metacall_value_id(ret));
-			void *obj = metacall_value_to_object(ret);
+			metacall_object_t *obj = metacall_value_to_object(ret);
 
-			void *v_long = metacall_value_create_long(1234);
+			metacall_value_t *v_long = metacall_value_create_long(1234);
 			long retcode = metacall_object_set(obj, "@intAttribute", v_long);
 			ASSERT_EQ((long)0, (long)retcode);
 			metacall_value_destroy(v_long);
 
-			void *intAttribute = metacall_object_get(obj, "@intAttribute");
+			metacall_value_t *intAttribute = metacall_object_get(obj, "@intAttribute");
 			ASSERT_EQ((enum metacall_value_id)METACALL_LONG, (enum metacall_value_id)metacall_value_id(intAttribute));
 			ASSERT_EQ((long)1234, (long)metacall_value_to_long(intAttribute));
 			metacall_value_destroy(intAttribute);
 
-			void *param3 = metacall_object_get(obj, "@param3");
+			metacall_value_t *param3 = metacall_object_get(obj, "@param3");
 			ASSERT_EQ((enum metacall_value_id)METACALL_LONG, (enum metacall_value_id)metacall_value_id(param3));
 			ASSERT_EQ((long)777, (long)metacall_value_to_long(param3));
 			metacall_value_destroy(param3);
@@ -79,15 +79,15 @@ TEST_F(metacall_ruby_object_class_test, DefaultConstructor)
 		}
 
 		{
-			void *myclass = metacall_class("MyClass");
+			metacall_class_t *myclass = metacall_class("MyClass");
 			ASSERT_NE((void *)NULL, (void *)myclass);
 
 			static const char works[] = "It works!";
 
-			void *static_method_args[] = {
+			metacall_value_t *static_method_args[] = {
 				metacall_value_create_string(works, sizeof(works) - 1)
 			};
-			void *ret_value = metacallv_class(myclass, "static_hello", static_method_args, sizeof(static_method_args) / sizeof(static_method_args[0]));
+			metacall_value_t *ret_value = metacallv_class(myclass, "static_hello", static_method_args, sizeof(static_method_args) / sizeof(static_method_args[0]));
 			metacall_value_destroy(static_method_args[0]);
 
 			ASSERT_EQ((enum metacall_value_id)METACALL_STRING, (enum metacall_value_id)metacall_value_id(ret_value));
@@ -95,16 +95,16 @@ TEST_F(metacall_ruby_object_class_test, DefaultConstructor)
 		}
 
 		{
-			void *obj_value = metacall("return_object_function");
+			metacall_value_t *obj_value = metacall("return_object_function");
 			ASSERT_EQ((enum metacall_value_id)METACALL_OBJECT, (enum metacall_value_id)metacall_value_id(obj_value));
-			void *obj = metacall_value_to_object(obj_value);
+			metacall_object_t *obj = metacall_value_to_object(obj_value);
 
 			static const char world[] = "world";
 
-			void *return_bye_args[] = {
+			metacall_value_t *return_bye_args[] = {
 				metacall_value_create_string(world, sizeof(world) - 1)
 			};
-			void *ret = metacallv_object(obj, "return_bye", return_bye_args, sizeof(return_bye_args) / sizeof(return_bye_args[0]));
+			metacall_value_t *ret = metacallv_object(obj, "return_bye", return_bye_args, sizeof(return_bye_args) / sizeof(return_bye_args[0]));
 
 			ASSERT_EQ((enum metacall_value_id)METACALL_STRING, (enum metacall_value_id)metacall_value_id(ret));
 			metacall_value_destroy(ret);
@@ -113,22 +113,22 @@ TEST_F(metacall_ruby_object_class_test, DefaultConstructor)
 		}
 
 		{
-			void *myclass_value = metacall("return_class_function");
+			metacall_value_t *myclass_value = metacall("return_class_function");
 			ASSERT_EQ((enum metacall_value_id)METACALL_CLASS, (enum metacall_value_id)metacall_value_id(myclass_value));
-			void *myclass = metacall_value_to_class(myclass_value);
+			metacall_class_t *myclass = metacall_value_to_class(myclass_value);
 
 			static const char john[] = "John Doe";
 
-			void *constructor_params[] = {
+			metacall_value_t *constructor_params[] = {
 				metacall_value_create_string(john, sizeof(john) - 1),
 				metacall_value_create_long(999999)
 			};
-			void *new_object_v = metacall_class_new(myclass, "objectname", constructor_params, sizeof(constructor_params) / sizeof(constructor_params[0]));
+			metacall_value_t *new_object_v = metacall_class_new(myclass, "objectname", constructor_params, sizeof(constructor_params) / sizeof(constructor_params[0]));
 			metacall_value_destroy(constructor_params[0]);
 			metacall_value_destroy(constructor_params[1]);
-			void *new_object = metacall_value_to_object(new_object_v);
+			metacall_object_t *new_object = metacall_value_to_object(new_object_v);
 
-			void *param2 = metacall_object_get(new_object, "@param2");
+			metacall_value_t *param2 = metacall_object_get(new_object, "@param2");
 			ASSERT_EQ((enum metacall_value_id)METACALL_LONG, (enum metacall_value_id)metacall_value_id(param2));
 			ASSERT_EQ((long)999999, (long)metacall_value_to_long(param2));
 
@@ -143,7 +143,7 @@ TEST_F(metacall_ruby_object_class_test, DefaultConstructor)
 	{
 		size_t size = 0;
 
-		struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+		metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 		void *allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 

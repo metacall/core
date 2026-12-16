@@ -22,19 +22,19 @@
 
 #include <threading/threading_thread.h>
 
-int threading_thread_create(threading_thread *thread, threading_thread_routine routine, void *arg)
+int threading_thread_create(struct threading_thread_type *thread, threading_thread_routine routine, void *arg)
 {
-	return pthread_create(thread, NULL, routine, arg);
+	return pthread_create(&thread->handle, NULL, routine, arg);
 }
 
-int threading_thread_join(threading_thread *thread, void **result)
+int threading_thread_join(struct threading_thread_type *thread, void **result)
 {
-	return pthread_join(*thread, result);
+	return pthread_join(thread->handle, result);
 }
 
-int threading_thread_detach(threading_thread *thread)
+int threading_thread_detach(struct threading_thread_type *thread)
 {
-	return pthread_detach(*thread);
+	return pthread_detach(thread->handle);
 }
 
 threading_thread_id threading_thread_self(void)
@@ -42,7 +42,7 @@ threading_thread_id threading_thread_self(void)
 	return pthread_self();
 }
 
-void threading_thread_destroy(threading_thread *thread)
+void threading_thread_destroy(struct threading_thread_type *thread)
 {
 	/* Nothing to do here, pthread_join already reclaims all the resources
 	of the thread and pthread_detach must not be followed by a destroy */

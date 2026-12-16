@@ -37,11 +37,11 @@ PY_LOADER_NO_EXPORT void py_loader_impl_class_type_destroy(void);
 
 PY_LOADER_NO_EXPORT int py_loader_impl_class_check(PyObject *obj);
 
-PY_LOADER_NO_EXPORT void *py_loader_impl_class_copy(PyObject *obj);
+PY_LOADER_NO_EXPORT struct value_type *py_loader_impl_class_copy(PyObject *obj);
 
-PY_LOADER_NO_EXPORT PyObject *py_loader_impl_class_type_get(loader_impl impl, klass cls);
+PY_LOADER_NO_EXPORT PyObject *py_loader_impl_class_type_get(struct loader_impl_type *impl, struct class_type *cls);
 
-PY_LOADER_NO_EXPORT PyObject *py_loader_impl_class_new(loader_impl impl, value cls);
+PY_LOADER_NO_EXPORT PyObject *py_loader_impl_class_new(struct loader_impl_type *impl, struct value_type *cls);
 
 #ifdef __cplusplus
 }

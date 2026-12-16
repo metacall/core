@@ -51,7 +51,7 @@ SIMD_JSON_SERIAL_API const char *simd_json_serial_impl_extension(void);
 *    Returns pointer to serial document implementation on success, null pointer otherwise
 *
 */
-SIMD_JSON_SERIAL_API serial_handle simd_json_serial_impl_initialize(memory_allocator allocator);
+SIMD_JSON_SERIAL_API serial_handle simd_json_serial_impl_initialize(struct memory_allocator_type *allocator);
 
 /**
 *  @brief
@@ -70,7 +70,7 @@ SIMD_JSON_SERIAL_API serial_handle simd_json_serial_impl_initialize(memory_alloc
 *    String with the value serialized on correct serialization, null otherwise
 *
 */
-SIMD_JSON_SERIAL_API char *simd_json_serial_impl_serialize(serial_handle handle, value v, size_t *size);
+SIMD_JSON_SERIAL_API char *simd_json_serial_impl_serialize(serial_handle handle, struct value_type *v, size_t *size);
 
 /**
 *  @brief
@@ -89,7 +89,7 @@ SIMD_JSON_SERIAL_API char *simd_json_serial_impl_serialize(serial_handle handle,
 *    Pointer to value deserialized on correct serialization, null otherwise
 *
 */
-SIMD_JSON_SERIAL_API value simd_json_serial_impl_deserialize(serial_handle handle, const char *buffer, size_t size);
+SIMD_JSON_SERIAL_API struct value_type *simd_json_serial_impl_deserialize(serial_handle handle, const char *buffer, size_t size);
 
 /**
 *  @brief

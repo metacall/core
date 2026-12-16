@@ -4,10 +4,10 @@ This guide explains how to add support for a new programming language or runtime
 
 ## 1. Loader interface
 
-Every loader must implement the `loader_impl_interface` defined in the core:
+Every loader must implement the `struct loader_impl_interface_type` defined in the core:
 
 ```c
-typedef struct loader_impl_interface_type
+struct loader_impl_interface_type
 {
   loader_impl_interface_initialize   initialize;
   loader_impl_interface_execution_path execution_path;
@@ -17,7 +17,7 @@ typedef struct loader_impl_interface_type
   loader_impl_interface_clear         clear;
   loader_impl_interface_discover     discover;
   loader_impl_interface_destroy      destroy;
-} * loader_impl_interface;
+};
 ```
 
 - **initialize** – Start the runtime and register the loader with the core. Optionally read configuration (e.g. from `configuration`). Return 0 on success.
@@ -47,7 +47,7 @@ source/loaders/mylang_loader/
     └── mylang_loader_impl.cpp        # load_from_*, clear, discover, execution_path
 ```
 
-- **mylang_loader.c** – Expose the `loader_impl_interface` and the single exported symbol the plugin system expects (see existing loaders). Implement or delegate `initialize`, `destroy`, and `execution_path` here if they are thin.
+- **mylang_loader.c** – Expose the `struct loader_impl_interface_type` and the single exported symbol the plugin system expects (see existing loaders). Implement or delegate `initialize`, `destroy`, and `execution_path` here if they are thin.
 - **mylang_loader_impl.cpp** – Implement loading (file/memory/package), clear, and discover. Use the reflect API to register functions (and types) so MetaCall can call into the runtime.
 
 ## 3. CMake integration

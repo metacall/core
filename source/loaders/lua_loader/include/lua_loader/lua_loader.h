@@ -29,7 +29,7 @@
 extern "C" {
 #endif
 
-LUA_LOADER_API loader_impl_interface lua_loader_impl_interface_singleton(void);
+LUA_LOADER_API struct loader_impl_interface_type *lua_loader_impl_interface_singleton(void);
 
 LUA_LOADER_API const char *lua_loader_print_info(void);
 

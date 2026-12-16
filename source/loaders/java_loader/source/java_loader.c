@@ -23,7 +23,7 @@
 #include <java_loader/java_loader.h>
 #include <java_loader/java_loader_impl.h>
 
-loader_impl_interface java_loader_impl_interface_singleton(void)
+struct loader_impl_interface_type *java_loader_impl_interface_singleton(void)
 {
 	static struct loader_impl_interface_type loader_impl_interface_java = {
 		&java_loader_impl_initialize,

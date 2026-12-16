@@ -43,7 +43,7 @@ TEST_F(metacall_python_gc_test, DefaultConstructor)
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_file("py", py_scripts, sizeof(py_scripts) / sizeof(py_scripts[0]), NULL));
 
-		void *ret = metacall("set_debug");
+		metacall_value_t *ret = metacall("set_debug");
 
 		ASSERT_NE((void *)NULL, (void *)ret);
 

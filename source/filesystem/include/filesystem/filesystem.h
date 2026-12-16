@@ -41,7 +41,7 @@ extern "C" {
 
 /* -- Definitions -- */
 
-typedef enum filesystem_flags_enumeration
+enum filesystem_flags_id
 {
 	FILESYSTEM_FLAGS_NONE = 0x00,
 	FILESYSTEM_FLAGS_LOAD_LAZY = 0x01 << 0x00,
@@ -49,7 +49,7 @@ typedef enum filesystem_flags_enumeration
 	FILESYSTEM_FLAGS_READABLE = 0x01 << 0x02,
 	FILESYSTEM_FLAGS_WRITEABLE = 0x01 << 0x03
 
-} filesystem_flags;
+};
 
 /* -- Forward Declarations -- */
 
@@ -58,14 +58,6 @@ struct file_type;
 struct directory_type;
 
 struct filesystem_type;
-
-/* -- Type Definitions -- */
-
-typedef struct file_type *file;
-
-typedef struct directory_type *directory;
-
-typedef struct filesystem_type *filesystem;
 
 /* -- Methods -- */
 
@@ -79,7 +71,7 @@ typedef struct filesystem_type *filesystem;
 *  @return
 *    A handle to file system if success, null otherwhise
 */
-FILESYSTEM_API filesystem filesystem_create(const char *root, filesystem_flags flags);
+FILESYSTEM_API struct filesystem_type *filesystem_create(const char *root, enum filesystem_flags_id flags);
 
 /**
 *  @brief
@@ -94,7 +86,7 @@ FILESYSTEM_API filesystem filesystem_create(const char *root, filesystem_flags f
 *  @return
 *    Returns zero on success, different from zero otherwhise
 */
-FILESYSTEM_API int filesystem_add_file(filesystem fs, const char *file_path);
+FILESYSTEM_API int filesystem_add_file(struct filesystem_type *fs, const char *file_path);
 
 /**
 *  @brief
@@ -109,7 +101,7 @@ FILESYSTEM_API int filesystem_add_file(filesystem fs, const char *file_path);
 *  @return
 *    Returns zero on success, different from zero otherwhise
 */
-FILESYSTEM_API int filesystem_add_directory(filesystem fs, const char *directory_path);
+FILESYSTEM_API int filesystem_add_directory(struct filesystem_type *fs, const char *directory_path);
 
 /**
 *  @brief
@@ -124,7 +116,7 @@ FILESYSTEM_API int filesystem_add_directory(filesystem fs, const char *directory
 *  @return
 *    Returns zero on success, different from zero otherwhise
 */
-FILESYSTEM_API int filesystem_remove_file(filesystem fs, const char *file_path);
+FILESYSTEM_API int filesystem_remove_file(struct filesystem_type *fs, const char *file_path);
 
 /**
 *  @brief
@@ -139,7 +131,7 @@ FILESYSTEM_API int filesystem_remove_file(filesystem fs, const char *file_path);
 *  @return
 *    Returns zero on success, different from zero otherwhise
 */
-FILESYSTEM_API int filesystem_remove_directory(filesystem fs, const char *directory_path);
+FILESYSTEM_API int filesystem_remove_directory(struct filesystem_type *fs, const char *directory_path);
 
 /**
 *  @brief
@@ -154,7 +146,7 @@ FILESYSTEM_API int filesystem_remove_directory(filesystem fs, const char *direct
 *  @return
 *    Returns zero on success, different from zero otherwhise
 */
-FILESYSTEM_API int filesystem_list_files(filesystem fs, vector files);
+FILESYSTEM_API int filesystem_list_files(struct filesystem_type *fs, struct vector_type *files);
 
 /**
 *  @brief
@@ -169,7 +161,7 @@ FILESYSTEM_API int filesystem_list_files(filesystem fs, vector files);
 *  @return
 *    Returns zero on success, different from zero otherwhise
 */
-FILESYSTEM_API int filesystem_list_files_by_extension(filesystem fs, set files);
+FILESYSTEM_API int filesystem_list_files_by_extension(struct filesystem_type *fs, struct set_type *files);
 
 /**
 *  @brief
@@ -184,7 +176,7 @@ FILESYSTEM_API int filesystem_list_files_by_extension(filesystem fs, set files);
 *  @return
 *    Returns zero on success, different from zero otherwhise
 */
-FILESYSTEM_API int filesystem_list_directories(filesystem fs, vector directories);
+FILESYSTEM_API int filesystem_list_directories(struct filesystem_type *fs, struct vector_type *directories);
 
 /**
 *  @brief
@@ -202,7 +194,7 @@ FILESYSTEM_API int filesystem_list_directories(filesystem fs, vector directories
 *  @return
 *    Returns zero on success, different from zero otherwhise
 */
-FILESYSTEM_API int filesystem_cannonical_path_from_file(filesystem fs, file f, vector path);
+FILESYSTEM_API int filesystem_cannonical_path_from_file(struct filesystem_type *fs, struct file_type *f, struct vector_type *path);
 
 /**
 *  @brief
@@ -220,7 +212,7 @@ FILESYSTEM_API int filesystem_cannonical_path_from_file(filesystem fs, file f, v
 *  @return
 *    Returns zero on success, different from zero otherwhise
 */
-FILESYSTEM_API int filesystem_cannonical_path_from_directory(filesystem fs, directory d, vector path);
+FILESYSTEM_API int filesystem_cannonical_path_from_directory(struct filesystem_type *fs, struct directory_type *d, struct vector_type *path);
 
 /* TODO: filesystem_cannonical_path_to_string */
 
@@ -231,7 +223,7 @@ FILESYSTEM_API int filesystem_cannonical_path_from_directory(filesystem fs, dire
 *  @param[in] fs
 *    Handle referencing the file system
 */
-FILESYSTEM_API void filesystem_destroy(filesystem fs);
+FILESYSTEM_API void filesystem_destroy(struct filesystem_type *fs);
 
 /**
 *  @brief

@@ -30,20 +30,19 @@
 
 #include <cstdlib>
 
-typedef struct example_arg_type
+struct example_arg_type
 {
 	int a;
 	float b;
 	char c[10];
-} *example_arg;
+};
 
 typedef void (*function_example_ptr)(char, int, void *);
 
-typedef struct function_impl_example_type
+struct function_impl_example_type
 {
 	function_example_ptr ptr;
-
-} *function_impl_example;
+};
 
 void function_example(char c, int i, void *p)
 {
@@ -54,9 +53,9 @@ void function_example(char c, int i, void *p)
 	log_write("metacall", LOG_LEVEL_DEBUG, "e->a: %d; e->b: %f; e->c: %s", e->a, e->b, e->c);
 }
 
-int function_example_interface_create(function func, function_impl impl)
+int function_example_interface_create(struct function_type *func, function_impl impl)
 {
-	function_impl_example example_impl = (function_impl_example)impl;
+	struct function_impl_example_type *example_impl = (struct function_impl_example_type *)impl;
 
 	(void)func;
 
@@ -70,9 +69,9 @@ int function_example_interface_create(function func, function_impl impl)
 	return 1;
 }
 
-function_return function_example_interface_invoke(function func, function_impl func_impl, function_args args, size_t size)
+struct value_type *function_example_interface_invoke(struct function_type *func, function_impl func_impl, struct value_type *args[], size_t size)
 {
-	function_impl_example example_impl = (function_impl_example)func_impl;
+	struct function_impl_example_type *example_impl = (struct function_impl_example_type *)func_impl;
 
 	(void)func;
 	(void)size;
@@ -82,7 +81,7 @@ function_return function_example_interface_invoke(function func, function_impl f
 	return NULL;
 }
 
-function_return function_example_interface_await(function func, function_impl impl, function_args args, size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context)
+struct value_type *function_example_interface_await(struct function_type *func, function_impl impl, struct value_type *args[], size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context)
 {
 	/* TODO */
 
@@ -97,14 +96,14 @@ function_return function_example_interface_await(function func, function_impl im
 	return NULL;
 }
 
-void function_example_interface_destroy(function func, function_impl func_impl)
+void function_example_interface_destroy(struct function_type *func, function_impl func_impl)
 {
 	(void)func;
 
 	free(func_impl);
 }
 
-function_interface function_example_singleton()
+struct function_interface_type *function_example_singleton()
 {
 	static struct function_interface_type example_interface = {
 		&function_example_interface_create,
@@ -133,29 +132,32 @@ TEST_F(reflect_scope_test, DefaultConstructor)
 	EXPECT_EQ((int)0, (int)serial_initialize());
 
 	// Create serial
-	serial s = serial_create("rapid_json");
+	struct plugin_type *s = serial_create("rapid_json");
 
-	scope sp = scope_create("test");
+	struct scope_type *sp = scope_create("test");
 
-	EXPECT_NE((scope)sp, (scope)NULL);
+	ASSERT_NE((struct scope_type *)sp, (struct scope_type *)NULL);
 
-	type char_type = type_create(TYPE_CHAR, "char", NULL, NULL);
-	type int_type = type_create(TYPE_INT, "int", NULL, NULL);
-	type ptr_type = type_create(TYPE_PTR, "ptr", NULL, NULL);
+	struct type_type *char_type = type_create(TYPE_CHAR, "char", NULL, NULL);
+	struct type_type *int_type = type_create(TYPE_INT, "int", NULL, NULL);
+	struct type_type *ptr_type = type_create(TYPE_PTR, "ptr", NULL, NULL);
 
-	EXPECT_NE((type)char_type, (type)NULL);
-	EXPECT_NE((type)int_type, (type)NULL);
-	EXPECT_NE((type)ptr_type, (type)NULL);
+	ASSERT_NE((struct type_type *)char_type, (struct type_type *)NULL);
+	ASSERT_NE((struct type_type *)int_type, (struct type_type *)NULL);
+	ASSERT_NE((struct type_type *)ptr_type, (struct type_type *)NULL);
 
-	if (sp && char_type != NULL && int_type != NULL && ptr_type != NULL)
+	EXPECT_EQ((int)type_increment_reference(char_type), (int)0);
+	EXPECT_EQ((int)type_increment_reference(int_type), (int)0);
+	EXPECT_EQ((int)type_increment_reference(ptr_type), (int)0);
+
 	{
-		function f1, f2, f3, f4, f5, f6, f7, f8, f9;
+		struct function_type *f1, *f2, *f3, *f4, *f5, *f6, *f7, *f8, *f9;
 
-		function_impl_example example_impl = (function_impl_example)malloc(sizeof(struct function_impl_example_type));
+		struct function_impl_example_type *example_impl = (struct function_impl_example_type *)malloc(sizeof(struct function_impl_example_type));
 
 		f1 = function_create("example", 3, example_impl, &function_example_singleton);
 
-		EXPECT_NE((function)f1, (function)NULL);
+		EXPECT_NE((struct function_type *)f1, (struct function_type *)NULL);
 
 		if (f1 != NULL)
 		{
@@ -166,11 +168,11 @@ TEST_F(reflect_scope_test, DefaultConstructor)
 			EXPECT_EQ((int)scope_define(sp, function_name(f1), value_create_function(f1)), (int)0);
 		}
 
-		function_impl_example example_asd_impl = (function_impl_example)malloc(sizeof(struct function_impl_example_type));
+		struct function_impl_example_type *example_asd_impl = (struct function_impl_example_type *)malloc(sizeof(struct function_impl_example_type));
 
 		f2 = function_create("example_asd", 3, example_asd_impl, &function_example_singleton);
 
-		EXPECT_NE((function)f2, (function)NULL);
+		EXPECT_NE((struct function_type *)f2, (struct function_type *)NULL);
 
 		if (f2 != NULL)
 		{
@@ -181,11 +183,11 @@ TEST_F(reflect_scope_test, DefaultConstructor)
 			EXPECT_EQ((int)scope_define(sp, function_name(f2), value_create_function(f2)), (int)0);
 		}
 
-		function_impl_example example_ret_impl = (function_impl_example)malloc(sizeof(struct function_impl_example_type));
+		struct function_impl_example_type *example_ret_impl = (struct function_impl_example_type *)malloc(sizeof(struct function_impl_example_type));
 
 		f3 = function_create("example_ret", 3, example_ret_impl, &function_example_singleton);
 
-		EXPECT_NE((function)f3, (function)NULL);
+		EXPECT_NE((struct function_type *)f3, (struct function_type *)NULL);
 
 		if (f3 != NULL)
 		{
@@ -197,11 +199,11 @@ TEST_F(reflect_scope_test, DefaultConstructor)
 			EXPECT_EQ((int)scope_define(sp, function_name(f3), value_create_function(f3)), (int)0);
 		}
 
-		function_impl_example example_duck_impl = (function_impl_example)malloc(sizeof(struct function_impl_example_type));
+		struct function_impl_example_type *example_duck_impl = (struct function_impl_example_type *)malloc(sizeof(struct function_impl_example_type));
 
 		f4 = function_create("example_duck", 3, example_duck_impl, &function_example_singleton);
 
-		EXPECT_NE((function)f4, (function)NULL);
+		EXPECT_NE((struct function_type *)f4, (struct function_type *)NULL);
 
 		if (f4 != NULL)
 		{
@@ -212,11 +214,11 @@ TEST_F(reflect_scope_test, DefaultConstructor)
 			EXPECT_EQ((int)scope_define(sp, function_name(f4), value_create_function(f4)), (int)0);
 		}
 
-		function_impl_example example_duck_ret_impl = (function_impl_example)malloc(sizeof(struct function_impl_example_type));
+		struct function_impl_example_type *example_duck_ret_impl = (struct function_impl_example_type *)malloc(sizeof(struct function_impl_example_type));
 
 		f5 = function_create("example_duck_ret", 3, example_duck_ret_impl, &function_example_singleton);
 
-		EXPECT_NE((function)f5, (function)NULL);
+		EXPECT_NE((struct function_type *)f5, (struct function_type *)NULL);
 
 		if (f5 != NULL)
 		{
@@ -228,11 +230,11 @@ TEST_F(reflect_scope_test, DefaultConstructor)
 			EXPECT_EQ((int)scope_define(sp, function_name(f5), value_create_function(f5)), (int)0);
 		}
 
-		function_impl_example example_duck_mix_impl = (function_impl_example)malloc(sizeof(struct function_impl_example_type));
+		struct function_impl_example_type *example_duck_mix_impl = (struct function_impl_example_type *)malloc(sizeof(struct function_impl_example_type));
 
 		f6 = function_create("example_duck_mix", 4, example_duck_mix_impl, &function_example_singleton);
 
-		EXPECT_NE((function)f6, (function)NULL);
+		EXPECT_NE((struct function_type *)f6, (struct function_type *)NULL);
 
 		if (f6 != NULL)
 		{
@@ -244,11 +246,11 @@ TEST_F(reflect_scope_test, DefaultConstructor)
 			EXPECT_EQ((int)scope_define(sp, function_name(f6), value_create_function(f6)), (int)0);
 		}
 
-		function_impl_example example_duck_mix_ret_impl = (function_impl_example)malloc(sizeof(struct function_impl_example_type));
+		struct function_impl_example_type *example_duck_mix_ret_impl = (struct function_impl_example_type *)malloc(sizeof(struct function_impl_example_type));
 
 		f7 = function_create("example_duck_mix_ret", 4, example_duck_mix_ret_impl, &function_example_singleton);
 
-		EXPECT_NE((function)f7, (function)NULL);
+		EXPECT_NE((struct function_type *)f7, (struct function_type *)NULL);
 
 		if (f7 != NULL)
 		{
@@ -261,11 +263,11 @@ TEST_F(reflect_scope_test, DefaultConstructor)
 			EXPECT_EQ((int)scope_define(sp, function_name(f7), value_create_function(f7)), (int)0);
 		}
 
-		function_impl_example example_empty_ret_impl = (function_impl_example)malloc(sizeof(struct function_impl_example_type));
+		struct function_impl_example_type *example_empty_ret_impl = (struct function_impl_example_type *)malloc(sizeof(struct function_impl_example_type));
 
 		f8 = function_create("example_empty_ret", 0, example_empty_ret_impl, &function_example_singleton);
 
-		EXPECT_NE((function)f8, (function)NULL);
+		EXPECT_NE((struct function_type *)f8, (struct function_type *)NULL);
 
 		if (f8 != NULL)
 		{
@@ -274,11 +276,11 @@ TEST_F(reflect_scope_test, DefaultConstructor)
 			EXPECT_EQ((int)scope_define(sp, function_name(f8), value_create_function(f8)), (int)0);
 		}
 
-		function_impl_example example_empty_impl = (function_impl_example)malloc(sizeof(struct function_impl_example_type));
+		struct function_impl_example_type *example_empty_impl = (struct function_impl_example_type *)malloc(sizeof(struct function_impl_example_type));
 
 		f9 = function_create("example_empty", 0, example_empty_impl, &function_example_singleton);
 
-		EXPECT_NE((function)f9, (function)NULL);
+		EXPECT_NE((struct function_type *)f9, (struct function_type *)NULL);
 
 		if (f9 != NULL)
 		{
@@ -288,11 +290,11 @@ TEST_F(reflect_scope_test, DefaultConstructor)
 		{
 			size_t size = 0;
 
-			value v = scope_metadata(sp);
+			struct value_type *v = scope_metadata(sp);
 
-			EXPECT_NE((value)NULL, (value)v);
+			EXPECT_NE((struct value_type *)NULL, (struct value_type *)v);
 
-			memory_allocator allocator = memory_allocator_std(&std::malloc, &std::realloc, &std::free);
+			struct memory_allocator_type *allocator = memory_allocator_std(&std::malloc, &std::realloc, &std::free);
 
 			char *str = serial_serialize(s, v, &size, allocator);
 

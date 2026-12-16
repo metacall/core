@@ -38,20 +38,20 @@ typedef char directory_descriptor_path_str[DIRECTORY_DESCRIPTOR_PATH_SIZE];
 
 struct directory_descriptor_type
 {
-	directory_descriptor parent;		/**< Pointer to parent directory */
-	directory_descriptor_path_str path; /**< Path of current descriptor */
-	vector files;						/**< String vector of files contained in current directory */
+	struct directory_descriptor_type *parent; /**< Pointer to parent directory */
+	directory_descriptor_path_str path;		  /**< Path of current descriptor */
+	struct vector_type *files;				  /**< String vector of files contained in current directory */
 };
 
 /* -- Methods -- */
 
-directory_descriptor directory_descriptor_create(directory_descriptor parent, const char *path)
+struct directory_descriptor_type *directory_descriptor_create(struct directory_descriptor_type *parent, const char *path)
 {
-	directory_descriptor d = malloc(sizeof(struct directory_descriptor_type));
+	struct directory_descriptor_type *d = malloc(sizeof(struct directory_descriptor_type));
 
 	if (d != NULL)
 	{
-		d->files = vector_create(sizeof(file_descriptor));
+		d->files = vector_create(sizeof(struct file_descriptor_type *));
 
 		if (d->files == NULL)
 		{
@@ -72,7 +72,7 @@ directory_descriptor directory_descriptor_create(directory_descriptor parent, co
 	return NULL;
 }
 
-directory_descriptor directory_descriptor_parent(directory_descriptor d)
+struct directory_descriptor_type *directory_descriptor_parent(struct directory_descriptor_type *d)
 {
 	if (d != NULL)
 	{
@@ -82,7 +82,7 @@ directory_descriptor directory_descriptor_parent(directory_descriptor d)
 	return NULL;
 }
 
-const char *directory_descriptor_path(directory_descriptor d)
+const char *directory_descriptor_path(struct directory_descriptor_type *d)
 {
 	if (d != NULL)
 	{
@@ -92,7 +92,7 @@ const char *directory_descriptor_path(directory_descriptor d)
 	return NULL;
 }
 
-vector directory_descriptor_files(directory_descriptor d)
+struct vector_type *directory_descriptor_files(struct directory_descriptor_type *d)
 {
 	if (d != NULL)
 	{
@@ -102,7 +102,7 @@ vector directory_descriptor_files(directory_descriptor d)
 	return NULL;
 }
 
-void directory_descriptor_destroy(directory_descriptor d)
+void directory_descriptor_destroy(struct directory_descriptor_type *d)
 {
 	if (d != NULL)
 	{

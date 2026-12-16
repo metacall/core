@@ -49,7 +49,7 @@ TEST_F(metacall_load_configuration_node_python_test, DefaultConstructor)
 		METACALL_DOUBLE
 	};
 
-	void *ret = metacallt("enc", node_memory_enc_ids, 15.0);
+	metacall_value_t *ret = metacallt("enc", node_memory_enc_ids, 15.0);
 
 	EXPECT_NE((void *)NULL, (void *)ret);
 

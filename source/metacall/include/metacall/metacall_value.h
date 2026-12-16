@@ -24,6 +24,7 @@
 /* -- Headers -- */
 
 #include <metacall/metacall_api.h>
+#include <metacall/metacall_decl.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -62,7 +63,8 @@ enum metacall_value_id
 	METACALL_OBJECT = 16,
 	METACALL_EXCEPTION = 17,
 	METACALL_THROWABLE = 18,
-	METACALL_TEMPLATE = 19,
+	METACALL_TYPE = 19,
+	METACALL_TEMPLATE = 20,
 
 	METACALL_SIZE,
 	METACALL_INVALID
@@ -80,7 +82,7 @@ enum metacall_value_id
 *  @return
 *    Pointer to value of type @id if success, null otherwise
 */
-METACALL_API void *metacall_value_create(enum metacall_value_id id);
+METACALL_API metacall_value_t *metacall_value_create(enum metacall_value_id id);
 
 /**
 *  @brief
@@ -92,7 +94,7 @@ METACALL_API void *metacall_value_create(enum metacall_value_id id);
 *  @return
 *    Pointer to value if success, null otherwise
 */
-METACALL_API void *metacall_value_create_bool(boolean b);
+METACALL_API metacall_value_t *metacall_value_create_bool(boolean b);
 
 /**
 *  @brief
@@ -104,7 +106,7 @@ METACALL_API void *metacall_value_create_bool(boolean b);
 *  @return
 *    Pointer to value if success, null otherwise
 */
-METACALL_API void *metacall_value_create_char(char c);
+METACALL_API metacall_value_t *metacall_value_create_char(char c);
 
 /**
 *  @brief
@@ -116,7 +118,7 @@ METACALL_API void *metacall_value_create_char(char c);
 *  @return
 *    Pointer to value if success, null otherwise
 */
-METACALL_API void *metacall_value_create_short(short s);
+METACALL_API metacall_value_t *metacall_value_create_short(short s);
 
 /**
 *  @brief
@@ -128,7 +130,7 @@ METACALL_API void *metacall_value_create_short(short s);
 *  @return
 *    Pointer to value if success, null otherwise
 */
-METACALL_API void *metacall_value_create_int(int i);
+METACALL_API metacall_value_t *metacall_value_create_int(int i);
 
 /**
 *  @brief
@@ -140,7 +142,7 @@ METACALL_API void *metacall_value_create_int(int i);
 *  @return
 *    Pointer to value if success, null otherwise
 */
-METACALL_API void *metacall_value_create_long(long l);
+METACALL_API metacall_value_t *metacall_value_create_long(long l);
 
 /**
 *  @brief
@@ -152,7 +154,7 @@ METACALL_API void *metacall_value_create_long(long l);
 *  @return
 *    Pointer to value if success, null otherwise
 */
-METACALL_API void *metacall_value_create_float(float f);
+METACALL_API metacall_value_t *metacall_value_create_float(float f);
 
 /**
 *  @brief
@@ -164,7 +166,7 @@ METACALL_API void *metacall_value_create_float(float f);
 *  @return
 *    Pointer to value if success, null otherwise
 */
-METACALL_API void *metacall_value_create_double(double d);
+METACALL_API metacall_value_t *metacall_value_create_double(double d);
 
 /**
 *  @brief
@@ -179,7 +181,7 @@ METACALL_API void *metacall_value_create_double(double d);
 *  @return
 *    Pointer to value if success, null otherwise
 */
-METACALL_API void *metacall_value_create_string(const char *str, size_t length);
+METACALL_API metacall_value_t *metacall_value_create_string(const char *str, size_t length);
 
 /**
 *  @brief
@@ -194,7 +196,7 @@ METACALL_API void *metacall_value_create_string(const char *str, size_t length);
 *  @return
 *    Pointer to value if success, null otherwise
 */
-METACALL_API void *metacall_value_create_buffer(const void *buffer, size_t size);
+METACALL_API metacall_value_t *metacall_value_create_buffer(const void *buffer, size_t size);
 
 /**
 *  @brief
@@ -209,7 +211,7 @@ METACALL_API void *metacall_value_create_buffer(const void *buffer, size_t size)
 *  @return
 *    Pointer to value if success, null otherwise
 */
-METACALL_API void *metacall_value_create_array(const void *values[], size_t size);
+METACALL_API metacall_value_t *metacall_value_create_array(metacall_value_t *const values[], size_t size);
 
 /**
 *  @brief
@@ -224,7 +226,7 @@ METACALL_API void *metacall_value_create_array(const void *values[], size_t size
 *  @return
 *    Pointer to value if success, null otherwise
 */
-METACALL_API void *metacall_value_create_map(const void *tuples[], size_t size);
+METACALL_API metacall_value_t *metacall_value_create_map(metacall_value_t *const tuples[], size_t size);
 
 /**
 *  @brief
@@ -236,7 +238,7 @@ METACALL_API void *metacall_value_create_map(const void *tuples[], size_t size);
 *  @return
 *    Pointer to value if success, null otherwise
 */
-METACALL_API void *metacall_value_create_ptr(const void *ptr);
+METACALL_API metacall_value_t *metacall_value_create_ptr(const void *ptr);
 
 /**
 *  @brief
@@ -248,7 +250,7 @@ METACALL_API void *metacall_value_create_ptr(const void *ptr);
 *  @return
 *    Pointer to value if success, null otherwise
 */
-METACALL_API void *metacall_value_create_future(void *f);
+METACALL_API metacall_value_t *metacall_value_create_future(metacall_future_t *f);
 
 /**
 *  @brief
@@ -260,7 +262,7 @@ METACALL_API void *metacall_value_create_future(void *f);
 *  @return
 *    Pointer to value if success, null otherwise
 */
-METACALL_API void *metacall_value_create_function(void *f);
+METACALL_API metacall_value_t *metacall_value_create_function(metacall_function_t *f);
 
 /**
 *  @brief
@@ -275,7 +277,7 @@ METACALL_API void *metacall_value_create_function(void *f);
 *  @return
 *    Pointer to value if success, null otherwise
 */
-METACALL_API void *metacall_value_create_function_closure(void *f, void *c);
+METACALL_API metacall_value_t *metacall_value_create_function_closure(metacall_function_t *f, void *c);
 
 /**
 *  @brief
@@ -284,7 +286,7 @@ METACALL_API void *metacall_value_create_function_closure(void *f, void *c);
 *  @return
 *    Pointer to value if success, null otherwise
 */
-METACALL_API void *metacall_value_create_null(void);
+METACALL_API metacall_value_t *metacall_value_create_null(void);
 
 /**
 *  @brief
@@ -296,7 +298,7 @@ METACALL_API void *metacall_value_create_null(void);
 *  @return
 *    Pointer to value if success, null otherwise
 */
-METACALL_API void *metacall_value_create_class(void *c);
+METACALL_API metacall_value_t *metacall_value_create_class(metacall_class_t *c);
 
 /**
 *  @brief
@@ -308,7 +310,7 @@ METACALL_API void *metacall_value_create_class(void *c);
 *  @return
 *    Pointer to value if success, null otherwise
 */
-METACALL_API void *metacall_value_create_object(void *o);
+METACALL_API metacall_value_t *metacall_value_create_object(metacall_object_t *o);
 
 /**
 *  @brief
@@ -320,7 +322,7 @@ METACALL_API void *metacall_value_create_object(void *o);
 *  @return
 *    Pointer to value if success, null otherwise
 */
-METACALL_API void *metacall_value_create_exception(void *ex);
+METACALL_API metacall_value_t *metacall_value_create_exception(metacall_exception_t *ex);
 
 /**
 *  @brief
@@ -332,7 +334,19 @@ METACALL_API void *metacall_value_create_exception(void *ex);
 *  @return
 *    Pointer to value if success, null otherwise
 */
-METACALL_API void *metacall_value_create_throwable(void *th);
+METACALL_API metacall_value_t *metacall_value_create_throwable(metacall_throwable_t *th);
+
+/**
+*  @brief
+*    Create a value from type @t, it holds a reference to the type
+*
+*  @param[in] t
+*    Pointer to the type obtained from metacall_loader_type(s)
+*
+*  @return
+*    Pointer to value if success, null otherwise
+*/
+METACALL_API metacall_value_t *metacall_value_create_type(metacall_type_t *t);
 
 /**
 *  @brief
@@ -344,7 +358,7 @@ METACALL_API void *metacall_value_create_throwable(void *th);
 *  @return
 *    Pointer to value if success, null otherwise
 */
-METACALL_API void *metacall_value_create_template(void *tpl);
+METACALL_API metacall_value_t *metacall_value_create_template(metacall_template_t *tpl);
 
 /**
 *  @brief
@@ -356,7 +370,7 @@ METACALL_API void *metacall_value_create_template(void *tpl);
 *  @return
 *    Size in bytes of the value
 */
-METACALL_API size_t metacall_value_size(void *v);
+METACALL_API size_t metacall_value_size(metacall_value_t *v);
 
 /**
 *  @brief
@@ -368,7 +382,7 @@ METACALL_API size_t metacall_value_size(void *v);
 *  @return
 *    Number of values @v represents
 */
-METACALL_API size_t metacall_value_count(void *v);
+METACALL_API size_t metacall_value_count(metacall_value_t *v);
 
 /**
 *  @brief
@@ -380,7 +394,7 @@ METACALL_API size_t metacall_value_count(void *v);
 *  @return
 *    Return type id assigned to value
 */
-METACALL_API enum metacall_value_id metacall_value_id(void *v);
+METACALL_API enum metacall_value_id metacall_value_id(metacall_value_t *v);
 
 /**
 *  @brief
@@ -404,7 +418,7 @@ METACALL_API const char *metacall_value_id_name(enum metacall_value_id id);
 *  @return
 *    Return string related to the type id assigned to value
 */
-METACALL_API const char *metacall_value_type_name(void *v);
+METACALL_API const char *metacall_value_type_name(metacall_value_t *v);
 
 /**
 *  @brief
@@ -417,7 +431,7 @@ METACALL_API const char *metacall_value_type_name(void *v);
 *  @return
 *    Copy of the value @v on success, null otherwhise
 */
-METACALL_API void *metacall_value_copy(void *v);
+METACALL_API metacall_value_t *metacall_value_copy(metacall_value_t *v);
 
 /**
 *  @brief
@@ -438,7 +452,7 @@ METACALL_API void *metacall_value_copy(void *v);
 *  @return
 *    A new value of type pointer, pointing to the @v data
 */
-METACALL_API void *metacall_value_reference(void *v);
+METACALL_API metacall_value_t *metacall_value_reference(metacall_value_t *v);
 
 /**
 *  @brief
@@ -459,7 +473,7 @@ METACALL_API void *metacall_value_reference(void *v);
 *  @return
 *    The value containing the data which ptr is pointing to
 */
-METACALL_API void *metacall_value_dereference(void *v);
+METACALL_API metacall_value_t *metacall_value_dereference(metacall_value_t *v);
 
 /**
 *  @brief
@@ -472,7 +486,7 @@ METACALL_API void *metacall_value_dereference(void *v);
 *  @param[in] dst
 *    Destination value which will recieve the ownership
 */
-METACALL_API void metacall_value_move(void *src, void *dest);
+METACALL_API void metacall_value_move(metacall_value_t *src, metacall_value_t *dest);
 
 /**
 *  @brief
@@ -484,7 +498,7 @@ METACALL_API void metacall_value_move(void *src, void *dest);
 *  @return
 *    Value converted to boolean
 */
-METACALL_API boolean metacall_value_to_bool(void *v);
+METACALL_API boolean metacall_value_to_bool(metacall_value_t *v);
 
 /**
 *  @brief
@@ -496,7 +510,7 @@ METACALL_API boolean metacall_value_to_bool(void *v);
 *  @return
 *    Value converted to char
 */
-METACALL_API char metacall_value_to_char(void *v);
+METACALL_API char metacall_value_to_char(metacall_value_t *v);
 
 /**
 *  @brief
@@ -508,7 +522,7 @@ METACALL_API char metacall_value_to_char(void *v);
 *  @return
 *    Value converted to short
 */
-METACALL_API short metacall_value_to_short(void *v);
+METACALL_API short metacall_value_to_short(metacall_value_t *v);
 
 /**
 *  @brief
@@ -520,7 +534,7 @@ METACALL_API short metacall_value_to_short(void *v);
 *  @return
 *    Value converted to integer
 */
-METACALL_API int metacall_value_to_int(void *v);
+METACALL_API int metacall_value_to_int(metacall_value_t *v);
 
 /**
 *  @brief
@@ -532,7 +546,7 @@ METACALL_API int metacall_value_to_int(void *v);
 *  @return
 *    Value converted to long integer
 */
-METACALL_API long metacall_value_to_long(void *v);
+METACALL_API long metacall_value_to_long(metacall_value_t *v);
 
 /**
 *  @brief
@@ -544,7 +558,7 @@ METACALL_API long metacall_value_to_long(void *v);
 *  @return
 *    Value converted to float
 */
-METACALL_API float metacall_value_to_float(void *v);
+METACALL_API float metacall_value_to_float(metacall_value_t *v);
 
 /**
 *  @brief
@@ -556,7 +570,7 @@ METACALL_API float metacall_value_to_float(void *v);
 *  @return
 *    Value converted to dobule
 */
-METACALL_API double metacall_value_to_double(void *v);
+METACALL_API double metacall_value_to_double(metacall_value_t *v);
 
 /**
 *  @brief
@@ -568,7 +582,7 @@ METACALL_API double metacall_value_to_double(void *v);
 *  @return
 *    Value converted to C string (null terminated)
 */
-METACALL_API char *metacall_value_to_string(void *v);
+METACALL_API char *metacall_value_to_string(metacall_value_t *v);
 
 /**
 *  @brief
@@ -580,7 +594,7 @@ METACALL_API char *metacall_value_to_string(void *v);
 *  @return
 *    Value converted to memory block
 */
-METACALL_API void *metacall_value_to_buffer(void *v);
+METACALL_API void *metacall_value_to_buffer(metacall_value_t *v);
 
 /**
 *  @brief
@@ -592,7 +606,7 @@ METACALL_API void *metacall_value_to_buffer(void *v);
 *  @return
 *    Value converted to array of values
 */
-METACALL_API void **metacall_value_to_array(void *v);
+METACALL_API metacall_value_t **metacall_value_to_array(metacall_value_t *v);
 
 /**
 *  @brief
@@ -604,7 +618,7 @@ METACALL_API void **metacall_value_to_array(void *v);
 *  @return
 *    Value converted to map (array of tuples (array of values))
 */
-METACALL_API void **metacall_value_to_map(void *v);
+METACALL_API metacall_value_t **metacall_value_to_map(metacall_value_t *v);
 
 /**
 *  @brief
@@ -616,7 +630,7 @@ METACALL_API void **metacall_value_to_map(void *v);
 *  @return
 *    Value converted to pointer
 */
-METACALL_API void *metacall_value_to_ptr(void *v);
+METACALL_API void *metacall_value_to_ptr(metacall_value_t *v);
 
 /**
 *  @brief
@@ -628,7 +642,7 @@ METACALL_API void *metacall_value_to_ptr(void *v);
 *  @return
 *    Value converted to future
 */
-METACALL_API void *metacall_value_to_future(void *v);
+METACALL_API metacall_future_t *metacall_value_to_future(metacall_value_t *v);
 
 /**
 *  @brief
@@ -640,7 +654,7 @@ METACALL_API void *metacall_value_to_future(void *v);
 *  @return
 *    Value converted to function
 */
-METACALL_API void *metacall_value_to_function(void *v);
+METACALL_API metacall_function_t *metacall_value_to_function(metacall_value_t *v);
 
 /**
 *  @brief
@@ -652,7 +666,7 @@ METACALL_API void *metacall_value_to_function(void *v);
 *  @return
 *    Value converted to null
 */
-METACALL_API void *metacall_value_to_null(void *v);
+METACALL_API void *metacall_value_to_null(metacall_value_t *v);
 
 /**
 *  @brief
@@ -664,7 +678,7 @@ METACALL_API void *metacall_value_to_null(void *v);
 *  @return
 *    Value converted to class
 */
-METACALL_API void *metacall_value_to_class(void *v);
+METACALL_API metacall_class_t *metacall_value_to_class(metacall_value_t *v);
 
 /**
 *  @brief
@@ -676,7 +690,7 @@ METACALL_API void *metacall_value_to_class(void *v);
 *  @return
 *    Value converted to object
 */
-METACALL_API void *metacall_value_to_object(void *v);
+METACALL_API metacall_object_t *metacall_value_to_object(metacall_value_t *v);
 
 /**
 *  @brief
@@ -688,7 +702,7 @@ METACALL_API void *metacall_value_to_object(void *v);
 *  @return
 *    Value converted to exception
 */
-METACALL_API void *metacall_value_to_exception(void *v);
+METACALL_API metacall_exception_t *metacall_value_to_exception(metacall_value_t *v);
 
 /**
 *  @brief
@@ -700,7 +714,19 @@ METACALL_API void *metacall_value_to_exception(void *v);
 *  @return
 *    Value converted to throwable
 */
-METACALL_API void *metacall_value_to_throwable(void *v);
+METACALL_API metacall_throwable_t *metacall_value_to_throwable(metacall_value_t *v);
+
+/**
+*  @brief
+*    Convert value @v to type
+*
+*  @param[in] v
+*    Reference to the value
+*
+*  @return
+*    Value converted to type
+*/
+METACALL_API metacall_type_t *metacall_value_to_type(metacall_value_t *v);
 
 /**
 *  @brief
@@ -712,7 +738,7 @@ METACALL_API void *metacall_value_to_throwable(void *v);
 *  @return
 *    Value converted to template
 */
-METACALL_API void *metacall_value_to_template(void *v);
+METACALL_API metacall_template_t *metacall_value_to_template(metacall_value_t *v);
 
 /**
 *  @brief
@@ -727,7 +753,7 @@ METACALL_API void *metacall_value_to_template(void *v);
 *  @return
 *    Value with boolean @b assigned to it
 */
-METACALL_API void *metacall_value_from_bool(void *v, boolean b);
+METACALL_API metacall_value_t *metacall_value_from_bool(metacall_value_t *v, boolean b);
 
 /**
 *  @brief
@@ -742,7 +768,7 @@ METACALL_API void *metacall_value_from_bool(void *v, boolean b);
 *  @return
 *    Value with char @c assigned to it
 */
-METACALL_API void *metacall_value_from_char(void *v, char c);
+METACALL_API metacall_value_t *metacall_value_from_char(metacall_value_t *v, char c);
 
 /**
 *  @brief
@@ -757,7 +783,7 @@ METACALL_API void *metacall_value_from_char(void *v, char c);
 *  @return
 *    Value with short @s assigned to it
 */
-METACALL_API void *metacall_value_from_short(void *v, short s);
+METACALL_API metacall_value_t *metacall_value_from_short(metacall_value_t *v, short s);
 
 /**
 *  @brief
@@ -772,7 +798,7 @@ METACALL_API void *metacall_value_from_short(void *v, short s);
 *  @return
 *    Value with integer @i assigned to it
 */
-METACALL_API void *metacall_value_from_int(void *v, int i);
+METACALL_API metacall_value_t *metacall_value_from_int(metacall_value_t *v, int i);
 
 /**
 *  @brief
@@ -787,7 +813,7 @@ METACALL_API void *metacall_value_from_int(void *v, int i);
 *  @return
 *    Value with long @l assigned to it
 */
-METACALL_API void *metacall_value_from_long(void *v, long l);
+METACALL_API metacall_value_t *metacall_value_from_long(metacall_value_t *v, long l);
 
 /**
 *  @brief
@@ -802,7 +828,7 @@ METACALL_API void *metacall_value_from_long(void *v, long l);
 *  @return
 *    Value with float @f assigned to it
 */
-METACALL_API void *metacall_value_from_float(void *v, float f);
+METACALL_API metacall_value_t *metacall_value_from_float(metacall_value_t *v, float f);
 
 /**
 *  @brief
@@ -817,7 +843,7 @@ METACALL_API void *metacall_value_from_float(void *v, float f);
 *  @return
 *    Value with double @d assigned to it
 */
-METACALL_API void *metacall_value_from_double(void *v, double d);
+METACALL_API metacall_value_t *metacall_value_from_double(metacall_value_t *v, double d);
 
 /**
 *  @brief
@@ -836,7 +862,7 @@ METACALL_API void *metacall_value_from_double(void *v, double d);
 *  @return
 *    Value with string @str assigned to it
 */
-METACALL_API void *metacall_value_from_string(void *v, const char *str, size_t length);
+METACALL_API metacall_value_t *metacall_value_from_string(metacall_value_t *v, const char *str, size_t length);
 
 /**
 *  @brief
@@ -854,7 +880,7 @@ METACALL_API void *metacall_value_from_string(void *v, const char *str, size_t l
 *  @return
 *    Value with array @buffer assigned to it
 */
-METACALL_API void *metacall_value_from_buffer(void *v, const void *buffer, size_t size);
+METACALL_API metacall_value_t *metacall_value_from_buffer(metacall_value_t *v, const void *buffer, size_t size);
 
 /**
 *  @brief
@@ -872,7 +898,7 @@ METACALL_API void *metacall_value_from_buffer(void *v, const void *buffer, size_
 *  @return
 *    Value with array of values @values assigned to it
 */
-METACALL_API void *metacall_value_from_array(void *v, const void *values[], size_t size);
+METACALL_API metacall_value_t *metacall_value_from_array(metacall_value_t *v, metacall_value_t *const values[], size_t size);
 
 /**
 *  @brief
@@ -890,7 +916,7 @@ METACALL_API void *metacall_value_from_array(void *v, const void *values[], size
 *  @return
 *    Value with array of tuples @tuples assigned to it
 */
-METACALL_API void *metacall_value_from_map(void *v, const void *tuples[], size_t size);
+METACALL_API metacall_value_t *metacall_value_from_map(metacall_value_t *v, metacall_value_t *const tuples[], size_t size);
 
 /**
 *  @brief
@@ -905,7 +931,7 @@ METACALL_API void *metacall_value_from_map(void *v, const void *tuples[], size_t
 *  @return
 *    Value with pointer @ptr assigned to it
 */
-METACALL_API void *metacall_value_from_ptr(void *v, const void *ptr);
+METACALL_API metacall_value_t *metacall_value_from_ptr(metacall_value_t *v, const void *ptr);
 
 /**
 *  @brief
@@ -920,7 +946,7 @@ METACALL_API void *metacall_value_from_ptr(void *v, const void *ptr);
 *  @return
 *    Value with future @f assigned to it
 */
-METACALL_API void *metacall_value_from_future(void *v, void *f);
+METACALL_API metacall_value_t *metacall_value_from_future(metacall_value_t *v, metacall_future_t *f);
 
 /**
 *  @brief
@@ -935,7 +961,7 @@ METACALL_API void *metacall_value_from_future(void *v, void *f);
 *  @return
 *    Value with function @f assigned to it
 */
-METACALL_API void *metacall_value_from_function(void *v, void *f);
+METACALL_API metacall_value_t *metacall_value_from_function(metacall_value_t *v, metacall_function_t *f);
 
 /**
 *  @brief
@@ -947,7 +973,7 @@ METACALL_API void *metacall_value_from_function(void *v, void *f);
 *  @return
 *    Value with null assigned to it
 */
-METACALL_API void *metacall_value_from_null(void *v);
+METACALL_API metacall_value_t *metacall_value_from_null(metacall_value_t *v);
 
 /**
 *  @brief
@@ -962,7 +988,7 @@ METACALL_API void *metacall_value_from_null(void *v);
 *  @return
 *    Value with class @c assigned to it
 */
-METACALL_API void *metacall_value_from_class(void *v, void *c);
+METACALL_API metacall_value_t *metacall_value_from_class(metacall_value_t *v, metacall_class_t *c);
 
 /**
 *  @brief
@@ -977,7 +1003,7 @@ METACALL_API void *metacall_value_from_class(void *v, void *c);
 *  @return
 *    Value with object @o assigned to it
 */
-METACALL_API void *metacall_value_from_object(void *v, void *o);
+METACALL_API metacall_value_t *metacall_value_from_object(metacall_value_t *v, metacall_object_t *o);
 
 /**
 *  @brief
@@ -992,7 +1018,7 @@ METACALL_API void *metacall_value_from_object(void *v, void *o);
 *  @return
 *    Value with exception @ex assigned to it
 */
-METACALL_API void *metacall_value_from_exception(void *v, void *ex);
+METACALL_API metacall_value_t *metacall_value_from_exception(metacall_value_t *v, metacall_exception_t *ex);
 
 /**
 *  @brief
@@ -1007,7 +1033,22 @@ METACALL_API void *metacall_value_from_exception(void *v, void *ex);
 *  @return
 *    Value with throwable @th assigned to it
 */
-METACALL_API void *metacall_value_from_throwable(void *v, void *th);
+METACALL_API metacall_value_t *metacall_value_from_throwable(metacall_value_t *v, metacall_throwable_t *th);
+
+/**
+*  @brief
+*    Assign type @t to value @v
+*
+*  @param[in] v
+*    Reference to the value
+*
+*  @param[in] t
+*    Type to be assigned to value @v
+*
+*  @return
+*    Value with type @t assigned to it
+*/
+METACALL_API metacall_value_t *metacall_value_from_type(metacall_value_t *v, metacall_type_t *t);
 
 /**
 *  @brief
@@ -1022,7 +1063,7 @@ METACALL_API void *metacall_value_from_throwable(void *v, void *th);
 *  @return
 *    Value with template @tpl assigned to it
 */
-METACALL_API void *metacall_value_from_template(void *v, void *tpl);
+METACALL_API metacall_value_t *metacall_value_from_template(metacall_value_t *v, metacall_template_t *tpl);
 
 /**
 *  @brief
@@ -1037,7 +1078,7 @@ METACALL_API void *metacall_value_from_template(void *v, void *tpl);
 *  @return
 *    Casted value or reference to @v if casting is between equivalent types
 */
-METACALL_API void *metacall_value_cast(void *v, enum metacall_value_id id);
+METACALL_API metacall_value_t *metacall_value_cast(metacall_value_t *v, enum metacall_value_id id);
 
 /**
 *  @brief
@@ -1049,7 +1090,7 @@ METACALL_API void *metacall_value_cast(void *v, enum metacall_value_id id);
 *  @return
 *    Value converted to boolean
 */
-METACALL_API boolean metacall_value_cast_bool(void **v);
+METACALL_API boolean metacall_value_cast_bool(metacall_value_t **v);
 
 /**
 *  @brief
@@ -1061,7 +1102,7 @@ METACALL_API boolean metacall_value_cast_bool(void **v);
 *  @return
 *    Value converted to char
 */
-METACALL_API char metacall_value_cast_char(void **v);
+METACALL_API char metacall_value_cast_char(metacall_value_t **v);
 
 /**
 *  @brief
@@ -1073,7 +1114,7 @@ METACALL_API char metacall_value_cast_char(void **v);
 *  @return
 *    Value converted to short
 */
-METACALL_API short metacall_value_cast_short(void **v);
+METACALL_API short metacall_value_cast_short(metacall_value_t **v);
 
 /**
 *  @brief
@@ -1085,7 +1126,7 @@ METACALL_API short metacall_value_cast_short(void **v);
 *  @return
 *    Value converted to int
 */
-METACALL_API int metacall_value_cast_int(void **v);
+METACALL_API int metacall_value_cast_int(metacall_value_t **v);
 
 /**
 *  @brief
@@ -1097,7 +1138,7 @@ METACALL_API int metacall_value_cast_int(void **v);
 *  @return
 *    Value converted to long
 */
-METACALL_API long metacall_value_cast_long(void **v);
+METACALL_API long metacall_value_cast_long(metacall_value_t **v);
 
 /**
 *  @brief
@@ -1109,7 +1150,7 @@ METACALL_API long metacall_value_cast_long(void **v);
 *  @return
 *    Value converted to float
 */
-METACALL_API float metacall_value_cast_float(void **v);
+METACALL_API float metacall_value_cast_float(metacall_value_t **v);
 
 /**
 *  @brief
@@ -1121,7 +1162,7 @@ METACALL_API float metacall_value_cast_float(void **v);
 *  @return
 *    Value converted to double
 */
-METACALL_API double metacall_value_cast_double(void **v);
+METACALL_API double metacall_value_cast_double(metacall_value_t **v);
 
 /**
 *  @brief
@@ -1133,7 +1174,7 @@ METACALL_API double metacall_value_cast_double(void **v);
 *  @return
 *    Value converted to a C string (null terminated)
 */
-METACALL_API char *metacall_value_cast_string(void **v);
+METACALL_API char *metacall_value_cast_string(metacall_value_t **v);
 
 /**
 *  @brief
@@ -1145,7 +1186,7 @@ METACALL_API char *metacall_value_cast_string(void **v);
 *  @return
 *    Value converted to buffer
 */
-METACALL_API void *metacall_value_cast_buffer(void **v);
+METACALL_API void *metacall_value_cast_buffer(metacall_value_t **v);
 
 /**
 *  @brief
@@ -1157,7 +1198,7 @@ METACALL_API void *metacall_value_cast_buffer(void **v);
 *  @return
 *    Value converted to array of values
 */
-METACALL_API void **metacall_value_cast_array(void **v);
+METACALL_API metacall_value_t **metacall_value_cast_array(metacall_value_t **v);
 
 /**
 *  @brief
@@ -1169,7 +1210,7 @@ METACALL_API void **metacall_value_cast_array(void **v);
 *  @return
 *    Value converted to map
 */
-METACALL_API void *metacall_value_cast_map(void **v);
+METACALL_API metacall_value_t **metacall_value_cast_map(metacall_value_t **v);
 
 /**
 *  @brief
@@ -1181,7 +1222,7 @@ METACALL_API void *metacall_value_cast_map(void **v);
 *  @return
 *    Value converted to ptr
 */
-METACALL_API void *metacall_value_cast_ptr(void **v);
+METACALL_API void *metacall_value_cast_ptr(metacall_value_t **v);
 
 /**
 *  @brief
@@ -1193,7 +1234,7 @@ METACALL_API void *metacall_value_cast_ptr(void **v);
 *  @return
 *    Value converted to future
 */
-METACALL_API void *metacall_value_cast_future(void **v);
+METACALL_API metacall_future_t *metacall_value_cast_future(metacall_value_t **v);
 
 /**
 *  @brief
@@ -1205,7 +1246,7 @@ METACALL_API void *metacall_value_cast_future(void **v);
 *  @return
 *    Value converted to function
 */
-METACALL_API void *metacall_value_cast_function(void **v);
+METACALL_API metacall_function_t *metacall_value_cast_function(metacall_value_t **v);
 
 /**
 *  @brief
@@ -1217,7 +1258,7 @@ METACALL_API void *metacall_value_cast_function(void **v);
 *  @return
 *    Value converted to null
 */
-METACALL_API void *metacall_value_cast_null(void **v);
+METACALL_API void *metacall_value_cast_null(metacall_value_t **v);
 
 /**
 *  @brief
@@ -1229,7 +1270,7 @@ METACALL_API void *metacall_value_cast_null(void **v);
 *  @return
 *    Value converted to class
 */
-METACALL_API void *metacall_value_cast_class(void **v);
+METACALL_API metacall_class_t *metacall_value_cast_class(metacall_value_t **v);
 
 /**
 *  @brief
@@ -1241,7 +1282,7 @@ METACALL_API void *metacall_value_cast_class(void **v);
 *  @return
 *    Value converted to object
 */
-METACALL_API void *metacall_value_cast_object(void **v);
+METACALL_API metacall_object_t *metacall_value_cast_object(metacall_value_t **v);
 
 /**
 *  @brief
@@ -1253,7 +1294,7 @@ METACALL_API void *metacall_value_cast_object(void **v);
 *  @return
 *    Value converted to exception
 */
-METACALL_API void *metacall_value_cast_exception(void **v);
+METACALL_API metacall_exception_t *metacall_value_cast_exception(metacall_value_t **v);
 
 /**
 *  @brief
@@ -1265,7 +1306,19 @@ METACALL_API void *metacall_value_cast_exception(void **v);
 *  @return
 *    Value converted to throwable
 */
-METACALL_API void *metacall_value_cast_throwable(void **v);
+METACALL_API metacall_throwable_t *metacall_value_cast_throwable(metacall_value_t **v);
+
+/**
+*  @brief
+*    Convert value @v implicitly to type
+*
+*  @param[in] v
+*    Reference to the reference of the value
+*
+*  @return
+*    Value converted to type
+*/
+METACALL_API metacall_type_t *metacall_value_cast_type(metacall_value_t **v);
 
 /**
 *  @brief
@@ -1277,7 +1330,7 @@ METACALL_API void *metacall_value_cast_throwable(void **v);
 *  @return
 *    Value converted to template
 */
-METACALL_API void *metacall_value_cast_template(void **v);
+METACALL_API metacall_template_t *metacall_value_cast_template(metacall_value_t **v);
 
 /**
 *  @brief
@@ -1286,7 +1339,7 @@ METACALL_API void *metacall_value_cast_template(void **v);
 *  @param[in] v
 *    Reference to the value
 */
-METACALL_API void metacall_value_destroy(void *v);
+METACALL_API void metacall_value_destroy(metacall_value_t *v);
 
 #ifdef __cplusplus
 }

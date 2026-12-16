@@ -34,27 +34,25 @@ extern "C" {
 #define RB_LOADER_IMPL_PARSER_TYPE	0x20
 #define RB_LOADER_IMPL_PARSER_PARAM 0x10
 
-typedef struct rb_function_parameter_parser_type
+struct rb_function_parameter_parser_type
 {
 	int index;
 	char name[RB_LOADER_IMPL_PARSER_KEY];
 	char type[RB_LOADER_IMPL_PARSER_TYPE];
+};
 
-} *rb_function_parameter_parser;
-
-typedef struct rb_function_parser_type
+struct rb_function_parser_type
 {
 	char name[RB_LOADER_IMPL_PARSER_FUNC];
 	struct rb_function_parameter_parser_type params[RB_LOADER_IMPL_PARSER_PARAM];
 	size_t params_size;
+};
 
-} *rb_function_parser;
+RB_LOADER_NO_EXPORT int rb_loader_impl_key_parse(const char *source, struct set_type *function_map);
 
-RB_LOADER_NO_EXPORT int rb_loader_impl_key_parse(const char *source, set function_map);
+RB_LOADER_NO_EXPORT void rb_loader_impl_key_print(struct set_type *function_map);
 
-RB_LOADER_NO_EXPORT void rb_loader_impl_key_print(set function_map);
-
-RB_LOADER_NO_EXPORT void rb_loader_impl_key_clear(set function_map);
+RB_LOADER_NO_EXPORT void rb_loader_impl_key_clear(struct set_type *function_map);
 
 #ifdef __cplusplus
 }

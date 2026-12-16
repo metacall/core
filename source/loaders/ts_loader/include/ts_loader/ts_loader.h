@@ -29,7 +29,7 @@
 extern "C" {
 #endif
 
-TS_LOADER_API loader_impl_interface ts_loader_impl_interface_singleton(void);
+TS_LOADER_API struct loader_impl_interface_type *ts_loader_impl_interface_singleton(void);
 
 TS_LOADER_API const char *ts_loader_print_info(void);
 

@@ -43,7 +43,7 @@ TEST_F(metacall_python_port_import_test, metacall_node_ramda_case_1)
 			"if two_doubles(3.0, 6.0) != 3.1416:\n"
 			"	sys.exit(1)\n";
 
-		void *handle = NULL;
+		metacall_handle_t *handle = NULL;
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory("py", buffer, sizeof(buffer), &handle));
 
@@ -60,7 +60,7 @@ TEST_F(metacall_python_port_import_test, metacall_node_ramda_case_1)
 			"if metacall.node.ramda.all(metacall.node.ramda.equals(3))([3, 3, 3, 3]) != True:\n"
 			"	sys.exit(1)\n";
 
-		void *handle = NULL;
+		metacall_handle_t *handle = NULL;
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory("py", buffer, sizeof(buffer), &handle));
 
@@ -77,7 +77,7 @@ TEST_F(metacall_python_port_import_test, metacall_node_ramda_case_1)
 			"if all(equals(3))([3, 3, 3, 3]) != True:\n"
 			"	sys.exit(1)\n";
 
-		void *handle = NULL;
+		metacall_handle_t *handle = NULL;
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory("py", buffer, sizeof(buffer), &handle));
 
@@ -94,7 +94,7 @@ TEST_F(metacall_python_port_import_test, metacall_node_ramda_case_1)
 			"if all(equals(3))([3, 3, 3, 3]) != True:\n"
 			"	sys.exit(1)\n";
 
-		void *handle = NULL;
+		metacall_handle_t *handle = NULL;
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory("py", buffer, sizeof(buffer), &handle));
 
@@ -111,7 +111,7 @@ TEST_F(metacall_python_port_import_test, metacall_node_ramda_case_1)
 			"if ramda.all(ramda.equals(3))([3, 3, 3, 3]) != True or path.extname('index.html') != '.html':\n"
 			"	sys.exit(1)\n";
 
-		void *handle = NULL;
+		metacall_handle_t *handle = NULL;
 
 		ASSERT_EQ((int)0, (int)metacall_load_from_memory("py", buffer, sizeof(buffer), &handle));
 

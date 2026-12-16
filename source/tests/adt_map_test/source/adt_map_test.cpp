@@ -32,7 +32,7 @@ static size_t iterator_counter = 0;
 static std::vector<int> order_iterate;
 static std::vector<int> order_iterator;
 
-int map_cb_iterate_str_to_int(map m, map_key key, map_value value, map_cb_iterate_args args)
+int map_cb_iterate_str_to_int(struct map_type *m, map_key key, map_value value, map_cb_iterate_args args)
 {
 	if (m && args == NULL)
 	{
@@ -61,7 +61,7 @@ TEST_F(adt_map_test, map_int)
 						  log_policy_storage_sequential(),
 						  log_policy_stream_stdio(stdout)));
 
-	map m = map_create(&hash_callback_str, &comparable_callback_str);
+	struct map_type *m = map_create(&hash_callback_str, &comparable_callback_str);
 
 	static key_str key_array[] = {
 		"aaaaaa", "aaaaab", "aaaaba", "aaaabb",
@@ -137,7 +137,7 @@ TEST_F(adt_map_test, map_int)
 	/* Get value */
 	for (size_t i = 0; i < key_array_size; ++i)
 	{
-		vector v = map_get(m, key_array[i]);
+		struct vector_type *v = map_get(m, key_array[i]);
 
 		EXPECT_EQ((size_t)vector_size(v), (size_t)2);
 
@@ -172,9 +172,9 @@ TEST_F(adt_map_test, map_int)
 	EXPECT_EQ((int)0, (int)map_insert(m, key_array[0], &value_array[7]));
 	EXPECT_EQ((int)0, (int)map_insert(m, key_array[0], &value_array[8]));
 
-	vector v = map_remove_all(m, key_array[0]);
+	struct vector_type *v = map_remove_all(m, key_array[0]);
 
-	EXPECT_NE((vector)NULL, (vector)v);
+	EXPECT_NE((struct vector_type *)NULL, (struct vector_type *)v);
 
 	EXPECT_EQ((size_t)5, (size_t)vector_size(v));
 
@@ -190,7 +190,7 @@ TEST_F(adt_map_test, map_int)
 	v = map_remove_all(m, key_array[0]);
 	log_write("metacall", LOG_LEVEL_DEBUG, "^^^^^^^^^^^^^^^^ - This invalid message is correct, we are testing for a invalid remove");
 
-	EXPECT_EQ((vector)NULL, (vector)v);
+	EXPECT_EQ((struct vector_type *)NULL, (struct vector_type *)v);
 
 	EXPECT_EQ((size_t)key_array_size - 1, (size_t)map_size(m));
 
@@ -215,12 +215,12 @@ TEST_F(adt_map_test, map_structs)
 	b->str = k;
 	b->a = 321;
 
-	map m = map_create(&hash_callback_str, &comparable_callback_str);
+	struct map_type *m = map_create(&hash_callback_str, &comparable_callback_str);
 
 	EXPECT_EQ((int)0, (int)map_insert(m, (map_key)a->str, a));
 	EXPECT_EQ((int)0, (int)map_insert(m, (map_key)b->str, b));
 
-	vector v = map_get(m, (map_key)k);
+	struct vector_type *v = map_get(m, (map_key)k);
 
 	EXPECT_EQ((size_t)vector_size(v), (size_t)2);
 

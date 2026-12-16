@@ -56,44 +56,41 @@
 #include <clang-c/CXString.h>
 #include <clang-c/Index.h>
 
-typedef struct loader_impl_c_type
+struct loader_impl_c_type
 {
 	std::vector<std::string> execution_paths;
 	std::string libtcc_runtime_path;
-
-} *loader_impl_c;
+};
 
 struct loader_impl_c_handle_base_type;
 
-typedef struct loader_impl_c_handle_base_type *loader_impl_c_handle_base;
+struct loader_impl_c_handle_base_type;
 
-typedef struct c_loader_impl_discover_visitor_data_type
+struct c_loader_impl_discover_visitor_data_type
 {
-	loader_impl impl;
-	loader_impl_c_handle_base c_handle;
-	scope sp;
+	struct loader_impl_type *impl;
+	struct loader_impl_c_handle_base_type *c_handle;
+	struct scope_type *sp;
 	int result;
-
-} *c_loader_impl_discover_visitor_data;
+};
 
 static CXChildVisitResult c_loader_impl_discover_visitor(CXCursor cursor, CXCursor, void *data);
 
-typedef struct loader_impl_c_handle_base_type
+struct loader_impl_c_handle_base_type
 {
 public:
 	virtual ~loader_impl_c_handle_base_type() {}
 
 	virtual bool recursive_includes() = 0;
 
-	virtual int discover(loader_impl impl, context ctx) = 0;
+	virtual int discover(struct loader_impl_type *impl, struct context_type *ctx) = 0;
 
 	virtual const void *symbol(std::string &name) = 0;
 
 	virtual int discover_visitor(std::vector<const char *> &command_line_args, void *data) = 0;
+};
 
-} *loader_impl_c_handle_base;
-
-typedef struct loader_impl_c_handle_file_type : loader_impl_c_handle_base_type
+struct loader_impl_c_handle_file_type : loader_impl_c_handle_base_type
 {
 public:
 	std::vector<std::string> files;
@@ -102,7 +99,7 @@ public:
 
 	virtual bool recursive_includes() = 0;
 
-	virtual int discover(loader_impl impl, context ctx) = 0;
+	virtual int discover(struct loader_impl_type *impl, struct context_type *ctx) = 0;
 
 	virtual const void *symbol(std::string &name) = 0;
 
@@ -171,10 +168,9 @@ private:
 
 		return true;
 	}
+};
 
-} *loader_impl_c_handle_file;
-
-typedef struct loader_impl_c_handle_memory_type : loader_impl_c_handle_base_type
+struct loader_impl_c_handle_memory_type : loader_impl_c_handle_base_type
 {
 public:
 	std::string name;
@@ -184,7 +180,7 @@ public:
 
 	virtual bool recursive_includes() = 0;
 
-	virtual int discover(loader_impl impl, context ctx) = 0;
+	virtual int discover(struct loader_impl_type *impl, struct context_type *ctx) = 0;
 
 	virtual const void *symbol(std::string &name) = 0;
 
@@ -223,11 +219,10 @@ public:
 
 		return 0;
 	}
-
-} *loader_impl_c_handle_memory;
+};
 
 static void c_loader_impl_discover_symbols(void *ctx, const char *name, const void *addr);
-static int c_loader_impl_discover_ast(loader_impl impl, loader_impl_c_handle_base c_handle, context ctx);
+static int c_loader_impl_discover_ast(struct loader_impl_type *impl, struct loader_impl_c_handle_base_type *c_handle, struct context_type *ctx);
 
 template <typename T>
 struct loader_impl_c_handle_tcc_type : T
@@ -252,7 +247,7 @@ public:
 		return false;
 	}
 
-	bool initialize(loader_impl_c c_impl)
+	bool initialize(struct loader_impl_c_type *c_impl)
 	{
 		this->state = tcc_new();
 
@@ -313,7 +308,7 @@ public:
 		return true;
 	}
 
-	virtual int discover(loader_impl impl, context ctx)
+	virtual int discover(struct loader_impl_type *impl, struct context_type *ctx)
 	{
 		/* Get all symbols */
 		tcc_list_symbols(this->state, static_cast<void *>(&symbols), &c_loader_impl_discover_symbols);
@@ -339,10 +334,10 @@ typedef loader_impl_c_handle_tcc_file_type *loader_impl_c_handle_tcc_file;
 typedef struct loader_impl_c_handle_tcc_type<loader_impl_c_handle_memory_type> loader_impl_c_handle_tcc_memory_type;
 typedef loader_impl_c_handle_tcc_memory_type *loader_impl_c_handle_tcc_memory;
 
-typedef struct loader_impl_c_handle_dynlink_type : loader_impl_c_handle_file_type
+struct loader_impl_c_handle_dynlink_type : loader_impl_c_handle_file_type
 {
 public:
-	dynlink lib;
+	struct dynlink_type *lib;
 
 	loader_impl_c_handle_dynlink_type() :
 		lib(NULL) {}
@@ -360,7 +355,7 @@ public:
 		return true;
 	}
 
-	bool initialize(loader_impl_c c_impl, const loader_path path, void *data)
+	bool initialize(struct loader_impl_c_type *c_impl, const loader_path path, struct value_type *data)
 	{
 		// Try to initialize from options first
 		if (data != NULL)
@@ -525,15 +520,14 @@ private:
 		return false;
 	}
 
-	virtual int discover(loader_impl impl, context ctx)
+	virtual int discover(struct loader_impl_type *impl, struct context_type *ctx)
 	{
 		/* Parse the AST and register functions */
 		return c_loader_impl_discover_ast(impl, this, ctx);
 	}
+};
 
-} *loader_impl_c_handle_dynlink;
-
-typedef struct loader_impl_c_function_type
+struct loader_impl_c_function_type
 {
 	loader_impl_c_function_type(const void *address) :
 		ret_type(NULL), arg_types(NULL), values(NULL), address(address) {}
@@ -543,8 +537,7 @@ typedef struct loader_impl_c_function_type
 	ffi_type **arg_types;
 	void **values;
 	const void *address;
-
-} *loader_impl_c_function;
+};
 
 /* Relocate a TCC State */
 static int c_loader_impl_tcc_relocate(TCCState *state);
@@ -558,7 +551,7 @@ static int c_loader_impl_macos_symbol_prefix(void);
 static ffi_type *c_loader_impl_ffi_type(type_id id);
 
 /* Retrieve the type from the Clang type */
-static type c_loader_impl_discover_type(loader_impl impl, CXCursor &cursor, CXType &cx_type);
+static struct type_type *c_loader_impl_discover_type(struct loader_impl_type *impl, CXCursor &cursor, CXType &cx_type);
 
 /* Convert CXString to std::string */
 static std::string c_loader_impl_cxstring_to_str(const CXString &s);
@@ -573,10 +566,10 @@ static void c_loader_impl_function_closure(ffi_cif *cif, void *ret, void *args[]
 class c_loader_closure_visitor
 {
 public:
-	loader_impl impl;
-	std::vector<type> args;
+	struct loader_impl_type *impl;
+	std::vector<struct type_type *> args;
 
-	c_loader_closure_visitor(loader_impl impl) :
+	c_loader_closure_visitor(struct loader_impl_type *impl) :
 		impl(impl) {}
 	~c_loader_closure_visitor() {}
 };
@@ -593,7 +586,7 @@ class c_loader_closure_value;
 class c_loader_closure_type : public c_loader_type_impl
 {
 protected:
-	loader_impl impl;
+	struct loader_impl_type *impl;
 	ffi_type **args;
 	ffi_type *ret;
 	size_t args_size;
@@ -601,7 +594,7 @@ protected:
 	friend class c_loader_closure_value;
 
 public:
-	c_loader_closure_type(loader_impl impl) :
+	c_loader_closure_type(struct loader_impl_type *impl) :
 		impl(impl), args(nullptr), ret(NULL), args_size(0) {}
 
 	int prepare(CXCursor cursor, CXType cx_type)
@@ -614,12 +607,12 @@ public:
 		}
 
 		auto result_type = clang_getResultType(cx_type);
-		type ret_type = c_loader_impl_discover_type(impl, cursor, result_type);
+		struct type_type *ret_type = c_loader_impl_discover_type(impl, cursor, result_type);
 
 		ret = c_loader_impl_ffi_type(type_index(ret_type));
 		args = new ffi_type *[closure_visitor.args.size()];
 
-		for (type t : closure_visitor.args)
+		for (struct type_type *t : closure_visitor.args)
 		{
 			args[args_size++] = c_loader_impl_ffi_type(type_index(t));
 		}
@@ -652,7 +645,7 @@ public:
 		closure = static_cast<ffi_closure *>(ffi_closure_alloc(sizeof(ffi_closure), &address));
 	}
 
-	void *bind(function f)
+	void *bind(struct function_type *f)
 	{
 		if (ffi_prep_cif(&cif, FFI_DEFAULT_ABI, closure_type->args_size, closure_type->ret, closure_type->args) != FFI_OK)
 		{
@@ -678,7 +671,7 @@ public:
 	}
 };
 
-static type_id c_loader_impl_clang_type(loader_impl impl, CXCursor cursor, CXType cx_type, c_loader_type_impl **impl_type);
+static type_id c_loader_impl_clang_type(struct loader_impl_type *impl, CXCursor cursor, CXType cx_type, c_loader_type_impl **impl_type);
 
 class c_loader_array_type : public c_loader_type_impl
 {
@@ -686,7 +679,7 @@ public:
 	std::optional<long long> size;
 	type_id id;
 
-	c_loader_array_type(loader_impl impl, CXCursor cursor, CXType cx_type, c_loader_type_impl **impl_type)
+	c_loader_array_type(struct loader_impl_type *impl, CXCursor cursor, CXType cx_type, c_loader_type_impl **impl_type)
 	{
 		CXType element_cx_type = clang_getArrayElementType(cx_type);
 
@@ -705,7 +698,7 @@ public:
 
 	~c_loader_array_type() {}
 
-	void *generate_c_array(void *array, size_t args_count, function func, void **error)
+	void *generate_c_array(struct value_type *array, size_t args_count, struct function_type *func, struct value_type **error)
 	{
 		size_t count = metacall::metacall_value_count(array);
 
@@ -720,7 +713,7 @@ public:
 		}
 
 		/* Check if array type is correct */
-		void **array_ptr = metacall::metacall_value_to_array(array);
+		struct value_type **array_ptr = metacall::metacall_value_to_array(array);
 
 		for (size_t it = 0; it < count; ++it)
 		{
@@ -785,7 +778,7 @@ enum CXChildVisitResult c_loader_impl_visitor(CXCursor cursor, CXCursor parent, 
 
 	if (kind == CXCursor_ParmDecl)
 	{
-		type t = c_loader_impl_discover_type(closure_visitor->impl, cursor, arg_type);
+		struct type_type *t = c_loader_impl_discover_type(closure_visitor->impl, cursor, arg_type);
 
 		if (t == NULL)
 		{
@@ -801,22 +794,22 @@ enum CXChildVisitResult c_loader_impl_visitor(CXCursor cursor, CXCursor parent, 
 
 void c_loader_impl_function_closure(ffi_cif *cif, void *ret, void *args[], void *user_data)
 {
-	function f = static_cast<function>(user_data);
-	signature s = function_signature(f);
+	struct function_type *f = static_cast<struct function_type *>(user_data);
+	struct signature_type *s = function_signature(f);
 	size_t args_size = signature_count(s);
-	void **values = new void *[args_size];
+	struct value_type **values = new struct value_type *[args_size];
 
 	(void)cif;
 
 	for (size_t args_count = 0; args_count < args_size; ++args_count)
 	{
-		type t = signature_get_type(s, args_count);
+		struct type_type *t = signature_get_type(s, args_count);
 		type_id id = type_index(t);
 
 		values[args_count] = value_type_create(args[args_count], value_type_id_size(id), id);
 	}
 
-	void *ret_val = metacall::metacallfv_s(f, values, args_size);
+	struct value_type *ret_val = metacall::metacallfv_s(f, values, args_size);
 	size_t ret_size = value_type_size(ret_val);
 
 	if (ret_size <= sizeof(ffi_arg))
@@ -924,7 +917,7 @@ static void c_loader_impl_discover_symbols(void *ctx, const char *name, const vo
 #endif
 }
 
-int function_c_interface_create(function func, function_impl impl)
+int function_c_interface_create(struct function_type *func, function_impl impl)
 {
 	(void)func;
 	(void)impl;
@@ -968,23 +961,23 @@ ffi_type *c_loader_impl_ffi_type(type_id id)
 	return &ffi_type_void;
 }
 
-function_return function_c_interface_invoke(function func, function_impl impl, function_args args, size_t args_size)
+struct value_type *function_c_interface_invoke(struct function_type *func, function_impl impl, struct value_type *args[], size_t args_size)
 {
-	signature s = function_signature(func);
+	struct signature_type *s = function_signature(func);
 
 	if (args_size != signature_count(s))
 	{
 		return metacall::metacall_error_throw("C Loader Error", 0, "", "Invalid number of arguments when calling %s (canceling call in order to avoid a segfault)", function_name(func));
 	}
 
-	loader_impl_c_function c_function = static_cast<loader_impl_c_function>(impl);
+	struct loader_impl_c_function_type *c_function = static_cast<struct loader_impl_c_function_type *>(impl);
 	std::vector<c_loader_closure_value *> closures;
 
 	for (size_t args_count = 0; args_count < args_size; ++args_count)
 	{
-		type t = signature_get_type(s, args_count);
+		struct type_type *t = signature_get_type(s, args_count);
 		type_id id = type_index(t);
-		type_id value_id = value_type_id((value)args[args_count]);
+		type_id value_id = value_type_id((struct value_type *)args[args_count]);
 
 		/* We can accept pointers if we pass to an array and null to a pointer or array, it is unsafe but it improves efficiency */
 		if (id != value_id && !(value_id == TYPE_PTR && id == TYPE_ARRAY) && !(value_id == TYPE_NULL && id == TYPE_PTR) && !(value_id == TYPE_NULL && id == TYPE_ARRAY))
@@ -992,7 +985,7 @@ function_return function_c_interface_invoke(function func, function_impl impl, f
 			/* We can do type casting on integers and floats for scripting languages or solving multi-platform issues */
 			if ((type_id_integer(value_id) == 0 && type_id_integer(id) == 0) || (type_id_integer(value_id) == 0 && type_id_decimal(id) == 0) || (type_id_decimal(value_id) == 0 && type_id_integer(id) == 0) || (type_id_decimal(value_id) == 0 && type_id_decimal(id) == 0))
 			{
-				value cast_result = value_type_cast(args[args_count], id);
+				struct value_type *cast_result = value_type_cast(args[args_count], id);
 
 				if (cast_result == NULL)
 				{
@@ -1027,7 +1020,7 @@ function_return function_c_interface_invoke(function func, function_impl impl, f
 		{
 			c_loader_closure_value *closure = new c_loader_closure_value(static_cast<c_loader_closure_type *>(type_derived(t)));
 
-			c_function->values[args_count] = closure->bind(value_to_function((value)args[args_count]));
+			c_function->values[args_count] = closure->bind(value_to_function((struct value_type *)args[args_count]));
 
 			closures.push_back(closure);
 		}
@@ -1047,7 +1040,7 @@ function_return function_c_interface_invoke(function func, function_impl impl, f
 		else if (value_id == TYPE_ARRAY)
 		{
 			c_loader_array_type *array = static_cast<c_loader_array_type *>(type_derived(t));
-			void *error = NULL;
+			struct value_type *error = NULL;
 			void *array_ptr = array->generate_c_array(args[args_count], args_count, func, &error);
 
 			if (error != NULL)
@@ -1060,7 +1053,7 @@ function_return function_c_interface_invoke(function func, function_impl impl, f
 		else if (type_id_integer(value_id) == 0 || type_id_decimal(value_id) == 0)
 		{
 			/* Primitive types already have the pointer indirection */
-			c_function->values[args_count] = value_data((value)args[args_count]);
+			c_function->values[args_count] = value_data((struct value_type *)args[args_count]);
 		}
 		else if (value_id == TYPE_NULL)
 		{
@@ -1079,7 +1072,7 @@ function_return function_c_interface_invoke(function func, function_impl impl, f
 
 	type_id ret_id = type_index(signature_get_return(s));
 	size_t ret_size = c_function->cif.rtype->size;
-	void *ret = NULL;
+	struct value_type *ret = NULL;
 
 	if (ret_id == TYPE_NULL)
 	{
@@ -1108,7 +1101,7 @@ function_return function_c_interface_invoke(function func, function_impl impl, f
 
 	for (size_t args_count = 0; args_count < args_size; ++args_count)
 	{
-		type_id value_id = value_type_id((value)args[args_count]);
+		type_id value_id = value_type_id((struct value_type *)args[args_count]);
 
 		if (value_id == TYPE_ARRAY)
 		{
@@ -1125,7 +1118,7 @@ function_return function_c_interface_invoke(function func, function_impl impl, f
 	return ret;
 }
 
-function_return function_c_interface_await(function func, function_impl impl, function_args args, size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context)
+struct value_type *function_c_interface_await(struct function_type *func, function_impl impl, struct value_type *args[], size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context)
 {
 	/* TODO */
 
@@ -1140,9 +1133,9 @@ function_return function_c_interface_await(function func, function_impl impl, fu
 	return NULL;
 }
 
-void function_c_interface_destroy(function func, function_impl impl)
+void function_c_interface_destroy(struct function_type *func, function_impl impl)
 {
-	loader_impl_c_function c_function = static_cast<loader_impl_c_function>(impl);
+	struct loader_impl_c_function_type *c_function = static_cast<struct loader_impl_c_function_type *>(impl);
 
 	(void)func;
 
@@ -1154,7 +1147,7 @@ void function_c_interface_destroy(function func, function_impl impl)
 	}
 }
 
-function_interface function_c_singleton()
+struct function_interface_type *function_c_singleton()
 {
 	static struct function_interface_type c_interface = {
 		&function_c_interface_create,
@@ -1166,7 +1159,7 @@ function_interface function_c_singleton()
 	return &c_interface;
 }
 
-int type_c_interface_create(type t, type_impl impl)
+int type_c_interface_create(struct type_type *t, type_impl impl)
 {
 	(void)t;
 	(void)impl;
@@ -1174,7 +1167,7 @@ int type_c_interface_create(type t, type_impl impl)
 	return 0;
 }
 
-void type_c_interface_destroy(type t, type_impl impl)
+void type_c_interface_destroy(struct type_type *t, type_impl impl)
 {
 	(void)t;
 
@@ -1186,7 +1179,7 @@ void type_c_interface_destroy(type t, type_impl impl)
 	}
 }
 
-type_interface type_c_singleton(void)
+struct type_interface_type *type_c_singleton(void)
 {
 	static struct type_interface_type c_type_interface = {
 		&type_c_interface_create,
@@ -1196,7 +1189,7 @@ type_interface type_c_singleton(void)
 	return &c_type_interface;
 }
 
-int c_loader_impl_initialize_types(loader_impl impl)
+int c_loader_impl_initialize_types(struct loader_impl_type *impl)
 {
 	static struct
 	{
@@ -1263,7 +1256,7 @@ int c_loader_impl_initialize_types(loader_impl impl)
 
 	for (size_t index = 0; index < size; ++index)
 	{
-		type t = type_create(type_id_name_pair[index].id, type_id_name_pair[index].name, NULL, &type_c_singleton);
+		struct type_type *t = type_create(type_id_name_pair[index].id, type_id_name_pair[index].name, NULL, &type_c_singleton);
 
 		if (t != NULL)
 		{
@@ -1278,9 +1271,9 @@ int c_loader_impl_initialize_types(loader_impl impl)
 	return 0;
 }
 
-loader_impl_data c_loader_impl_initialize(loader_impl impl, configuration config)
+loader_impl_data c_loader_impl_initialize(struct loader_impl_type *impl, struct configuration_type *config)
 {
-	loader_impl_c c_impl;
+	struct loader_impl_c_type *c_impl;
 
 	(void)impl;
 
@@ -1308,7 +1301,7 @@ loader_impl_data c_loader_impl_initialize(loader_impl impl, configuration config
 	}
 
 	/* Store the configuration path for later use */
-	value path = configuration_value_type(config, "loader_library_path", TYPE_STRING);
+	struct value_type *path = configuration_value_type(config, "loader_library_path", TYPE_STRING);
 
 	if (path != NULL)
 	{
@@ -1321,9 +1314,9 @@ loader_impl_data c_loader_impl_initialize(loader_impl impl, configuration config
 	return static_cast<loader_impl_data>(c_impl);
 }
 
-int c_loader_impl_execution_path(loader_impl impl, const loader_path path)
+int c_loader_impl_execution_path(struct loader_impl_type *impl, const loader_path path)
 {
-	loader_impl_c c_impl = static_cast<loader_impl_c>(loader_impl_get(impl));
+	struct loader_impl_c_type *c_impl = static_cast<struct loader_impl_c_type *>(loader_impl_get(impl));
 
 	/* TODO: It would be interesting to support LD_LIBRARY_PATH or DYLD_LIBRARY_PATH
 	* on startup for supporting standard execution paths */
@@ -1332,7 +1325,7 @@ int c_loader_impl_execution_path(loader_impl impl, const loader_path path)
 	return 0;
 }
 
-type_id c_loader_impl_clang_type(loader_impl impl, CXCursor cursor, CXType cx_type, c_loader_type_impl **impl_type)
+type_id c_loader_impl_clang_type(struct loader_impl_type *impl, CXCursor cursor, CXType cx_type, c_loader_type_impl **impl_type)
 {
 	switch (cx_type.kind)
 	{
@@ -1464,10 +1457,10 @@ type_id c_loader_impl_clang_type(loader_impl impl, CXCursor cursor, CXType cx_ty
 	}
 }
 
-type c_loader_impl_discover_type(loader_impl impl, CXCursor &cursor, CXType &cx_type)
+struct type_type *c_loader_impl_discover_type(struct loader_impl_type *impl, CXCursor &cursor, CXType &cx_type)
 {
 	auto type_str = c_loader_impl_cxstring_to_str(clang_getTypeSpelling(cx_type));
-	type t = loader_impl_type(impl, type_str.c_str());
+	struct type_type *t = loader_impl_type(impl, type_str.c_str());
 
 	if (t != NULL)
 	{
@@ -1493,7 +1486,7 @@ type c_loader_impl_discover_type(loader_impl impl, CXCursor &cursor, CXType &cx_
 	return t;
 }
 
-static int c_loader_impl_discover_signature(loader_impl impl, loader_impl_c_handle_base c_handle, scope sp, CXCursor cursor)
+static int c_loader_impl_discover_signature(struct loader_impl_type *impl, struct loader_impl_c_handle_base_type *c_handle, struct scope_type *sp, CXCursor cursor)
 {
 	auto cursor_type = clang_getCursorType(cursor);
 	auto func_name = c_loader_impl_cxstring_to_str(clang_getCursorSpelling(cursor));
@@ -1512,16 +1505,16 @@ static int c_loader_impl_discover_signature(loader_impl impl, loader_impl_c_hand
 		return 0;
 	}
 
-	loader_impl_c_function c_function = new loader_impl_c_function_type(address);
+	struct loader_impl_c_function_type *c_function = new loader_impl_c_function_type(address);
 
 	int num_args = clang_Cursor_getNumArguments(cursor);
 	size_t args_size = num_args < 0 ? (size_t)0 : (size_t)num_args;
 
-	function f = function_create(func_name.c_str(), args_size, c_function, &function_c_singleton);
-	signature s = function_signature(f);
+	struct function_type *f = function_create(func_name.c_str(), args_size, c_function, &function_c_singleton);
+	struct signature_type *s = function_signature(f);
 
 	auto result_type = clang_getResultType(cursor_type);
-	type ret_type = c_loader_impl_discover_type(impl, cursor, result_type);
+	struct type_type *ret_type = c_loader_impl_discover_type(impl, cursor, result_type);
 
 	signature_set_return(s, ret_type);
 
@@ -1534,7 +1527,7 @@ static int c_loader_impl_discover_signature(loader_impl impl, loader_impl_c_hand
 		auto arg_cursor = clang_Cursor_getArgument(cursor, args_count);
 		auto arg_name = c_loader_impl_cxstring_to_str(clang_getCursorSpelling(arg_cursor));
 		auto arg_type = clang_getArgType(cursor_type, args_count);
-		type t = c_loader_impl_discover_type(impl, arg_cursor, arg_type);
+		struct type_type *t = c_loader_impl_discover_type(impl, arg_cursor, arg_type);
 
 		signature_set(s, args_count, arg_name.c_str(), t);
 		c_function->arg_types[args_count] = c_loader_impl_ffi_type(type_index(t));
@@ -1547,7 +1540,7 @@ static int c_loader_impl_discover_signature(loader_impl impl, loader_impl_c_hand
 		return 1;
 	}
 
-	value v = value_create_function(f);
+	struct value_type *v = value_create_function(f);
 
 	if (scope_define(sp, function_name(f), v) != 0)
 	{
@@ -1560,7 +1553,7 @@ static int c_loader_impl_discover_signature(loader_impl impl, loader_impl_c_hand
 
 CXChildVisitResult c_loader_impl_discover_visitor(CXCursor cursor, CXCursor, void *data)
 {
-	c_loader_impl_discover_visitor_data visitor_data = static_cast<c_loader_impl_discover_visitor_data>(data);
+	struct c_loader_impl_discover_visitor_data_type *visitor_data = static_cast<struct c_loader_impl_discover_visitor_data_type *>(data);
 
 	/* Include recursively when disabled, include only the header inlcuded is populated when enabled */
 	if (visitor_data->c_handle->recursive_includes() == false)
@@ -1586,9 +1579,9 @@ CXChildVisitResult c_loader_impl_discover_visitor(CXCursor cursor, CXCursor, voi
 	return CXChildVisit_Continue;
 }
 
-static int c_loader_impl_discover_ast(loader_impl impl, loader_impl_c_handle_base c_handle, context ctx)
+static int c_loader_impl_discover_ast(struct loader_impl_type *impl, struct loader_impl_c_handle_base_type *c_handle, struct context_type *ctx)
 {
-	loader_impl_c c_impl = static_cast<loader_impl_c>(loader_impl_get(impl));
+	struct loader_impl_c_type *c_impl = static_cast<struct loader_impl_c_type *>(loader_impl_get(impl));
 	c_loader_impl_discover_visitor_data_type data = {
 		impl,
 		c_handle,
@@ -1628,10 +1621,10 @@ static int c_loader_impl_tcc_relocate(TCCState *state)
 #endif
 }
 
-loader_handle c_loader_impl_load_from_file(loader_impl impl, const loader_path paths[], size_t size, void *data)
+loader_handle c_loader_impl_load_from_file(struct loader_impl_type *impl, const loader_path paths[], size_t size, struct value_type *data)
 {
-	loader_impl_c c_impl = static_cast<loader_impl_c>(loader_impl_get(impl));
-	loader_impl_c_handle_tcc_file c_handle = new loader_impl_c_handle_tcc_file_type();
+	struct loader_impl_c_type *c_impl = static_cast<struct loader_impl_c_type *>(loader_impl_get(impl));
+	loader_impl_c_handle_tcc_file_type *c_handle = new loader_impl_c_handle_tcc_file_type();
 
 	(void)data;
 
@@ -1721,10 +1714,10 @@ error:
 	return NULL;
 }
 
-loader_handle c_loader_impl_load_from_memory(loader_impl impl, const loader_name name, const char *buffer, size_t size, void *data)
+loader_handle c_loader_impl_load_from_memory(struct loader_impl_type *impl, const loader_name name, const char *buffer, size_t size, struct value_type *data)
 {
-	loader_impl_c c_impl = static_cast<loader_impl_c>(loader_impl_get(impl));
-	loader_impl_c_handle_tcc_memory c_handle = new loader_impl_c_handle_tcc_memory_type();
+	struct loader_impl_c_type *c_impl = static_cast<struct loader_impl_c_type *>(loader_impl_get(impl));
+	loader_impl_c_handle_tcc_memory_type *c_handle = new loader_impl_c_handle_tcc_memory_type();
 
 	/* Apparently TCC has an unsafe API for compiling strings */
 	(void)size;
@@ -1758,10 +1751,10 @@ error:
 	return NULL;
 }
 
-loader_handle c_loader_impl_load_from_package(loader_impl impl, const loader_path path, void *data)
+loader_handle c_loader_impl_load_from_package(struct loader_impl_type *impl, const loader_path path, struct value_type *data)
 {
-	loader_impl_c c_impl = static_cast<loader_impl_c>(loader_impl_get(impl));
-	loader_impl_c_handle_dynlink c_handle = new loader_impl_c_handle_dynlink_type();
+	struct loader_impl_c_type *c_impl = static_cast<struct loader_impl_c_type *>(loader_impl_get(impl));
+	struct loader_impl_c_handle_dynlink_type *c_handle = new loader_impl_c_handle_dynlink_type();
 
 	if (c_handle->initialize(c_impl, path, data) == false)
 	{
@@ -1772,9 +1765,9 @@ loader_handle c_loader_impl_load_from_package(loader_impl impl, const loader_pat
 	return c_handle;
 }
 
-int c_loader_impl_clear(loader_impl impl, loader_handle handle)
+int c_loader_impl_clear(struct loader_impl_type *impl, loader_handle handle)
 {
-	loader_impl_c_handle_base c_handle = static_cast<loader_impl_c_handle_base>(handle);
+	struct loader_impl_c_handle_base_type *c_handle = static_cast<struct loader_impl_c_handle_base_type *>(handle);
 
 	(void)impl;
 
@@ -1788,16 +1781,16 @@ int c_loader_impl_clear(loader_impl impl, loader_handle handle)
 	return 0;
 }
 
-int c_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx)
+int c_loader_impl_discover(struct loader_impl_type *impl, loader_handle handle, struct context_type *ctx)
 {
-	loader_impl_c_handle_base c_handle = static_cast<loader_impl_c_handle_base>(handle);
+	struct loader_impl_c_handle_base_type *c_handle = static_cast<struct loader_impl_c_handle_base_type *>(handle);
 
 	return c_handle->discover(impl, ctx);
 }
 
-int c_loader_impl_destroy(loader_impl impl)
+int c_loader_impl_destroy(struct loader_impl_type *impl)
 {
-	loader_impl_c c_impl = static_cast<loader_impl_c>(loader_impl_get(impl));
+	struct loader_impl_c_type *c_impl = static_cast<struct loader_impl_c_type *>(loader_impl_get(impl));
 
 	if (c_impl != NULL)
 	{

@@ -33,13 +33,13 @@ void invalid_syscall(void)
 	printf("%s\n", data.sysname);
 }
 
-void invalid_io_syscall(void *sandbox_ctx, void *handle)
+void invalid_io_syscall(metacall_value_t *sandbox_ctx, metacall_handle_t *handle)
 {
 	/* Disable io syscall */
 	{
-		void *args[2] = { sandbox_ctx, metacall_value_create_bool(0L) /* Kill */ };
+		metacall_value_t *args[2] = { sandbox_ctx, metacall_value_create_bool(0L) /* Kill */ };
 
-		void *ret = metacallhv_s(handle, "sandbox_io", args, 2);
+		metacall_value_t *ret = metacallhv_s(handle, "sandbox_io", args, 2);
 
 		EXPECT_NE((void *)NULL, (void *)ret);
 		EXPECT_EQ((int)metacall_value_to_int(ret), (int)0);
@@ -104,13 +104,13 @@ void invalid_ipc_syscall()
 #include <sys/types.h>
 #include <sys/wait.h>
 
-void invalid_process_syscall(void *sandbox_ctx, void *handle)
+void invalid_process_syscall(metacall_value_t *sandbox_ctx, metacall_handle_t *handle)
 {
 	/* Disable process syscall */
 	{
-		void *args[2] = { sandbox_ctx, metacall_value_create_bool(0L) /* Kill */ };
+		metacall_value_t *args[2] = { sandbox_ctx, metacall_value_create_bool(0L) /* Kill */ };
 
-		void *ret = metacallhv_s(handle, "sandbox_process", args, 2);
+		metacall_value_t *ret = metacallhv_s(handle, "sandbox_process", args, 2);
 
 		EXPECT_NE((void *)NULL, (void *)ret);
 		EXPECT_EQ((int)metacall_value_to_int(ret), (int)0);
@@ -147,13 +147,13 @@ void invalid_process_syscall(void *sandbox_ctx, void *handle)
 #include <fcntl.h>
 #include <unistd.h>
 
-void invalid_filesystems_syscall(void *sandbox_ctx, void *handle)
+void invalid_filesystems_syscall(metacall_value_t *sandbox_ctx, metacall_handle_t *handle)
 {
 	/* Disable filesystems syscall */
 	{
-		void *args[2] = { sandbox_ctx, metacall_value_create_bool(0L) /* Kill */ };
+		metacall_value_t *args[2] = { sandbox_ctx, metacall_value_create_bool(0L) /* Kill */ };
 
-		void *ret = metacallhv_s(handle, "sandbox_filesystems", args, 2);
+		metacall_value_t *ret = metacallhv_s(handle, "sandbox_filesystems", args, 2);
 
 		EXPECT_NE((void *)NULL, (void *)ret);
 		EXPECT_EQ((int)metacall_value_to_int(ret), (int)0);
@@ -178,13 +178,13 @@ void invalid_time_syscall()
 
 #include <sys/mman.h>
 
-void invalid_memory_syscall(void *sandbox_ctx, void *handle)
+void invalid_memory_syscall(metacall_value_t *sandbox_ctx, metacall_handle_t *handle)
 {
 	/* Disable memory syscall */
 	{
-		void *args[2] = { sandbox_ctx, metacall_value_create_bool(0L) /* Kill */ };
+		metacall_value_t *args[2] = { sandbox_ctx, metacall_value_create_bool(0L) /* Kill */ };
 
-		void *ret = metacallhv_s(handle, "sandbox_memory", args, 2);
+		metacall_value_t *ret = metacallhv_s(handle, "sandbox_memory", args, 2);
 
 		EXPECT_NE((void *)NULL, (void *)ret);
 		EXPECT_EQ((int)metacall_value_to_int(ret), (int)0);
@@ -221,13 +221,14 @@ TEST_F(metacall_sandbox_plugin_test, DefaultConstructor)
 {
 	ASSERT_EQ((int)0, (int)metacall_initialize());
 
-	void *sandbox_ctx, *handle = metacall_plugin_core();
+	metacall_value_t *sandbox_ctx;
+	metacall_handle_t *handle = metacall_plugin_core();
 
 	ASSERT_NE((void *)NULL, (void *)handle);
 
 	/* Initialize sandboxing */
 	{
-		void *args[1] = { metacall_value_create_bool(1L) /* Allow */ };
+		metacall_value_t *args[1] = { metacall_value_create_bool(1L) /* Allow */ };
 
 		sandbox_ctx = metacallhv_s(handle, "sandbox_initialize", args, 1);
 
@@ -239,9 +240,9 @@ TEST_F(metacall_sandbox_plugin_test, DefaultConstructor)
 
 	/* Disable uname syscall */
 	{
-		void *args[2] = { sandbox_ctx, metacall_value_create_bool(0L) /* Kill */ };
+		metacall_value_t *args[2] = { sandbox_ctx, metacall_value_create_bool(0L) /* Kill */ };
 
-		void *ret = metacallhv_s(handle, "sandbox_uname", args, 2);
+		metacall_value_t *ret = metacallhv_s(handle, "sandbox_uname", args, 2);
 
 		EXPECT_NE((void *)NULL, (void *)ret);
 		EXPECT_EQ((int)metacall_value_to_int(ret), (int)0);
@@ -255,9 +256,9 @@ TEST_F(metacall_sandbox_plugin_test, DefaultConstructor)
 
 	/* Destroy sandboxing */
 	{
-		void *args[1] = { sandbox_ctx };
+		metacall_value_t *args[1] = { sandbox_ctx };
 
-		void *ret = metacallhv_s(handle, "sandbox_destroy", args, 1);
+		metacall_value_t *ret = metacallhv_s(handle, "sandbox_destroy", args, 1);
 
 		EXPECT_NE((void *)NULL, (void *)ret);
 		EXPECT_EQ((int)metacall_value_to_int(ret), (int)0);
@@ -267,7 +268,7 @@ TEST_F(metacall_sandbox_plugin_test, DefaultConstructor)
 
 	/* Testing invalid number of parameters */
 	{
-		void *ret = metacallhv_s(handle, "sandbox_destroy", metacall_null_args, 0);
+		metacall_value_t *ret = metacallhv_s(handle, "sandbox_destroy", metacall_null_args, 0);
 
 		EXPECT_NE((void *)NULL, (void *)ret);
 		EXPECT_EQ((enum metacall_value_id)metacall_value_id(ret), (enum metacall_value_id)METACALL_THROWABLE);
@@ -277,9 +278,9 @@ TEST_F(metacall_sandbox_plugin_test, DefaultConstructor)
 
 	/* Testing correct number of parameters but invalid type */
 	{
-		void *args[1] = { metacall_value_create_long(2343) };
+		metacall_value_t *args[1] = { metacall_value_create_long(2343) };
 
-		void *ret = metacallhv_s(handle, "sandbox_destroy", args, 1);
+		metacall_value_t *ret = metacallhv_s(handle, "sandbox_destroy", args, 1);
 
 		EXPECT_NE((void *)NULL, (void *)ret);
 		EXPECT_EQ((enum metacall_value_id)metacall_value_id(ret), (enum metacall_value_id)METACALL_THROWABLE);
@@ -296,13 +297,14 @@ TEST_F(metacall_sandbox_plugin_test, SANDBOX_IO_DISABLE_TEST)
 {
 	ASSERT_EQ((int)0, (int)metacall_initialize());
 
-	void *sandbox_ctx, *handle = metacall_plugin_core();
+	metacall_value_t *sandbox_ctx;
+	metacall_handle_t *handle = metacall_plugin_core();
 
 	ASSERT_NE((void *)NULL, (void *)handle);
 
 	/* Initialize sandboxing */
 	{
-		void *args[1] = { metacall_value_create_bool(1L) /* Allow */ };
+		metacall_value_t *args[1] = { metacall_value_create_bool(1L) /* Allow */ };
 
 		sandbox_ctx = metacallhv_s(handle, "sandbox_initialize", args, 1);
 
@@ -317,9 +319,9 @@ TEST_F(metacall_sandbox_plugin_test, SANDBOX_IO_DISABLE_TEST)
 
 	/* Destroy sandboxing */
 	{
-		void *args[1] = { sandbox_ctx };
+		metacall_value_t *args[1] = { sandbox_ctx };
 
-		void *ret = metacallhv_s(handle, "sandbox_destroy", args, 1);
+		metacall_value_t *ret = metacallhv_s(handle, "sandbox_destroy", args, 1);
 
 		EXPECT_NE((void *)NULL, (void *)ret);
 		EXPECT_EQ((int)metacall_value_to_int(ret), (int)0);
@@ -334,13 +336,14 @@ TEST_F(metacall_sandbox_plugin_test, SANDBOX_SOCKETS_DISABLE_TEST)
 {
 	ASSERT_EQ((int)0, (int)metacall_initialize());
 
-	void *sandbox_ctx, *handle = metacall_plugin_core();
+	metacall_value_t *sandbox_ctx;
+	metacall_handle_t *handle = metacall_plugin_core();
 
 	ASSERT_NE((void *)NULL, (void *)handle);
 
 	/* Initialize sandboxing */
 	{
-		void *args[1] = { metacall_value_create_bool(1L) /* Allow */ };
+		metacall_value_t *args[1] = { metacall_value_create_bool(1L) /* Allow */ };
 
 		sandbox_ctx = metacallhv_s(handle, "sandbox_initialize", args, 1);
 
@@ -352,9 +355,9 @@ TEST_F(metacall_sandbox_plugin_test, SANDBOX_SOCKETS_DISABLE_TEST)
 
 	/* Disable sockets syscall */
 	{
-		void *args[2] = { sandbox_ctx, metacall_value_create_bool(0L) /* Kill */ };
+		metacall_value_t *args[2] = { sandbox_ctx, metacall_value_create_bool(0L) /* Kill */ };
 
-		void *ret = metacallhv_s(handle, "sandbox_sockets", args, 2);
+		metacall_value_t *ret = metacallhv_s(handle, "sandbox_sockets", args, 2);
 
 		EXPECT_NE((void *)NULL, (void *)ret);
 		EXPECT_EQ((int)metacall_value_to_int(ret), (int)0);
@@ -368,9 +371,9 @@ TEST_F(metacall_sandbox_plugin_test, SANDBOX_SOCKETS_DISABLE_TEST)
 
 	/* Destroy sandboxing */
 	{
-		void *args[1] = { sandbox_ctx };
+		metacall_value_t *args[1] = { sandbox_ctx };
 
-		void *ret = metacallhv_s(handle, "sandbox_destroy", args, 1);
+		metacall_value_t *ret = metacallhv_s(handle, "sandbox_destroy", args, 1);
 
 		EXPECT_NE((void *)NULL, (void *)ret);
 		EXPECT_EQ((int)metacall_value_to_int(ret), (int)0);
@@ -385,13 +388,14 @@ TEST_F(metacall_sandbox_plugin_test, SANDBOX_IPC_DISABLE_TEST)
 {
 	ASSERT_EQ((int)0, (int)metacall_initialize());
 
-	void *sandbox_ctx, *handle = metacall_plugin_core();
+	metacall_value_t *sandbox_ctx;
+	metacall_handle_t *handle = metacall_plugin_core();
 
 	ASSERT_NE((void *)NULL, (void *)handle);
 
 	/* Initialize sandboxing */
 	{
-		void *args[1] = { metacall_value_create_bool(1L) /* Allow */ };
+		metacall_value_t *args[1] = { metacall_value_create_bool(1L) /* Allow */ };
 
 		sandbox_ctx = metacallhv_s(handle, "sandbox_initialize", args, 1);
 
@@ -403,9 +407,9 @@ TEST_F(metacall_sandbox_plugin_test, SANDBOX_IPC_DISABLE_TEST)
 
 	/* Disable IPC syscall */
 	{
-		void *args[2] = { sandbox_ctx, metacall_value_create_bool(0L) /* Kill */ };
+		metacall_value_t *args[2] = { sandbox_ctx, metacall_value_create_bool(0L) /* Kill */ };
 
-		void *ret = metacallhv_s(handle, "sandbox_ipc", args, 2);
+		metacall_value_t *ret = metacallhv_s(handle, "sandbox_ipc", args, 2);
 
 		EXPECT_NE((void *)NULL, (void *)ret);
 		EXPECT_EQ((int)metacall_value_to_int(ret), (int)0);
@@ -419,9 +423,9 @@ TEST_F(metacall_sandbox_plugin_test, SANDBOX_IPC_DISABLE_TEST)
 
 	/* Destroy sandboxing */
 	{
-		void *args[1] = { sandbox_ctx };
+		metacall_value_t *args[1] = { sandbox_ctx };
 
-		void *ret = metacallhv_s(handle, "sandbox_destroy", args, 1);
+		metacall_value_t *ret = metacallhv_s(handle, "sandbox_destroy", args, 1);
 
 		EXPECT_NE((void *)NULL, (void *)ret);
 		EXPECT_EQ((int)metacall_value_to_int(ret), (int)0);
@@ -436,13 +440,14 @@ TEST_F(metacall_sandbox_plugin_test, SANDBOX_PROCESS_DISABLE_TEST)
 {
 	ASSERT_EQ((int)0, (int)metacall_initialize());
 
-	void *sandbox_ctx, *handle = metacall_plugin_core();
+	metacall_value_t *sandbox_ctx;
+	metacall_handle_t *handle = metacall_plugin_core();
 
 	ASSERT_NE((void *)NULL, (void *)handle);
 
 	/* Initialize sandboxing */
 	{
-		void *args[1] = { metacall_value_create_bool(1L) /* Allow */ };
+		metacall_value_t *args[1] = { metacall_value_create_bool(1L) /* Allow */ };
 
 		sandbox_ctx = metacallhv_s(handle, "sandbox_initialize", args, 1);
 
@@ -457,9 +462,9 @@ TEST_F(metacall_sandbox_plugin_test, SANDBOX_PROCESS_DISABLE_TEST)
 
 	/* Destroy sandboxing */
 	{
-		void *args[1] = { sandbox_ctx };
+		metacall_value_t *args[1] = { sandbox_ctx };
 
-		void *ret = metacallhv_s(handle, "sandbox_destroy", args, 1);
+		metacall_value_t *ret = metacallhv_s(handle, "sandbox_destroy", args, 1);
 
 		EXPECT_NE((void *)NULL, (void *)ret);
 		EXPECT_EQ((int)metacall_value_to_int(ret), (int)0);
@@ -478,13 +483,14 @@ TEST_F(metacall_sandbox_plugin_test, SANDBOX_FILESYSTEMS_DISABLE_TEST)
 
 	ASSERT_EQ((int)0, (int)metacall_initialize());
 
-	void *sandbox_ctx, *handle = metacall_plugin_core();
+	metacall_value_t *sandbox_ctx;
+	metacall_handle_t *handle = metacall_plugin_core();
 
 	ASSERT_NE((void *)NULL, (void *)handle);
 
 	/* Initialize sandboxing */
 	{
-		void *args[1] = { metacall_value_create_bool(1L) /* Allow */ };
+		metacall_value_t *args[1] = { metacall_value_create_bool(1L) /* Allow */ };
 
 		sandbox_ctx = metacallhv_s(handle, "sandbox_initialize", args, 1);
 
@@ -499,9 +505,9 @@ TEST_F(metacall_sandbox_plugin_test, SANDBOX_FILESYSTEMS_DISABLE_TEST)
 
 	/* Destroy sandboxing */
 	{
-		void *args[1] = { sandbox_ctx };
+		metacall_value_t *args[1] = { sandbox_ctx };
 
-		void *ret = metacallhv_s(handle, "sandbox_destroy", args, 1);
+		metacall_value_t *ret = metacallhv_s(handle, "sandbox_destroy", args, 1);
 
 		EXPECT_NE((void *)NULL, (void *)ret);
 		EXPECT_EQ((int)metacall_value_to_int(ret), (int)0);
@@ -516,13 +522,14 @@ TEST_F(metacall_sandbox_plugin_test, SANDBOX_TIME_DISABLE_TEST)
 {
 	ASSERT_EQ((int)0, (int)metacall_initialize());
 
-	void *sandbox_ctx, *handle = metacall_plugin_core();
+	metacall_value_t *sandbox_ctx;
+	metacall_handle_t *handle = metacall_plugin_core();
 
 	ASSERT_NE((void *)NULL, (void *)handle);
 
 	/* Initialize sandboxing */
 	{
-		void *args[1] = { metacall_value_create_bool(1L) /* Allow */ };
+		metacall_value_t *args[1] = { metacall_value_create_bool(1L) /* Allow */ };
 
 		sandbox_ctx = metacallhv_s(handle, "sandbox_initialize", args, 1);
 
@@ -534,9 +541,9 @@ TEST_F(metacall_sandbox_plugin_test, SANDBOX_TIME_DISABLE_TEST)
 
 	/* Disable Time syscall */
 	{
-		void *args[2] = { sandbox_ctx, metacall_value_create_bool(0L) /* Kill */ };
+		metacall_value_t *args[2] = { sandbox_ctx, metacall_value_create_bool(0L) /* Kill */ };
 
-		void *ret = metacallhv_s(handle, "sandbox_time", args, 2);
+		metacall_value_t *ret = metacallhv_s(handle, "sandbox_time", args, 2);
 
 		EXPECT_NE((void *)NULL, (void *)ret);
 		EXPECT_EQ((int)metacall_value_to_int(ret), (int)0);
@@ -550,9 +557,9 @@ TEST_F(metacall_sandbox_plugin_test, SANDBOX_TIME_DISABLE_TEST)
 
 	/* Destroy sandboxing */
 	{
-		void *args[1] = { sandbox_ctx };
+		metacall_value_t *args[1] = { sandbox_ctx };
 
-		void *ret = metacallhv_s(handle, "sandbox_destroy", args, 1);
+		metacall_value_t *ret = metacallhv_s(handle, "sandbox_destroy", args, 1);
 
 		EXPECT_NE((void *)NULL, (void *)ret);
 		EXPECT_EQ((int)metacall_value_to_int(ret), (int)0);
@@ -567,13 +574,14 @@ TEST_F(metacall_sandbox_plugin_test, SANDBOX_MEMORY_DISABLE_TEST)
 {
 	ASSERT_EQ((int)0, (int)metacall_initialize());
 
-	void *sandbox_ctx, *handle = metacall_plugin_core();
+	metacall_value_t *sandbox_ctx;
+	metacall_handle_t *handle = metacall_plugin_core();
 
 	ASSERT_NE((void *)NULL, (void *)handle);
 
 	/* Initialize sandboxing */
 	{
-		void *args[1] = { metacall_value_create_bool(1L) /* Allow */ };
+		metacall_value_t *args[1] = { metacall_value_create_bool(1L) /* Allow */ };
 
 		sandbox_ctx = metacallhv_s(handle, "sandbox_initialize", args, 1);
 
@@ -588,9 +596,9 @@ TEST_F(metacall_sandbox_plugin_test, SANDBOX_MEMORY_DISABLE_TEST)
 
 	/* Destroy sandboxing */
 	{
-		void *args[1] = { sandbox_ctx };
+		metacall_value_t *args[1] = { sandbox_ctx };
 
-		void *ret = metacallhv_s(handle, "sandbox_destroy", args, 1);
+		metacall_value_t *ret = metacallhv_s(handle, "sandbox_destroy", args, 1);
 
 		EXPECT_NE((void *)NULL, (void *)ret);
 		EXPECT_EQ((int)metacall_value_to_int(ret), (int)0);
@@ -605,13 +613,14 @@ TEST_F(metacall_sandbox_plugin_test, SANDBOX_SIGNALS_DISABLE_TEST)
 {
 	ASSERT_EQ((int)0, (int)metacall_initialize());
 
-	void *sandbox_ctx, *handle = metacall_plugin_core();
+	metacall_value_t *sandbox_ctx;
+	metacall_handle_t *handle = metacall_plugin_core();
 
 	ASSERT_NE((void *)NULL, (void *)handle);
 
 	/* Initialize sandboxing */
 	{
-		void *args[1] = { metacall_value_create_bool(1L) /* Allow */ };
+		metacall_value_t *args[1] = { metacall_value_create_bool(1L) /* Allow */ };
 
 		sandbox_ctx = metacallhv_s(handle, "sandbox_initialize", args, 1);
 
@@ -623,9 +632,9 @@ TEST_F(metacall_sandbox_plugin_test, SANDBOX_SIGNALS_DISABLE_TEST)
 
 	/* Disable IPC syscall */
 	{
-		void *args[2] = { sandbox_ctx, metacall_value_create_bool(0L) /* Kill */ };
+		metacall_value_t *args[2] = { sandbox_ctx, metacall_value_create_bool(0L) /* Kill */ };
 
-		void *ret = metacallhv_s(handle, "sandbox_signals", args, 2);
+		metacall_value_t *ret = metacallhv_s(handle, "sandbox_signals", args, 2);
 
 		EXPECT_NE((void *)NULL, (void *)ret);
 		EXPECT_EQ((int)metacall_value_to_int(ret), (int)0);
@@ -639,9 +648,9 @@ TEST_F(metacall_sandbox_plugin_test, SANDBOX_SIGNALS_DISABLE_TEST)
 
 	/* Destroy sandboxing */
 	{
-		void *args[1] = { sandbox_ctx };
+		metacall_value_t *args[1] = { sandbox_ctx };
 
-		void *ret = metacallhv_s(handle, "sandbox_destroy", args, 1);
+		metacall_value_t *ret = metacallhv_s(handle, "sandbox_destroy", args, 1);
 
 		EXPECT_NE((void *)NULL, (void *)ret);
 		EXPECT_EQ((int)metacall_value_to_int(ret), (int)0);

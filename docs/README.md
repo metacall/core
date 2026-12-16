@@ -380,14 +380,13 @@ A function is composed of a name and a signature. The signature defines the argu
 The function interface must be implemented by the [`loaders`](/source/loaders) and it has the following form.
 
 ```c
-typedef struct function_interface_type
+struct function_interface_type
 {
   function_impl_interface_create create;
   function_impl_interface_invoke invoke;
   function_impl_interface_await await;
   function_impl_interface_destroy destroy;
-
-} * function_interface;
+};
 ```
 
 - `create` instantiates the function concrete data related to the run-time.
@@ -460,7 +459,7 @@ Each plugin is a piece of software that can be dynamically loaded into the **MET
 Loaders are responsible for embedding run-times into **METACALL**. For a step-by-step guide to implementing a new loader, see [Creating a New Loader](CREATING_A_LOADER.md). Each loader has the following interface.
 
 ```c
-typedef struct loader_impl_interface_type
+struct loader_impl_interface_type
 {
   loader_impl_interface_initialize initialize;
   loader_impl_interface_execution_path execution_path;
@@ -470,8 +469,7 @@ typedef struct loader_impl_interface_type
   loader_impl_interface_clear clear;
   loader_impl_interface_discover discover;
   loader_impl_interface_destroy destroy;
-
-} * loader_impl_interface;
+};
 ```
 
 A loader must implement it to be considered a valid loader.
@@ -748,8 +746,8 @@ int main(void)
 	static const char source[] =
 		"def answer() -> int:\n"
 		"    return 42\n";
-	void *handle = NULL;
-	void *result = NULL;
+	metacall_handle_t *handle = NULL;
+	metacall_value_t *result = NULL;
 	int status = 1;
 
 	if (metacall_initialize() != 0)

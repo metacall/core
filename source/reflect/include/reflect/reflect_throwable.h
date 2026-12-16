@@ -31,13 +31,11 @@ extern "C" {
 
 struct throwable_type;
 
-typedef struct throwable_type *throwable;
+REFLECT_API struct throwable_type *throwable_create(struct value_type *v);
 
-REFLECT_API throwable throwable_create(value v);
+REFLECT_API struct value_type *throwable_value(struct throwable_type *th);
 
-REFLECT_API value throwable_value(throwable th);
-
-REFLECT_API void throwable_destroy(throwable th);
+REFLECT_API void throwable_destroy(struct throwable_type *th);
 
 #ifdef __cplusplus
 }

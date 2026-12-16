@@ -15,7 +15,7 @@
 
 /* -- Methods -- */
 
-serial_interface simd_json_serial_impl_interface_singleton(void)
+struct serial_interface_type *simd_json_serial_impl_interface_singleton(void)
 {
 	static struct serial_interface_type interface_instance_simd_json = {
 		&simd_json_serial_impl_extension,

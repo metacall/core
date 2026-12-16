@@ -23,10 +23,10 @@ struct configuration_type
 {
 	char *name;
 	char *path;
-	set map;
-	configuration parent;
+	struct set_type *map;
+	struct configuration_type *parent;
 	char *source;
-	value v;
+	struct value_type *v;
 };
 
 /* -- Private Methods -- */
@@ -83,9 +83,9 @@ char *configuration_object_read(const char *path)
 	return buffer;
 }
 
-configuration configuration_object_initialize(const char *name, const char *path, configuration parent)
+struct configuration_type *configuration_object_initialize(const char *name, const char *path, struct configuration_type *parent)
 {
-	configuration config = malloc(sizeof(struct configuration_type));
+	struct configuration_type *config = malloc(sizeof(struct configuration_type));
 
 	size_t name_size, path_size = 0;
 
@@ -175,7 +175,7 @@ configuration configuration_object_initialize(const char *name, const char *path
 
 int configuration_object_childs_valid(set_key key, set_value val)
 {
-	value v = val;
+	struct value_type *v = val;
 
 	(void)key;
 
@@ -218,7 +218,7 @@ int configuration_object_childs_valid(set_key key, set_value val)
 	return 1;
 }
 
-size_t configuration_object_child_path(configuration config, value v, char *path)
+size_t configuration_object_child_path(struct configuration_type *config, struct value_type *v, char *path)
 {
 	const char *value_path = value_to_string(v);
 	size_t size = value_type_size(v);
@@ -243,7 +243,7 @@ size_t configuration_object_child_path(configuration config, value v, char *path
 	return size;
 }
 
-int configuration_object_childs(configuration config, vector childs, set storage)
+int configuration_object_childs(struct configuration_type *config, struct vector_type *childs, struct set_type *storage)
 {
 	struct set_iterator_type it;
 
@@ -258,7 +258,7 @@ int configuration_object_childs(configuration config, vector childs, set storage
 			{
 				char path[PORTABILITY_PATH_SIZE];
 
-				configuration child;
+				struct configuration_type *child;
 
 				configuration_object_child_path(config, val, path);
 
@@ -279,17 +279,17 @@ int configuration_object_childs(configuration config, vector childs, set storage
 	return 0;
 }
 
-void configuration_object_instantiate(configuration config, value v)
+void configuration_object_instantiate(struct configuration_type *config, struct value_type *v)
 {
 	size_t index, size = value_type_count(v);
 
-	value *v_map = value_to_map(v);
+	struct value_type **v_map = value_to_map(v);
 
 	for (index = 0; index < size; ++index)
 	{
-		value iterator = v_map[index];
+		struct value_type *iterator = v_map[index];
 
-		value *tupla = value_to_array(iterator);
+		struct value_type **tupla = value_to_array(iterator);
 
 		const char *key = value_to_string(tupla[0]);
 
@@ -299,47 +299,47 @@ void configuration_object_instantiate(configuration config, value v)
 	config->v = v;
 }
 
-const char *configuration_object_name(configuration config)
+const char *configuration_object_name(struct configuration_type *config)
 {
 	return config->name;
 }
 
-const char *configuration_object_path(configuration config)
+const char *configuration_object_path(struct configuration_type *config)
 {
 	return config->path;
 }
 
-configuration configuration_object_parent(configuration config)
+struct configuration_type *configuration_object_parent(struct configuration_type *config)
 {
 	return config->parent;
 }
 
-const char *configuration_object_source(configuration config)
+const char *configuration_object_source(struct configuration_type *config)
 {
 	return config->source;
 }
 
-value configuration_object_value(configuration config)
+struct value_type *configuration_object_value(struct configuration_type *config)
 {
 	return config->v;
 }
 
-int configuration_object_set(configuration config, const char *key, value v)
+int configuration_object_set(struct configuration_type *config, const char *key, struct value_type *v)
 {
 	return set_insert(config->map, (set_key)key, v);
 }
 
-value configuration_object_get(configuration config, const char *key)
+struct value_type *configuration_object_get(struct configuration_type *config, const char *key)
 {
 	return set_get(config->map, (set_key)key);
 }
 
-int configuration_object_remove(configuration config, const char *key)
+int configuration_object_remove(struct configuration_type *config, const char *key)
 {
 	return set_remove(config->map, (set_key)key) == NULL;
 }
 
-void configuration_object_destroy(configuration config)
+void configuration_object_destroy(struct configuration_type *config)
 {
 	if (config->name != NULL)
 	{

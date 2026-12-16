@@ -38,9 +38,9 @@ namespace fs = std::experimental::filesystem;
 
 #include <string>
 
-static void *extension_loader = NULL;
+static metacall_loader_t *extension_loader = NULL;
 
-static void *plugin_load_from_path(size_t argc, void *args[], void *data)
+static metacall_value_t *plugin_load_from_path(size_t argc, metacall_value_t *args[], void *data)
 {
 	/* TODO: Improve return values with throwable in the future */
 	(void)data;
@@ -74,11 +74,11 @@ static void *plugin_load_from_path(size_t argc, void *args[], void *data)
 		return metacall_value_create_int(0);
 	}
 
-	void **handle_ptr = NULL;
+	metacall_handle_t **handle_ptr = NULL;
 
 	if (argc == 2)
 	{
-		handle_ptr = static_cast<void **>(metacall_value_to_ptr(args[1]));
+		handle_ptr = static_cast<metacall_handle_t **>(metacall_value_to_ptr(args[1]));
 
 		/* Initialize the handle in case it is null for the first iteration */
 		if (*handle_ptr == NULL)
@@ -93,7 +93,7 @@ static void *plugin_load_from_path(size_t argc, void *args[], void *data)
 	static std::string m_begins = "metacall-";
 	static std::string m_ends = ".json";
 
-	struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+	metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 	void *config_allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 
 	auto i = fs::recursive_directory_iterator(ext_path);
@@ -118,8 +118,8 @@ static void *plugin_load_from_path(size_t argc, void *args[], void *data)
 					config.substr(config.size() - m_ends.size()) == m_ends))
 			{
 				std::string dir_path_str = dir_path.string();
-				void *current_handle = NULL;
-				void **current_handle_ptr = (handle_ptr != NULL && *handle_ptr != NULL) ? &current_handle : NULL;
+				metacall_handle_t *current_handle = NULL;
+				metacall_handle_t **current_handle_ptr = (handle_ptr != NULL && *handle_ptr != NULL) ? &current_handle : NULL;
 
 				log_write("metacall", LOG_LEVEL_DEBUG, "Loading plugin: %s", dir_path_str.c_str());
 
@@ -159,7 +159,7 @@ static void *plugin_load_from_path(size_t argc, void *args[], void *data)
 	return metacall_value_create_int(0);
 }
 
-int plugin_extension(void *loader, void *handle)
+int plugin_extension(metacall_loader_t *loader, metacall_handle_t *handle)
 {
 	/* Register function */
 	EXTENSION_FUNCTION(METACALL_INT, plugin_load_from_path, METACALL_STRING, METACALL_PTR);

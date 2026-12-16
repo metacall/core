@@ -148,6 +148,10 @@ set_property(TEST ${target}
 	PROPERTY LABELS ${target}
 )
 
+set_tests_properties(${target} PROPERTIES
+	TIMEOUT 10800 # Each instantiation compiles a crate, it is slow under sanitizers
+)
+
 include(TestEnvironmentVariables)
 
 test_environment_variables(${target}

@@ -47,7 +47,7 @@ extern "C" {
 *  @return
 *    Casted value or reference to @v if casting is between equivalent types
 */
-REFLECT_API value value_type_cast(value v, type_id id);
+REFLECT_API struct value_type *value_type_cast(struct value_type *v, type_id id);
 
 #ifdef __cplusplus
 }

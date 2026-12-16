@@ -23,7 +23,7 @@
 #include <wasm_loader/wasm_loader.h>
 #include <wasm_loader/wasm_loader_impl.h>
 
-loader_impl_interface wasm_loader_impl_interface_singleton(void)
+struct loader_impl_interface_type *wasm_loader_impl_interface_singleton(void)
 {
 	static struct loader_impl_interface_type loader_impl_interface_wasm = {
 		&wasm_loader_impl_initialize,

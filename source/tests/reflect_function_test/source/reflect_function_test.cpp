@@ -26,20 +26,19 @@
 
 #include <cstdlib>
 
-typedef struct example_arg_type
+struct example_arg_type
 {
 	int a;
 	float b;
 	char c[10];
-} *example_arg;
+};
 
 typedef void (*function_example_ptr)(char, int, void *);
 
-typedef struct function_impl_example_type
+struct function_impl_example_type
 {
 	function_example_ptr ptr;
-
-} *function_impl_example;
+};
 
 void function_example(char c, int i, void *p)
 {
@@ -50,9 +49,9 @@ void function_example(char c, int i, void *p)
 	log_write("metacall", LOG_LEVEL_DEBUG, "e->a: %d; e->b: %f; e->c: %s", e->a, e->b, e->c);
 }
 
-int function_example_interface_create(function func, function_impl impl)
+int function_example_interface_create(struct function_type *func, function_impl impl)
 {
-	function_impl_example example_impl = (function_impl_example)impl;
+	struct function_impl_example_type *example_impl = (struct function_impl_example_type *)impl;
 
 	(void)func;
 
@@ -66,9 +65,9 @@ int function_example_interface_create(function func, function_impl impl)
 	return 1;
 }
 
-function_return function_example_interface_invoke(function func, function_impl func_impl, function_args args, size_t size)
+struct value_type *function_example_interface_invoke(struct function_type *func, function_impl func_impl, struct value_type *args[], size_t size)
 {
-	function_impl_example example_impl = (function_impl_example)func_impl;
+	struct function_impl_example_type *example_impl = (struct function_impl_example_type *)func_impl;
 
 	(void)func;
 	(void)size;
@@ -78,7 +77,7 @@ function_return function_example_interface_invoke(function func, function_impl f
 	return NULL;
 }
 
-function_return function_example_interface_await(function func, function_impl impl, function_args args, size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context)
+struct value_type *function_example_interface_await(struct function_type *func, function_impl impl, struct value_type *args[], size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context)
 {
 	/* TODO */
 
@@ -93,14 +92,14 @@ function_return function_example_interface_await(function func, function_impl im
 	return NULL;
 }
 
-void function_example_interface_destroy(function func, function_impl func_impl)
+void function_example_interface_destroy(struct function_type *func, function_impl func_impl)
 {
 	(void)func;
 
 	free(func_impl);
 }
 
-function_interface function_example_singleton()
+struct function_interface_type *function_example_singleton()
 {
 	static struct function_interface_type example_interface = {
 		&function_example_interface_create,
@@ -125,23 +124,26 @@ TEST_F(reflect_function_test, DefaultConstructor)
 						  log_policy_storage_sequential(),
 						  log_policy_stream_stdio(stdout)));
 
-	type char_type = type_create(TYPE_CHAR, "char", NULL, NULL);
-	type int_type = type_create(TYPE_INT, "int", NULL, NULL);
-	type ptr_type = type_create(TYPE_PTR, "ptr", NULL, NULL);
+	struct type_type *char_type = type_create(TYPE_CHAR, "char", NULL, NULL);
+	struct type_type *int_type = type_create(TYPE_INT, "int", NULL, NULL);
+	struct type_type *ptr_type = type_create(TYPE_PTR, "ptr", NULL, NULL);
 
-	EXPECT_NE((type)char_type, (type)NULL);
-	EXPECT_NE((type)int_type, (type)NULL);
-	EXPECT_NE((type)ptr_type, (type)NULL);
+	ASSERT_NE((struct type_type *)char_type, (struct type_type *)NULL);
+	ASSERT_NE((struct type_type *)int_type, (struct type_type *)NULL);
+	ASSERT_NE((struct type_type *)ptr_type, (struct type_type *)NULL);
 
-	if (char_type != NULL && int_type != NULL && ptr_type != NULL)
+	EXPECT_EQ((int)type_increment_reference(char_type), (int)0);
+	EXPECT_EQ((int)type_increment_reference(int_type), (int)0);
+	EXPECT_EQ((int)type_increment_reference(ptr_type), (int)0);
+
 	{
-		function f;
+		struct function_type *f;
 
-		function_impl_example example_impl = (function_impl_example)malloc(sizeof(struct function_impl_example_type));
+		struct function_impl_example_type *example_impl = (struct function_impl_example_type *)malloc(sizeof(struct function_impl_example_type));
 
 		f = function_create("example", 3, example_impl, &function_example_singleton);
 
-		EXPECT_NE((function)f, (function)NULL);
+		EXPECT_NE((struct function_type *)f, (struct function_type *)NULL);
 
 		if (f != NULL)
 		{
@@ -157,7 +159,8 @@ TEST_F(reflect_function_test, DefaultConstructor)
 				int i = 123456789;
 				struct example_arg_type e = { 5, 3.3f, "ABCDEFGHI" };
 
-				function_args args = { &c, &i, &e };
+				/* Each value points to its body, so the addresses of the bodies are passed as values */
+				struct value_type *args[] = { (struct value_type *)(void *)&c, (struct value_type *)(void *)&i, (struct value_type *)(void *)&e };
 
 				function_call(f, args, sizeof(args) / sizeof(args[0]));
 			}

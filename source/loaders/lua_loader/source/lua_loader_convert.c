@@ -83,7 +83,7 @@ static int loader_impl_lua_is_whole_number(lua_State *L, int index)
 }
 
 static int loader_impl_lua_is_array(lua_State *L, int index);
-static value loader_impl_lua_lua_to_value_rec(lua_State *L, int index, int depth);
+static struct value_type *loader_impl_lua_lua_to_value_rec(lua_State *L, int index, int depth);
 
 static int loader_impl_lua_is_array(lua_State *L, int index)
 {
@@ -144,7 +144,7 @@ static int loader_impl_lua_is_array(lua_State *L, int index)
 	return is_array;
 }
 
-static value loader_impl_lua_lua_to_value_rec(lua_State *L, int index, int depth)
+static struct value_type *loader_impl_lua_lua_to_value_rec(lua_State *L, int index, int depth)
 {
 	int lua_type_val;
 	int abs_index;
@@ -200,13 +200,13 @@ static value loader_impl_lua_lua_to_value_rec(lua_State *L, int index, int depth
 
 		case LUA_TTABLE: {
 			int top = lua_gettop(L);
-			value v = NULL;
+			struct value_type *v = NULL;
 			lua_pushvalue(L, abs_index);
 
 			if (loader_impl_lua_is_array(L, -1))
 			{
 				size_t array_len = (size_t)lua_objlen(L, -1);
-				value *array_values;
+				struct value_type **array_values;
 
 				v = value_create_array(NULL, array_len);
 				if (v == NULL)
@@ -234,7 +234,7 @@ static value loader_impl_lua_lua_to_value_rec(lua_State *L, int index, int depth
 			else
 			{
 				size_t map_size = 0;
-				value *map_values;
+				struct value_type **map_values;
 
 				lua_pushnil(L);
 				while (lua_next(L, -2) != 0)
@@ -256,7 +256,7 @@ static value loader_impl_lua_lua_to_value_rec(lua_State *L, int index, int depth
 				lua_pushnil(L);
 				while (lua_next(L, -2) != 0)
 				{
-					value pair = value_create_array(NULL, 2);
+					struct value_type *pair = value_create_array(NULL, 2);
 					if (pair == NULL)
 					{
 						lua_pop(L, 1);
@@ -265,7 +265,7 @@ static value loader_impl_lua_lua_to_value_rec(lua_State *L, int index, int depth
 						return NULL;
 					}
 
-					value *pair_values = value_to_array(pair);
+					struct value_type **pair_values = value_to_array(pair);
 					pair_values[0] = loader_impl_lua_lua_to_value_rec(L, -2, depth + 1);
 					pair_values[1] = loader_impl_lua_lua_to_value_rec(L, -1, depth + 1);
 
@@ -306,7 +306,7 @@ static value loader_impl_lua_lua_to_value_rec(lua_State *L, int index, int depth
 	}
 }
 
-value loader_impl_lua_lua_to_value(lua_State *L, int index)
+struct value_type *loader_impl_lua_lua_to_value(lua_State *L, int index)
 {
 	return loader_impl_lua_lua_to_value_rec(L, index, 0);
 }
@@ -365,7 +365,7 @@ type_id loader_impl_lua_type_from_lua(lua_State *L, int index)
 	}
 }
 
-int loader_impl_lua_value_to_lua(lua_State *L, value v)
+int loader_impl_lua_value_to_lua(lua_State *L, struct value_type *v)
 {
 	if (v == NULL)
 	{
@@ -447,7 +447,7 @@ int loader_impl_lua_value_to_lua(lua_State *L, value v)
 
 		case TYPE_ARRAY: {
 			size_t count = value_type_count(v);
-			value *values = value_to_array(v);
+			struct value_type **values = value_to_array(v);
 			lua_createtable(L, (int)count, 0);
 			for (size_t i = 0; i < count; ++i)
 			{
@@ -459,11 +459,11 @@ int loader_impl_lua_value_to_lua(lua_State *L, value v)
 
 		case TYPE_MAP: {
 			size_t count = value_type_count(v);
-			value *entries = value_to_map(v);
+			struct value_type **entries = value_to_map(v);
 			lua_createtable(L, 0, (int)count);
 			for (size_t i = 0; i < count; ++i)
 			{
-				value *pair = value_to_array(entries[i]);
+				struct value_type **pair = value_to_array(entries[i]);
 				loader_impl_lua_value_to_lua(L, pair[0]);
 				loader_impl_lua_value_to_lua(L, pair[1]);
 				lua_settable(L, -3);

@@ -46,7 +46,7 @@ TEST_F(metacall_node_test, DefaultConstructor)
 			METACALL_DOUBLE, METACALL_DOUBLE
 		};
 
-		void *ret = NULL;
+		metacall_value_t *ret = NULL;
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_file("node", node_scripts, sizeof(node_scripts) / sizeof(node_scripts[0]), NULL));
 
@@ -78,15 +78,15 @@ TEST_F(metacall_node_test, DefaultConstructor)
 
 		EXPECT_NE((void *)NULL, (void *)metacall_function("test_map"));
 
-		void *args[] = {
+		metacall_value_t *args[] = {
 			metacall_value_create_map(NULL, 2)
 		};
 
-		void **map_value = metacall_value_to_map(args[0]);
+		metacall_value_t **map_value = metacall_value_to_map(args[0]);
 
 		map_value[0] = metacall_value_create_array(NULL, 2);
 
-		void **tupla0 = metacall_value_to_array(map_value[0]);
+		metacall_value_t **tupla0 = metacall_value_to_array(map_value[0]);
 
 		static const char key0[] = "a";
 
@@ -95,7 +95,7 @@ TEST_F(metacall_node_test, DefaultConstructor)
 
 		map_value[1] = metacall_value_create_array(NULL, 2);
 
-		void **tupla1 = metacall_value_to_array(map_value[1]);
+		metacall_value_t **tupla1 = metacall_value_to_array(map_value[1]);
 
 		static const char key1[] = "b";
 
@@ -117,7 +117,7 @@ TEST_F(metacall_node_test, DefaultConstructor)
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_memory("node", buffer_destructured, sizeof(buffer_destructured), NULL));
 
-		void *test_destructured_func = metacall_function("test_destructured");
+		metacall_function_t *test_destructured_func = metacall_function("test_destructured");
 
 		EXPECT_NE((void *)NULL, test_destructured_func);
 
@@ -126,17 +126,17 @@ TEST_F(metacall_node_test, DefaultConstructor)
 		EXPECT_EQ((int)0, (int)metacall_function_parameter_type(test_destructured_func, 0, &param_id));
 		EXPECT_EQ((enum metacall_value_id)METACALL_MAP, param_id);
 
-		void *destructured_args[] = {
+		metacall_value_t *destructured_args[] = {
 			metacall_value_create_map(NULL, 2)
 		};
 
-		void **destructured_map_value = metacall_value_to_map(destructured_args[0]);
+		metacall_value_t **destructured_map_value = metacall_value_to_map(destructured_args[0]);
 
 		destructured_map_value[0] = metacall_value_create_array(NULL, 2);
 		destructured_map_value[1] = metacall_value_create_array(NULL, 2);
 
-		void **destructured_pair_a = metacall_value_to_array(destructured_map_value[0]);
-		void **destructured_pair_b = metacall_value_to_array(destructured_map_value[1]);
+		metacall_value_t **destructured_pair_a = metacall_value_to_array(destructured_map_value[0]);
+		metacall_value_t **destructured_pair_b = metacall_value_to_array(destructured_map_value[1]);
 
 		destructured_pair_a[0] = metacall_value_create_string("a", 1);
 		destructured_pair_a[1] = metacall_value_create_double(4.0);
@@ -160,7 +160,7 @@ TEST_F(metacall_node_test, DefaultConstructor)
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_memory("node", buffer_destructured_array, sizeof(buffer_destructured_array), NULL));
 
-		void *test_destructured_array_func = metacall_function("test_destructured_array");
+		metacall_function_t *test_destructured_array_func = metacall_function("test_destructured_array");
 
 		EXPECT_NE((void *)NULL, test_destructured_array_func);
 
@@ -169,11 +169,11 @@ TEST_F(metacall_node_test, DefaultConstructor)
 		EXPECT_EQ((int)0, (int)metacall_function_parameter_type(test_destructured_array_func, 0, &param_array_id));
 		EXPECT_EQ((enum metacall_value_id)METACALL_ARRAY, param_array_id);
 
-		void *destructured_array_args[] = {
+		metacall_value_t *destructured_array_args[] = {
 			metacall_value_create_array(NULL, 2)
 		};
 
-		void **destructured_array_value = metacall_value_to_array(destructured_array_args[0]);
+		metacall_value_t **destructured_array_value = metacall_value_to_array(destructured_array_args[0]);
 
 		destructured_array_value[0] = metacall_value_create_double(3.0);
 		destructured_array_value[1] = metacall_value_create_double(4.0);
@@ -191,7 +191,7 @@ TEST_F(metacall_node_test, DefaultConstructor)
 			"path"
 		};
 
-		void *handle = NULL;
+		metacall_handle_t *handle = NULL;
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_file("node", node_module_scripts, sizeof(node_module_scripts) / sizeof(node_module_scripts[0]), &handle));
 
@@ -203,7 +203,7 @@ TEST_F(metacall_node_test, DefaultConstructor)
 	{
 		size_t size = 0;
 
-		struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+		metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 		void *allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 

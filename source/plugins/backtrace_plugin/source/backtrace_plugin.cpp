@@ -29,7 +29,7 @@
 static backward::SignalHandling signal_handling;
 #endif
 
-int backtrace_plugin(void *loader, void *handle)
+int backtrace_plugin(metacall_loader_t *loader, metacall_handle_t *handle)
 {
 	(void)loader;
 	(void)handle;

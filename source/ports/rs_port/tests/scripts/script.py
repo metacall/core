@@ -14,3 +14,7 @@ def test_object():
     return TestClass()
 def return_the_argument_py(argument):
     return argument
+def test_function_with_args():
+    def concat(a, b):
+        return a + b
+    return concat

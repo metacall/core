@@ -53,11 +53,11 @@ const char *dynlink_extension(void)
 	return dynlink_impl_extension();
 }
 
-dynlink dynlink_load(const char *path, const char *name, dynlink_flags flags)
+struct dynlink_type *dynlink_load(const char *path, const char *name, dynlink_flags flags)
 {
 	if (name != NULL)
 	{
-		dynlink handle = malloc(sizeof(struct dynlink_type));
+		struct dynlink_type *handle = malloc(sizeof(struct dynlink_type));
 
 		if (handle != NULL)
 		{
@@ -96,9 +96,9 @@ dynlink dynlink_load(const char *path, const char *name, dynlink_flags flags)
 	return NULL;
 }
 
-dynlink dynlink_load_absolute(const char *path, dynlink_flags flags)
+struct dynlink_type *dynlink_load_absolute(const char *path, dynlink_flags flags)
 {
-	dynlink handle = malloc(sizeof(struct dynlink_type));
+	struct dynlink_type *handle = malloc(sizeof(struct dynlink_type));
 	size_t path_size, name_size, prefix_length;
 	const char *prefix = dynlink_prefix();
 
@@ -140,10 +140,10 @@ dynlink dynlink_load_absolute(const char *path, dynlink_flags flags)
 	return handle;
 }
 
-dynlink dynlink_load_self(dynlink_flags flags)
+struct dynlink_type *dynlink_load_self(dynlink_flags flags)
 {
 	portability_executable_path_length path_length;
-	dynlink handle = malloc(sizeof(struct dynlink_type));
+	struct dynlink_type *handle = malloc(sizeof(struct dynlink_type));
 
 	if (handle == NULL)
 	{
@@ -174,7 +174,7 @@ dynlink dynlink_load_self(dynlink_flags flags)
 	return handle;
 }
 
-const char *dynlink_get_name(dynlink handle)
+const char *dynlink_get_name(struct dynlink_type *handle)
 {
 	if (handle != NULL)
 	{
@@ -184,7 +184,7 @@ const char *dynlink_get_name(dynlink handle)
 	return NULL;
 }
 
-const char *dynlink_get_path(dynlink handle)
+const char *dynlink_get_path(struct dynlink_type *handle)
 {
 	if (handle != NULL)
 	{
@@ -194,7 +194,7 @@ const char *dynlink_get_path(dynlink handle)
 	return NULL;
 }
 
-dynlink_flags dynlink_get_flags(dynlink handle)
+dynlink_flags dynlink_get_flags(struct dynlink_type *handle)
 {
 	if (handle != NULL)
 	{
@@ -204,7 +204,7 @@ dynlink_flags dynlink_get_flags(dynlink handle)
 	return 0;
 }
 
-dynlink_impl dynlink_get_impl(dynlink handle)
+dynlink_impl dynlink_get_impl(struct dynlink_type *handle)
 {
 	if (handle != NULL)
 	{
@@ -214,7 +214,7 @@ dynlink_impl dynlink_get_impl(dynlink handle)
 	return NULL;
 }
 
-int dynlink_symbol(dynlink handle, const char *symbol_name, dynlink_symbol_addr *symbol_address)
+int dynlink_symbol(struct dynlink_type *handle, const char *symbol_name, dynlink_symbol_addr *symbol_address)
 {
 	if (handle != NULL && handle->impl != NULL && symbol_name != NULL && symbol_address != NULL)
 	{
@@ -224,7 +224,7 @@ int dynlink_symbol(dynlink handle, const char *symbol_name, dynlink_symbol_addr 
 	return 1;
 }
 
-void dynlink_unload(dynlink handle)
+void dynlink_unload(struct dynlink_type *handle)
 {
 	if (handle != NULL)
 	{

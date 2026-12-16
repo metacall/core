@@ -29,8 +29,6 @@ struct class_type;
 
 typedef void *class_impl;
 
-typedef struct class_type *klass;
-
 #ifdef __cplusplus
 }
 #endif

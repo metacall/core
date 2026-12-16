@@ -70,7 +70,7 @@ CONFIGURATION_API int configuration_impl_initialize(const char *name);
 *    Returns zero on correct loading, distinct from zero otherwise
 *
 */
-CONFIGURATION_API int configuration_impl_load(configuration config, void *allocator);
+CONFIGURATION_API int configuration_impl_load(struct configuration_type *config, void *allocator);
 
 /**
 *  @brief

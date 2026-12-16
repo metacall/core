@@ -33,7 +33,7 @@ TEST_F(metacall_c_lib_test, DefaultConstructor)
 
 	ASSERT_EQ((int)0, (int)metacall_load_from_package("c", "loadtest", NULL));
 
-	void *ret = metacall("call_cpp_func");
+	metacall_value_t *ret = metacall("call_cpp_func");
 
 	EXPECT_NE((void *)NULL, (void *)ret);
 
@@ -43,9 +43,9 @@ TEST_F(metacall_c_lib_test, DefaultConstructor)
 
 	metacall_value_destroy(ret);
 
-	void *pair_list_ptr = metacall_value_create_ptr(NULL);
+	metacall_value_t *pair_list_ptr = metacall_value_create_ptr(NULL);
 
-	void *args_init[] = {
+	metacall_value_t *args_init[] = {
 		metacall_value_create_ptr(pair_list_ptr),
 	};
 
@@ -67,7 +67,7 @@ TEST_F(metacall_c_lib_test, DefaultConstructor)
 
 	metacall_value_destroy(args_init[0]);
 
-	void *args_value[] = {
+	metacall_value_t *args_value[] = {
 		pair_list_ptr,
 		metacall_value_create_int(2)
 	};
@@ -84,7 +84,7 @@ TEST_F(metacall_c_lib_test, DefaultConstructor)
 
 	metacall_value_destroy(args_value[1]);
 
-	void *args_destroy[] = {
+	metacall_value_t *args_destroy[] = {
 		pair_list_ptr,
 	};
 

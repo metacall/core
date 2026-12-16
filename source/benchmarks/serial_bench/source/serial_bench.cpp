@@ -34,7 +34,7 @@
 /* Reference serial used for generating the values to be serialized */
 #define SERIAL_BENCH_REFERENCE "rapid_json"
 
-static memory_allocator allocator = NULL;
+static struct memory_allocator_type *allocator = NULL;
 
 static std::string payload_small()
 {
@@ -117,7 +117,7 @@ static void serial_bench_serialize(benchmark::State &state, const char *name, st
 {
 	const std::string json = payload();
 
-	value v = serial_deserialize(serial_create(SERIAL_BENCH_REFERENCE), json.c_str(), json.size() + 1, allocator);
+	struct value_type *v = serial_deserialize(serial_create(SERIAL_BENCH_REFERENCE), json.c_str(), json.size() + 1, allocator);
 
 	if (v == NULL)
 	{
@@ -125,7 +125,7 @@ static void serial_bench_serialize(benchmark::State &state, const char *name, st
 		return;
 	}
 
-	serial s = serial_create(name);
+	struct plugin_type *s = serial_create(name);
 
 	if (s == NULL)
 	{
@@ -164,7 +164,7 @@ static void serial_bench_deserialize(benchmark::State &state, const char *name, 
 {
 	const std::string json = payload();
 
-	serial s = serial_create(name);
+	struct plugin_type *s = serial_create(name);
 
 	if (s == NULL)
 	{
@@ -174,7 +174,7 @@ static void serial_bench_deserialize(benchmark::State &state, const char *name, 
 
 	for (auto _ : state)
 	{
-		value v = serial_deserialize(s, json.c_str(), json.size() + 1, allocator);
+		struct value_type *v = serial_deserialize(s, json.c_str(), json.size() + 1, allocator);
 
 		if (v == NULL)
 		{

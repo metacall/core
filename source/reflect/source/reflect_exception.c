@@ -37,15 +37,15 @@ struct exception_type
 	int64_t code;	  /* Numeric code of error */
 	char *stacktrace; /* Stack trace of the error */
 	uint64_t id;	  /* Thread id where the error was raised */
-	threading_atomic_ref_count_type ref;
+	struct threading_atomic_ref_count_type ref;
 	/* TODO: value attributes; // This should implement a map for representing the extra attributes of an exception */
 };
 
 reflect_memory_tracker(exception_stats);
 
-exception exception_create(char *message, char *label, int64_t code, char *stacktrace)
+struct exception_type *exception_create(char *message, char *label, int64_t code, char *stacktrace)
 {
-	exception ex = malloc(sizeof(struct exception_type));
+	struct exception_type *ex = malloc(sizeof(struct exception_type));
 
 	if (ex == NULL)
 	{
@@ -65,9 +65,9 @@ exception exception_create(char *message, char *label, int64_t code, char *stack
 	return ex;
 }
 
-exception exception_create_const(const char *message, const char *label, int64_t code, const char *stacktrace)
+struct exception_type *exception_create_const(const char *message, const char *label, int64_t code, const char *stacktrace)
 {
-	exception ex = malloc(sizeof(struct exception_type));
+	struct exception_type *ex = malloc(sizeof(struct exception_type));
 
 	if (ex == NULL)
 	{
@@ -153,9 +153,9 @@ exception_bad_alloc:
 	return NULL;
 }
 
-exception exception_create_message_const(char *message, const char *label, int64_t code, const char *stacktrace)
+struct exception_type *exception_create_message_const(char *message, const char *label, int64_t code, const char *stacktrace)
 {
-	exception ex = malloc(sizeof(struct exception_type));
+	struct exception_type *ex = malloc(sizeof(struct exception_type));
 
 	if (ex == NULL)
 	{
@@ -220,7 +220,7 @@ exception_bad_alloc:
 	return NULL;
 }
 
-int exception_increment_reference(exception ex)
+int exception_increment_reference(struct exception_type *ex)
 {
 	if (ex == NULL)
 	{
@@ -237,7 +237,7 @@ int exception_increment_reference(exception ex)
 	return 0;
 }
 
-int exception_decrement_reference(exception ex)
+int exception_decrement_reference(struct exception_type *ex)
 {
 	if (ex == NULL)
 	{
@@ -254,7 +254,7 @@ int exception_decrement_reference(exception ex)
 	return 0;
 }
 
-const char *exception_message(exception ex)
+const char *exception_message(struct exception_type *ex)
 {
 	if (ex == NULL)
 	{
@@ -264,7 +264,7 @@ const char *exception_message(exception ex)
 	return ex->message;
 }
 
-const char *exception_label(exception ex)
+const char *exception_label(struct exception_type *ex)
 {
 	if (ex == NULL)
 	{
@@ -274,7 +274,7 @@ const char *exception_label(exception ex)
 	return ex->label;
 }
 
-int64_t exception_error_code(exception ex)
+int64_t exception_error_code(struct exception_type *ex)
 {
 	if (ex == NULL)
 	{
@@ -284,7 +284,7 @@ int64_t exception_error_code(exception ex)
 	return ex->code;
 }
 
-const char *exception_stacktrace(exception ex)
+const char *exception_stacktrace(struct exception_type *ex)
 {
 	if (ex == NULL)
 	{
@@ -299,7 +299,7 @@ void exception_stats_debug(void)
 	reflect_memory_tracker_print(exception_stats, "EXCEPTIONS");
 }
 
-void exception_destroy(exception ex)
+void exception_destroy(struct exception_type *ex)
 {
 	if (ex != NULL)
 	{

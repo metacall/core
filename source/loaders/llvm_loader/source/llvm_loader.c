@@ -23,7 +23,7 @@
 #include <llvm_loader/llvm_loader.h>
 #include <llvm_loader/llvm_loader_impl.h>
 
-loader_impl_interface llvm_loader_impl_interface_singleton(void)
+struct loader_impl_interface_type *llvm_loader_impl_interface_singleton(void)
 {
 	static struct loader_impl_interface_type loader_impl_interface_llvm = {
 		&llvm_loader_impl_initialize,

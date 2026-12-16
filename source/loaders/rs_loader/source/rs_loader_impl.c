@@ -21,9 +21,9 @@
 #include <rs_loader/rs_loader_impl.h>
 
 /* Implemented in Rust, the paths are a contiguous array of fixed size strings (loader_path) */
-loader_handle rs_loader_impl_load_from_file_path(loader_impl impl, const loader_path paths[], size_t path_size, size_t size, void *data);
+loader_handle rs_loader_impl_load_from_file_path(struct loader_impl_type *impl, const loader_path paths[], size_t path_size, size_t size, void *data);
 
-loader_handle rs_loader_impl_load_from_file(loader_impl impl, const loader_path paths[], size_t size, void *data)
+loader_handle rs_loader_impl_load_from_file(struct loader_impl_type *impl, const loader_path paths[], size_t size, struct value_type *data)
 {
 	return rs_loader_impl_load_from_file_path(impl, paths, LOADER_PATH_SIZE, size, data);
 }

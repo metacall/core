@@ -37,16 +37,16 @@ struct map_type
 	size_t count;
 	size_t capacity;
 	size_t prime;
-	bucket buckets;
+	struct bucket_type *buckets;
 	map_cb_hash hash_cb;
 	map_cb_compare compare_cb;
 };
 
 /* -- Methods -- */
 
-map map_create(map_cb_hash hash_cb, map_cb_compare compare_cb)
+struct map_type *map_create(map_cb_hash hash_cb, map_cb_compare compare_cb)
 {
-	map m;
+	struct map_type *m;
 
 	if (hash_cb == NULL || compare_cb == NULL)
 	{
@@ -79,7 +79,7 @@ map map_create(map_cb_hash hash_cb, map_cb_compare compare_cb)
 	return m;
 }
 
-size_t map_size(map m)
+size_t map_size(struct map_type *m)
 {
 	if (m != NULL)
 	{
@@ -89,25 +89,25 @@ size_t map_size(map m)
 	return 0;
 }
 
-static int map_bucket_rehash(map m, map new_map)
+static int map_bucket_rehash(struct map_type *m, struct map_type *new_map)
 {
 	size_t bucket_iterator, pair_iterator;
 
 	for (bucket_iterator = 0; bucket_iterator < m->capacity; ++bucket_iterator)
 	{
-		bucket b = &m->buckets[bucket_iterator];
+		struct bucket_type *b = &m->buckets[bucket_iterator];
 
 		if (b->pairs != NULL && b->count > 0)
 		{
 			for (pair_iterator = 0; pair_iterator < b->count; ++pair_iterator)
 			{
-				pair p = &b->pairs[pair_iterator];
+				struct pair_type *p = &b->pairs[pair_iterator];
 
 				map_hash h = new_map->hash_cb(p->key);
 
 				size_t index = h % new_map->capacity;
 
-				bucket new_bucket = &new_map->buckets[index];
+				struct bucket_type *new_bucket = &new_map->buckets[index];
 
 				if (bucket_insert(new_bucket, p->key, p->value) != 0)
 				{
@@ -123,7 +123,24 @@ static int map_bucket_rehash(map m, map new_map)
 	return 0;
 }
 
-static int map_bucket_realloc(map m)
+static void map_buckets_free(struct bucket_type *buckets, size_t capacity)
+{
+	size_t iterator;
+
+	for (iterator = 0; iterator < capacity; ++iterator)
+	{
+		struct bucket_type *b = &buckets[iterator];
+
+		if (b->pairs != NULL)
+		{
+			free(b->pairs);
+		}
+	}
+
+	free(buckets);
+}
+
+static int map_bucket_realloc(struct map_type *m)
 {
 	struct map_type new_map;
 	size_t prime = m->prime;
@@ -151,24 +168,15 @@ static int map_bucket_realloc(map m)
 
 	if (new_map.buckets != NULL)
 	{
-		size_t iterator;
-
 		/* Rehash all the elements into the new map */
-		map_bucket_rehash(m, &new_map);
-
-		/* Destroy all pairs from old map */
-		for (iterator = 0; iterator < m->capacity; ++iterator)
+		if (map_bucket_rehash(m, &new_map) != 0)
 		{
-			bucket b = &m->buckets[iterator];
-
-			if (b->pairs != NULL)
-			{
-				free(b->pairs);
-			}
+			map_buckets_free(new_map.buckets, new_map.capacity);
+			return 1;
 		}
 
-		/* Destroy all buckets from old map */
-		free(m->buckets);
+		/* Destroy all pairs and buckets from old map */
+		map_buckets_free(m->buckets, m->capacity);
 
 		m->capacity = new_map.capacity;
 		m->prime = new_map.prime;
@@ -180,11 +188,11 @@ static int map_bucket_realloc(map m)
 	return 1;
 }
 
-int map_insert(map m, map_key key, map_value value)
+int map_insert(struct map_type *m, map_key key, map_value value)
 {
 	map_hash h;
 	size_t index;
-	bucket b;
+	struct bucket_type *b;
 
 	if (m == NULL || key == NULL || value == NULL)
 	{
@@ -209,7 +217,7 @@ int map_insert(map m, map_key key, map_value value)
 	return map_bucket_realloc(m);
 }
 
-int map_insert_array(map m, map_key keys[], map_value values[], size_t size)
+int map_insert_array(struct map_type *m, map_key keys[], map_value values[], size_t size)
 {
 	size_t iterator;
 
@@ -231,7 +239,7 @@ int map_insert_array(map m, map_key keys[], map_value values[], size_t size)
 	return 0;
 }
 
-vector map_get(map m, map_key key)
+struct vector_type *map_get(struct map_type *m, map_key key)
 {
 	if (m != NULL && key != NULL)
 	{
@@ -239,7 +247,7 @@ vector map_get(map m, map_key key)
 
 		size_t index = h % m->capacity;
 
-		bucket b = &m->buckets[index];
+		struct bucket_type *b = &m->buckets[index];
 
 		return bucket_get_pairs_value(b, m->compare_cb, key);
 	}
@@ -247,7 +255,7 @@ vector map_get(map m, map_key key)
 	return NULL;
 }
 
-int map_contains(map m, map_key key)
+int map_contains(struct map_type *m, map_key key)
 {
 	if (m != NULL && key != NULL)
 	{
@@ -255,9 +263,9 @@ int map_contains(map m, map_key key)
 
 		size_t index = h % m->capacity;
 
-		bucket b = &m->buckets[index];
+		struct bucket_type *b = &m->buckets[index];
 
-		pair p = bucket_get_pair(b, m->compare_cb, key);
+		struct pair_type *p = bucket_get_pair(b, m->compare_cb, key);
 
 		if (p != NULL)
 		{
@@ -268,19 +276,19 @@ int map_contains(map m, map_key key)
 	return 1;
 }
 
-int map_contains_any(map dest, map src)
+int map_contains_any(struct map_type *dest, struct map_type *src)
 {
 	size_t bucket_iterator, pair_iterator;
 
 	for (bucket_iterator = 0; bucket_iterator < src->capacity; ++bucket_iterator)
 	{
-		bucket b = &src->buckets[bucket_iterator];
+		struct bucket_type *b = &src->buckets[bucket_iterator];
 
 		if (b->pairs != NULL && b->count > 0)
 		{
 			for (pair_iterator = 0; pair_iterator < b->count; ++pair_iterator)
 			{
-				pair p = &b->pairs[pair_iterator];
+				struct pair_type *p = &b->pairs[pair_iterator];
 
 				if (map_contains(dest, p->key) == 0)
 				{
@@ -293,11 +301,11 @@ int map_contains_any(map dest, map src)
 	return 1;
 }
 
-map_value map_remove(map m, map_key key)
+map_value map_remove(struct map_type *m, map_key key)
 {
 	map_hash h;
 	size_t index;
-	bucket b;
+	struct bucket_type *b;
 	map_value value = NULL;
 
 	if (m == NULL || key == NULL)
@@ -329,12 +337,12 @@ map_value map_remove(map m, map_key key)
 	return value;
 }
 
-vector map_remove_all(map m, map_key key)
+struct vector_type *map_remove_all(struct map_type *m, map_key key)
 {
 	map_hash h;
 	size_t index, iterator, size;
-	bucket b;
-	vector v = NULL;
+	struct bucket_type *b;
+	struct vector_type *v = NULL;
 
 	if (m == NULL || key == NULL)
 	{
@@ -381,7 +389,7 @@ vector map_remove_all(map m, map_key key)
 	return v;
 }
 
-void map_iterate(map m, map_cb_iterate iterate_cb, map_cb_iterate_args args)
+void map_iterate(struct map_type *m, map_cb_iterate iterate_cb, map_cb_iterate_args args)
 {
 	if (m != NULL && m->buckets != NULL && iterate_cb != NULL)
 	{
@@ -389,7 +397,7 @@ void map_iterate(map m, map_cb_iterate iterate_cb, map_cb_iterate_args args)
 
 		for (bucket_iterator = 0; bucket_iterator < m->capacity; ++bucket_iterator)
 		{
-			bucket b = &m->buckets[bucket_iterator];
+			struct bucket_type *b = &m->buckets[bucket_iterator];
 
 			if (b->pairs != NULL && b->count > 0)
 			{
@@ -397,7 +405,7 @@ void map_iterate(map m, map_cb_iterate iterate_cb, map_cb_iterate_args args)
 
 				for (pair_iterator = 0; pair_iterator < b->count; ++pair_iterator)
 				{
-					pair p = &b->pairs[pair_iterator];
+					struct pair_type *p = &b->pairs[pair_iterator];
 
 					if (iterate_cb(m, p->key, p->value, args) != 0)
 					{
@@ -409,19 +417,19 @@ void map_iterate(map m, map_cb_iterate iterate_cb, map_cb_iterate_args args)
 	}
 }
 
-int map_append(map dest, map src)
+int map_append(struct map_type *dest, struct map_type *src)
 {
 	size_t bucket_iterator, pair_iterator;
 
 	for (bucket_iterator = 0; bucket_iterator < src->capacity; ++bucket_iterator)
 	{
-		bucket b = &src->buckets[bucket_iterator];
+		struct bucket_type *b = &src->buckets[bucket_iterator];
 
 		if (b->pairs != NULL && b->count > 0)
 		{
 			for (pair_iterator = 0; pair_iterator < b->count; ++pair_iterator)
 			{
-				pair p = &b->pairs[pair_iterator];
+				struct pair_type *p = &b->pairs[pair_iterator];
 
 				if (map_insert(dest, p->key, p->value) != 0)
 				{
@@ -434,7 +442,7 @@ int map_append(map dest, map src)
 	return 0;
 }
 
-int map_clear(map m)
+int map_clear(struct map_type *m)
 {
 	if (m == NULL)
 	{
@@ -447,7 +455,7 @@ int map_clear(map m)
 
 		for (iterator = 0; iterator < m->capacity; ++iterator)
 		{
-			bucket b = &m->buckets[iterator];
+			struct bucket_type *b = &m->buckets[iterator];
 
 			if (b->pairs != NULL)
 			{
@@ -472,7 +480,7 @@ int map_clear(map m)
 	return 0;
 }
 
-void map_destroy(map m)
+void map_destroy(struct map_type *m)
 {
 	if (m == NULL)
 	{
@@ -485,7 +493,7 @@ void map_destroy(map m)
 
 		for (iterator = 0; iterator < m->capacity; ++iterator)
 		{
-			bucket b = &m->buckets[iterator];
+			struct bucket_type *b = &m->buckets[iterator];
 
 			if (b->pairs != NULL)
 			{
@@ -499,7 +507,7 @@ void map_destroy(map m)
 	free(m);
 }
 
-void map_iterator_begin(map_iterator it, map m)
+void map_iterator_begin(struct map_iterator_type *it, struct map_type *m)
 {
 	if (it != NULL)
 	{
@@ -519,7 +527,7 @@ void map_iterator_begin(map_iterator it, map m)
 	}
 }
 
-map_key map_iterator_key(map_iterator it)
+map_key map_iterator_key(struct map_iterator_type *it)
 {
 	if (it != NULL && it->m != NULL && it->current_bucket < it->m->capacity && it->current_pair > 0)
 	{
@@ -529,7 +537,7 @@ map_key map_iterator_key(map_iterator it)
 	return NULL;
 }
 
-map_value map_iterator_value(map_iterator it)
+map_value map_iterator_value(struct map_iterator_type *it)
 {
 	if (it != NULL && it->m != NULL && it->current_bucket < it->m->capacity && it->current_pair > 0)
 	{
@@ -539,19 +547,19 @@ map_value map_iterator_value(map_iterator it)
 	return NULL;
 }
 
-void map_iterator_next(map_iterator it)
+void map_iterator_next(struct map_iterator_type *it)
 {
 	if (it != NULL && it->m != NULL)
 	{
 		for (; it->current_bucket < it->m->capacity; ++it->current_bucket)
 		{
-			bucket b = &it->m->buckets[it->current_bucket];
+			struct bucket_type *b = &it->m->buckets[it->current_bucket];
 
 			if (b->pairs != NULL && b->count > 0)
 			{
 				for (; it->current_pair < b->count; ++it->current_pair)
 				{
-					pair p = &b->pairs[it->current_pair];
+					struct pair_type *p = &b->pairs[it->current_pair];
 
 					if (p != NULL)
 					{
@@ -567,7 +575,7 @@ void map_iterator_next(map_iterator it)
 	}
 }
 
-int map_iterator_end(map_iterator it)
+int map_iterator_end(struct map_iterator_type *it)
 {
 	if (it != NULL && it->m != NULL)
 	{

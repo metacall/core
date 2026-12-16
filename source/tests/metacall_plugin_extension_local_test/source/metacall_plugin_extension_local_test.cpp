@@ -35,16 +35,16 @@ TEST_F(metacall_plugin_extension_local_test, DefaultConstructor)
 	ASSERT_EQ((int)0, (int)metacall_initialize());
 
 	/* Extension */
-	void *handle = metacall_plugin_extension();
+	metacall_handle_t *handle = metacall_plugin_extension();
 
 	ASSERT_NE((void *)NULL, (void *)handle);
 
-	void *args[] = {
+	metacall_value_t *args[] = {
 		metacall_value_create_string(METACALL_PLUGIN_PATH, sizeof(METACALL_PLUGIN_PATH) - 1),
 		metacall_value_create_ptr(&handle)
 	};
 
-	void *result = metacallhv_s(handle, "plugin_load_from_path", args, sizeof(args) / sizeof(args[0]));
+	metacall_value_t *result = metacallhv_s(handle, "plugin_load_from_path", args, sizeof(args) / sizeof(args[0]));
 
 	ASSERT_NE((void *)NULL, (void *)result);
 
@@ -59,7 +59,7 @@ TEST_F(metacall_plugin_extension_local_test, DefaultConstructor)
 /* Python */
 #if defined(OPTION_BUILD_LOADERS_PY)
 	{
-		void *ret = metacallhv_s(handle, "pluginA", metacall_null_args, 0);
+		metacall_value_t *ret = metacallhv_s(handle, "pluginA", metacall_null_args, 0);
 
 		EXPECT_NE((void *)NULL, (void *)ret);
 
@@ -71,7 +71,7 @@ TEST_F(metacall_plugin_extension_local_test, DefaultConstructor)
 	}
 
 	{
-		void *ret = metacallhv_s(handle, "pluginB", metacall_null_args, 0);
+		metacall_value_t *ret = metacallhv_s(handle, "pluginB", metacall_null_args, 0);
 
 		EXPECT_NE((void *)NULL, (void *)ret);
 
@@ -86,7 +86,7 @@ TEST_F(metacall_plugin_extension_local_test, DefaultConstructor)
 /* NodeJS */
 #if defined(OPTION_BUILD_LOADERS_NODE)
 	{
-		void *ret = metacallhv_s(handle, "pluginC", metacall_null_args, 0);
+		metacall_value_t *ret = metacallhv_s(handle, "pluginC", metacall_null_args, 0);
 
 		EXPECT_NE((void *)NULL, (void *)ret);
 
@@ -102,7 +102,7 @@ TEST_F(metacall_plugin_extension_local_test, DefaultConstructor)
 	{
 		size_t size = 0;
 
-		struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+		metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 		void *allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 

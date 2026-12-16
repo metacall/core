@@ -35,21 +35,17 @@ extern "C" {
 
 struct plugin_descriptor_type
 {
-	dynlink handle;
+	struct dynlink_type *handle;
 	char *library_name;
 	char *symbol_iface_name;
 	void *(*iface_singleton)(void);
 };
 
-/* -- Type Declarations  -- */
-
-typedef struct plugin_descriptor_type *plugin_descriptor;
-
 /* -- Methods -- */
 
-PLUGIN_API plugin_descriptor plugin_descriptor_create(char *path, char *library_name, char *symbol_iface_name);
+PLUGIN_API struct plugin_descriptor_type *plugin_descriptor_create(char *path, char *library_name, char *symbol_iface_name);
 
-PLUGIN_API void plugin_descriptor_destroy(plugin_descriptor descriptor);
+PLUGIN_API void plugin_descriptor_destroy(struct plugin_descriptor_type *descriptor);
 
 #ifdef __cplusplus
 }

@@ -61,7 +61,7 @@ void application::repl()
 	}
 
 	/* Register exit function */
-	auto exit_command = [](size_t argc, void *args[], void *data) -> void * {
+	auto exit_command = [](size_t argc, metacall_value_t *args[], void *data) -> metacall_value_t * {
 		(void)args;
 		(void)data;
 
@@ -95,11 +95,11 @@ void application::repl()
 	/* Initialize REPL descriptors */
 	std::string plugin_path(metacall_plugin_path());
 
-	void *args[] = {
+	metacall_value_t *args[] = {
 		metacall_value_create_string(plugin_path.c_str(), plugin_path.length())
 	};
 
-	void *ret = metacallhv_s(plugin_cli_handle, "repl_initialize", args, sizeof(args) / sizeof(args[0]));
+	metacall_value_t *ret = metacallhv_s(plugin_cli_handle, "repl_initialize", args, sizeof(args) / sizeof(args[0]));
 
 	metacall_value_destroy(args[0]);
 
@@ -109,7 +109,7 @@ void application::repl()
 bool application::cmd(std::vector<std::string> &arguments)
 {
 	/* Get the command parsing function */
-	void *command_parse_func = metacall_handle_function(plugin_cli_handle, "command_parse");
+	metacall_function_t *command_parse_func = metacall_handle_function(plugin_cli_handle, "command_parse");
 
 	/* By default, when executing the cmd, it will exit of the REPL */
 	exit_condition = true;
@@ -131,7 +131,7 @@ bool application::cmd(std::vector<std::string> &arguments)
 	}
 
 	/* Check first if the command function is registered */
-	void *command_function_func = metacall_handle_function(plugin_cli_handle, "command_function");
+	metacall_function_t *command_function_func = metacall_handle_function(plugin_cli_handle, "command_function");
 
 	if (command_function_func == NULL)
 	{
@@ -147,21 +147,21 @@ bool application::cmd(std::vector<std::string> &arguments)
 	/* Initialize CMD descriptors */
 	std::string plugin_path(metacall_plugin_path());
 
-	void *command_initialize_args[] = {
+	metacall_value_t *command_initialize_args[] = {
 		metacall_value_create_string(plugin_path.c_str(), plugin_path.length())
 	};
 
-	void *command_initialize_ret = metacallhv_s(plugin_cli_handle, "command_initialize", command_initialize_args, sizeof(command_initialize_args) / sizeof(command_initialize_args[0]));
+	metacall_value_t *command_initialize_ret = metacallhv_s(plugin_cli_handle, "command_initialize", command_initialize_args, sizeof(command_initialize_args) / sizeof(command_initialize_args[0]));
 
 	check_for_exception(command_initialize_ret);
 
-	for (void *arg : command_initialize_args)
+	for (metacall_value_t *arg : command_initialize_args)
 	{
 		metacall_value_destroy(arg);
 	}
 
 	/* Convert all arguments into metacall value strings */
-	std::vector<void *> arguments_values;
+	std::vector<metacall_value_t *> arguments_values;
 	arguments_values.reserve(arguments.size());
 
 	for (const std::string &str_argument : arguments)
@@ -170,10 +170,10 @@ bool application::cmd(std::vector<std::string> &arguments)
 	}
 
 	/* Parse the arguments with the CMD plugin command parse function */
-	void *ret = metacallfv_s(command_parse_func, arguments_values.data(), arguments_values.size());
+	metacall_value_t *ret = metacallfv_s(command_parse_func, arguments_values.data(), arguments_values.size());
 
 	/* Destroy all the command parse values */
-	for (void *value_argument : arguments_values)
+	for (metacall_value_t *value_argument : arguments_values)
 	{
 		metacall_value_destroy(value_argument);
 	}
@@ -186,27 +186,27 @@ bool application::cmd(std::vector<std::string> &arguments)
 	}
 
 	/* Get the argument map and the positional array */
-	void **ret_array = metacall_value_to_array(ret);
-	void **command_map = metacall_value_to_map(ret_array[0]);
+	metacall_value_t **ret_array = metacall_value_to_array(ret);
+	metacall_value_t **command_map = metacall_value_to_map(ret_array[0]);
 	size_t command_size = metacall_value_count(ret_array[0]);
-	void **positional_array = metacall_value_to_array(ret_array[1]);
+	metacall_value_t **positional_array = metacall_value_to_array(ret_array[1]);
 	size_t positional_size = metacall_value_count(ret_array[1]);
 
 	/* Execute arguments */
 	for (size_t iterator = 0; iterator < command_size; ++iterator)
 	{
-		void **command_pair = metacall_value_to_array(command_map[iterator]);
+		metacall_value_t **command_pair = metacall_value_to_array(command_map[iterator]);
 
-		void *command_args[] = {
+		metacall_value_t *command_args[] = {
 			command_pair[0]
 		};
 
-		void *command_func = metacallfv_s(command_function_func, command_args, sizeof(command_args) / sizeof(command_args[0]));
+		metacall_value_t *command_func = metacallfv_s(command_function_func, command_args, sizeof(command_args) / sizeof(command_args[0]));
 
 		if (metacall_value_id(command_func) == METACALL_FUNCTION)
 		{
 			/* Execute the function */
-			void *command_ret = metacallfv_s(command_func, &command_pair[1], 1);
+			metacall_value_t *command_ret = metacallfv_s(metacall_value_to_function(command_func), &command_pair[1], 1);
 			metacall_value_destroy(command_func);
 			check_for_exception(command_ret);
 			continue;
@@ -233,15 +233,15 @@ bool application::cmd(std::vector<std::string> &arguments)
 
 		/* Otherwise use the cmd handle scope for obtaining the function */
 		const char *command_str = metacall_value_to_string(command_pair[0]);
-		command_func = metacall_handle_function(plugin_cmd_handle, command_str);
+		metacall_function_t *handle_func = metacall_handle_function(plugin_cmd_handle, command_str);
 
-		if (command_func == NULL)
+		if (handle_func == NULL)
 		{
 			std::cout << "Error: Command line option '" << command_str << "' unrecognized" << std::endl;
 			return false;
 		}
 
-		void *command_ret = metacallfv_s(command_func, &command_pair[1], 1);
+		metacall_value_t *command_ret = metacallfv_s(handle_func, &command_pair[1], 1);
 
 		check_for_exception(command_ret);
 	}
@@ -394,11 +394,11 @@ void application::arguments_parse(std::vector<std::string> &arguments)
 	}
 }
 
-bool application::load_path(const char *path, void **handle)
+bool application::load_path(const char *path, metacall_handle_t **handle)
 {
 	/* Get core plugin path and handle in order to load cli plugins */
 	const char *plugin_path = metacall_plugin_path();
-	void *plugin_extension_handle = metacall_plugin_extension();
+	metacall_handle_t *plugin_extension_handle = metacall_plugin_extension();
 
 	if (plugin_path == NULL || plugin_extension_handle == NULL)
 	{
@@ -412,12 +412,12 @@ bool application::load_path(const char *path, void **handle)
 	std::string plugin_cli_path_str(plugin_cli_path.string());
 
 	/* Load cli plugins into plugin cli handle */
-	void *args[] = {
+	metacall_value_t *args[] = {
 		metacall_value_create_string(plugin_cli_path_str.c_str(), plugin_cli_path_str.length()),
 		metacall_value_create_ptr(handle)
 	};
 
-	void *ret = metacallhv_s(plugin_extension_handle, "plugin_load_from_path", args, sizeof(args) / sizeof(args[0]));
+	metacall_value_t *ret = metacallhv_s(plugin_extension_handle, "plugin_load_from_path", args, sizeof(args) / sizeof(args[0]));
 
 	metacall_value_destroy(args[0]);
 	metacall_value_destroy(args[1]);
@@ -445,7 +445,7 @@ bool application::load_path(const char *path, void **handle)
 
 void application::run()
 {
-	void *evaluate_func = metacall_handle_function(plugin_cli_handle, "repl_evaluate");
+	metacall_function_t *evaluate_func = metacall_handle_function(plugin_cli_handle, "repl_evaluate");
 
 	while (exit_condition != true)
 	{
@@ -455,7 +455,7 @@ void application::run()
 
 		struct await_data_type
 		{
-			void *v;
+			metacall_value_t *v;
 			std::mutex &mutex;
 			std::condition_variable &cond;
 			bool exit_condition;
@@ -463,9 +463,9 @@ void application::run()
 
 		struct await_data_type await_data = { NULL, await_mutex, await_cond, false };
 
-		void *future = metacallfv_await_s(
+		metacall_value_t *future = metacallfv_await_s(
 			evaluate_func, metacall_null_args, 0,
-			[](void *result, void *ctx) -> void * {
+			[](metacall_value_t *result, void *ctx) -> metacall_value_t * {
 				struct await_data_type *await_data = static_cast<struct await_data_type *>(ctx);
 				std::unique_lock<std::mutex> lock(await_data->mutex);
 				/* Value must be always copied, it gets deleted after the scope */
@@ -473,7 +473,7 @@ void application::run()
 				await_data->cond.notify_one();
 				return NULL;
 			},
-			[](void *result, void *ctx) -> void * {
+			[](metacall_value_t *result, void *ctx) -> metacall_value_t * {
 				struct await_data_type *await_data = static_cast<struct await_data_type *>(ctx);
 				std::unique_lock<std::mutex> lock(await_data->mutex);
 				/* Value must be always copied, it gets deleted after the scope */
@@ -496,8 +496,8 @@ void application::run()
 		}
 		else
 		{
-			void **results = metacall_value_to_array(await_data.v);
-			void *args[2];
+			metacall_value_t **results = metacall_value_to_array(await_data.v);
+			metacall_value_t *args[2];
 
 			if (metacall_value_id(results[0]) == METACALL_EXCEPTION || metacall_value_id(results[0]) == METACALL_THROWABLE)
 			{
@@ -526,7 +526,7 @@ void application::run()
 			}
 
 			/* Invoke next iteration of the REPL */
-			void *ret = metacallfv_s(metacall_value_to_function(results[1]), args, 2);
+			metacall_value_t *ret = metacallfv_s(metacall_value_to_function(results[1]), args, 2);
 
 			check_for_exception(ret);
 
@@ -540,12 +540,12 @@ void application::run()
 	if (plugin_cli_handle != NULL)
 	{
 		/* Close REPL */
-		void *ret = metacallhv_s(plugin_cli_handle, "repl_close", metacall_null_args, 0);
+		metacall_value_t *ret = metacallhv_s(plugin_cli_handle, "repl_close", metacall_null_args, 0);
 
 		check_for_exception(ret);
 
 		/* Get the command destroy function */
-		void *command_destroy_func = metacall_handle_function(plugin_cli_handle, "command_destroy");
+		metacall_function_t *command_destroy_func = metacall_handle_function(plugin_cli_handle, "command_destroy");
 
 		/* Destroy the commands */
 		if (command_destroy_func != NULL)
@@ -558,7 +558,7 @@ void application::run()
 	}
 }
 
-void *application::execute(void *tokens)
+metacall_value_t *application::execute(metacall_value_t *tokens)
 {
 	size_t size = metacall_value_count(tokens);
 
@@ -568,16 +568,16 @@ void *application::execute(void *tokens)
 	}
 	else
 	{
-		void **tokens_array = metacall_value_to_array(tokens);
-		void *key = tokens_array[0];
+		metacall_value_t **tokens_array = metacall_value_to_array(tokens);
+		metacall_value_t *key = tokens_array[0];
 
 		return metacallhv_s(plugin_repl_handle, metacall_value_to_string(key), &tokens_array[1], size - 1);
 	}
 }
 
-void application::check_for_exception(void *v)
+void application::check_for_exception(metacall_value_t *v)
 {
-	struct metacall_exception_type ex;
+	metacall_error_t ex;
 
 	if (metacall_error_from_value(v, &ex) == 0)
 	{

@@ -23,11 +23,13 @@
 
 #include <cli_core_plugin/cli_core_plugin_api.h>
 
+#include <metacall/metacall_decl.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-CLI_CORE_PLUGIN_API int cli_core_plugin(void *loader, void *handle);
+CLI_CORE_PLUGIN_API int cli_core_plugin(metacall_loader_t *loader, metacall_handle_t *handle);
 
 #ifdef __cplusplus
 }

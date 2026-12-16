@@ -34,21 +34,21 @@
 extern "C" {
 #endif
 
-REFLECT_API attribute attribute_create(klass cls, const char *name, type t, attribute_impl impl, enum class_visibility_id visibility, attribute_impl_interface_singleton singleton);
+REFLECT_API struct attribute_type *attribute_create(struct class_type *cls, const char *name, struct type_type *t, attribute_impl impl, enum class_visibility_id visibility, attribute_impl_interface_singleton singleton);
 
-REFLECT_API klass attribute_class(attribute attr);
+REFLECT_API struct class_type *attribute_class(struct attribute_type *attr);
 
-REFLECT_API char *attribute_name(attribute attr);
+REFLECT_API char *attribute_name(struct attribute_type *attr);
 
-REFLECT_API type attribute_type(attribute attr);
+REFLECT_API struct type_type *attribute_type(struct attribute_type *attr);
 
-REFLECT_API attribute_impl attribute_data(attribute attr);
+REFLECT_API attribute_impl attribute_data(struct attribute_type *attr);
 
-REFLECT_API enum class_visibility_id attribute_visibility(attribute attr);
+REFLECT_API enum class_visibility_id attribute_visibility(struct attribute_type *attr);
 
-REFLECT_API value attribute_metadata(attribute attr);
+REFLECT_API struct value_type *attribute_metadata(struct attribute_type *attr);
 
-REFLECT_API void attribute_destroy(attribute attr);
+REFLECT_API void attribute_destroy(struct attribute_type *attr);
 
 #ifdef __cplusplus
 }

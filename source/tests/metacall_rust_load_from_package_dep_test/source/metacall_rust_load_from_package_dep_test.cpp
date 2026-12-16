@@ -38,7 +38,7 @@ TEST_F(metacall_rust_load_from_package_dep_test, DefaultConstructor)
 	/* Test: Load from package */
 	{
 		const char *text = "{\"name\": \"John Doe\"}";
-		void *ret = metacall("compile", text);
+		metacall_value_t *ret = metacall("compile", text);
 		ASSERT_NE((void *)NULL, (void *)ret);
 		EXPECT_STREQ(metacall_value_to_string(ret), "\"John Doe\"");
 		metacall_value_destroy(ret);
@@ -48,7 +48,7 @@ TEST_F(metacall_rust_load_from_package_dep_test, DefaultConstructor)
 	{
 		size_t size = 0;
 
-		struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+		metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 		void *allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 

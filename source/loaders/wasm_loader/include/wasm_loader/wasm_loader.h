@@ -29,7 +29,7 @@
 extern "C" {
 #endif
 
-WASM_LOADER_API loader_impl_interface wasm_loader_impl_interface_singleton(void);
+WASM_LOADER_API struct loader_impl_interface_type *wasm_loader_impl_interface_singleton(void);
 
 WASM_LOADER_API const char *wasm_loader_print_info(void);
 

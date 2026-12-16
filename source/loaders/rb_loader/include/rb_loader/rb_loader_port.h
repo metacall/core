@@ -29,7 +29,7 @@
 extern "C" {
 #endif
 
-RB_LOADER_NO_EXPORT int rb_loader_port_initialize(loader_impl impl);
+RB_LOADER_NO_EXPORT int rb_loader_port_initialize(struct loader_impl_type *impl);
 
 #ifdef __cplusplus
 }

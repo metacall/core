@@ -88,7 +88,7 @@ napi_value node_loader_trampoline_register(napi_env env, napi_callback_info info
 		return nullptr;
 	}
 
-	loader_impl_trampoline_cast<loader_impl_node> node_impl_cast = { NULL };
+	loader_impl_trampoline_cast<struct loader_impl_node_type *> node_impl_cast = { NULL };
 	loader_impl_trampoline_cast<node_loader_trampoline_register_ptr> register_ptr_cast = { NULL };
 
 	/* Get node impl pointer */
@@ -183,7 +183,7 @@ napi_value node_loader_trampoline_resolve(napi_env env, napi_callback_info info)
 	}
 
 	/* Execute the callback */
-	loader_impl_async_func_await_trampoline trampoline = static_cast<loader_impl_async_func_await_trampoline>(result);
+	struct loader_impl_async_func_await_trampoline_type *trampoline = static_cast<struct loader_impl_async_func_await_trampoline_type *>(result);
 
 	napi_value ret = trampoline->resolve_trampoline(trampoline->node_impl, env, trampoline->resolve_callback, recv, args[1], trampoline->context);
 
@@ -243,7 +243,7 @@ napi_value node_loader_trampoline_reject(napi_env env, napi_callback_info info)
 	}
 
 	/* Execute the callback */
-	loader_impl_async_func_await_trampoline trampoline = static_cast<loader_impl_async_func_await_trampoline>(result);
+	struct loader_impl_async_func_await_trampoline_type *trampoline = static_cast<struct loader_impl_async_func_await_trampoline_type *>(result);
 
 	napi_value ret = trampoline->reject_trampoline(trampoline->node_impl, env, trampoline->reject_callback, recv, args[1], trampoline->context);
 
@@ -287,7 +287,7 @@ napi_value node_loader_trampoline_destroy(napi_env env, napi_callback_info info)
 	}
 
 	/* Get the node impl pointer */
-	loader_impl_trampoline_cast<loader_impl_node> node_impl_cast = { NULL };
+	loader_impl_trampoline_cast<struct loader_impl_node_type *> node_impl_cast = { NULL };
 
 	status = napi_get_value_external(env, args[0], &node_impl_cast.ptr);
 
@@ -342,7 +342,7 @@ napi_value node_loader_trampoline_print(napi_env env, napi_callback_info info)
 	}
 
 	/* Get the node impl pointer */
-	loader_impl_trampoline_cast<loader_impl_node> node_impl_cast = { NULL };
+	loader_impl_trampoline_cast<struct loader_impl_node_type *> node_impl_cast = { NULL };
 
 	status = napi_get_value_external(env, args[0], &node_impl_cast.ptr);
 
@@ -394,7 +394,7 @@ napi_value node_loader_trampoline_active_handles(napi_env env, napi_callback_inf
 	}
 
 	/* Get the node impl pointer */
-	loader_impl_trampoline_cast<loader_impl_node> node_impl_cast = { NULL };
+	loader_impl_trampoline_cast<struct loader_impl_node_type *> node_impl_cast = { NULL };
 
 	status = napi_get_value_external(env, args[0], &node_impl_cast.ptr);
 

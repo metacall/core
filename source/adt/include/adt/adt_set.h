@@ -32,8 +32,6 @@ struct set_iterator_type;
 
 /* -- Type Definitions -- */
 
-typedef struct set_type *set;
-
 typedef hash set_hash;
 
 typedef comparable set_key;
@@ -46,58 +44,56 @@ typedef hash_callback set_cb_hash;
 
 typedef comparable_callback set_cb_compare;
 
-typedef int (*set_cb_iterate)(set, set_key, set_value, set_cb_iterate_args);
-
-typedef struct set_iterator_type *set_iterator;
+typedef int (*set_cb_iterate)(struct set_type *, set_key, set_value, set_cb_iterate_args);
 
 /* -- Member Data -- */
 
 struct set_iterator_type
 {
-	set s;
+	struct set_type *s;
 	size_t current_bucket;
 	size_t current_pair;
 };
 
 /* -- Methods -- */
 
-ADT_API set set_create(set_cb_hash hash_cb, set_cb_compare compare_cb);
+ADT_API struct set_type *set_create(set_cb_hash hash_cb, set_cb_compare compare_cb);
 
-ADT_API size_t set_size(set s);
+ADT_API size_t set_size(struct set_type *s);
 
-ADT_API int set_insert(set s, set_key key, set_value value);
+ADT_API int set_insert(struct set_type *s, set_key key, set_value value);
 
-ADT_API int set_insert_array(set s, set_key keys[], set_value values[], size_t size);
+ADT_API int set_insert_array(struct set_type *s, set_key keys[], set_value values[], size_t size);
 
-ADT_API set_value set_get(set s, set_key key);
+ADT_API set_value set_get(struct set_type *s, set_key key);
 
-ADT_API int set_contains(set s, set_key key);
+ADT_API int set_contains(struct set_type *s, set_key key);
 
-ADT_API int set_contains_any(set dest, set src);
+ADT_API int set_contains_any(struct set_type *dest, struct set_type *src);
 
-ADT_API int set_contains_which(set dest, set src, set_key *key);
+ADT_API int set_contains_which(struct set_type *dest, struct set_type *src, set_key *key);
 
-ADT_API set_value set_remove(set s, set_key key);
+ADT_API set_value set_remove(struct set_type *s, set_key key);
 
-ADT_API void set_iterate(set s, set_cb_iterate iterate_cb, set_cb_iterate_args args);
+ADT_API void set_iterate(struct set_type *s, set_cb_iterate iterate_cb, set_cb_iterate_args args);
 
-ADT_API int set_append(set dest, set src);
+ADT_API int set_append(struct set_type *dest, struct set_type *src);
 
-ADT_API int set_disjoint(set dest, set src);
+ADT_API int set_disjoint(struct set_type *dest, struct set_type *src);
 
-ADT_API int set_clear(set s);
+ADT_API int set_clear(struct set_type *s);
 
-ADT_API void set_destroy(set s);
+ADT_API void set_destroy(struct set_type *s);
 
-ADT_API void set_iterator_begin(set_iterator it, set s);
+ADT_API void set_iterator_begin(struct set_iterator_type *it, struct set_type *s);
 
-ADT_API set_key set_iterator_key(set_iterator it);
+ADT_API set_key set_iterator_key(struct set_iterator_type *it);
 
-ADT_API set_value set_iterator_value(set_iterator it);
+ADT_API set_value set_iterator_value(struct set_iterator_type *it);
 
-ADT_API void set_iterator_next(set_iterator it);
+ADT_API void set_iterator_next(struct set_iterator_type *it);
 
-ADT_API int set_iterator_end(set_iterator it);
+ADT_API int set_iterator_end(struct set_iterator_type *it);
 
 #ifdef __cplusplus
 }

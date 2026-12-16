@@ -31,41 +31,38 @@ struct future_type;
 
 typedef void *future_impl;
 
-typedef struct future_type *future;
+struct value_type;
 
-typedef value future_return;
+typedef struct value_type *(*future_resolve_callback)(struct value_type *, void *);
 
-typedef value (*future_resolve_callback)(value, void *);
+typedef struct value_type *(*future_reject_callback)(struct value_type *, void *);
 
-typedef value (*future_reject_callback)(value, void *);
+typedef int (*future_impl_interface_create)(struct future_type *, future_impl);
 
-typedef int (*future_impl_interface_create)(future, future_impl);
+typedef struct value_type *(*future_impl_interface_await)(struct future_type *, future_impl, future_resolve_callback, future_reject_callback, void *);
 
-typedef future_return (*future_impl_interface_await)(future, future_impl, future_resolve_callback, future_reject_callback, void *);
+typedef void (*future_impl_interface_destroy)(struct future_type *, future_impl);
 
-typedef void (*future_impl_interface_destroy)(future, future_impl);
-
-typedef struct future_interface_type
+struct future_interface_type
 {
 	future_impl_interface_create create;
 	future_impl_interface_await await;
 	future_impl_interface_destroy destroy;
+};
 
-} *future_interface;
+typedef struct future_interface_type *(*future_impl_interface_singleton)(void);
 
-typedef future_interface (*future_impl_interface_singleton)(void);
+REFLECT_API struct future_type *future_create(future_impl impl, future_impl_interface_singleton singleton);
 
-REFLECT_API future future_create(future_impl impl, future_impl_interface_singleton singleton);
+REFLECT_API int future_increment_reference(struct future_type *f);
 
-REFLECT_API int future_increment_reference(future f);
+REFLECT_API int future_decrement_reference(struct future_type *f);
 
-REFLECT_API int future_decrement_reference(future f);
-
-REFLECT_API future_return future_await(future f, future_resolve_callback resolve_callback, future_reject_callback reject_callback, void *context);
+REFLECT_API struct value_type *future_await(struct future_type *f, future_resolve_callback resolve_callback, future_reject_callback reject_callback, void *context);
 
 REFLECT_API void future_stats_debug(void);
 
-REFLECT_API void future_destroy(future f);
+REFLECT_API void future_destroy(struct future_type *f);
 
 #ifdef __cplusplus
 }

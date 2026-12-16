@@ -51,11 +51,11 @@ TEST_F(metacall_node_await_chain_test, DefaultConstructor)
 		/* We will try to emulate this: */
 		/* sleep(100).then(v => v * 2).then(v => v + 3); */
 
-		void *args[] = {
+		metacall_value_t *args[] = {
 			metacall_value_create_double(100)
 		};
 
-		auto resolve1 = [](void *result, void *data) -> void * {
+		auto resolve1 = [](metacall_value_t *result, void *data) -> metacall_value_t * {
 			std::atomic<unsigned int> *callbacks_executed = static_cast<std::atomic<unsigned int> *>(data);
 			double v = metacall_value_to_double(result);
 			EXPECT_EQ((double)1.0, (double)v);
@@ -64,7 +64,7 @@ TEST_F(metacall_node_await_chain_test, DefaultConstructor)
 			return metacall_value_create_double(v * 2.0);
 		};
 
-		auto resolve2 = [](void *result, void *data) -> void * {
+		auto resolve2 = [](metacall_value_t *result, void *data) -> metacall_value_t * {
 			std::atomic<unsigned int> *callbacks_executed = static_cast<std::atomic<unsigned int> *>(data);
 			double v = metacall_value_to_double(result);
 			EXPECT_EQ((double)2.0, (double)v);
@@ -73,7 +73,7 @@ TEST_F(metacall_node_await_chain_test, DefaultConstructor)
 			return metacall_value_create_double(v + 3.0);
 		};
 
-		auto resolve3 = [](void *result, void *data) -> void * {
+		auto resolve3 = [](metacall_value_t *result, void *data) -> metacall_value_t * {
 			std::atomic<unsigned int> *callbacks_executed = static_cast<std::atomic<unsigned int> *>(data);
 			EXPECT_EQ((double)5.0, (double)metacall_value_to_double(result));
 			EXPECT_EQ((unsigned int)2, (unsigned int)*callbacks_executed);
@@ -81,13 +81,13 @@ TEST_F(metacall_node_await_chain_test, DefaultConstructor)
 			return NULL;
 		};
 
-		void *f1 = metacall_await("sleep", args, resolve1, NULL, static_cast<void *>(&callbacks_executed));
+		metacall_value_t *f1 = metacall_await("sleep", args, resolve1, NULL, static_cast<void *>(&callbacks_executed));
 
 		metacall_value_destroy(args[0]);
 
-		void *f2 = metacall_await_future(metacall_value_to_future(f1), resolve2, NULL, static_cast<void *>(&callbacks_executed));
+		metacall_value_t *f2 = metacall_await_future(metacall_value_to_future(f1), resolve2, NULL, static_cast<void *>(&callbacks_executed));
 
-		void *f3 = metacall_await_future(metacall_value_to_future(f2), resolve3, NULL, static_cast<void *>(&callbacks_executed));
+		metacall_value_t *f3 = metacall_await_future(metacall_value_to_future(f2), resolve3, NULL, static_cast<void *>(&callbacks_executed));
 
 		metacall_value_destroy(f1);
 		metacall_value_destroy(f2);

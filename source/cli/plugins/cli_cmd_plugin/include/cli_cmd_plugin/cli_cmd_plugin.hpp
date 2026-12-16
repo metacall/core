@@ -30,14 +30,14 @@
 	{ \
 		const size_t map_size = destroy == NULL ? 1 : 2; \
 \
-		void *args[] = { \
+		metacall_value_t *args[] = { \
 			metacall_value_create_string(name, sizeof(name) - 1), \
 			metacall_value_create_map(NULL, map_size) \
 		}; \
 \
-		void **options = metacall_value_to_map(args[1]); \
+		metacall_value_t **options = metacall_value_to_map(args[1]); \
 		options[0] = metacall_value_create_array(NULL, 2); \
-		void **type_tupla = metacall_value_to_array(options[0]); \
+		metacall_value_t **type_tupla = metacall_value_to_array(options[0]); \
 \
 		static const char type_key[] = "type"; \
 		static const char type_value[] = type; \
@@ -48,7 +48,7 @@
 		if (destroy != NULL) \
 		{ \
 			options[1] = metacall_value_create_array(NULL, 2); \
-			void **destroy_tupla = metacall_value_to_array(options[1]); \
+			metacall_value_t **destroy_tupla = metacall_value_to_array(options[1]); \
 \
 			static const char destroy_key[] = "destroy"; \
 \
@@ -56,7 +56,7 @@
 			destroy_tupla[1] = metacall_value_create_function(metacall_handle_function(handle, destroy)); \
 		} \
 \
-		void *ret = metacallhv_s(cli_cmd_handle, "command_register", args, sizeof(args) / sizeof(args[0])); \
+		metacall_value_t *ret = metacallhv_s(cli_cmd_handle, "command_register", args, sizeof(args) / sizeof(args[0])); \
 \
 		metacall_value_destroy(ret); \
 		metacall_value_destroy(args[0]); \

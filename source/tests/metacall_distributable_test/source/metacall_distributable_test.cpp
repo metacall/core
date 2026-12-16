@@ -45,7 +45,7 @@ TEST_F(metacall_distributable_test, DefaultConstructor)
 
 		long iterator;
 
-		void *ret = NULL;
+		metacall_value_t *ret = NULL;
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_file("py", py_scripts, sizeof(py_scripts) / sizeof(py_scripts[0]), NULL));
 
@@ -119,7 +119,7 @@ TEST_F(metacall_distributable_test, DefaultConstructor)
 			"hello.rb", "second.rb"
 		};
 
-		void *ret = NULL;
+		metacall_value_t *ret = NULL;
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_file("rb", rb_scripts, sizeof(rb_scripts) / sizeof(rb_scripts[0]), NULL));
 
@@ -177,7 +177,7 @@ TEST_F(metacall_distributable_test, DefaultConstructor)
 			"divide.js", "third.js"
 		};
 
-		void *ret = NULL;
+		metacall_value_t *ret = NULL;
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_file("js", js_scripts, sizeof(js_scripts) / sizeof(js_scripts[0]), NULL));
 
@@ -214,7 +214,7 @@ TEST_F(metacall_distributable_test, DefaultConstructor)
 			"empty.mock"
 		};
 
-		void *ret = NULL;
+		metacall_value_t *ret = NULL;
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_file("mock", mock_scripts, sizeof(mock_scripts) / sizeof(mock_scripts[0]), NULL));
 

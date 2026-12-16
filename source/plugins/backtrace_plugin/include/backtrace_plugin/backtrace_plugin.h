@@ -23,11 +23,13 @@
 
 #include <backtrace_plugin/backtrace_plugin_api.h>
 
+#include <metacall/metacall_decl.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-BACKTRACE_PLUGIN_API int backtrace_plugin(void *loader, void *handle);
+BACKTRACE_PLUGIN_API int backtrace_plugin(metacall_loader_t *loader, metacall_handle_t *handle);
 
 #ifdef __cplusplus
 }

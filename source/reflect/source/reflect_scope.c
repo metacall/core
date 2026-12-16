@@ -32,22 +32,22 @@
 
 struct scope_type
 {
-	char *name;		   /**< Scope name */
-	set objects;	   /**< Map of scope objects indexed by name string */
-	vector call_stack; /**< Scope call stack */
+	char *name;						/**< Scope name */
+	struct set_type *objects;		/**< Map of scope objects indexed by name string */
+	struct vector_type *call_stack; /**< Scope call stack */
 };
 
-static int scope_metadata_array(scope sp, value v_array[3]);
+static int scope_metadata_array(struct scope_type *sp, struct value_type *v_array[3]);
 
-static value scope_metadata_name(scope sp);
+static struct value_type *scope_metadata_name(struct scope_type *sp);
 
-static value scope_export_value(const char *key, value val);
+static struct value_type *scope_export_value(const char *key, struct value_type *val);
 
-scope scope_create(const char *name)
+struct scope_type *scope_create(const char *name)
 {
 	if (name != NULL)
 	{
-		scope sp = malloc(sizeof(struct scope_type));
+		struct scope_type *sp = malloc(sizeof(struct scope_type));
 
 		if (sp != NULL)
 		{
@@ -137,7 +137,7 @@ scope scope_create(const char *name)
 	return NULL;
 }
 
-size_t scope_size(scope sp)
+size_t scope_size(struct scope_type *sp)
 {
 	if (sp != NULL)
 	{
@@ -147,7 +147,7 @@ size_t scope_size(scope sp)
 	return 0;
 }
 
-int scope_define(scope sp, const char *key, value val)
+int scope_define(struct scope_type *sp, const char *key, struct value_type *val)
 {
 	if (sp != NULL && key != NULL && val != NULL)
 	{
@@ -164,11 +164,11 @@ int scope_define(scope sp, const char *key, value val)
 	return 1;
 }
 
-int scope_metadata_array(scope sp, value v_array[3])
+int scope_metadata_array(struct scope_type *sp, struct value_type *v_array[3])
 {
 	size_t functions_size = 0, classes_size = 0, objects_size = 0;
-	value functions_value, classes_value, objects_value;
-	value *functions, *classes, *objects;
+	struct value_type *functions_value, *classes_value, *objects_value;
+	struct value_type **functions, **classes, **objects;
 	struct set_iterator_type it;
 
 	for (set_iterator_begin(&it, sp->objects); set_iterator_end(&it) != 0; set_iterator_next(&it))
@@ -223,7 +223,7 @@ int scope_metadata_array(scope sp, value v_array[3])
 
 	for (set_iterator_begin(&it, sp->objects); set_iterator_end(&it) != 0; set_iterator_next(&it))
 	{
-		value v = set_iterator_value(&it);
+		struct value_type *v = set_iterator_value(&it);
 		type_id id = value_type_id(v);
 
 		if (id == TYPE_FUNCTION)
@@ -254,11 +254,11 @@ functions_error:
 	return 1;
 }
 
-value scope_metadata_name(scope sp)
+struct value_type *scope_metadata_name(struct scope_type *sp)
 {
 	static const char name[] = "name";
 
-	value *v_ptr, v = value_create_array(NULL, 2);
+	struct value_type **v_ptr, *v = value_create_array(NULL, 2);
 
 	if (v == NULL)
 	{
@@ -284,10 +284,10 @@ value scope_metadata_name(scope sp)
 	return v;
 }
 
-value scope_metadata(scope sp)
+struct value_type *scope_metadata(struct scope_type *sp)
 {
-	value *v_map, v = value_create_map(NULL, 4);
-	value v_array[3] = { NULL, NULL, NULL }; // 0: funcs, 1: cls, 2: obj
+	struct value_type **v_map, *v = value_create_map(NULL, 4);
+	struct value_type *v_array[3] = { NULL, NULL, NULL }; // 0: funcs, 1: cls, 2: obj
 
 	if (v == NULL)
 	{
@@ -313,7 +313,7 @@ value scope_metadata(scope sp)
 
 	/* Functions */
 	static const char funcs[] = "funcs";
-	value *v_funcs_ptr, v_funcs = value_create_array(NULL, 2);
+	struct value_type **v_funcs_ptr, *v_funcs = value_create_array(NULL, 2);
 	v_funcs_ptr = value_to_array(v_funcs);
 	v_funcs_ptr[0] = value_create_string(funcs, sizeof(funcs) - 1);
 	v_funcs_ptr[1] = v_array[0];
@@ -321,7 +321,7 @@ value scope_metadata(scope sp)
 
 	/* Classes */
 	static const char classes[] = "classes";
-	value *v_classes_ptr, v_classes = value_create_array(NULL, 2);
+	struct value_type **v_classes_ptr, *v_classes = value_create_array(NULL, 2);
 	v_classes_ptr = value_to_array(v_classes);
 	v_classes_ptr[0] = value_create_string(classes, sizeof(classes) - 1);
 	v_classes_ptr[1] = v_array[1];
@@ -329,7 +329,7 @@ value scope_metadata(scope sp)
 
 	/* Objects */
 	static const char objects[] = "objects";
-	value *v_objects_ptr, v_objects = value_create_array(NULL, 2);
+	struct value_type **v_objects_ptr, *v_objects = value_create_array(NULL, 2);
 	v_objects_ptr = value_to_array(v_objects);
 	v_objects_ptr[0] = value_create_string(objects, sizeof(objects) - 1);
 	v_objects_ptr[1] = v_array[2];
@@ -338,9 +338,9 @@ value scope_metadata(scope sp)
 	return v;
 }
 
-value scope_export_value(const char *key, value val)
+struct value_type *scope_export_value(const char *key, struct value_type *val)
 {
-	value *v_array, v = value_create_array(NULL, 2);
+	struct value_type **v_array, *v = value_create_array(NULL, 2);
 
 	if (v == NULL)
 	{
@@ -373,9 +373,9 @@ array_create_error:
 	return NULL;
 }
 
-value scope_export(scope sp)
+struct value_type *scope_export(struct scope_type *sp)
 {
-	value *values, export = value_create_map(NULL, scope_size(sp));
+	struct value_type **values, *export = value_create_map(NULL, scope_size(sp));
 	size_t values_it;
 	struct set_iterator_type it;
 
@@ -388,7 +388,7 @@ value scope_export(scope sp)
 
 	for (set_iterator_begin(&it, sp->objects), values_it = 0; set_iterator_end(&it) != 0; set_iterator_next(&it))
 	{
-		value v = scope_export_value(set_iterator_key(&it), set_iterator_value(&it));
+		struct value_type *v = scope_export_value(set_iterator_key(&it), set_iterator_value(&it));
 
 		values[values_it++] = v;
 	}
@@ -396,42 +396,42 @@ value scope_export(scope sp)
 	return export;
 }
 
-value scope_get(scope sp, const char *key)
+struct value_type *scope_get(struct scope_type *sp, const char *key)
 {
 	if (sp != NULL && key != NULL)
 	{
-		return (value)set_get(sp->objects, (set_key)key);
+		return (struct value_type *)set_get(sp->objects, (set_key)key);
 	}
 
 	return NULL;
 }
 
-value scope_undef(scope sp, const char *key)
+struct value_type *scope_undef(struct scope_type *sp, const char *key)
 {
 	if (sp != NULL && key != NULL)
 	{
-		return (value)set_remove(sp->objects, (set_key)key);
+		return (struct value_type *)set_remove(sp->objects, (set_key)key);
 	}
 
 	return NULL;
 }
 
-int scope_append(scope dest, scope src)
+int scope_append(struct scope_type *dest, struct scope_type *src)
 {
 	return set_append(dest->objects, src->objects);
 }
 
-int scope_contains(scope dest, scope src, char **duplicated)
+int scope_contains(struct scope_type *dest, struct scope_type *src, char **duplicated)
 {
 	return set_contains_which(dest->objects, src->objects, (set_key *)duplicated);
 }
 
-int scope_remove(scope dest, scope src)
+int scope_remove(struct scope_type *dest, struct scope_type *src)
 {
 	return set_disjoint(dest->objects, src->objects);
 }
 
-size_t *scope_stack_return(scope sp)
+size_t *scope_stack_return(struct scope_type *sp)
 {
 	if (sp != NULL && sp->call_stack != NULL)
 	{
@@ -465,7 +465,7 @@ size_t *scope_stack_return(scope sp)
 	return NULL;
 }
 
-scope_stack_ptr scope_stack_push(scope sp, size_t bytes)
+scope_stack_ptr scope_stack_push(struct scope_type *sp, size_t bytes)
 {
 	if (sp != NULL && sp->call_stack != NULL && bytes > 0)
 	{
@@ -513,7 +513,7 @@ scope_stack_ptr scope_stack_push(scope sp, size_t bytes)
 	return 1;
 }
 
-void *scope_stack_get(scope sp, scope_stack_ptr stack_ptr)
+void *scope_stack_get(struct scope_type *sp, scope_stack_ptr stack_ptr)
 {
 	if (sp != NULL)
 	{
@@ -528,7 +528,7 @@ void *scope_stack_get(scope sp, scope_stack_ptr stack_ptr)
 	return NULL;
 }
 
-int scope_stack_pop(scope sp)
+int scope_stack_pop(struct scope_type *sp)
 {
 	if (sp != NULL)
 	{
@@ -549,7 +549,7 @@ int scope_stack_pop(scope sp)
 	return 1;
 }
 
-void scope_destroy(scope sp)
+void scope_destroy(struct scope_type *sp)
 {
 	if (sp != NULL)
 	{

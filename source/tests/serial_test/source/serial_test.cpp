@@ -33,9 +33,9 @@ class serial_test : public testing::Test
 public:
 	void create_serial(const char *name, const char *extension)
 	{
-		serial s = serial_create(name);
+		struct plugin_type *s = serial_create(name);
 
-		ASSERT_NE((serial)NULL, (serial)s);
+		ASSERT_NE((struct plugin_type *)NULL, (struct plugin_type *)s);
 
 		EXPECT_STREQ(name, serial_name(s));
 
@@ -69,7 +69,7 @@ public:
 		return "meta";
 	}
 
-	static void check_serialize(serial s, memory_allocator allocator, value v, const char *expected)
+	static void check_serialize(struct plugin_type *s, struct memory_allocator_type *allocator, struct value_type *v, const char *expected)
 	{
 		size_t size = 0;
 
@@ -85,7 +85,7 @@ public:
 	}
 
 	// MetaCall Serial (proof of concept, no need to fully implement it)
-	static void meta_test(const char *name, memory_allocator allocator)
+	static void meta_test(const char *name, struct memory_allocator_type *allocator)
 	{
 		static const char hello_world[] = "hello world";
 		static const size_t hello_world_length = sizeof(hello_world) - 1;
@@ -133,6 +133,7 @@ public:
 			NULL, /* TODO: Object */
 			NULL, /* TODO: Exception */
 			NULL, /* TODO: Throwable */
+			NULL, /* TODO: Type */
 			NULL  /* TODO: Template */
 		};
 
@@ -143,7 +144,7 @@ public:
 			0x05, 0x06, 0x07, 0x08
 		};
 
-		static const value value_list[] = {
+		static struct value_type *const value_list[] = {
 			value_create_int(244),
 			value_create_double(6.8),
 			value_create_string(hello_world, hello_world_length)
@@ -180,7 +181,7 @@ public:
 		/* TODO: Implement class properly */
 		/* klass cls = class_create(NULL, ACCESSOR_TYPE_STATIC, NULL, NULL); */
 
-		value value_array[] = {
+		struct value_type *value_array[] = {
 			value_create_bool(1),
 			value_create_char('A'),
 			value_create_short(123),
@@ -215,6 +216,8 @@ public:
 			/* TODO: Implement exception properly */
 			NULL,
 			NULL,
+			/* TODO: Implement type properly */
+			NULL,
 			/* TODO: Implement template properly */
 			NULL
 		};
@@ -224,7 +227,7 @@ public:
 
 		const size_t value_names_size = sizeof(value_names) / sizeof(value_names[0]);
 
-		serial s = serial_create(name);
+		struct plugin_type *s = serial_create(name);
 
 		for (size_t iterator = 0; iterator < value_names_size; ++iterator)
 		{
@@ -248,13 +251,13 @@ public:
 		}
 	}
 
-	static void json_test(const char *name, memory_allocator allocator)
+	static void json_test(const char *name, struct memory_allocator_type *allocator)
 	{
 		SCOPED_TRACE(name);
 
 		static const char hello_world[] = "hello world";
 
-		const value value_list[] = {
+		struct value_type *const value_list[] = {
 			value_create_int(244),
 			value_create_double(6.8),
 			value_create_string(hello_world, sizeof(hello_world) - 1)
@@ -263,17 +266,17 @@ public:
 		static const char map_index_a[] = "aaa";
 		static const char map_index_b[] = "bbb";
 
-		const value value_map_a[] = {
+		struct value_type *const value_map_a[] = {
 			value_create_string(map_index_a, sizeof(map_index_a) - 1),
 			value_create_double(3.333)
 		};
 
-		const value value_map_b[] = {
+		struct value_type *const value_map_b[] = {
 			value_create_string(map_index_b, sizeof(map_index_b) - 1),
 			value_create_double(4.5)
 		};
 
-		const value value_map[] = {
+		struct value_type *const value_map[] = {
 			value_create_array(value_map_a, sizeof(value_map_a) / sizeof(value_map_a[0])),
 			value_create_array(value_map_b, sizeof(value_map_b) / sizeof(value_map_b[0]))
 		};
@@ -298,14 +301,14 @@ public:
 
 		size_t serialize_size = 0;
 
-		serial s = serial_create(name);
+		struct plugin_type *s = serial_create(name);
 
-		ASSERT_NE((serial)NULL, (serial)s);
+		ASSERT_NE((struct plugin_type *)NULL, (struct plugin_type *)s);
 
 		// Create value array from value list
-		value v = value_create_array(value_list, value_list_size);
+		struct value_type *v = value_create_array(value_list, value_list_size);
 
-		EXPECT_NE((value)NULL, (value)v);
+		EXPECT_NE((struct value_type *)NULL, (struct value_type *)v);
 
 		// Serialize value array into buffer
 		char *buffer = serial_serialize(s, v, &serialize_size, allocator);
@@ -326,20 +329,20 @@ public:
 		// Create value map from value list map
 		v = value_create_map(value_map, value_map_size);
 
-		EXPECT_NE((value)NULL, (value)v);
+		EXPECT_NE((struct value_type *)NULL, (struct value_type *)v);
 
 		// Serialize value map into buffer
 		buffer = serial_serialize(s, v, &serialize_size, allocator);
 
 		EXPECT_EQ((size_t)sizeof(value_map_str), (size_t)serialize_size);
-		EXPECT_NE((value)NULL, (value)v);
+		EXPECT_NE((struct value_type *)NULL, (struct value_type *)v);
 		EXPECT_STREQ(buffer, value_map_str);
 
-		value *v_map = value_to_map(v);
+		struct value_type **v_map = value_to_map(v);
 
 		for (size_t iterator = 0; iterator < value_map_size; ++iterator)
 		{
-			value *tupla = value_to_array(v_map[iterator]);
+			struct value_type **tupla = value_to_array(v_map[iterator]);
 
 			value_destroy(tupla[0]);
 			value_destroy(tupla[1]);
@@ -354,13 +357,13 @@ public:
 		// Create an empty array
 		v = value_create_array(NULL, 0);
 
-		EXPECT_NE((value)NULL, (value)v);
+		EXPECT_NE((struct value_type *)NULL, (struct value_type *)v);
 
 		// Serialize empty array into buffer
 		buffer = serial_serialize(s, v, &serialize_size, allocator);
 
 		EXPECT_EQ((size_t)sizeof(json_empty_array), (size_t)serialize_size);
-		EXPECT_NE((value)NULL, (value)v);
+		EXPECT_NE((struct value_type *)NULL, (struct value_type *)v);
 		EXPECT_STREQ(buffer, json_empty_array);
 
 		value_destroy(v);
@@ -373,9 +376,9 @@ public:
 		EXPECT_EQ((type_id)TYPE_ARRAY, (type_id)value_type_id(v));
 		EXPECT_EQ((size_t)json_buffer_array_size, (size_t)value_type_count(v));
 
-		value *v_array = value_to_array(v);
+		struct value_type **v_array = value_to_array(v);
 
-		EXPECT_NE((value *)NULL, (value *)v_array);
+		EXPECT_NE((struct value_type **)NULL, (struct value_type **)v_array);
 
 		EXPECT_EQ((type_id)TYPE_STRING, (type_id)value_type_id(v_array[0]));
 		EXPECT_STREQ(value_to_string(v_array[0]), "asdf");
@@ -401,12 +404,12 @@ public:
 
 		v_map = value_to_map(v);
 
-		EXPECT_NE((value *)NULL, (value *)v_map);
+		EXPECT_NE((struct value_type **)NULL, (struct value_type **)v_map);
 
 		EXPECT_EQ((type_id)TYPE_ARRAY, (type_id)value_type_id(v_map[0]));
 		EXPECT_EQ((type_id)TYPE_ARRAY, (type_id)value_type_id(v_map[1]));
 
-		value *tupla = value_to_array(v_map[0]);
+		struct value_type **tupla = value_to_array(v_map[0]);
 
 		EXPECT_EQ((type_id)TYPE_STRING, (type_id)value_type_id(tupla[0]));
 		EXPECT_STREQ(value_to_string(tupla[0]), "abc");
@@ -471,13 +474,13 @@ public:
 			v = serial_deserialize(s, json_uint_overflow, sizeof(json_uint_overflow), allocator);
 
 #if LONG_MAX >= 3000000000L
-			EXPECT_NE((value)NULL, (value)v);
+			EXPECT_NE((struct value_type *)NULL, (struct value_type *)v);
 			EXPECT_EQ((type_id)TYPE_LONG, (type_id)value_type_id(v));
 			EXPECT_EQ((long)3000000000L, (long)value_to_long(v));
 			value_destroy(v);
 #else
 			/* On 32-bit platforms long cannot hold this value; expect a throwable error value */
-			EXPECT_NE((value)NULL, (value)v);
+			EXPECT_NE((struct value_type *)NULL, (struct value_type *)v);
 			EXPECT_EQ((type_id)TYPE_THROWABLE, (type_id)value_type_id(v));
 			value_type_destroy(v);
 #endif
@@ -491,7 +494,7 @@ public:
 
 			v = serial_deserialize(s, json_uint64_overflow, sizeof(json_uint64_overflow), allocator);
 
-			EXPECT_NE((value)NULL, (value)v);
+			EXPECT_NE((struct value_type *)NULL, (struct value_type *)v);
 			EXPECT_EQ((type_id)TYPE_THROWABLE, (type_id)value_type_id(v));
 			value_type_destroy(v);
 		}
@@ -503,7 +506,7 @@ public:
 
 			v = serial_deserialize(s, json_doubles, sizeof(json_doubles), allocator);
 
-			ASSERT_NE((value)NULL, (value)v);
+			ASSERT_NE((struct value_type *)NULL, (struct value_type *)v);
 			EXPECT_EQ((type_id)TYPE_ARRAY, (type_id)value_type_id(v));
 			EXPECT_EQ((size_t)doubles_size, (size_t)value_type_count(v));
 
@@ -524,7 +527,7 @@ public:
 
 			v = serial_deserialize(s, json_big_int, sizeof(json_big_int), allocator);
 
-			ASSERT_NE((value)NULL, (value)v);
+			ASSERT_NE((struct value_type *)NULL, (struct value_type *)v);
 			EXPECT_EQ((type_id)TYPE_DOUBLE, (type_id)value_type_id(v));
 			EXPECT_EQ((double)18446744073709551616000.0, (double)value_to_double(v));
 
@@ -579,7 +582,7 @@ public:
 
 				v = serial_deserialize(s, json, sizeof(json_page), allocator);
 
-				ASSERT_NE((value)NULL, (value)v);
+				ASSERT_NE((struct value_type *)NULL, (struct value_type *)v);
 				EXPECT_EQ((type_id)TYPE_MAP, (type_id)value_type_id(v));
 				EXPECT_EQ((size_t)2, (size_t)value_type_count(v));
 
@@ -600,9 +603,9 @@ TEST_F(serial_test, DefaultConstructor)
 						  log_policy_stream_stdio(stdout)));
 
 	// Create allocator
-	memory_allocator allocator = memory_allocator_std(&malloc, &realloc, &free);
+	struct memory_allocator_type *allocator = memory_allocator_std(&malloc, &realloc, &free);
 
-	EXPECT_NE((memory_allocator)NULL, (memory_allocator)allocator);
+	EXPECT_NE((struct memory_allocator_type *)NULL, (struct memory_allocator_type *)allocator);
 
 	// Initialize serial
 	EXPECT_EQ((int)0, (int)serial_initialize());
@@ -611,7 +614,7 @@ TEST_F(serial_test, DefaultConstructor)
 	{
 		const char *name;
 		const char *extension;
-		void (*run)(const char *, memory_allocator);
+		void (*run)(const char *, struct memory_allocator_type *);
 	} serial_tests[] = {
 #if defined(OPTION_BUILD_SERIALS_METACALL)
 		{ metacall_name(), metacall_extension(), &serial_test::meta_test },

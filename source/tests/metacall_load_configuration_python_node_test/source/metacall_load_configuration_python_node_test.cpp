@@ -34,7 +34,7 @@ TEST_F(metacall_load_configuration_python_node_test, DefaultConstructor)
 
 	ASSERT_EQ((int)0, (int)metacall_initialize());
 
-	struct metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+	metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 	void *config_allocator = metacall_allocator_create(METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 
@@ -44,7 +44,7 @@ TEST_F(metacall_load_configuration_python_node_test, DefaultConstructor)
 
 	ASSERT_EQ((int)0, (int)metacall_load_from_configuration(METACALL_TEST_CONFIG_PATH, NULL, config_allocator));
 
-	void *ret = metacall("encrypt", 15.0);
+	metacall_value_t *ret = metacall("encrypt", 15.0);
 
 	EXPECT_NE((void *)NULL, (void *)ret);
 

@@ -29,7 +29,7 @@
 extern "C" {
 #endif
 
-RS_LOADER_API loader_impl_interface rs_loader_impl_interface_singleton(void);
+RS_LOADER_API struct loader_impl_interface_type *rs_loader_impl_interface_singleton(void);
 
 RS_LOADER_API const char *rs_loader_print_info(void);
 

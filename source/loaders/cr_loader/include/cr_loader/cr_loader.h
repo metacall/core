@@ -29,7 +29,7 @@
 extern "C" {
 #endif
 
-CR_LOADER_API loader_impl_interface cr_loader_impl_interface_singleton(void);
+CR_LOADER_API struct loader_impl_interface_type *cr_loader_impl_interface_singleton(void);
 
 CR_LOADER_API const char *cr_loader_print_info(void);
 

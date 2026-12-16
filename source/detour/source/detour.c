@@ -26,7 +26,7 @@
 /* -- Macros -- */
 
 #define detour_iface(d) \
-	plugin_iface_type(d, detour_interface)
+	plugin_iface_type(d, struct detour_interface_type *)
 
 /* -- Member Data -- */
 
@@ -41,8 +41,8 @@ struct detour_handle_type
 	* and store all the symbols in the hash table then iterate and replace at the
 	* same time, so the functions are accessed in O(1) instead of O(n)
 	*/
-	set symbol_map;
-	set replaced_symbols;
+	struct set_type *symbol_map;
+	struct set_type *replaced_symbols;
 	detour_impl_handle impl;
 };
 
@@ -63,19 +63,19 @@ int detour_initialize(void)
 		NULL);
 }
 
-detour detour_create(const char *name)
+struct plugin_type *detour_create(const char *name)
 {
 	return plugin_manager_create(&detour_manager, name, NULL, NULL);
 }
 
-const char *detour_name(detour d)
+const char *detour_name(struct plugin_type *d)
 {
 	return plugin_name(d);
 }
 
-static detour_handle detour_handle_allocate(void)
+static struct detour_handle_type *detour_handle_allocate(void)
 {
-	detour_handle handle = malloc(sizeof(struct detour_handle_type));
+	struct detour_handle_type *handle = malloc(sizeof(struct detour_handle_type));
 
 	if (handle == NULL)
 	{
@@ -108,9 +108,9 @@ alloc_handle_error:
 	return NULL;
 }
 
-detour_handle detour_load_file(detour d, const char *path)
+struct detour_handle_type *detour_load_file(struct plugin_type *d, const char *path)
 {
-	detour_handle handle;
+	struct detour_handle_type *handle;
 
 	if (d == NULL)
 	{
@@ -140,9 +140,9 @@ detour_handle detour_load_file(detour d, const char *path)
 	return handle;
 }
 
-detour_handle detour_load_handle(detour d, dynlink library)
+struct detour_handle_type *detour_load_handle(struct plugin_type *d, struct dynlink_type *library)
 {
-	detour_handle handle;
+	struct detour_handle_type *handle;
 
 	if (d == NULL)
 	{
@@ -172,9 +172,9 @@ detour_handle detour_load_handle(detour d, dynlink library)
 	return handle;
 }
 
-detour_handle detour_load_address(detour d, void (*address)(void))
+struct detour_handle_type *detour_load_address(struct plugin_type *d, void (*address)(void))
 {
-	detour_handle handle;
+	struct detour_handle_type *handle;
 
 	if (d == NULL)
 	{
@@ -204,7 +204,7 @@ detour_handle detour_load_address(detour d, void (*address)(void))
 	return handle;
 }
 
-int detour_enumerate(detour d, detour_handle handle, unsigned int *position, const char **name, void (***address)(void))
+int detour_enumerate(struct plugin_type *d, struct detour_handle_type *handle, unsigned int *position, const char **name, void (***address)(void))
 {
 	if (d == NULL || handle == NULL)
 	{
@@ -216,7 +216,7 @@ int detour_enumerate(detour d, detour_handle handle, unsigned int *position, con
 	return detour_iface(d)->enumerate(handle->impl, position, name, (void ***)address);
 }
 
-int detour_replace(detour d, detour_handle handle, const char *function_name, void (*function_addr)(void), void (**function_trampoline)(void))
+int detour_replace(struct plugin_type *d, struct detour_handle_type *handle, const char *function_name, void (*function_addr)(void), void (**function_trampoline)(void))
 {
 	if (d == NULL || handle == NULL)
 	{
@@ -228,7 +228,7 @@ int detour_replace(detour d, detour_handle handle, const char *function_name, vo
 	return detour_iface(d)->replace(handle->impl, function_name, function_addr, (void **)function_trampoline);
 }
 
-void detour_unload(detour d, detour_handle handle)
+void detour_unload(struct plugin_type *d, struct detour_handle_type *handle)
 {
 	if (d == NULL || handle == NULL)
 	{
@@ -247,7 +247,7 @@ void detour_unload(detour d, detour_handle handle)
 	free(handle);
 }
 
-int detour_clear(detour d)
+int detour_clear(struct plugin_type *d)
 {
 	return plugin_manager_clear(&detour_manager, d);
 }

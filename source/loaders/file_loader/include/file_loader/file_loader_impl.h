@@ -31,21 +31,21 @@
 extern "C" {
 #endif
 
-FILE_LOADER_API loader_impl_data file_loader_impl_initialize(loader_impl impl, configuration config);
+FILE_LOADER_API loader_impl_data file_loader_impl_initialize(struct loader_impl_type *impl, struct configuration_type *config);
 
-FILE_LOADER_API int file_loader_impl_execution_path(loader_impl impl, const loader_path path);
+FILE_LOADER_API int file_loader_impl_execution_path(struct loader_impl_type *impl, const loader_path path);
 
-FILE_LOADER_API loader_handle file_loader_impl_load_from_file(loader_impl impl, const loader_path paths[], size_t size, void *data);
+FILE_LOADER_API loader_handle file_loader_impl_load_from_file(struct loader_impl_type *impl, const loader_path paths[], size_t size, struct value_type *data);
 
-FILE_LOADER_API loader_handle file_loader_impl_load_from_memory(loader_impl impl, const loader_name name, const char *buffer, size_t size, void *data);
+FILE_LOADER_API loader_handle file_loader_impl_load_from_memory(struct loader_impl_type *impl, const loader_name name, const char *buffer, size_t size, struct value_type *data);
 
-FILE_LOADER_API loader_handle file_loader_impl_load_from_package(loader_impl impl, const loader_path path, void *data);
+FILE_LOADER_API loader_handle file_loader_impl_load_from_package(struct loader_impl_type *impl, const loader_path path, struct value_type *data);
 
-FILE_LOADER_API int file_loader_impl_clear(loader_impl impl, loader_handle handle);
+FILE_LOADER_API int file_loader_impl_clear(struct loader_impl_type *impl, loader_handle handle);
 
-FILE_LOADER_API int file_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx);
+FILE_LOADER_API int file_loader_impl_discover(struct loader_impl_type *impl, loader_handle handle, struct context_type *ctx);
 
-FILE_LOADER_API int file_loader_impl_destroy(loader_impl impl);
+FILE_LOADER_API int file_loader_impl_destroy(struct loader_impl_type *impl);
 
 #ifdef __cplusplus
 }

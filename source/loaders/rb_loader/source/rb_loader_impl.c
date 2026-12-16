@@ -52,82 +52,77 @@
 #define LOADER_IMPL_RB_FUNCTION_ARGS_SIZE 0x10
 #define LOADER_IMPL_RB_PROTECT_ARGS_SIZE  0x10
 
-typedef struct loader_impl_rb_module_type
+struct loader_impl_rb_module_type
 {
 	ID id;
 	VALUE module;
 	VALUE instance;
-	set function_map;
+	struct set_type *function_map;
 	int empty;
+};
 
-} *loader_impl_rb_module;
-
-typedef struct loader_impl_rb_handle_type
+struct loader_impl_rb_handle_type
 {
-	vector modules;
+	struct vector_type *modules;
+};
 
-} *loader_impl_rb_handle;
-
-typedef struct loader_impl_rb_function_type
+struct loader_impl_rb_function_type
 {
 	VALUE module;
 	VALUE module_instance;
 	ID method_id;
 	VALUE args_hash;
-	loader_impl impl;
+	struct loader_impl_type *impl;
+};
 
-} *loader_impl_rb_function;
-
-typedef struct loader_impl_rb_class_type
+struct loader_impl_rb_class_type
 {
 	VALUE class;
-	loader_impl impl;
+	struct loader_impl_type *impl;
+};
 
-} *loader_impl_rb_class;
-
-typedef struct loader_impl_rb_object_type
+struct loader_impl_rb_object_type
 {
 	VALUE object;
 	VALUE object_class;
-	loader_impl impl;
-	value obj_cls_val;
+	struct loader_impl_type *impl;
+	struct value_type *obj_cls_val;
+};
 
-} *loader_impl_rb_object;
-
-typedef struct loader_impl_rb_module_eval_protect_type
+struct loader_impl_rb_module_eval_protect_type
 {
 	int argc;
 	VALUE *argv;
 	VALUE module;
-} *loader_impl_rb_module_eval_protect;
+};
 
-typedef struct loader_impl_rb_funcall_protect_type
+struct loader_impl_rb_funcall_protect_type
 {
 	size_t argc;
 	VALUE *argv;
 	VALUE module_instance;
 	ID id;
-} *loader_impl_rb_funcall_protect;
+};
 
-typedef struct loader_impl_rb_discover_module_protect_type
+struct loader_impl_rb_discover_module_protect_type
 {
-	loader_impl impl;
-	loader_impl_rb_module rb_module;
-	context ctx;
-} *loader_impl_rb_discover_module_protect;
+	struct loader_impl_type *impl;
+	struct loader_impl_rb_module_type *rb_module;
+	struct context_type *ctx;
+};
 
-static class_interface rb_class_interface_singleton(void);
-static object_interface rb_object_interface_singleton(void);
-static void rb_loader_impl_discover_methods(klass c, VALUE cls, const char *class_name_str, enum class_visibility_id visibility, const char *method_type_str, VALUE methods, int (*register_method)(klass, method));
+static struct class_interface_type *rb_class_interface_singleton(void);
+static struct object_interface_type *rb_object_interface_singleton(void);
+static void rb_loader_impl_discover_methods(struct class_type *c, VALUE cls, const char *class_name_str, enum class_visibility_id visibility, const char *method_type_str, VALUE methods, int (*register_method)(struct class_type *, struct method_type *));
 static int rb_loader_impl_interactive_terminal(void);
 
 /* Implements executing the file as main instead of a module */
 static int rb_loader_impl_run_main = 1;
 static char *rb_loader_impl_main_module = NULL;
 
-int function_rb_interface_create(function func, function_impl impl)
+int function_rb_interface_create(struct function_type *func, function_impl impl)
 {
-	signature s = function_signature(func);
+	struct signature_type *s = function_signature(func);
 
 	/* Set to null, deduced dynamically */
 	signature_set_return(s, NULL);
@@ -137,7 +132,7 @@ int function_rb_interface_create(function func, function_impl impl)
 	return 0;
 }
 
-static value rb_loader_impl_exception_value(VALUE v)
+static struct value_type *rb_loader_impl_exception_value(VALUE v)
 {
 	VALUE name = rb_class_name(rb_class_of(v));
 	VALUE message = rb_funcall(v, rb_intern("message"), 0);
@@ -166,12 +161,12 @@ static value rb_loader_impl_exception_value(VALUE v)
 		}
 	}
 
-	exception ex = exception_create_const(message_str, name_str, errno_id, backtrace_str);
+	struct exception_type *ex = exception_create_const(message_str, name_str, errno_id, backtrace_str);
 
 	return value_create_exception(ex);
 }
 
-const char *rb_type_deserialize(loader_impl impl, VALUE v, value *result)
+const char *rb_type_deserialize(struct loader_impl_type *impl, VALUE v, struct value_type **result)
 {
 	int v_type = TYPE(v);
 
@@ -247,7 +242,7 @@ const char *rb_type_deserialize(loader_impl impl, VALUE v, value *result)
 		if (size > 0 && *result != NULL)
 		{
 			long iterator;
-			value *v_array_ptr = value_to_array(*result);
+			struct value_type **v_array_ptr = value_to_array(*result);
 
 			for (iterator = 0; iterator < size; ++iterator, ++array_ptr)
 			{
@@ -269,15 +264,15 @@ const char *rb_type_deserialize(loader_impl impl, VALUE v, value *result)
 		*result = value_create_map(NULL, size);
 		if (size > 0 && *result != NULL)
 		{
-			value *v_map_ptr = value_to_map(*result);
+			struct value_type **v_map_ptr = value_to_map(*result);
 			size_t i = 0;
 			VALUE keys = rb_funcall(v, rb_intern("keys"), 0);
 			for (i = 0; i < size; ++i)
 			{
 				VALUE key = rb_ary_entry(keys, (long)i);
 				VALUE val = rb_hash_aref(v, key);
-				value *pair = value_create_array(NULL, 2);
-				value *pair_ptr = value_to_array(pair);
+				struct value_type *pair = value_create_array(NULL, 2);
+				struct value_type **pair_ptr = value_to_array(pair);
 				(void)rb_type_deserialize(impl, key, &pair_ptr[0]);
 				(void)rb_type_deserialize(impl, val, &pair_ptr[1]);
 				v_map_ptr[i] = pair;
@@ -305,16 +300,16 @@ const char *rb_type_deserialize(loader_impl impl, VALUE v, value *result)
 		}
 		else
 		{
-			loader_impl_rb_object rb_obj = malloc(sizeof(struct loader_impl_rb_object_type));
+			struct loader_impl_rb_object_type *rb_obj = malloc(sizeof(struct loader_impl_rb_object_type));
 			VALUE object_class = rb_obj_class(v);
-			value obj_cls_val = NULL;
+			struct value_type *obj_cls_val = NULL;
 
 			rb_type_deserialize(impl, object_class, &obj_cls_val);
 
-			klass cls = value_to_class(obj_cls_val);
+			struct class_type *cls = value_to_class(obj_cls_val);
 			VALUE inspect = rb_inspect(v);
 			char *inspect_str = StringValuePtr(inspect);
-			object o = object_create(inspect_str, ACCESSOR_TYPE_DYNAMIC, rb_obj, &rb_object_interface_singleton, cls);
+			struct object_type *o = object_create(inspect_str, ACCESSOR_TYPE_DYNAMIC, rb_obj, &rb_object_interface_singleton, cls);
 
 			rb_obj->object = v;
 			rb_obj->object_class = object_class;
@@ -343,7 +338,7 @@ const char *rb_type_deserialize(loader_impl impl, VALUE v, value *result)
 		}
 
 		const char *demodularized_class_name_str = &class_name_str[last];
-		value cls_v = loader_impl_get_value(impl, demodularized_class_name_str);
+		struct value_type *cls_v = loader_impl_get_value(impl, demodularized_class_name_str);
 
 		if (cls_v != NULL)
 		{
@@ -351,10 +346,10 @@ const char *rb_type_deserialize(loader_impl impl, VALUE v, value *result)
 		}
 		else
 		{
-			loader_impl_rb_class rb_cls = malloc(sizeof(struct loader_impl_rb_class_type));
+			struct loader_impl_rb_class_type *rb_cls = malloc(sizeof(struct loader_impl_rb_class_type));
 			rb_cls->class = v;
 			rb_cls->impl = impl;
-			klass c = class_create(demodularized_class_name_str, ACCESSOR_TYPE_DYNAMIC, rb_cls, &rb_class_interface_singleton);
+			struct class_type *c = class_create(demodularized_class_name_str, ACCESSOR_TYPE_DYNAMIC, rb_cls, &rb_class_interface_singleton);
 			*result = value_create_class(c);
 		}
 
@@ -364,7 +359,7 @@ const char *rb_type_deserialize(loader_impl impl, VALUE v, value *result)
 	return NULL;
 }
 
-VALUE rb_type_serialize(value v)
+VALUE rb_type_serialize(struct value_type *v)
 {
 	if (v == NULL)
 	{
@@ -442,7 +437,7 @@ VALUE rb_type_serialize(value v)
 	{
 		size_t size = value_type_count(v);
 		VALUE arr = rb_ary_new2((long)size);
-		value *v_array = value_to_array(v);
+		struct value_type **v_array = value_to_array(v);
 		for (size_t i = 0; i < size; ++i)
 		{
 			rb_ary_store(arr, (long)i, rb_type_serialize(v_array[i]));
@@ -453,10 +448,10 @@ VALUE rb_type_serialize(value v)
 	{
 		size_t size = value_type_count(v);
 		VALUE hash = rb_hash_new();
-		value *v_map = value_to_map(v);
+		struct value_type **v_map = value_to_map(v);
 		for (size_t i = 0; i < size; ++i)
 		{
-			value *pair = value_to_array(v_map[i]);
+			struct value_type **pair = value_to_array(v_map[i]);
 			VALUE key = rb_type_serialize(pair[0]);
 			VALUE val = rb_type_serialize(pair[1]);
 			rb_hash_aset(hash, key, val);
@@ -474,7 +469,7 @@ VALUE rb_type_serialize(value v)
 static VALUE rb_loader_impl_funcallv_protect(VALUE args)
 {
 	/* TODO: Do this properly */
-	loader_impl_rb_funcall_protect protect = (loader_impl_rb_funcall_protect)args;
+	struct loader_impl_rb_funcall_protect_type *protect = (struct loader_impl_rb_funcall_protect_type *)args;
 
 	return rb_funcallv(protect->module_instance, protect->id, protect->argc, protect->argv);
 }
@@ -482,7 +477,7 @@ static VALUE rb_loader_impl_funcallv_protect(VALUE args)
 static VALUE rb_loader_impl_funcall2_protect(VALUE args)
 {
 	/* TODO: Do this properly */
-	loader_impl_rb_funcall_protect protect = (loader_impl_rb_funcall_protect)args;
+	struct loader_impl_rb_funcall_protect_type *protect = (struct loader_impl_rb_funcall_protect_type *)args;
 
 	return rb_funcall2(protect->module_instance, protect->id, protect->argc, protect->argv);
 }
@@ -490,12 +485,12 @@ static VALUE rb_loader_impl_funcall2_protect(VALUE args)
 static VALUE rb_loader_impl_funcallv_kw_protect(VALUE args)
 {
 	/* TODO: Do this properly */
-	loader_impl_rb_funcall_protect protect = (loader_impl_rb_funcall_protect)args;
+	struct loader_impl_rb_funcall_protect_type *protect = (struct loader_impl_rb_funcall_protect_type *)args;
 
 	return rb_funcallv_kw(protect->module_instance, protect->id, protect->argc, protect->argv, RB_PASS_KEYWORDS);
 }
 
-static value rb_loader_impl_throwable_value(void)
+static struct value_type *rb_loader_impl_throwable_value(void)
 {
 	VALUE e = rb_errinfo();
 
@@ -504,7 +499,7 @@ static value rb_loader_impl_throwable_value(void)
 		return NULL;
 	}
 
-	value v = rb_loader_impl_exception_value(e);
+	struct value_type *v = rb_loader_impl_exception_value(e);
 
 	rb_set_errinfo(Qnil);
 
@@ -513,16 +508,16 @@ static value rb_loader_impl_throwable_value(void)
 		return NULL;
 	}
 
-	throwable th = throwable_create(v);
+	struct throwable_type *th = throwable_create(v);
 
 	return value_create_throwable(th);
 }
 
-function_return function_rb_interface_invoke(function func, function_impl impl, function_args args, size_t size)
+struct value_type *function_rb_interface_invoke(struct function_type *func, function_impl impl, struct value_type *args[], size_t size)
 {
-	loader_impl_rb_function rb_function = (loader_impl_rb_function)impl;
+	struct loader_impl_rb_function_type *rb_function = (struct loader_impl_rb_function_type *)impl;
 
-	signature s = function_signature(func);
+	struct signature_type *s = function_signature(func);
 
 	const size_t args_size = size;
 
@@ -549,13 +544,13 @@ function_return function_rb_interface_invoke(function func, function_impl impl, 
 
 		for (args_count = 0; args_count < args_size; ++args_count)
 		{
-			type t = signature_get_type(s, args_count);
+			struct type_type *t = signature_get_type(s, args_count);
 
 			type_id id = TYPE_INVALID;
 
 			if (t == NULL)
 			{
-				id = value_type_id((value)args[args_count]);
+				id = value_type_id((struct value_type *)args[args_count]);
 
 				if (invoke_type == FUNCTION_RB_UNKNOWN)
 				{
@@ -660,7 +655,7 @@ function_return function_rb_interface_invoke(function func, function_impl impl, 
 		}
 	}
 
-	value v = NULL;
+	struct value_type *v = NULL;
 
 	const char *v_type_name = rb_type_deserialize(rb_function->impl, result_value, &v);
 
@@ -669,7 +664,7 @@ function_return function_rb_interface_invoke(function func, function_impl impl, 
 	return v;
 }
 
-function_return function_rb_interface_await(function func, function_impl impl, function_args args, size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context)
+struct value_type *function_rb_interface_await(struct function_type *func, function_impl impl, struct value_type *args[], size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context)
 {
 	/* TODO */
 
@@ -684,9 +679,9 @@ function_return function_rb_interface_await(function func, function_impl impl, f
 	return NULL;
 }
 
-void function_rb_interface_destroy(function func, function_impl impl)
+void function_rb_interface_destroy(struct function_type *func, function_impl impl)
 {
-	loader_impl_rb_function rb_function = (loader_impl_rb_function)impl;
+	struct loader_impl_rb_function_type *rb_function = (struct loader_impl_rb_function_type *)impl;
 
 	if (rb_function != NULL)
 	{
@@ -705,7 +700,7 @@ void function_rb_interface_destroy(function func, function_impl impl)
 	}
 }
 
-function_interface function_rb_singleton(void)
+struct function_interface_type *function_rb_singleton(void)
 {
 	static struct function_interface_type rb_interface = {
 		&function_rb_interface_create,
@@ -717,11 +712,11 @@ function_interface function_rb_singleton(void)
 	return &rb_interface;
 }
 
-int rb_object_interface_create(object obj, object_impl impl)
+int rb_object_interface_create(struct object_type *obj, object_impl impl)
 {
 	(void)obj;
 
-	loader_impl_rb_object rb_obj = impl;
+	struct loader_impl_rb_object_type *rb_obj = impl;
 
 	rb_obj->object = Qnil;
 	rb_obj->object_class = Qnil;
@@ -731,9 +726,9 @@ int rb_object_interface_create(object obj, object_impl impl)
 	return 0;
 }
 
-value rb_object_interface_get(object obj, object_impl impl, struct accessor_type *accessor)
+struct value_type *rb_object_interface_get(struct object_type *obj, object_impl impl, struct accessor_type *accessor)
 {
-	loader_impl_rb_object rb_object = (loader_impl_rb_object)impl;
+	struct loader_impl_rb_object_type *rb_object = (struct loader_impl_rb_object_type *)impl;
 	VALUE rb_val_object = rb_object->object;
 	const char *key = accessor->id == ACCESSOR_TYPE_DYNAMIC ? accessor->data.key : attribute_name(accessor->data.attr);
 	VALUE got = rb_iv_get(rb_val_object, key);
@@ -750,15 +745,15 @@ value rb_object_interface_get(object obj, object_impl impl, struct accessor_type
 		return NULL;
 	}
 
-	value result = NULL;
+	struct value_type *result = NULL;
 	rb_type_deserialize(rb_object->impl, got, &result);
 
 	return result;
 }
 
-int rb_object_interface_set(object obj, object_impl impl, struct accessor_type *accessor, value v)
+int rb_object_interface_set(struct object_type *obj, object_impl impl, struct accessor_type *accessor, struct value_type *v)
 {
-	loader_impl_rb_object rb_object = (loader_impl_rb_object)impl;
+	struct loader_impl_rb_object_type *rb_object = (struct loader_impl_rb_object_type *)impl;
 	VALUE rb_val_object = rb_object->object;
 	const char *key = accessor->id == ACCESSOR_TYPE_DYNAMIC ? accessor->data.key : attribute_name(accessor->data.attr);
 	rb_iv_set(rb_val_object, key, rb_type_serialize(v));
@@ -778,11 +773,11 @@ int rb_object_interface_set(object obj, object_impl impl, struct accessor_type *
 	return 0;
 }
 
-value rb_object_interface_method_invoke(object obj, object_impl impl, method m, object_args args, size_t argc)
+struct value_type *rb_object_interface_method_invoke(struct object_type *obj, object_impl impl, struct method_type *m, struct value_type *args[], size_t argc)
 {
 	(void)obj;
 
-	loader_impl_rb_object rb_obj = (loader_impl_rb_object)impl;
+	struct loader_impl_rb_object_type *rb_obj = (struct loader_impl_rb_object_type *)impl;
 
 	if (rb_obj == NULL || rb_obj->object == Qnil)
 	{
@@ -804,13 +799,13 @@ value rb_object_interface_method_invoke(object obj, object_impl impl, method m, 
 		return NULL;
 	}
 
-	value result = NULL;
+	struct value_type *result = NULL;
 	rb_type_deserialize(rb_obj->impl, rb_retval, &result);
 
 	return result;
 }
 
-value rb_object_interface_method_await(object obj, object_impl impl, method m, object_args args, size_t size, object_resolve_callback resolve, object_reject_callback reject, void *ctx)
+struct value_type *rb_object_interface_method_await(struct object_type *obj, object_impl impl, struct method_type *m, struct value_type *args[], size_t size, object_resolve_callback resolve, object_reject_callback reject, void *ctx)
 {
 	// TODO
 	(void)obj;
@@ -825,7 +820,7 @@ value rb_object_interface_method_await(object obj, object_impl impl, method m, o
 	return NULL;
 }
 
-int rb_object_interface_destructor(object obj, object_impl impl)
+int rb_object_interface_destructor(struct object_type *obj, object_impl impl)
 {
 	(void)obj;
 	(void)impl;
@@ -833,11 +828,11 @@ int rb_object_interface_destructor(object obj, object_impl impl)
 	return 0;
 }
 
-void rb_object_interface_destroy(object obj, object_impl impl)
+void rb_object_interface_destroy(struct object_type *obj, object_impl impl)
 {
 	(void)obj;
 
-	loader_impl_rb_object rb_object = (loader_impl_rb_object)impl;
+	struct loader_impl_rb_object_type *rb_object = (struct loader_impl_rb_object_type *)impl;
 
 	if (rb_object != NULL)
 	{
@@ -856,7 +851,7 @@ void rb_object_interface_destroy(object obj, object_impl impl)
 	}
 }
 
-object_interface rb_object_interface_singleton(void)
+struct object_interface_type *rb_object_interface_singleton(void)
 {
 	static struct object_interface_type rb_object_interface = {
 		&rb_object_interface_create,
@@ -871,26 +866,26 @@ object_interface rb_object_interface_singleton(void)
 	return &rb_object_interface;
 }
 
-int rb_class_interface_create(klass cls, class_impl impl)
+int rb_class_interface_create(struct class_type *cls, class_impl impl)
 {
 	(void)cls;
 
-	loader_impl_rb_class rb_cls = impl;
+	struct loader_impl_rb_class_type *rb_cls = impl;
 
 	rb_cls->class = Qnil;
 
 	return 0;
 }
 
-object rb_class_interface_constructor(klass cls, class_impl impl, const char *name, constructor ctor, class_args args, size_t argc)
+struct object_type *rb_class_interface_constructor(struct class_type *cls, class_impl impl, const char *name, struct constructor_type *ctor, struct value_type *args[], size_t argc)
 {
 	(void)cls;
 	(void)ctor;
 
-	loader_impl_rb_class rb_cls = impl;
-	loader_impl_rb_object rb_obj = malloc(sizeof(struct loader_impl_rb_object_type));
+	struct loader_impl_rb_class_type *rb_cls = impl;
+	struct loader_impl_rb_object_type *rb_obj = malloc(sizeof(struct loader_impl_rb_object_type));
 
-	object obj = object_create(name, ACCESSOR_TYPE_DYNAMIC, rb_obj, &rb_object_interface_singleton, cls);
+	struct object_type *obj = object_create(name, ACCESSOR_TYPE_DYNAMIC, rb_obj, &rb_object_interface_singleton, cls);
 
 	VALUE *argv = malloc(sizeof(VALUE) * argc);
 	for (size_t i = 0; i < argc; i++)
@@ -910,9 +905,9 @@ object rb_class_interface_constructor(klass cls, class_impl impl, const char *na
 	return obj;
 }
 
-value rb_class_interface_static_get(klass cls, class_impl impl, struct accessor_type *accessor)
+struct value_type *rb_class_interface_static_get(struct class_type *cls, class_impl impl, struct accessor_type *accessor)
 {
-	loader_impl_rb_class rb_class = (loader_impl_rb_class)impl;
+	struct loader_impl_rb_class_type *rb_class = (struct loader_impl_rb_class_type *)impl;
 	const char *attr_name = accessor->id == ACCESSOR_TYPE_DYNAMIC ? accessor->data.key : attribute_name(accessor->data.attr);
 	VALUE rb_val_class = rb_class->class;
 	VALUE got = rb_cv_get(rb_val_class, attr_name);
@@ -929,15 +924,15 @@ value rb_class_interface_static_get(klass cls, class_impl impl, struct accessor_
 		return NULL;
 	}
 
-	value result = NULL;
+	struct value_type *result = NULL;
 	rb_type_deserialize(rb_class->impl, got, &result);
 
 	return result;
 }
 
-int rb_class_interface_static_set(klass cls, class_impl impl, struct accessor_type *accessor, value v)
+int rb_class_interface_static_set(struct class_type *cls, class_impl impl, struct accessor_type *accessor, struct value_type *v)
 {
-	loader_impl_rb_class rb_class = (loader_impl_rb_class)impl;
+	struct loader_impl_rb_class_type *rb_class = (struct loader_impl_rb_class_type *)impl;
 	const char *attr_name = accessor->id == ACCESSOR_TYPE_DYNAMIC ? accessor->data.key : attribute_name(accessor->data.attr);
 	VALUE rb_val_class = rb_class->class;
 
@@ -959,14 +954,14 @@ int rb_class_interface_static_set(klass cls, class_impl impl, struct accessor_ty
 	return 0;
 }
 
-value rb_class_interface_static_invoke(klass cls, class_impl impl, method m, class_args args, size_t argc)
+struct value_type *rb_class_interface_static_invoke(struct class_type *cls, class_impl impl, struct method_type *m, struct value_type *args[], size_t argc)
 {
 	// TODO
 	(void)cls;
 	(void)impl;
 	(void)args;
 
-	loader_impl_rb_class rb_class = (loader_impl_rb_class)impl;
+	struct loader_impl_rb_class_type *rb_class = (struct loader_impl_rb_class_type *)impl;
 
 	if (rb_class == NULL || rb_class->class == Qnil)
 	{
@@ -995,13 +990,13 @@ value rb_class_interface_static_invoke(klass cls, class_impl impl, method m, cla
 		return NULL;
 	}
 
-	value result = NULL;
+	struct value_type *result = NULL;
 	rb_type_deserialize(rb_class->impl, rb_retval, &result);
 
 	return result;
 }
 
-value rb_class_interface_static_await(klass cls, class_impl impl, method m, class_args args, size_t size, class_resolve_callback resolve, class_reject_callback reject, void *ctx)
+struct value_type *rb_class_interface_static_await(struct class_type *cls, class_impl impl, struct method_type *m, struct value_type *args[], size_t size, class_resolve_callback resolve, class_reject_callback reject, void *ctx)
 {
 	// TODO
 	(void)cls;
@@ -1016,11 +1011,11 @@ value rb_class_interface_static_await(klass cls, class_impl impl, method m, clas
 	return NULL;
 }
 
-void rb_class_interface_destroy(klass cls, class_impl impl)
+void rb_class_interface_destroy(struct class_type *cls, class_impl impl)
 {
 	(void)cls;
 
-	loader_impl_rb_class rb_class = (loader_impl_rb_class)impl;
+	struct loader_impl_rb_class_type *rb_class = (struct loader_impl_rb_class_type *)impl;
 
 	if (rb_class != NULL)
 	{
@@ -1038,7 +1033,7 @@ void rb_class_interface_destroy(klass cls, class_impl impl)
 	}
 }
 
-class_interface rb_class_interface_singleton(void)
+struct class_interface_type *rb_class_interface_singleton(void)
 {
 	static struct class_interface_type rb_class_interface = {
 		&rb_class_interface_create,
@@ -1053,7 +1048,7 @@ class_interface rb_class_interface_singleton(void)
 	return &rb_class_interface;
 }
 
-int rb_loader_impl_initialize_types(loader_impl impl)
+int rb_loader_impl_initialize_types(struct loader_impl_type *impl)
 {
 	/* TODO: move this to loader_impl by passing the structure and loader_impl_derived callback */
 
@@ -1077,7 +1072,7 @@ int rb_loader_impl_initialize_types(loader_impl impl)
 
 	for (index = 0; index < size; ++index)
 	{
-		type t = type_create(type_id_name_pair[index].id, type_id_name_pair[index].name, NULL, NULL);
+		struct type_type *t = type_create(type_id_name_pair[index].id, type_id_name_pair[index].name, NULL, NULL);
 
 		if (t != NULL)
 		{
@@ -1109,7 +1104,7 @@ int rb_loader_impl_interactive_terminal(void)
 #endif
 }
 
-loader_impl_data rb_loader_impl_initialize(loader_impl impl, configuration config)
+loader_impl_data rb_loader_impl_initialize(struct loader_impl_type *impl, struct configuration_type *config)
 {
 	static struct rb_loader_impl_type
 	{
@@ -1237,7 +1232,7 @@ error_initialize:
 	return NULL;
 }
 
-int rb_loader_impl_execution_path(loader_impl impl, const loader_path path)
+int rb_loader_impl_execution_path(struct loader_impl_type *impl, const loader_path path)
 {
 	VALUE load_path_array = rb_gv_get("$:");
 
@@ -1270,7 +1265,7 @@ VALUE rb_loader_impl_load_data_absolute(VALUE module_absolute_path)
 	return Qnil;
 }
 
-VALUE rb_loader_impl_load_data(loader_impl impl, const loader_path path)
+VALUE rb_loader_impl_load_data(struct loader_impl_type *impl, const loader_path path)
 {
 	VALUE load_path_array = rb_gv_get("$:");
 	VALUE load_path_array_size = rb_funcallv(load_path_array, rb_intern("size"), 0, NULL);
@@ -1308,7 +1303,7 @@ VALUE rb_loader_impl_load_data(loader_impl impl, const loader_path path)
 VALUE rb_loader_impl_module_eval_protect(VALUE args)
 {
 	/* TODO: Do this properly */
-	loader_impl_rb_module_eval_protect protect = (loader_impl_rb_module_eval_protect)args;
+	struct loader_impl_rb_module_eval_protect_type *protect = (struct loader_impl_rb_module_eval_protect_type *)args;
 
 	return rb_mod_module_eval(protect->argc, protect->argv, protect->module);
 }
@@ -1355,9 +1350,9 @@ int rb_loader_impl_module_eval(VALUE module, VALUE module_data, VALUE *result)
 	return state;
 }
 
-loader_impl_rb_module rb_loader_impl_create_module(VALUE name_capitalized, VALUE module, VALUE module_data, VALUE result)
+struct loader_impl_rb_module_type *rb_loader_impl_create_module(VALUE name_capitalized, VALUE module, VALUE module_data, VALUE result)
 {
-	loader_impl_rb_module rb_module = malloc(sizeof(struct loader_impl_rb_module_type));
+	struct loader_impl_rb_module_type *rb_module = malloc(sizeof(struct loader_impl_rb_module_type));
 
 	if (rb_module == NULL)
 	{
@@ -1407,7 +1402,7 @@ loader_impl_rb_module rb_loader_impl_create_module(VALUE name_capitalized, VALUE
 	return rb_module;
 }
 
-loader_impl_rb_module rb_loader_impl_load_from_file_module(loader_impl impl, const loader_path path, const loader_name name)
+struct loader_impl_rb_module_type *rb_loader_impl_load_from_file_module(struct loader_impl_type *impl, const loader_path path, const loader_name name)
 {
 	VALUE name_value = rb_str_new_cstr(name);
 	VALUE name_capitalized = rb_funcallv(name_value, rb_intern("capitalize"), 0, NULL);
@@ -1436,9 +1431,9 @@ loader_impl_rb_module rb_loader_impl_load_from_file_module(loader_impl impl, con
 	return NULL;
 }
 
-loader_handle rb_loader_impl_load_from_file(loader_impl impl, const loader_path paths[], size_t size, void *data)
+loader_handle rb_loader_impl_load_from_file(struct loader_impl_type *impl, const loader_path paths[], size_t size, struct value_type *data)
 {
-	loader_impl_rb_handle handle = malloc(sizeof(struct loader_impl_rb_handle_type));
+	struct loader_impl_rb_handle_type *handle = malloc(sizeof(struct loader_impl_rb_handle_type));
 
 	(void)data;
 
@@ -1448,7 +1443,7 @@ loader_handle rb_loader_impl_load_from_file(loader_impl impl, const loader_path 
 		return NULL;
 	}
 
-	handle->modules = vector_create_reserve(sizeof(loader_impl_rb_module), size);
+	handle->modules = vector_create_reserve(sizeof(struct loader_impl_rb_module_type *), size);
 
 	if (handle->modules == NULL)
 	{
@@ -1463,7 +1458,7 @@ loader_handle rb_loader_impl_load_from_file(loader_impl impl, const loader_path 
 	{
 		VALUE module_data, result, module_name, module;
 		int state;
-		loader_impl_rb_module rb_module;
+		struct loader_impl_rb_module_type *rb_module;
 
 		rb_loader_impl_run_main = 1;
 
@@ -1585,7 +1580,7 @@ loader_handle rb_loader_impl_load_from_file(loader_impl impl, const loader_path 
 		for (iterator = 0; iterator < size; ++iterator)
 		{
 			static const char extension[] = "rb";
-			loader_impl_rb_module rb_module;
+			struct loader_impl_rb_module_type *rb_module;
 			loader_name module_name;
 
 			(void)portability_path_get_module_name(paths[iterator], strnlen(paths[iterator], LOADER_PATH_SIZE) + 1, extension, sizeof(extension), module_name, LOADER_NAME_SIZE);
@@ -1619,7 +1614,7 @@ vector_error:
 	return NULL;
 }
 
-loader_impl_rb_module rb_loader_impl_load_from_memory_module(loader_impl impl, const loader_name name, const char *buffer, size_t size)
+struct loader_impl_rb_module_type *rb_loader_impl_load_from_memory_module(struct loader_impl_type *impl, const loader_name name, const char *buffer, size_t size)
 {
 	VALUE name_value = rb_str_new_cstr(name);
 
@@ -1648,10 +1643,10 @@ loader_impl_rb_module rb_loader_impl_load_from_memory_module(loader_impl impl, c
 	return NULL;
 }
 
-loader_handle rb_loader_impl_load_from_memory(loader_impl impl, const loader_name name, const char *buffer, size_t size, void *data)
+loader_handle rb_loader_impl_load_from_memory(struct loader_impl_type *impl, const loader_name name, const char *buffer, size_t size, struct value_type *data)
 {
-	loader_impl_rb_handle handle = malloc(sizeof(struct loader_impl_rb_handle_type));
-	loader_impl_rb_module rb_module;
+	struct loader_impl_rb_handle_type *handle = malloc(sizeof(struct loader_impl_rb_handle_type));
+	struct loader_impl_rb_module_type *rb_module;
 
 	(void)data;
 
@@ -1662,7 +1657,7 @@ loader_handle rb_loader_impl_load_from_memory(loader_impl impl, const loader_nam
 		return NULL;
 	}
 
-	handle->modules = vector_create_reserve(sizeof(loader_impl_rb_module), 1);
+	handle->modules = vector_create_reserve(sizeof(struct loader_impl_rb_module_type *), 1);
 
 	if (handle->modules == NULL)
 	{
@@ -1691,7 +1686,7 @@ loader_handle rb_loader_impl_load_from_memory(loader_impl impl, const loader_nam
 	return (loader_handle)handle;
 }
 
-loader_handle rb_loader_impl_load_from_package(loader_impl impl, const loader_path path, void *data)
+loader_handle rb_loader_impl_load_from_package(struct loader_impl_type *impl, const loader_path path, struct value_type *data)
 {
 	/* TODO */
 
@@ -1702,9 +1697,9 @@ loader_handle rb_loader_impl_load_from_package(loader_impl impl, const loader_pa
 	return NULL;
 }
 
-int rb_loader_impl_clear(loader_impl impl, loader_handle handle)
+int rb_loader_impl_clear(struct loader_impl_type *impl, loader_handle handle)
 {
-	loader_impl_rb_handle rb_handle = (loader_impl_rb_handle)handle;
+	struct loader_impl_rb_handle_type *rb_handle = (struct loader_impl_rb_handle_type *)handle;
 
 	size_t iterator, size;
 
@@ -1719,7 +1714,7 @@ int rb_loader_impl_clear(loader_impl impl, loader_handle handle)
 
 	for (iterator = 0; iterator < size; ++iterator)
 	{
-		loader_impl_rb_module *rb_module = vector_at(rb_handle->modules, iterator);
+		struct loader_impl_rb_module_type **rb_module = vector_at(rb_handle->modules, iterator);
 
 		if ((*rb_module)->empty == 1)
 		{
@@ -1747,9 +1742,9 @@ int rb_loader_impl_clear(loader_impl impl, loader_handle handle)
 	return 0;
 }
 
-int rb_loader_impl_discover_func(loader_impl impl, function f, rb_function_parser function_parser)
+int rb_loader_impl_discover_func(struct loader_impl_type *impl, struct function_type *f, struct rb_function_parser_type *function_parser)
 {
-	signature s = function_signature(f);
+	struct signature_type *s = function_signature(f);
 
 	if (s != NULL)
 	{
@@ -1768,9 +1763,9 @@ int rb_loader_impl_discover_func(loader_impl impl, function f, rb_function_parse
 	return 1;
 }
 
-loader_impl_rb_function rb_function_create(loader_impl impl, loader_impl_rb_module rb_module, ID id)
+struct loader_impl_rb_function_type *rb_function_create(struct loader_impl_type *impl, struct loader_impl_rb_module_type *rb_module, ID id)
 {
-	loader_impl_rb_function rb_function = malloc(sizeof(struct loader_impl_rb_function_type));
+	struct loader_impl_rb_function_type *rb_function = malloc(sizeof(struct loader_impl_rb_function_type));
 
 	if (rb_function != NULL)
 	{
@@ -1789,7 +1784,7 @@ loader_impl_rb_function rb_function_create(loader_impl impl, loader_impl_rb_modu
 	return NULL;
 }
 
-void rb_loader_impl_discover_methods(klass c, VALUE cls, const char *class_name_str, enum class_visibility_id visibility, const char *method_type_str, VALUE methods, int (*register_method)(klass, method))
+void rb_loader_impl_discover_methods(struct class_type *c, VALUE cls, const char *class_name_str, enum class_visibility_id visibility, const char *method_type_str, VALUE methods, int (*register_method)(struct class_type *, struct method_type *))
 {
 	VALUE methods_v_size = rb_funcallv(methods, rb_intern("size"), 0, NULL);
 	int method_index, methods_size = FIX2INT(methods_v_size);
@@ -1825,7 +1820,7 @@ void rb_loader_impl_discover_methods(klass c, VALUE cls, const char *class_name_
 		* simplified parsing approach and maintain types
 		*/
 
-		method m = method_create(c,
+		struct method_type *m = method_create(c,
 			method_name_str,
 			args_count,
 			(method_impl)instance_method,
@@ -1833,7 +1828,7 @@ void rb_loader_impl_discover_methods(klass c, VALUE cls, const char *class_name_
 			SYNCHRONOUS, /* There is not async functions in Ruby */
 			NULL);
 
-		signature s = method_signature(m);
+		struct signature_type *s = method_signature(m);
 
 		for (args_it = 0; args_it < args_count; ++args_it)
 		{
@@ -1856,7 +1851,7 @@ void rb_loader_impl_discover_methods(klass c, VALUE cls, const char *class_name_
 	}
 }
 
-void rb_loader_impl_discover_attributes(klass c, const char *class_name_str, VALUE attributes, int (*register_attr)(klass, attribute))
+void rb_loader_impl_discover_attributes(struct class_type *c, const char *class_name_str, VALUE attributes, int (*register_attr)(struct class_type *, struct attribute_type *))
 {
 	size_t attributes_index, attributes_size = RARRAY_LEN(attributes);
 
@@ -1869,7 +1864,7 @@ void rb_loader_impl_discover_attributes(klass c, const char *class_name_str, VAL
 		log_write("metacall", LOG_LEVEL_DEBUG, "Attribute '%s' inside '%s'", attr_name_str, class_name_str);
 
 		/* TODO: Visibility? */
-		attribute attr = attribute_create(c, attr_name_str, NULL, (attribute_impl)rb_attr, VISIBILITY_PUBLIC, NULL);
+		struct attribute_type *attr = attribute_create(c, attr_name_str, NULL, (attribute_impl)rb_attr, VISIBILITY_PUBLIC, NULL);
 
 		if (register_attr(c, attr) != 0)
 		{
@@ -1880,10 +1875,10 @@ void rb_loader_impl_discover_attributes(klass c, const char *class_name_str, VAL
 
 static VALUE rb_loader_impl_discover_module_protect(VALUE args)
 {
-	loader_impl_rb_discover_module_protect protect = (loader_impl_rb_discover_module_protect)args;
-	loader_impl impl = protect->impl;
-	loader_impl_rb_module rb_module = protect->rb_module;
-	context ctx = protect->ctx;
+	struct loader_impl_rb_discover_module_protect_type *protect = (struct loader_impl_rb_discover_module_protect_type *)args;
+	struct loader_impl_type *impl = protect->impl;
+	struct loader_impl_rb_module_type *rb_module = protect->rb_module;
+	struct context_type *ctx = protect->ctx;
 	VALUE instance_methods = rb_funcallv(rb_module->module, rb_intern("instance_methods"), 0, NULL);
 	VALUE methods_size = rb_funcallv(instance_methods, rb_intern("size"), 0, NULL);
 	int index, size = FIX2INT(methods_size);
@@ -1896,8 +1891,8 @@ static VALUE rb_loader_impl_discover_module_protect(VALUE args)
 		{
 			VALUE method_name = rb_sym2str(method);
 			const char *method_name_str = RSTRING_PTR(method_name);
-			rb_function_parser function_parser = set_get(rb_module->function_map, (set_key)method_name_str);
-			loader_impl_rb_function rb_function = NULL;
+			struct rb_function_parser_type *function_parser = set_get(rb_module->function_map, (set_key)method_name_str);
+			struct loader_impl_rb_function_type *rb_function = NULL;
 
 			if (function_parser == NULL)
 			{
@@ -1908,12 +1903,12 @@ static VALUE rb_loader_impl_discover_module_protect(VALUE args)
 
 			if (rb_function)
 			{
-				function f = function_create(method_name_str, function_parser->params_size, rb_function, &function_rb_singleton);
+				struct function_type *f = function_create(method_name_str, function_parser->params_size, rb_function, &function_rb_singleton);
 
 				if (f != NULL && rb_loader_impl_discover_func(impl, f, function_parser) == 0)
 				{
-					scope sp = context_scope(ctx);
-					value v = value_create_function(f);
+					struct scope_type *sp = context_scope(ctx);
+					struct value_type *v = value_create_function(f);
 
 					if (scope_define(sp, function_name(f), v) != 0)
 					{
@@ -1952,8 +1947,8 @@ static VALUE rb_loader_impl_discover_module_protect(VALUE args)
 			VALUE class_name = rb_sym2str(constant);
 			const char *class_name_str = RSTRING_PTR(class_name);
 			VALUE cls = rb_const_get_from(rb_module->module, rb_intern(class_name_str));
-			loader_impl_rb_class rb_cls = malloc(sizeof(struct loader_impl_rb_class_type));
-			klass c = class_create(class_name_str, ACCESSOR_TYPE_DYNAMIC, rb_cls, &rb_class_interface_singleton);
+			struct loader_impl_rb_class_type *rb_cls = malloc(sizeof(struct loader_impl_rb_class_type));
+			struct class_type *c = class_create(class_name_str, ACCESSOR_TYPE_DYNAMIC, rb_cls, &rb_class_interface_singleton);
 
 			rb_cls->class = cls;
 			rb_cls->impl = impl;
@@ -1999,15 +1994,15 @@ static VALUE rb_loader_impl_discover_module_protect(VALUE args)
 			* Due to this, we will always register only one default constructor without arguments
 			* which will take all the arguments when invoking 'new' and apply them as variadic.
 			*/
-			constructor ctor = constructor_create(0, VISIBILITY_PUBLIC);
+			struct constructor_type *ctor = constructor_create(0, VISIBILITY_PUBLIC);
 
 			if (class_register_constructor(c, ctor) != 0)
 			{
 				log_write("metacall", LOG_LEVEL_ERROR, "Failed to register default constructor in class %s", class_name_str);
 			}
 
-			scope sp = context_scope(ctx);
-			value v = value_create_class(c);
+			struct scope_type *sp = context_scope(ctx);
+			struct value_type *v = value_create_class(c);
 
 			if (scope_define(sp, class_name_str, v) != 0)
 			{
@@ -2020,7 +2015,7 @@ static VALUE rb_loader_impl_discover_module_protect(VALUE args)
 	return INT2NUM(0);
 }
 
-int rb_loader_impl_discover_module(loader_impl impl, loader_impl_rb_module rb_module, context ctx)
+int rb_loader_impl_discover_module(struct loader_impl_type *impl, struct loader_impl_rb_module_type *rb_module, struct context_type *ctx)
 {
 	struct loader_impl_rb_discover_module_protect_type protect;
 	int state;
@@ -2049,9 +2044,9 @@ int rb_loader_impl_discover_module(loader_impl impl, loader_impl_rb_module rb_mo
 	return NUM2INT(result);
 }
 
-int rb_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx)
+int rb_loader_impl_discover(struct loader_impl_type *impl, loader_handle handle, struct context_type *ctx)
 {
-	loader_impl_rb_handle rb_handle = (loader_impl_rb_handle)handle;
+	struct loader_impl_rb_handle_type *rb_handle = (struct loader_impl_rb_handle_type *)handle;
 
 	size_t iterator, size = vector_size(rb_handle->modules);
 
@@ -2059,7 +2054,7 @@ int rb_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx)
 
 	for (iterator = 0; iterator < size; ++iterator)
 	{
-		loader_impl_rb_module *rb_module = vector_at(rb_handle->modules, iterator);
+		struct loader_impl_rb_module_type **rb_module = vector_at(rb_handle->modules, iterator);
 
 		if (rb_loader_impl_discover_module(impl, *rb_module, ctx) != 0)
 		{
@@ -2070,7 +2065,7 @@ int rb_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx)
 	return result;
 }
 
-int rb_loader_impl_destroy(loader_impl impl)
+int rb_loader_impl_destroy(struct loader_impl_type *impl)
 {
 	const int host = loader_impl_get_option_host(impl);
 

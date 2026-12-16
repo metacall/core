@@ -32,7 +32,7 @@ class metacall_node_destroy_finalizer_test : public testing::Test
 public:
 };
 
-static void *c_callback(size_t argc, void *args[], void *data)
+static metacall_value_t *c_callback(size_t argc, metacall_value_t *args[], void *data)
 {
 	(void)argc;
 	(void)args;
@@ -93,15 +93,15 @@ TEST_F(metacall_node_destroy_finalizer_test, DefaultConstructor)
 
 		ASSERT_EQ((int)0, (int)metacall_register("c_callback", c_callback, NULL, METACALL_LONG, 0));
 
-		void *c_callback_value = metacall_value_create_function(metacall_function("c_callback"));
+		metacall_value_t *c_callback_value = metacall_value_create_function(metacall_function("c_callback"));
 
 		ASSERT_NE((void *)NULL, (void *)c_callback_value);
 
 		for (size_t iterator = 0; iterator < CALLBACK_SIZE; ++iterator)
 		{
-			void *args[] = { c_callback_value };
+			metacall_value_t *args[] = { c_callback_value };
 
-			void *ret = metacallv_s("register", args, 1);
+			metacall_value_t *ret = metacallv_s("register", args, 1);
 
 			ASSERT_NE((void *)NULL, (void *)ret);
 

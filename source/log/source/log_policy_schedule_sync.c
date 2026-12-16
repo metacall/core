@@ -13,19 +13,19 @@
 
 /* -- Private Methods -- */
 
-static int log_policy_schedule_sync_create(log_policy policy, const log_policy_ctor ctor);
+static int log_policy_schedule_sync_create(struct log_policy_type *policy, const log_policy_ctor ctor);
 
-static int log_policy_schedule_sync_lock(log_policy policy);
+static int log_policy_schedule_sync_lock(struct log_policy_type *policy);
 
-static int log_policy_schedule_sync_execute(log_policy policy, log_policy_schedule_execute_cb cb, log_policy_schedule_data data);
+static int log_policy_schedule_sync_execute(struct log_policy_type *policy, log_policy_schedule_execute_cb cb, log_policy_schedule_data data);
 
-static int log_policy_schedule_sync_unlock(log_policy policy);
+static int log_policy_schedule_sync_unlock(struct log_policy_type *policy);
 
-static int log_policy_schedule_sync_destroy(log_policy policy);
+static int log_policy_schedule_sync_destroy(struct log_policy_type *policy);
 
 /* -- Methods -- */
 
-log_policy_interface log_policy_schedule_sync_interface(void)
+struct log_policy_interface_type *log_policy_schedule_sync_interface(void)
 {
 	static struct log_policy_schedule_impl_type log_policy_schedule_sync_impl_obj = {
 		&log_policy_schedule_sync_lock,
@@ -42,7 +42,7 @@ log_policy_interface log_policy_schedule_sync_interface(void)
 	return &policy_interface_schedule;
 }
 
-static int log_policy_schedule_sync_create(log_policy policy, const log_policy_ctor ctor)
+static int log_policy_schedule_sync_create(struct log_policy_type *policy, const log_policy_ctor ctor)
 {
 	(void)ctor;
 
@@ -51,28 +51,28 @@ static int log_policy_schedule_sync_create(log_policy policy, const log_policy_c
 	return 0;
 }
 
-static int log_policy_schedule_sync_lock(log_policy policy)
+static int log_policy_schedule_sync_lock(struct log_policy_type *policy)
 {
 	(void)policy;
 
 	return 0;
 }
 
-static int log_policy_schedule_sync_execute(log_policy policy, log_policy_schedule_execute_cb callback, log_policy_schedule_data data)
+static int log_policy_schedule_sync_execute(struct log_policy_type *policy, log_policy_schedule_execute_cb callback, log_policy_schedule_data data)
 {
 	(void)policy;
 
 	return callback(policy, data);
 }
 
-static int log_policy_schedule_sync_unlock(log_policy policy)
+static int log_policy_schedule_sync_unlock(struct log_policy_type *policy)
 {
 	(void)policy;
 
 	return 0;
 }
 
-static int log_policy_schedule_sync_destroy(log_policy policy)
+static int log_policy_schedule_sync_destroy(struct log_policy_type *policy)
 {
 	(void)policy;
 

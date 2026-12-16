@@ -32,15 +32,15 @@
 struct future_type
 {
 	future_impl impl;
-	future_interface interface;
-	threading_atomic_ref_count_type ref;
+	struct future_interface_type *interface;
+	struct threading_atomic_ref_count_type ref;
 };
 
 reflect_memory_tracker(future_stats);
 
-future future_create(future_impl impl, future_impl_interface_singleton singleton)
+struct future_type *future_create(future_impl impl, future_impl_interface_singleton singleton)
 {
-	future f = malloc(sizeof(struct future_type));
+	struct future_type *f = malloc(sizeof(struct future_type));
 
 	if (f == NULL)
 	{
@@ -78,7 +78,7 @@ future future_create(future_impl impl, future_impl_interface_singleton singleton
 	return f;
 }
 
-int future_increment_reference(future f)
+int future_increment_reference(struct future_type *f)
 {
 	if (f == NULL)
 	{
@@ -95,7 +95,7 @@ int future_increment_reference(future f)
 	return 0;
 }
 
-int future_decrement_reference(future f)
+int future_decrement_reference(struct future_type *f)
 {
 	if (f == NULL)
 	{
@@ -112,7 +112,7 @@ int future_decrement_reference(future f)
 	return 0;
 }
 
-future_return future_await(future f, future_resolve_callback resolve_callback, future_reject_callback reject_callback, void *context)
+struct value_type *future_await(struct future_type *f, future_resolve_callback resolve_callback, future_reject_callback reject_callback, void *context)
 {
 	if (f != NULL)
 	{
@@ -136,7 +136,7 @@ void future_stats_debug(void)
 	reflect_memory_tracker_print(future_stats, "FUTURES");
 }
 
-void future_destroy(future f)
+void future_destroy(struct future_type *f)
 {
 	if (f != NULL)
 	{

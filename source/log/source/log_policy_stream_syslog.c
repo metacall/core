@@ -43,10 +43,6 @@
 
 struct log_policy_stream_syslog_data_type;
 
-/* -- Type Definitions -- */
-
-typedef struct log_policy_stream_syslog_data_type *log_policy_stream_syslog_data;
-
 /* -- Member Data -- */
 
 struct log_policy_stream_syslog_data_type
@@ -65,17 +61,17 @@ struct log_policy_stream_syslog_data_type
 
 /* -- Private Methods -- */
 
-static int log_policy_stream_syslog_create(log_policy policy, const log_policy_ctor ctor);
+static int log_policy_stream_syslog_create(struct log_policy_type *policy, const log_policy_ctor ctor);
 
-static int log_policy_stream_syslog_write(log_policy policy, const void *buffer, const size_t size);
+static int log_policy_stream_syslog_write(struct log_policy_type *policy, const void *buffer, const size_t size);
 
-static int log_policy_stream_syslog_flush(log_policy policy);
+static int log_policy_stream_syslog_flush(struct log_policy_type *policy);
 
-static int log_policy_stream_syslog_destroy(log_policy policy);
+static int log_policy_stream_syslog_destroy(struct log_policy_type *policy);
 
 /* -- Methods -- */
 
-log_policy_interface log_policy_stream_syslog_interface(void)
+struct log_policy_interface_type *log_policy_stream_syslog_interface(void)
 {
 	static struct log_policy_stream_impl_type log_policy_stream_syslog_impl_obj = {
 		&log_policy_stream_syslog_write,
@@ -91,11 +87,11 @@ log_policy_interface log_policy_stream_syslog_interface(void)
 	return &policy_interface_stream;
 }
 
-static int log_policy_stream_syslog_create(log_policy policy, const log_policy_ctor ctor)
+static int log_policy_stream_syslog_create(struct log_policy_type *policy, const log_policy_ctor ctor)
 {
-	log_policy_stream_syslog_data syslog_data = malloc(sizeof(struct log_policy_stream_syslog_data_type));
+	struct log_policy_stream_syslog_data_type *syslog_data = malloc(sizeof(struct log_policy_stream_syslog_data_type));
 
-	const log_policy_stream_syslog_ctor syslog_ctor = ctor;
+	struct log_policy_stream_syslog_ctor_type *const syslog_ctor = ctor;
 
 	if (syslog_data == NULL)
 	{
@@ -118,9 +114,9 @@ static int log_policy_stream_syslog_create(log_policy policy, const log_policy_c
 	return 0;
 }
 
-static int log_policy_stream_syslog_write(log_policy policy, const void *buffer, const size_t size)
+static int log_policy_stream_syslog_write(struct log_policy_type *policy, const void *buffer, const size_t size)
 {
-	log_policy_stream_syslog_data syslog_data = log_policy_instance(policy);
+	struct log_policy_stream_syslog_data_type *syslog_data = log_policy_instance(policy);
 
 	/* Unused size, unsafe system log? */
 	(void)size;
@@ -147,16 +143,16 @@ static int log_policy_stream_syslog_write(log_policy policy, const void *buffer,
 	return 0;
 }
 
-static int log_policy_stream_syslog_flush(log_policy policy)
+static int log_policy_stream_syslog_flush(struct log_policy_type *policy)
 {
 	(void)policy;
 
 	return 0;
 }
 
-static int log_policy_stream_syslog_destroy(log_policy policy)
+static int log_policy_stream_syslog_destroy(struct log_policy_type *policy)
 {
-	log_policy_stream_syslog_data syslog_data = log_policy_instance(policy);
+	struct log_policy_stream_syslog_data_type *syslog_data = log_policy_instance(policy);
 
 	if (syslog_data != NULL)
 	{

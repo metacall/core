@@ -31,10 +31,6 @@ enum log_policy_format_text_id
 
 struct log_policy_format_text_ctor_type;
 
-/* -- Type Definitions -- */
-
-typedef struct log_policy_format_text_ctor_type *log_policy_format_text_ctor;
-
 /* -- Member Data -- */
 
 struct log_policy_format_text_ctor_type
@@ -44,7 +40,7 @@ struct log_policy_format_text_ctor_type
 
 /* -- Methods -- */
 
-LOG_API log_policy_interface log_policy_format_text_interface(void);
+LOG_API struct log_policy_interface_type *log_policy_format_text_interface(void);
 
 #ifdef __cplusplus
 }

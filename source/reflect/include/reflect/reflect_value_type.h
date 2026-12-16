@@ -58,7 +58,7 @@ extern "C" {
 *  @return
 *    Pointer to value if success, null otherwise
 */
-REFLECT_API value value_type_create(const void *data, size_t bytes, type_id id);
+REFLECT_API struct value_type *value_type_create(const void *data, size_t bytes, type_id id);
 
 /**
 *  @brief
@@ -70,7 +70,26 @@ REFLECT_API value value_type_create(const void *data, size_t bytes, type_id id);
 *  @return
 *    Pointer to a deep copy of new value if success, null otherwhise
 */
-REFLECT_API value value_type_copy(value v);
+REFLECT_API struct value_type *value_type_copy(struct value_type *v);
+
+/**
+*  @brief
+*    Compare two values, they are equal if they have the same type and:
+*    arrays and maps have equal elements in the same order, scalars, strings
+*    and buffers have the same content and the rest of types (pointers, futures,
+*    functions, classes, objects, exceptions, throwables, types and templates)
+*    point to the same instance
+*
+*  @param[in] left
+*    Reference to the first value
+*
+*  @param[in] right
+*    Reference to the second value
+*
+*  @return
+*    Zero if the values are equal, different from zero otherwise
+*/
+REFLECT_API int value_type_equal(struct value_type *left, struct value_type *right);
 
 /**
 *  @brief
@@ -91,7 +110,7 @@ REFLECT_API value value_type_copy(value v);
 *  @return
 *    A new value of type pointer, pointing to the @v data
 */
-REFLECT_API value value_type_reference(value v);
+REFLECT_API struct value_type *value_type_reference(struct value_type *v);
 
 /**
 *  @brief
@@ -112,7 +131,7 @@ REFLECT_API value value_type_reference(value v);
 *  @return
 *    The value containing the data which ptr is pointing to
 */
-REFLECT_API value value_type_dereference(value v);
+REFLECT_API struct value_type *value_type_dereference(struct value_type *v);
 
 /**
 *  @brief
@@ -124,7 +143,7 @@ REFLECT_API value value_type_dereference(value v);
 *  @return
 *    Size in bytes of the value type
 */
-REFLECT_API size_t value_type_size(value v);
+REFLECT_API size_t value_type_size(struct value_type *v);
 
 /**
 *  @brief
@@ -148,7 +167,7 @@ REFLECT_API size_t value_type_count(void *v);
 *  @return
 *    Return type id assigned to value
 */
-REFLECT_API type_id value_type_id(value v);
+REFLECT_API type_id value_type_id(struct value_type *v);
 
 /**
 *  @brief
@@ -160,7 +179,7 @@ REFLECT_API type_id value_type_id(value v);
 *  @return
 *    Pointer to value if success, null otherwise
 */
-REFLECT_API value value_create_bool(boolean b);
+REFLECT_API struct value_type *value_create_bool(boolean b);
 
 /**
 *  @brief
@@ -172,7 +191,7 @@ REFLECT_API value value_create_bool(boolean b);
 *  @return
 *    Pointer to value if success, null otherwise
 */
-REFLECT_API value value_create_char(char c);
+REFLECT_API struct value_type *value_create_char(char c);
 
 /**
 *  @brief
@@ -184,7 +203,7 @@ REFLECT_API value value_create_char(char c);
 *  @return
 *    Pointer to value if success, null otherwise
 */
-REFLECT_API value value_create_short(short s);
+REFLECT_API struct value_type *value_create_short(short s);
 
 /**
 *  @brief
@@ -196,7 +215,7 @@ REFLECT_API value value_create_short(short s);
 *  @return
 *    Pointer to value if success, null otherwise
 */
-REFLECT_API value value_create_int(int i);
+REFLECT_API struct value_type *value_create_int(int i);
 
 /**
 *  @brief
@@ -208,7 +227,7 @@ REFLECT_API value value_create_int(int i);
 *  @return
 *    Pointer to value if success, null otherwise
 */
-REFLECT_API value value_create_long(long l);
+REFLECT_API struct value_type *value_create_long(long l);
 
 /**
 *  @brief
@@ -220,7 +239,7 @@ REFLECT_API value value_create_long(long l);
 *  @return
 *    Pointer to value if success, null otherwise
 */
-REFLECT_API value value_create_float(float f);
+REFLECT_API struct value_type *value_create_float(float f);
 
 /**
 *  @brief
@@ -232,7 +251,7 @@ REFLECT_API value value_create_float(float f);
 *  @return
 *    Pointer to value if success, null otherwise
 */
-REFLECT_API value value_create_double(double d);
+REFLECT_API struct value_type *value_create_double(double d);
 
 /**
 *  @brief
@@ -247,7 +266,7 @@ REFLECT_API value value_create_double(double d);
 *  @return
 *    Pointer to value if success, null otherwise
 */
-REFLECT_API value value_create_string(const char *str, size_t length);
+REFLECT_API struct value_type *value_create_string(const char *str, size_t length);
 
 /**
 *  @brief
@@ -262,7 +281,7 @@ REFLECT_API value value_create_string(const char *str, size_t length);
 *  @return
 *    Pointer to value if success, null otherwise
 */
-REFLECT_API value value_create_buffer(const void *buffer, size_t size);
+REFLECT_API struct value_type *value_create_buffer(const void *buffer, size_t size);
 
 /**
 *  @brief
@@ -277,7 +296,7 @@ REFLECT_API value value_create_buffer(const void *buffer, size_t size);
 *  @return
 *    Pointer to value if success, null otherwise
 */
-REFLECT_API value value_create_array(const value *values, size_t size);
+REFLECT_API struct value_type *value_create_array(struct value_type *const *values, size_t size);
 
 /**
 *  @brief
@@ -292,7 +311,7 @@ REFLECT_API value value_create_array(const value *values, size_t size);
 *  @return
 *    Pointer to value if success, null otherwise
 */
-REFLECT_API value value_create_map(const value *tuples, size_t size);
+REFLECT_API struct value_type *value_create_map(struct value_type *const *tuples, size_t size);
 
 /**
 *  @brief
@@ -304,7 +323,7 @@ REFLECT_API value value_create_map(const value *tuples, size_t size);
 *  @return
 *    Pointer to value if success, null otherwise
 */
-REFLECT_API value value_create_ptr(const void *ptr);
+REFLECT_API struct value_type *value_create_ptr(const void *ptr);
 
 /**
 *  @brief
@@ -316,7 +335,7 @@ REFLECT_API value value_create_ptr(const void *ptr);
 *  @return
 *    Pointer to value if success, null otherwise
 */
-REFLECT_API value value_create_future(future f);
+REFLECT_API struct value_type *value_create_future(struct future_type *f);
 
 /**
 *  @brief
@@ -328,7 +347,7 @@ REFLECT_API value value_create_future(future f);
 *  @return
 *    Pointer to value if success, null otherwise
 */
-REFLECT_API value value_create_function(function f);
+REFLECT_API struct value_type *value_create_function(struct function_type *f);
 
 /**
 *  @brief
@@ -343,7 +362,7 @@ REFLECT_API value value_create_function(function f);
 *  @return
 *    Pointer to value if success, null otherwise
 */
-REFLECT_API value value_create_function_closure(function f, void *c);
+REFLECT_API struct value_type *value_create_function_closure(struct function_type *f, void *c);
 
 /**
 *  @brief
@@ -352,7 +371,7 @@ REFLECT_API value value_create_function_closure(function f, void *c);
 *  @return
 *    Pointer to value if success, null otherwise
 */
-REFLECT_API value value_create_null(void);
+REFLECT_API struct value_type *value_create_null(void);
 
 /**
 *  @brief
@@ -364,7 +383,7 @@ REFLECT_API value value_create_null(void);
 *  @return
 *    Pointer to value if success, null otherwise
 */
-REFLECT_API value value_create_class(klass c);
+REFLECT_API struct value_type *value_create_class(struct class_type *c);
 
 /**
 *  @brief
@@ -376,7 +395,7 @@ REFLECT_API value value_create_class(klass c);
 *  @return
 *    Pointer to value if success, null otherwise
 */
-REFLECT_API value value_create_object(object o);
+REFLECT_API struct value_type *value_create_object(struct object_type *o);
 
 /**
 *  @brief
@@ -388,7 +407,7 @@ REFLECT_API value value_create_object(object o);
 *  @return
 *    Pointer to value if success, null otherwise
 */
-REFLECT_API value value_create_exception(exception ex);
+REFLECT_API struct value_type *value_create_exception(struct exception_type *ex);
 
 /**
 *  @brief
@@ -400,7 +419,19 @@ REFLECT_API value value_create_exception(exception ex);
 *  @return
 *    Pointer to value if success, null otherwise
 */
-REFLECT_API value value_create_throwable(throwable th);
+REFLECT_API struct value_type *value_create_throwable(struct throwable_type *th);
+
+/**
+*  @brief
+*    Create a value from type @t
+*
+*  @param[in] t
+*    Pointer to type will be copied into value
+*
+*  @return
+*    Pointer to value if success, null otherwise
+*/
+REFLECT_API struct value_type *value_create_type(struct type_type *t);
 
 /**
 *  @brief
@@ -412,7 +443,7 @@ REFLECT_API value value_create_throwable(throwable th);
 *  @return
 *    Pointer to value if success, null otherwise
 */
-REFLECT_API value value_create_template(reflect_template tpl);
+REFLECT_API struct value_type *value_create_template(struct template_type *tpl);
 
 /**
 *  @brief
@@ -424,7 +455,7 @@ REFLECT_API value value_create_template(reflect_template tpl);
 *  @return
 *    Value converted to boolean
 */
-REFLECT_API boolean value_to_bool(value v);
+REFLECT_API boolean value_to_bool(struct value_type *v);
 
 /**
 *  @brief
@@ -436,7 +467,7 @@ REFLECT_API boolean value_to_bool(value v);
 *  @return
 *    Value converted to char
 */
-REFLECT_API char value_to_char(value v);
+REFLECT_API char value_to_char(struct value_type *v);
 
 /**
 *  @brief
@@ -448,7 +479,7 @@ REFLECT_API char value_to_char(value v);
 *  @return
 *    Value converted to short
 */
-REFLECT_API short value_to_short(value v);
+REFLECT_API short value_to_short(struct value_type *v);
 
 /**
 *  @brief
@@ -460,7 +491,7 @@ REFLECT_API short value_to_short(value v);
 *  @return
 *    Value converted to integer
 */
-REFLECT_API int value_to_int(value v);
+REFLECT_API int value_to_int(struct value_type *v);
 
 /**
 *  @brief
@@ -472,7 +503,7 @@ REFLECT_API int value_to_int(value v);
 *  @return
 *    Value converted to long integer
 */
-REFLECT_API long value_to_long(value v);
+REFLECT_API long value_to_long(struct value_type *v);
 
 /**
 *  @brief
@@ -484,7 +515,7 @@ REFLECT_API long value_to_long(value v);
 *  @return
 *    Value converted to float
 */
-REFLECT_API float value_to_float(value v);
+REFLECT_API float value_to_float(struct value_type *v);
 
 /**
 *  @brief
@@ -496,7 +527,7 @@ REFLECT_API float value_to_float(value v);
 *  @return
 *    Value converted to dobule
 */
-REFLECT_API double value_to_double(value v);
+REFLECT_API double value_to_double(struct value_type *v);
 
 /**
 *  @brief
@@ -508,7 +539,7 @@ REFLECT_API double value_to_double(value v);
 *  @return
 *    Value converted to a C string (null terminated)
 */
-REFLECT_API char *value_to_string(value v);
+REFLECT_API char *value_to_string(struct value_type *v);
 
 /**
 *  @brief
@@ -520,7 +551,7 @@ REFLECT_API char *value_to_string(value v);
 *  @return
 *    Value converted to memory block
 */
-REFLECT_API void *value_to_buffer(value v);
+REFLECT_API void *value_to_buffer(struct value_type *v);
 
 /**
 *  @brief
@@ -532,7 +563,7 @@ REFLECT_API void *value_to_buffer(value v);
 *  @return
 *    Value converted to array of values
 */
-REFLECT_API value *value_to_array(value v);
+REFLECT_API struct value_type **value_to_array(struct value_type *v);
 
 /**
 *  @brief
@@ -544,7 +575,7 @@ REFLECT_API value *value_to_array(value v);
 *  @return
 *    Value converted to map (array of tuples (array of values))
 */
-REFLECT_API value *value_to_map(value v);
+REFLECT_API struct value_type **value_to_map(struct value_type *v);
 
 /**
 *  @brief
@@ -556,7 +587,7 @@ REFLECT_API value *value_to_map(value v);
 *  @return
 *    Value converted to pointer
 */
-REFLECT_API void *value_to_ptr(value v);
+REFLECT_API void *value_to_ptr(struct value_type *v);
 
 /**
 *  @brief
@@ -568,7 +599,7 @@ REFLECT_API void *value_to_ptr(value v);
 *  @return
 *    Value converted to future
 */
-REFLECT_API future value_to_future(value v);
+REFLECT_API struct future_type *value_to_future(struct value_type *v);
 
 /**
 *  @brief
@@ -580,7 +611,7 @@ REFLECT_API future value_to_future(value v);
 *  @return
 *    Value converted to function
 */
-REFLECT_API function value_to_function(value v);
+REFLECT_API struct function_type *value_to_function(struct value_type *v);
 
 /**
 *  @brief
@@ -592,7 +623,7 @@ REFLECT_API function value_to_function(value v);
 *  @return
 *    Value converted to null
 */
-REFLECT_API void *value_to_null(value v);
+REFLECT_API void *value_to_null(struct value_type *v);
 
 /**
 *  @brief
@@ -604,7 +635,7 @@ REFLECT_API void *value_to_null(value v);
 *  @return
 *    Value converted to class
 */
-REFLECT_API klass value_to_class(value v);
+REFLECT_API struct class_type *value_to_class(struct value_type *v);
 
 /**
 *  @brief
@@ -616,7 +647,7 @@ REFLECT_API klass value_to_class(value v);
 *  @return
 *    Value converted to object
 */
-REFLECT_API object value_to_object(value v);
+REFLECT_API struct object_type *value_to_object(struct value_type *v);
 
 /**
 *  @brief
@@ -628,7 +659,7 @@ REFLECT_API object value_to_object(value v);
 *  @return
 *    Value converted to exception
 */
-REFLECT_API exception value_to_exception(value v);
+REFLECT_API struct exception_type *value_to_exception(struct value_type *v);
 
 /**
 *  @brief
@@ -640,7 +671,19 @@ REFLECT_API exception value_to_exception(value v);
 *  @return
 *    Value converted to throwable
 */
-REFLECT_API throwable value_to_throwable(value v);
+REFLECT_API struct throwable_type *value_to_throwable(struct value_type *v);
+
+/**
+*  @brief
+*    Convert value @v to type
+*
+*  @param[in] v
+*    Reference to the value
+*
+*  @return
+*    Value converted to type
+*/
+REFLECT_API struct type_type *value_to_type(struct value_type *v);
 
 /**
 *  @brief
@@ -652,7 +695,7 @@ REFLECT_API throwable value_to_throwable(value v);
 *  @return
 *    Value converted to template
 */
-REFLECT_API reflect_template value_to_template(value v);
+REFLECT_API struct template_type *value_to_template(struct value_type *v);
 
 /**
 *  @brief
@@ -667,7 +710,7 @@ REFLECT_API reflect_template value_to_template(value v);
 *  @return
 *    Value with boolean @b assigned to it
 */
-REFLECT_API value value_from_bool(value v, boolean b);
+REFLECT_API struct value_type *value_from_bool(struct value_type *v, boolean b);
 
 /**
 *  @brief
@@ -682,7 +725,7 @@ REFLECT_API value value_from_bool(value v, boolean b);
 *  @return
 *    Value with char @c assigned to it
 */
-REFLECT_API value value_from_char(value v, char c);
+REFLECT_API struct value_type *value_from_char(struct value_type *v, char c);
 
 /**
 *  @brief
@@ -697,7 +740,7 @@ REFLECT_API value value_from_char(value v, char c);
 *  @return
 *    Value with short @s assigned to it
 */
-REFLECT_API value value_from_short(value v, short s);
+REFLECT_API struct value_type *value_from_short(struct value_type *v, short s);
 
 /**
 *  @brief
@@ -712,7 +755,7 @@ REFLECT_API value value_from_short(value v, short s);
 *  @return
 *    Value with integer @i assigned to it
 */
-REFLECT_API value value_from_int(value v, int i);
+REFLECT_API struct value_type *value_from_int(struct value_type *v, int i);
 
 /**
 *  @brief
@@ -727,7 +770,7 @@ REFLECT_API value value_from_int(value v, int i);
 *  @return
 *    Value with long @l assigned to it
 */
-REFLECT_API value value_from_long(value v, long l);
+REFLECT_API struct value_type *value_from_long(struct value_type *v, long l);
 
 /**
 *  @brief
@@ -742,7 +785,7 @@ REFLECT_API value value_from_long(value v, long l);
 *  @return
 *    Value with float @f assigned to it
 */
-REFLECT_API value value_from_float(value v, float f);
+REFLECT_API struct value_type *value_from_float(struct value_type *v, float f);
 
 /**
 *  @brief
@@ -757,7 +800,7 @@ REFLECT_API value value_from_float(value v, float f);
 *  @return
 *    Value with double @d assigned to it
 */
-REFLECT_API value value_from_double(value v, double d);
+REFLECT_API struct value_type *value_from_double(struct value_type *v, double d);
 
 /**
 *  @brief
@@ -776,7 +819,7 @@ REFLECT_API value value_from_double(value v, double d);
 *  @return
 *    Value with string @str assigned to it
 */
-REFLECT_API value value_from_string(value v, const char *str, size_t length);
+REFLECT_API struct value_type *value_from_string(struct value_type *v, const char *str, size_t length);
 
 /**
 *  @brief
@@ -794,7 +837,7 @@ REFLECT_API value value_from_string(value v, const char *str, size_t length);
 *  @return
 *    Value with array @buffer assigned to it
 */
-REFLECT_API value value_from_buffer(value v, const void *buffer, size_t size);
+REFLECT_API struct value_type *value_from_buffer(struct value_type *v, const void *buffer, size_t size);
 
 /**
 *  @brief
@@ -812,7 +855,7 @@ REFLECT_API value value_from_buffer(value v, const void *buffer, size_t size);
 *  @return
 *    Value with array of values @values assigned to it
 */
-REFLECT_API value value_from_array(value v, const value *values, size_t size);
+REFLECT_API struct value_type *value_from_array(struct value_type *v, struct value_type *const *values, size_t size);
 
 /**
 *  @brief
@@ -830,7 +873,7 @@ REFLECT_API value value_from_array(value v, const value *values, size_t size);
 *  @return
 *    Value with array of tuples @tuples assigned to it
 */
-REFLECT_API value value_from_map(value v, const value *tuples, size_t size);
+REFLECT_API struct value_type *value_from_map(struct value_type *v, struct value_type *const *tuples, size_t size);
 
 /**
 *  @brief
@@ -845,7 +888,7 @@ REFLECT_API value value_from_map(value v, const value *tuples, size_t size);
 *  @return
 *    Value with pointer @ptr assigned to it
 */
-REFLECT_API value value_from_ptr(value v, const void *ptr);
+REFLECT_API struct value_type *value_from_ptr(struct value_type *v, const void *ptr);
 
 /**
 *  @brief
@@ -860,7 +903,7 @@ REFLECT_API value value_from_ptr(value v, const void *ptr);
 *  @return
 *    Value with future @future assigned to it
 */
-REFLECT_API value value_from_future(value v, future f);
+REFLECT_API struct value_type *value_from_future(struct value_type *v, struct future_type *f);
 
 /**
 *  @brief
@@ -875,7 +918,7 @@ REFLECT_API value value_from_future(value v, future f);
 *  @return
 *    Value with function @f assigned to it
 */
-REFLECT_API value value_from_function(value v, function f);
+REFLECT_API struct value_type *value_from_function(struct value_type *v, struct function_type *f);
 
 /**
 *  @brief
@@ -887,7 +930,7 @@ REFLECT_API value value_from_function(value v, function f);
 *  @return
 *    Value with null assigned to it
 */
-REFLECT_API value value_from_null(value v);
+REFLECT_API struct value_type *value_from_null(struct value_type *v);
 
 /**
 *  @brief
@@ -902,7 +945,7 @@ REFLECT_API value value_from_null(value v);
 *  @return
 *    Value with class @c assigned to it
 */
-REFLECT_API value value_from_class(value v, klass c);
+REFLECT_API struct value_type *value_from_class(struct value_type *v, struct class_type *c);
 
 /**
 *  @brief
@@ -917,7 +960,7 @@ REFLECT_API value value_from_class(value v, klass c);
 *  @return
 *    Value with object @o assigned to it
 */
-REFLECT_API value value_from_object(value v, object o);
+REFLECT_API struct value_type *value_from_object(struct value_type *v, struct object_type *o);
 
 /**
 *  @brief
@@ -932,7 +975,7 @@ REFLECT_API value value_from_object(value v, object o);
 *  @return
 *    Value with exception @ex assigned to it
 */
-REFLECT_API value value_from_exception(value v, exception ex);
+REFLECT_API struct value_type *value_from_exception(struct value_type *v, struct exception_type *ex);
 
 /**
 *  @brief
@@ -947,7 +990,22 @@ REFLECT_API value value_from_exception(value v, exception ex);
 *  @return
 *    Value with throwable @th assigned to it
 */
-REFLECT_API value value_from_throwable(value v, throwable th);
+REFLECT_API struct value_type *value_from_throwable(struct value_type *v, struct throwable_type *th);
+
+/**
+*  @brief
+*    Assign type reference @t to value @v
+*
+*  @param[in] v
+*    Reference to the value
+*
+*  @param[in] t
+*    Type to be assigned to value @v
+*
+*  @return
+*    Value with type @t assigned to it
+*/
+REFLECT_API struct value_type *value_from_type(struct value_type *v, struct type_type *t);
 
 /**
 *  @brief
@@ -962,7 +1020,7 @@ REFLECT_API value value_from_throwable(value v, throwable th);
 *  @return
 *    Value with template @tpl assigned to it
 */
-REFLECT_API value value_from_template(value v, reflect_template tpl);
+REFLECT_API struct value_type *value_from_template(struct value_type *v, struct template_type *tpl);
 
 /**
 *  @brief
@@ -972,7 +1030,7 @@ REFLECT_API value value_from_template(value v, reflect_template tpl);
 *    Reference to the value
 *
 */
-REFLECT_API void value_type_destroy(value v);
+REFLECT_API void value_type_destroy(struct value_type *v);
 
 #ifdef __cplusplus
 }

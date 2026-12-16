@@ -29,9 +29,9 @@
 struct py_loader_impl_func_type
 {
 	PyObject_HEAD
-	loader_impl impl;
-	loader_impl_py py_impl;
-	value callback;
+	struct loader_impl_type *impl;
+	struct loader_impl_py_type *py_impl;
+	struct value_type *callback;
 };
 
 static void py_loader_impl_func_dealloc(PyObject *self)
@@ -62,7 +62,7 @@ static PyObject *py_loader_impl_func_call(PyObject *self, PyObject *args, PyObje
 
 	Py_ssize_t callee_args_size = PyTuple_Size(args);
 	size_t args_size = callee_args_size < 0 ? 0 : (size_t)callee_args_size;
-	void **value_args = args_size == 0 ? metacall_null_args : malloc(sizeof(void *) * args_size);
+	struct value_type **value_args = args_size == 0 ? metacall_null_args : malloc(sizeof(struct value_type *) * args_size);
 
 	if (value_args == NULL)
 	{
@@ -89,7 +89,7 @@ static PyObject *py_loader_impl_func_call(PyObject *self, PyObject *args, PyObje
 	}
 
 	/* Execute the callback */
-	value ret = (value)function_call(value_to_function(wrapped->callback), value_args, args_size);
+	struct value_type *ret = (struct value_type *)function_call(value_to_function(wrapped->callback), value_args, args_size);
 
 	/* Destroy argument values */
 	for (size_t args_count = 0; args_count < args_size; ++args_count)
@@ -187,7 +187,7 @@ int py_loader_impl_func_check(PyObject *obj)
 	return PyObject_TypeCheck(obj, &py_loader_impl_func_type);
 }
 
-void *py_loader_impl_func_copy(PyObject *obj)
+struct value_type *py_loader_impl_func_copy(PyObject *obj)
 {
 	struct py_loader_impl_func_type *wrapped = (struct py_loader_impl_func_type *)obj;
 
@@ -199,7 +199,7 @@ void *py_loader_impl_func_copy(PyObject *obj)
 	return metacall_value_copy(wrapped->callback);
 }
 
-PyObject *py_loader_impl_func_new(loader_impl impl, loader_impl_py py_impl, value callback)
+PyObject *py_loader_impl_func_new(struct loader_impl_type *impl, struct loader_impl_py_type *py_impl, struct value_type *callback)
 {
 	struct py_loader_impl_func_type *wrapped = PyObject_New(struct py_loader_impl_func_type, &py_loader_impl_func_type);
 

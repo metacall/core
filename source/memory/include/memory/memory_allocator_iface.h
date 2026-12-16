@@ -51,8 +51,6 @@ typedef void (*memory_allocator_deallocate_ptr)(memory_allocator_impl, void *);
 
 typedef void (*memory_allocator_destroy_ptr)(memory_allocator_impl);
 
-typedef struct memory_allocator_iface_type *memory_allocator_iface;
-
 /* -- Member Data -- */
 
 struct memory_allocator_iface_type

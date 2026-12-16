@@ -23,7 +23,7 @@
 #include <node_loader/node_loader.h>
 #include <node_loader/node_loader_impl.h>
 
-loader_impl_interface node_loader_impl_interface_singleton(void)
+struct loader_impl_interface_type *node_loader_impl_interface_singleton(void)
 {
 	static struct loader_impl_interface_type loader_impl_interface_node = {
 		&node_loader_impl_initialize,

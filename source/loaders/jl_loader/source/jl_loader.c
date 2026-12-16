@@ -23,7 +23,7 @@
 #include <jl_loader/jl_loader.h>
 #include <jl_loader/jl_loader_impl.h>
 
-loader_impl_interface jl_loader_impl_interface_singleton(void)
+struct loader_impl_interface_type *jl_loader_impl_interface_singleton(void)
 {
 	static struct loader_impl_interface_type loader_impl_interface_jl = {
 		&jl_loader_impl_initialize,

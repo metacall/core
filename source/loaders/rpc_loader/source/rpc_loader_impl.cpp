@@ -22,6 +22,12 @@
 
 #include <concurrentqueue.h>
 
+#include <loader/loader.h>
+#include <log/log.h>
+#include <memory/memory.h>
+#include <reflect/reflect.h>
+#include <serial/serial.h>
+
 #include <metacall/metacall.hpp>
 
 #include <curl/curl.h>
@@ -46,7 +52,7 @@
 /* Forward declaration for async context */
 struct rpc_async_context;
 
-typedef struct loader_impl_rpc_type
+struct loader_impl_rpc_type
 {
 	CURL *discover_curl;
 	CURLM *async_multi;
@@ -54,35 +60,31 @@ typedef struct loader_impl_rpc_type
 	std::atomic<bool> exit_flag;
 	moodycamel::ConcurrentQueue<rpc_async_context *> async_queue;
 	void *allocator;
-	metacall::detail::serial cached_serial;
+	struct plugin_type *cached_serial;
 	struct curl_slist *headers;
-	std::map<type_id, type> types;
+	std::map<type_id, struct type_type *> types;
 	std::set<std::string> execution_paths;
+};
 
-} *loader_impl_rpc;
-
-typedef struct loader_impl_rpc_handle_type
+struct loader_impl_rpc_handle_type
 {
 	std::vector<metacall::map_typed<std::string, metacall::value>> configs;
+};
 
-} *loader_impl_rpc_handle;
-
-typedef struct loader_impl_rpc_function_type
+struct loader_impl_rpc_function_type
 {
-	loader_impl_rpc_function_type(loader_impl_rpc rpc_impl, const std::string &url, bool is_async, const std::string &func_name, const int &timeout) :
+	loader_impl_rpc_function_type(struct loader_impl_rpc_type *rpc_impl, const std::string &url, bool is_async, const std::string &func_name, const int &timeout) :
 		rpc_impl(rpc_impl), url(url + (is_async ? "await/" : "call/") + func_name), timeout(timeout) {}
 
-	loader_impl_rpc rpc_impl;
+	struct loader_impl_rpc_type *rpc_impl;
 	std::string url;
 	int timeout;
+};
 
-} *loader_impl_rpc_function;
-
-typedef struct loader_impl_rpc_write_data_type
+struct loader_impl_rpc_write_data_type
 {
 	std::string buffer;
-
-} *loader_impl_rpc_write_data;
+};
 
 /* Context for a single async RPC call */
 struct rpc_async_context
@@ -96,12 +98,12 @@ struct rpc_async_context
 };
 
 static size_t rpc_loader_impl_write_data(void *buffer, size_t size, size_t nmemb, void *userp);
-static int rpc_loader_impl_discover_value(loader_impl_rpc rpc_impl, const std::string &url, value v, context ctx, const int &timeout);
-static int rpc_loader_impl_initialize_types(loader_impl impl, loader_impl_rpc rpc_impl);
+static int rpc_loader_impl_discover_value(struct loader_impl_rpc_type *rpc_impl, const std::string &url, struct value_type *v, struct context_type *ctx, const int &timeout);
+static int rpc_loader_impl_initialize_types(struct loader_impl_type *impl, struct loader_impl_rpc_type *rpc_impl);
 
 size_t rpc_loader_impl_write_data(void *buffer, size_t size, size_t nmemb, void *userp)
 {
-	loader_impl_rpc_write_data write_data = static_cast<loader_impl_rpc_write_data>(userp);
+	struct loader_impl_rpc_write_data_type *write_data = static_cast<struct loader_impl_rpc_write_data_type *>(userp);
 	const size_t data_len = size * nmemb;
 	try
 	{
@@ -114,7 +116,7 @@ size_t rpc_loader_impl_write_data(void *buffer, size_t size, size_t nmemb, void 
 	return data_len;
 }
 
-int type_rpc_interface_create(type t, type_impl impl)
+int type_rpc_interface_create(struct type_type *t, type_impl impl)
 {
 	/* TODO */
 
@@ -124,7 +126,7 @@ int type_rpc_interface_create(type t, type_impl impl)
 	return 0;
 }
 
-void type_rpc_interface_destroy(type t, type_impl impl)
+void type_rpc_interface_destroy(struct type_type *t, type_impl impl)
 {
 	/* TODO */
 
@@ -132,7 +134,7 @@ void type_rpc_interface_destroy(type t, type_impl impl)
 	(void)impl;
 }
 
-type_interface type_rpc_singleton(void)
+struct type_interface_type *type_rpc_singleton(void)
 {
 	static struct type_interface_type rpc_type_interface = {
 		&type_rpc_interface_create,
@@ -142,7 +144,7 @@ type_interface type_rpc_singleton(void)
 	return &rpc_type_interface;
 }
 
-int function_rpc_interface_create(function func, function_impl impl)
+int function_rpc_interface_create(struct function_type *func, function_impl impl)
 {
 	/* TODO */
 
@@ -152,18 +154,18 @@ int function_rpc_interface_create(function func, function_impl impl)
 	return 0;
 }
 
-function_return function_rpc_interface_invoke(function func, function_impl impl, function_args args, size_t size)
+struct value_type *function_rpc_interface_invoke(struct function_type *func, function_impl impl, struct value_type *args[], size_t size)
 {
-	loader_impl_rpc_function rpc_function = static_cast<loader_impl_rpc_function>(impl);
-	loader_impl_rpc rpc_impl = rpc_function->rpc_impl;
-	value v = metacall::metacall_value_create_array(NULL, size);
+	struct loader_impl_rpc_function_type *rpc_function = static_cast<struct loader_impl_rpc_function_type *>(impl);
+	struct loader_impl_rpc_type *rpc_impl = rpc_function->rpc_impl;
+	struct value_type *v = metacall::metacall_value_create_array(NULL, size);
 	size_t body_request_size = 0;
 
 	(void)func;
 
 	if (size > 0)
 	{
-		void **v_array = metacall::metacall_value_to_array(v);
+		struct value_type **v_array = metacall::metacall_value_to_array(v);
 
 		for (size_t arg = 0; arg < size; ++arg)
 		{
@@ -171,14 +173,14 @@ function_return function_rpc_interface_invoke(function func, function_impl impl,
 		}
 	}
 
-	char *buffer = serial_serialize(rpc_impl->cached_serial, (value)v, &body_request_size, (metacall::detail::memory_allocator)rpc_impl->allocator);
+	char *buffer = serial_serialize(rpc_impl->cached_serial, (struct value_type *)v, &body_request_size, (struct memory_allocator_type *)rpc_impl->allocator);
 
 	/* Destroy the value without destroying the contents of the array */
 	value_destroy(v);
 
 	if (body_request_size == 0)
 	{
-		log_write("metacall", metacall::detail::LOG_LEVEL_ERROR, "Invalid serialization of the values to the endpoint %s", rpc_function->url.c_str());
+		log_write("metacall", LOG_LEVEL_ERROR, "Invalid serialization of the values to the endpoint %s", rpc_function->url.c_str());
 		return NULL;
 	}
 
@@ -187,7 +189,7 @@ function_return function_rpc_interface_invoke(function func, function_impl impl,
 
 	if (easy == NULL)
 	{
-		log_write("metacall", metacall::detail::LOG_LEVEL_ERROR, "Could not create CURL handle for sync call to %s", rpc_function->url.c_str());
+		log_write("metacall", LOG_LEVEL_ERROR, "Could not create CURL handle for sync call to %s", rpc_function->url.c_str());
 		metacall::metacall_allocator_free(rpc_impl->allocator, buffer);
 		return NULL;
 	}
@@ -203,7 +205,7 @@ function_return function_rpc_interface_invoke(function func, function_impl impl,
 	curl_easy_setopt(easy, CURLOPT_URL, rpc_function->url.c_str());
 	curl_easy_setopt(easy, CURLOPT_POSTFIELDS, buffer);
 	curl_easy_setopt(easy, CURLOPT_POSTFIELDSIZE, body_request_size - 1);
-	curl_easy_setopt(easy, CURLOPT_WRITEDATA, static_cast<loader_impl_rpc_write_data>(&write_data));
+	curl_easy_setopt(easy, CURLOPT_WRITEDATA, static_cast<struct loader_impl_rpc_write_data_type *>(&write_data));
 	curl_easy_setopt(easy, CURLOPT_TIMEOUT_MS, rpc_function->timeout);
 
 	CURLcode res;
@@ -216,18 +218,18 @@ function_return function_rpc_interface_invoke(function func, function_impl impl,
 
 	if (res != CURLE_OK)
 	{
-		log_write("metacall", metacall::detail::LOG_LEVEL_ERROR, "Could not call to the API endpoint %s [%s]", rpc_function->url.c_str(), curl_easy_strerror(res));
+		log_write("metacall", LOG_LEVEL_ERROR, "Could not call to the API endpoint %s [%s]", rpc_function->url.c_str(), curl_easy_strerror(res));
 		return NULL;
 	}
 
 	/* Deserialize the call result data */
 	const size_t write_data_size = write_data.buffer.length() + 1;
 
-	void *result_value = serial_deserialize(rpc_impl->cached_serial, write_data.buffer.c_str(), write_data_size, (metacall::detail::memory_allocator)rpc_impl->allocator);
+	struct value_type *result_value = serial_deserialize(rpc_impl->cached_serial, write_data.buffer.c_str(), write_data_size, (struct memory_allocator_type *)rpc_impl->allocator);
 
 	if (result_value == NULL)
 	{
-		log_write("metacall", metacall::detail::LOG_LEVEL_ERROR, "Could not deserialize the call result from API endpoint %s", rpc_function->url.c_str());
+		log_write("metacall", LOG_LEVEL_ERROR, "Could not deserialize the call result from API endpoint %s", rpc_function->url.c_str());
 	}
 
 	return result_value;
@@ -236,7 +238,7 @@ function_return function_rpc_interface_invoke(function func, function_impl impl,
 /* Poll loop: runs in a single thread, drives all async transfers.
  * Uses lock-free queue (MPSC) + curl_multi_wakeup for zero-mutex design.
  * Only this thread touches the CURLM* multi handle. */
-static void rpc_poll_loop(loader_impl_rpc rpc_impl)
+static void rpc_poll_loop(struct loader_impl_rpc_type *rpc_impl)
 {
 	int still_running = 0;
 
@@ -283,12 +285,12 @@ static void rpc_poll_loop(loader_impl_rpc rpc_impl)
 				if (result != CURLE_OK)
 				{
 #if (!defined(NDEBUG) || defined(DEBUG) || defined(_DEBUG) || defined(__DEBUG) || defined(__DEBUG__))
-					log_write("metacall", metacall::detail::LOG_LEVEL_ERROR, "Async HTTP request failed [%s]: %s", done_ctx->url.c_str(), curl_easy_strerror(result));
+					log_write("metacall", LOG_LEVEL_ERROR, "Async HTTP request failed [%s]: %s", done_ctx->url.c_str(), curl_easy_strerror(result));
 #endif
 
 					if (done_ctx->reject_callback != NULL)
 					{
-						value error = metacall::metacall_error_throw("RPCLoader", 0, "", "Async HTTP request failed [%s]: %s", done_ctx->url.c_str(), curl_easy_strerror(result));
+						struct value_type *error = metacall::metacall_error_throw("RPCLoader", 0, "", "Async HTTP request failed [%s]: %s", done_ctx->url.c_str(), curl_easy_strerror(result));
 						done_ctx->reject_callback(error, done_ctx->context);
 						metacall::metacall_value_destroy(error);
 					}
@@ -300,22 +302,22 @@ static void rpc_poll_loop(loader_impl_rpc rpc_impl)
 				/* Deserialize the response */
 				const size_t write_data_size = done_ctx->write_data.buffer.length() + 1;
 
-				struct metacall::metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+				metacall::metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 				void *allocator = metacall_allocator_create(metacall::METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 
-				void *result_value = serial_deserialize(rpc_impl->cached_serial, done_ctx->write_data.buffer.c_str(), write_data_size, (metacall::detail::memory_allocator)allocator);
+				struct value_type *result_value = serial_deserialize(rpc_impl->cached_serial, done_ctx->write_data.buffer.c_str(), write_data_size, (struct memory_allocator_type *)allocator);
 
 				metacall::metacall_allocator_destroy(allocator);
 
 				if (result_value == NULL)
 				{
 #if (!defined(NDEBUG) || defined(DEBUG) || defined(_DEBUG) || defined(__DEBUG) || defined(__DEBUG__))
-					log_write("metacall", metacall::detail::LOG_LEVEL_ERROR, "Could not deserialize async call result from API endpoint %s", done_ctx->url.c_str());
+					log_write("metacall", LOG_LEVEL_ERROR, "Could not deserialize async call result from API endpoint %s", done_ctx->url.c_str());
 #endif
 
 					if (done_ctx->reject_callback != NULL)
 					{
-						value error = metacall::metacall_error_throw("RPCLoader", 0, "", "Async HTTP deserialization failed [%s]", done_ctx->url.c_str());
+						struct value_type *error = metacall::metacall_error_throw("RPCLoader", 0, "", "Async HTTP deserialization failed [%s]", done_ctx->url.c_str());
 						done_ctx->reject_callback(error, done_ctx->context);
 						metacall::metacall_value_destroy(error);
 					}
@@ -346,20 +348,20 @@ static void rpc_poll_loop(loader_impl_rpc rpc_impl)
 	}
 }
 
-function_return function_rpc_interface_await(function func, function_impl impl, function_args args, size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context)
+struct value_type *function_rpc_interface_await(struct function_type *func, function_impl impl, struct value_type *args[], size_t size, function_resolve_callback resolve_callback, function_reject_callback reject_callback, void *context)
 {
-	loader_impl_rpc_function rpc_function = static_cast<loader_impl_rpc_function>(impl);
-	loader_impl_rpc rpc_impl = rpc_function->rpc_impl;
+	struct loader_impl_rpc_function_type *rpc_function = static_cast<struct loader_impl_rpc_function_type *>(impl);
+	struct loader_impl_rpc_type *rpc_impl = rpc_function->rpc_impl;
 
 	(void)func;
 
 	/* Serialize arguments */
-	value v = metacall::metacall_value_create_array(NULL, size);
+	struct value_type *v = metacall::metacall_value_create_array(NULL, size);
 	size_t body_request_size = 0;
 
 	if (size > 0)
 	{
-		void **v_array = metacall::metacall_value_to_array(v);
+		struct value_type **v_array = metacall::metacall_value_to_array(v);
 
 		for (size_t arg = 0; arg < size; ++arg)
 		{
@@ -367,7 +369,7 @@ function_return function_rpc_interface_await(function func, function_impl impl, 
 		}
 	}
 
-	char *buffer = serial_serialize(rpc_impl->cached_serial, (value)v, &body_request_size, (metacall::detail::memory_allocator)rpc_impl->allocator);
+	char *buffer = serial_serialize(rpc_impl->cached_serial, (struct value_type *)v, &body_request_size, (struct memory_allocator_type *)rpc_impl->allocator);
 
 	/* Destroy the value without destroying the contents of the array */
 	value_destroy(v);
@@ -375,13 +377,13 @@ function_return function_rpc_interface_await(function func, function_impl impl, 
 	if (body_request_size == 0)
 	{
 #if (!defined(NDEBUG) || defined(DEBUG) || defined(_DEBUG) || defined(__DEBUG) || defined(__DEBUG__))
-		log_write("metacall", metacall::detail::LOG_LEVEL_ERROR, "Invalid serialization of the values to the endpoint %s", rpc_function->url.c_str());
+		log_write("metacall", LOG_LEVEL_ERROR, "Invalid serialization of the values to the endpoint %s", rpc_function->url.c_str());
 #endif
 
 		// TODO: Is the reject correct here? Should not we return the exception instead? The function has not been invoked yet
 		if (reject_callback != NULL)
 		{
-			value error = metacall::metacall_error_throw("RPCLoader", 0, "", "Async HTTP serialization failed [%s]", rpc_function->url.c_str());
+			struct value_type *error = metacall::metacall_error_throw("RPCLoader", 0, "", "Async HTTP serialization failed [%s]", rpc_function->url.c_str());
 			reject_callback(error, context);
 			metacall::metacall_value_destroy(error);
 		}
@@ -401,7 +403,7 @@ function_return function_rpc_interface_await(function func, function_impl impl, 
 
 	if (easy == NULL)
 	{
-		log_write("metacall", metacall::detail::LOG_LEVEL_ERROR, "Could not create CURL handle for async call to %s", rpc_function->url.c_str());
+		log_write("metacall", LOG_LEVEL_ERROR, "Could not create CURL handle for async call to %s", rpc_function->url.c_str());
 		metacall::metacall_allocator_free(rpc_impl->allocator, buffer);
 		delete async_ctx;
 		return NULL;
@@ -414,7 +416,7 @@ function_return function_rpc_interface_await(function func, function_impl impl, 
 	curl_easy_setopt(easy, CURLOPT_HTTPHEADER, rpc_impl->headers);
 	curl_easy_setopt(easy, CURLOPT_USERAGENT, "librpc_loader/0.1");
 	curl_easy_setopt(easy, CURLOPT_WRITEFUNCTION, rpc_loader_impl_write_data);
-	curl_easy_setopt(easy, CURLOPT_WRITEDATA, static_cast<loader_impl_rpc_write_data>(&async_ctx->write_data));
+	curl_easy_setopt(easy, CURLOPT_WRITEDATA, static_cast<struct loader_impl_rpc_write_data_type *>(&async_ctx->write_data));
 	curl_easy_setopt(easy, CURLOPT_PRIVATE, async_ctx);
 	curl_easy_setopt(easy, CURLOPT_TIMEOUT_MS, rpc_function->timeout);
 
@@ -437,16 +439,16 @@ function_return function_rpc_interface_await(function func, function_impl impl, 
 	return NULL;
 }
 
-void function_rpc_interface_destroy(function func, function_impl impl)
+void function_rpc_interface_destroy(struct function_type *func, function_impl impl)
 {
-	loader_impl_rpc_function rpc_func = static_cast<loader_impl_rpc_function>(impl);
+	struct loader_impl_rpc_function_type *rpc_func = static_cast<struct loader_impl_rpc_function_type *>(impl);
 
 	(void)func;
 
 	delete rpc_func;
 }
 
-function_interface function_rpc_singleton(void)
+struct function_interface_type *function_rpc_singleton(void)
 {
 	static struct function_interface_type rpc_function_interface = {
 		&function_rpc_interface_create,
@@ -458,7 +460,7 @@ function_interface function_rpc_singleton(void)
 	return &rpc_function_interface;
 }
 
-int rpc_loader_impl_initialize_types(loader_impl impl, loader_impl_rpc rpc_impl)
+int rpc_loader_impl_initialize_types(struct loader_impl_type *impl, struct loader_impl_rpc_type *rpc_impl)
 {
 	/* TODO: Move this to loader_impl by passing the structure and loader_impl_derived callback */
 
@@ -485,11 +487,11 @@ int rpc_loader_impl_initialize_types(loader_impl impl, loader_impl_rpc rpc_impl)
 
 	for (index = 0; index < size; ++index)
 	{
-		type t = type_create(type_id_name_pair[index].id, type_id_name_pair[index].name, NULL, &type_rpc_singleton);
+		struct type_type *t = type_create(type_id_name_pair[index].id, type_id_name_pair[index].name, NULL, &type_rpc_singleton);
 
 		if (t != NULL)
 		{
-			if (metacall::detail::loader_impl_type_define(impl, type_name(t), t) != 0)
+			if (loader_impl_type_define(impl, type_name(t), t) != 0)
 			{
 				type_destroy(t);
 				return 1;
@@ -502,9 +504,9 @@ int rpc_loader_impl_initialize_types(loader_impl impl, loader_impl_rpc rpc_impl)
 	return 0;
 }
 
-loader_impl_data rpc_loader_impl_initialize(loader_impl impl, configuration config)
+loader_impl_data rpc_loader_impl_initialize(struct loader_impl_type *impl, struct configuration_type *config)
 {
-	loader_impl_rpc rpc_impl = new loader_impl_rpc_type();
+	struct loader_impl_rpc_type *rpc_impl = new loader_impl_rpc_type();
 
 	(void)impl;
 	(void)config;
@@ -514,15 +516,15 @@ loader_impl_data rpc_loader_impl_initialize(loader_impl impl, configuration conf
 		return NULL;
 	}
 
-	struct metacall::metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+	metacall::metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 
 	rpc_impl->allocator = metacall_allocator_create(metacall::METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 
-	rpc_impl->cached_serial = metacall::detail::serial_create(metacall::metacall_serial());
+	rpc_impl->cached_serial = serial_create(metacall::metacall_serial());
 
 	if (rpc_impl->allocator == NULL)
 	{
-		log_write("metacall", metacall::detail::LOG_LEVEL_ERROR, "Could not create allocator for serialization");
+		log_write("metacall", LOG_LEVEL_ERROR, "Could not create allocator for serialization");
 
 		delete rpc_impl;
 
@@ -536,7 +538,7 @@ loader_impl_data rpc_loader_impl_initialize(loader_impl impl, configuration conf
 
 	if (rpc_impl->discover_curl == NULL)
 	{
-		log_write("metacall", metacall::detail::LOG_LEVEL_ERROR, "Could not create CURL inspect object");
+		log_write("metacall", LOG_LEVEL_ERROR, "Could not create CURL inspect object");
 
 		metacall::metacall_allocator_destroy(rpc_impl->allocator);
 
@@ -559,7 +561,7 @@ loader_impl_data rpc_loader_impl_initialize(loader_impl impl, configuration conf
 
 	if (rpc_impl->async_multi == NULL)
 	{
-		log_write("metacall", metacall::detail::LOG_LEVEL_ERROR, "Could not create CURL multi handle for async");
+		log_write("metacall", LOG_LEVEL_ERROR, "Could not create CURL multi handle for async");
 
 		curl_easy_cleanup(rpc_impl->discover_curl);
 		metacall::metacall_allocator_destroy(rpc_impl->allocator);
@@ -574,7 +576,7 @@ loader_impl_data rpc_loader_impl_initialize(loader_impl impl, configuration conf
 
 	if (rpc_loader_impl_initialize_types(impl, rpc_impl) != 0)
 	{
-		log_write("metacall", metacall::detail::LOG_LEVEL_ERROR, "Could not create CURL object");
+		log_write("metacall", LOG_LEVEL_ERROR, "Could not create CURL object");
 
 		rpc_impl->exit_flag.store(true);
 		curl_multi_wakeup(rpc_impl->async_multi);
@@ -589,35 +591,35 @@ loader_impl_data rpc_loader_impl_initialize(loader_impl impl, configuration conf
 	}
 
 	/* Register initialization */
-	metacall::detail::loader_initialization_register(impl);
+	loader_initialization_register(impl);
 
 	return rpc_impl;
 }
 
-int rpc_loader_impl_execution_path(loader_impl impl, const loader_path path)
+int rpc_loader_impl_execution_path(struct loader_impl_type *impl, const loader_path path)
 {
-	loader_impl_rpc rpc_impl = static_cast<loader_impl_rpc>(metacall::detail::loader_impl_get(impl));
+	struct loader_impl_rpc_type *rpc_impl = static_cast<struct loader_impl_rpc_type *>(loader_impl_get(impl));
 
 	auto pair = rpc_impl->execution_paths.insert(path);
 
 	return pair.second == true ? 0 : 1;
 }
 
-loader_impl_rpc_handle rpc_loader_impl_handle_create(std::vector<std::string> buffers)
+struct loader_impl_rpc_handle_type *rpc_loader_impl_handle_create(std::vector<std::string> buffers)
 {
-	loader_impl_rpc_handle handle = new loader_impl_rpc_handle_type();
+	struct loader_impl_rpc_handle_type *handle = new loader_impl_rpc_handle_type();
 
 	if (handle == nullptr)
 	{
 		return nullptr;
 	}
 
-	metacall::metacall_allocator_std_type std_ctx = { &std::malloc, &std::realloc, &std::free };
+	metacall::metacall_allocator_std_t std_ctx = { &std::malloc, &std::realloc, &std::free };
 	void *allocator = metacall_allocator_create(metacall::METACALL_ALLOCATOR_STD, (void *)&std_ctx);
 
 	for (const auto &buffer : buffers)
 	{
-		void *json_value = metacall::metacall_deserialize(metacall::metacall_serial(), buffer.c_str(), buffer.length() + 1, allocator);
+		struct value_type *json_value = metacall::metacall_deserialize(metacall::metacall_serial(), buffer.c_str(), buffer.length() + 1, allocator);
 		handle->configs.emplace_back(json_value);
 	}
 
@@ -646,9 +648,9 @@ int rpc_loader_impl_load_from_file_read(const loader_path path, std::string &buf
 	return file.fail() ? 1 : 0;
 }
 
-loader_handle rpc_loader_impl_load_from_file(loader_impl impl, const loader_path paths[], size_t size, void *data)
+loader_handle rpc_loader_impl_load_from_file(struct loader_impl_type *impl, const loader_path paths[], size_t size, struct value_type *data)
 {
-	loader_impl_rpc rpc_impl = static_cast<loader_impl_rpc>(metacall::detail::loader_impl_get(impl));
+	struct loader_impl_rpc_type *rpc_impl = static_cast<struct loader_impl_rpc_type *>(loader_impl_get(impl));
 	std::vector<std::string> buffers;
 
 	(void)data;
@@ -663,7 +665,7 @@ loader_handle rpc_loader_impl_load_from_file(loader_impl impl, const loader_path
 		{
 			if (!rpc_loader_impl_load_from_file_read(paths[iterator], buffer))
 			{
-				log_write("metacall", metacall::detail::LOG_LEVEL_ERROR, "Failed to load RPC configuration from %s", paths[iterator]);
+				log_write("metacall", LOG_LEVEL_ERROR, "Failed to load RPC configuration from %s", paths[iterator]);
 				return NULL;
 			}
 		}
@@ -686,7 +688,7 @@ loader_handle rpc_loader_impl_load_from_file(loader_impl impl, const loader_path
 
 			if (!found)
 			{
-				log_write("metacall", metacall::detail::LOG_LEVEL_ERROR, "Failed to load RPC configuration from %s", paths[iterator]);
+				log_write("metacall", LOG_LEVEL_ERROR, "Failed to load RPC configuration from %s", paths[iterator]);
 				return NULL;
 			}
 		}
@@ -697,7 +699,7 @@ loader_handle rpc_loader_impl_load_from_file(loader_impl impl, const loader_path
 	return static_cast<loader_handle>(rpc_loader_impl_handle_create(buffers));
 }
 
-loader_handle rpc_loader_impl_load_from_memory(loader_impl impl, const loader_name name, const char *buffer, size_t size, void *data)
+loader_handle rpc_loader_impl_load_from_memory(struct loader_impl_type *impl, const loader_name name, const char *buffer, size_t size, struct value_type *data)
 {
 	std::string buffer_str(buffer, size - 1);
 	std::vector<std::string> buffers;
@@ -711,7 +713,7 @@ loader_handle rpc_loader_impl_load_from_memory(loader_impl impl, const loader_na
 	return static_cast<loader_handle>(rpc_loader_impl_handle_create(buffers));
 }
 
-loader_handle rpc_loader_impl_load_from_package(loader_impl impl, const loader_path path, void *data)
+loader_handle rpc_loader_impl_load_from_package(struct loader_impl_type *impl, const loader_path path, struct value_type *data)
 {
 	/* TODO */
 
@@ -722,9 +724,9 @@ loader_handle rpc_loader_impl_load_from_package(loader_impl impl, const loader_p
 	return NULL;
 }
 
-int rpc_loader_impl_clear(loader_impl impl, loader_handle handle)
+int rpc_loader_impl_clear(struct loader_impl_type *impl, loader_handle handle)
 {
-	loader_impl_rpc_handle rpc_handle = static_cast<loader_impl_rpc_handle>(handle);
+	struct loader_impl_rpc_handle_type *rpc_handle = static_cast<struct loader_impl_rpc_handle_type *>(handle);
 
 	(void)impl;
 
@@ -735,7 +737,7 @@ int rpc_loader_impl_clear(loader_impl impl, loader_handle handle)
 	return 0;
 }
 
-int rpc_loader_impl_discover_value(loader_impl_rpc rpc_impl, const std::string &url, void *v, context ctx, const int &timeout)
+int rpc_loader_impl_discover_value(struct loader_impl_rpc_type *rpc_impl, const std::string &url, struct value_type *v, struct context_type *ctx, const int &timeout)
 {
 	metacall::map_typed<std::string, metacall::array> inspect(v);
 
@@ -754,10 +756,10 @@ int rpc_loader_impl_discover_value(loader_impl_rpc rpc_impl, const std::string &
 				const auto &signature_map = func_map["signature"].as<metacall::map_typed<std::string, metacall::value>>();
 				const auto &args = signature_map["args"].as<metacall::array>();
 
-				loader_impl_rpc_function rpc_func = new loader_impl_rpc_function_type(rpc_impl, url, is_async, func_name, timeout);
+				struct loader_impl_rpc_function_type *rpc_func = new loader_impl_rpc_function_type(rpc_impl, url, is_async, func_name, timeout);
 
-				function f = function_create(func_name.c_str(), args.size(), rpc_func, &function_rpc_singleton);
-				signature s = function_signature(f);
+				struct function_type *f = function_create(func_name.c_str(), args.size(), rpc_func, &function_rpc_singleton);
+				struct signature_type *s = function_signature(f);
 
 				function_async(f, is_async ? ASYNCHRONOUS : SYNCHRONOUS);
 
@@ -779,8 +781,8 @@ int rpc_loader_impl_discover_value(loader_impl_rpc rpc_impl, const std::string &
 
 				signature_set_return(s, rpc_impl->types[id]);
 
-				scope sp = context_scope(ctx);
-				value fn_value = value_create_function(f);
+				struct scope_type *sp = context_scope(ctx);
+				struct value_type *fn_value = value_create_function(f);
 
 				if (scope_define(sp, function_name(f), fn_value) != 0)
 				{
@@ -794,10 +796,10 @@ int rpc_loader_impl_discover_value(loader_impl_rpc rpc_impl, const std::string &
 	return 0;
 }
 
-int rpc_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx)
+int rpc_loader_impl_discover(struct loader_impl_type *impl, loader_handle handle, struct context_type *ctx)
 {
-	loader_impl_rpc rpc_impl = static_cast<loader_impl_rpc>(metacall::detail::loader_impl_get(impl));
-	loader_impl_rpc_handle rpc_handle = static_cast<loader_impl_rpc_handle>(handle);
+	struct loader_impl_rpc_type *rpc_impl = static_cast<struct loader_impl_rpc_type *>(loader_impl_get(impl));
+	struct loader_impl_rpc_handle_type *rpc_handle = static_cast<struct loader_impl_rpc_handle_type *>(handle);
 
 	for (const auto &config : rpc_handle->configs)
 	{
@@ -820,10 +822,10 @@ int rpc_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx
 				write_data.buffer.clear();
 
 				curl_easy_setopt(rpc_impl->discover_curl, CURLOPT_URL, inspect_url.c_str());
-				curl_easy_setopt(rpc_impl->discover_curl, CURLOPT_WRITEDATA, static_cast<loader_impl_rpc_write_data>(&write_data));
+				curl_easy_setopt(rpc_impl->discover_curl, CURLOPT_WRITEDATA, static_cast<struct loader_impl_rpc_write_data_type *>(&write_data));
 				curl_easy_setopt(rpc_impl->discover_curl, CURLOPT_TIMEOUT_MS, timeout);
 
-				log_write("metacall", metacall::detail::LOG_LEVEL_DEBUG, "Trying to connect to %s retry %d/%d with timeout %d", inspect_url.c_str(), retry_count + 1, retry, timeout);
+				log_write("metacall", LOG_LEVEL_DEBUG, "Trying to connect to %s retry %d/%d with timeout %d", inspect_url.c_str(), retry_count + 1, retry, timeout);
 
 				res = curl_easy_perform(rpc_impl->discover_curl);
 
@@ -831,25 +833,25 @@ int rpc_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx
 
 			if (res != CURLE_OK)
 			{
-				log_write("metacall", metacall::detail::LOG_LEVEL_ERROR, "Could not access the API endpoint %s [%s]", url_str.c_str(), curl_easy_strerror(res));
+				log_write("metacall", LOG_LEVEL_ERROR, "Could not access the API endpoint %s [%s]", url_str.c_str(), curl_easy_strerror(res));
 				return 1;
 			}
 
 			/* Deserialize the inspect data */
 			const size_t size = write_data.buffer.length() + 1;
 
-			void *inspect_value = serial_deserialize(rpc_impl->cached_serial, write_data.buffer.c_str(), size, (metacall::detail::memory_allocator)rpc_impl->allocator);
+			struct value_type *inspect_value = serial_deserialize(rpc_impl->cached_serial, write_data.buffer.c_str(), size, (struct memory_allocator_type *)rpc_impl->allocator);
 
 			if (inspect_value == NULL)
 			{
-				log_write("metacall", metacall::detail::LOG_LEVEL_ERROR, "Could not deserialize the inspect data from API endpoint %s", url_str.c_str());
+				log_write("metacall", LOG_LEVEL_ERROR, "Could not deserialize the inspect data from API endpoint %s", url_str.c_str());
 				return 1;
 			}
 
 			/* Discover the functions from the inspect value */
 			if (rpc_loader_impl_discover_value(rpc_impl, base_url, inspect_value, ctx, timeout) != 0)
 			{
-				log_write("metacall", metacall::detail::LOG_LEVEL_ERROR, "Invalid inspect value discover from API endpoint %s", url_str.c_str());
+				log_write("metacall", LOG_LEVEL_ERROR, "Invalid inspect value discover from API endpoint %s", url_str.c_str());
 				return 1;
 			}
 		}
@@ -858,12 +860,12 @@ int rpc_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx
 	return 0;
 }
 
-int rpc_loader_impl_destroy(loader_impl impl)
+int rpc_loader_impl_destroy(struct loader_impl_type *impl)
 {
-	loader_impl_rpc rpc_impl = static_cast<loader_impl_rpc>(metacall::detail::loader_impl_get(impl));
+	struct loader_impl_rpc_type *rpc_impl = static_cast<struct loader_impl_rpc_type *>(loader_impl_get(impl));
 
 	/* Destroy children loaders */
-	metacall::detail::loader_unload_children(impl);
+	loader_unload_children(impl);
 
 	/* Stop the poll thread, set exit flag, wake it, wait for drain */
 	rpc_impl->exit_flag.store(true);

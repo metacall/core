@@ -44,7 +44,7 @@ TEST_F(metacall_node_event_loop_signal_test, DefaultConstructor)
 		const char buffer[] =
 			"process.on('SIGINT', () => { console.log('SIGINT') });\n";
 
-		void *handle = NULL;
+		metacall_handle_t *handle = NULL;
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_memory("node", buffer, sizeof(buffer), &handle));
 

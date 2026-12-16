@@ -26,7 +26,7 @@ package metacall
 
 #include <metacall/metacall.h>
 
-static inline void *metacall_error_throw_msg(const char *label, const char *message)
+static inline metacall_value_t *metacall_error_throw_msg(const char *label, const char *message)
 {
 	return metacall_error_throw(label, 0, "", "%s", message);
 }
@@ -46,8 +46,8 @@ static inline void go_port_leak_check(void)
 // Based on: https://eli.thegreenplace.net/2019/passing-callbacks-and-pointers-to-cgo/
 // For more information: https://pkg.go.dev/cmd/cgo#hdr-C_references_to_Go
 
-extern void *resolveCgo(void *, void *);
-extern void *rejectCgo(void *, void *);
+extern metacall_value_t *resolveCgo(metacall_value_t *, void *);
+extern metacall_value_t *rejectCgo(metacall_value_t *, void *);
 */
 import "C"
 
@@ -65,6 +65,9 @@ import (
 	"sync"
 	"unsafe"
 )
+
+// The tests cannot use cgo, so they name the values with this alias
+type metacallValue = C.metacall_value_t
 
 const QUEUEBUFFSIZE = 1
 
@@ -350,7 +353,7 @@ func LoadFromPackageExUnsafe(tag string, pack string, options interface{}) error
 	defer C.free(unsafe.Pointer(cPack))
 
 	// Convert options to metacall value (need goToValue for map/array)
-	var optVal unsafe.Pointer
+	var optVal *C.metacall_value_t
 	if options != nil {
 		goToValue(options, &optVal)
 		defer C.metacall_value_destroy(optVal)
@@ -406,18 +409,18 @@ func CallUnsafe(function string, args ...interface{}) (interface{}, error) {
 	cArgs := C.malloc(length * C.size_t(unsafe.Sizeof(uintptr(0))))
 
 	for index, arg := range args {
-		goToValue(arg, (*unsafe.Pointer)(unsafe.Pointer(uintptr(unsafe.Pointer(cArgs))+uintptr(index)*PtrSizeInBytes)))
+		goToValue(arg, (**C.metacall_value_t)(unsafe.Pointer(uintptr(unsafe.Pointer(cArgs))+uintptr(index)*PtrSizeInBytes)))
 	}
 
 	defer func() {
 		for index, _ := range args {
-			C.metacall_value_destroy(*(*unsafe.Pointer)(unsafe.Pointer(uintptr(unsafe.Pointer(cArgs)) + uintptr(index)*PtrSizeInBytes)))
+			C.metacall_value_destroy(*(**C.metacall_value_t)(unsafe.Pointer(uintptr(unsafe.Pointer(cArgs)) + uintptr(index)*PtrSizeInBytes)))
 		}
 
 		C.free(unsafe.Pointer(cArgs))
 	}()
 
-	ret := C.metacallfv_s(cFunc, (*unsafe.Pointer)(cArgs), length)
+	ret := C.metacallfv_s(cFunc, (**C.metacall_value_t)(cArgs), length)
 
 	if ret != nil {
 		v := valueToGoOwned(ret)
@@ -460,8 +463,8 @@ func Call(function string, args ...interface{}) (interface{}, error) {
 }
 
 //export goResolve
-func goResolve(v unsafe.Pointer, ctx unsafe.Pointer) unsafe.Pointer {
-	var ptr unsafe.Pointer
+func goResolve(v *C.metacall_value_t, ctx unsafe.Pointer) *C.metacall_value_t {
+	var ptr *C.metacall_value_t
 	goCb := pointerGet(ctx).(*awaitCallbacks)
 	defer pointerDelete(ctx)
 	goToValue(goCb.resolve(valueToGo(v), goCb.ctx), &ptr)
@@ -470,8 +473,8 @@ func goResolve(v unsafe.Pointer, ctx unsafe.Pointer) unsafe.Pointer {
 }
 
 //export goReject
-func goReject(v unsafe.Pointer, ctx unsafe.Pointer) unsafe.Pointer {
-	var ptr unsafe.Pointer
+func goReject(v *C.metacall_value_t, ctx unsafe.Pointer) *C.metacall_value_t {
+	var ptr *C.metacall_value_t
 	goCb := pointerGet(ctx).(*awaitCallbacks)
 	defer pointerDelete(ctx)
 	goToValue(goCb.reject(valueToGo(v), goCb.ctx), &ptr)
@@ -480,8 +483,8 @@ func goReject(v unsafe.Pointer, ctx unsafe.Pointer) unsafe.Pointer {
 }
 
 // Create the C callbacks and save the Go callbacks into a handle (goResolve or goReject delete it once one of them is executed)
-func awaitCallbacksSave(resolve, reject awaitCallback, ctx interface{}) (C.metacall_await_callbacks, unsafe.Pointer) {
-	cCallbacks := C.metacall_await_callbacks{}
+func awaitCallbacksSave(resolve, reject awaitCallback, ctx interface{}) (C.metacall_await_callbacks_t, unsafe.Pointer) {
+	cCallbacks := C.metacall_await_callbacks_t{}
 
 	if resolve != nil {
 		cCallbacks.resolve = C.metacall_await_callback(C.resolveCgo)
@@ -514,12 +517,12 @@ func AwaitUnsafe(function string, resolve, reject awaitCallback, ctx interface{}
 	cArgs := C.malloc(length * C.size_t(unsafe.Sizeof(uintptr(0))))
 
 	for index, arg := range args {
-		goToValue(arg, (*unsafe.Pointer)(unsafe.Pointer(uintptr(unsafe.Pointer(cArgs))+uintptr(index)*PtrSizeInBytes)))
+		goToValue(arg, (**C.metacall_value_t)(unsafe.Pointer(uintptr(unsafe.Pointer(cArgs))+uintptr(index)*PtrSizeInBytes)))
 	}
 
 	defer func() {
 		for index, _ := range args {
-			C.metacall_value_destroy(*(*unsafe.Pointer)(unsafe.Pointer(uintptr(unsafe.Pointer(cArgs)) + uintptr(index)*PtrSizeInBytes)))
+			C.metacall_value_destroy(*(**C.metacall_value_t)(unsafe.Pointer(uintptr(unsafe.Pointer(cArgs)) + uintptr(index)*PtrSizeInBytes)))
 		}
 
 		C.free(unsafe.Pointer(cArgs))
@@ -527,7 +530,7 @@ func AwaitUnsafe(function string, resolve, reject awaitCallback, ctx interface{}
 
 	cCallbacks, goCallbacksPtr := awaitCallbacksSave(resolve, reject, ctx)
 
-	ret := C.metacallfv_await_struct_s(cFunc, (*unsafe.Pointer)(cArgs), length, cCallbacks, goCallbacksPtr)
+	ret := C.metacallfv_await_struct_s(cFunc, (**C.metacall_value_t)(cArgs), length, cCallbacks, goCallbacksPtr)
 
 	if ret != nil {
 		v := valueToGoOwned(ret)
@@ -575,7 +578,7 @@ func Await(function string, resolve, reject awaitCallback, ctx interface{}, args
 	}
 }
 
-func getFunction(function string) (unsafe.Pointer, error) {
+func getFunction(function string) (*C.metacall_function_t, error) {
 	cFunction := C.CString(function)
 	defer C.free(unsafe.Pointer(cFunction))
 	cFunc := C.metacall_function(cFunction)
@@ -585,7 +588,7 @@ func getFunction(function string) (unsafe.Pointer, error) {
 	return cFunc, nil
 }
 
-func goToValue(arg interface{}, ptr *unsafe.Pointer) {
+func goToValue(arg interface{}, ptr **C.metacall_value_t) {
 	// Type-switch is performance wise from multiple if statements
 	switch i := arg.(type) {
 	// Create null
@@ -698,7 +701,7 @@ func goToValue(arg interface{}, ptr *unsafe.Pointer) {
 			*ptr = C.metacall_value_create_array(nil, (C.size_t)(length))
 			cArgs := C.metacall_value_to_array(*ptr)
 			for index := 0; index < length; index++ {
-				goToValue(v.Index(index).Interface(), (*unsafe.Pointer)(unsafe.Pointer(uintptr(unsafe.Pointer(cArgs))+uintptr(index)*PtrSizeInBytes)))
+				goToValue(v.Index(index).Interface(), (**C.metacall_value_t)(unsafe.Pointer(uintptr(unsafe.Pointer(cArgs))+uintptr(index)*PtrSizeInBytes)))
 			}
 
 		// Create map
@@ -710,9 +713,9 @@ func goToValue(arg interface{}, ptr *unsafe.Pointer) {
 			for index, m := 0, v.MapRange(); m.Next(); index++ {
 				pair := [2]interface{}{m.Key().Interface(), m.Value().Interface()}
 
-				goToValue(pair, (*unsafe.Pointer)(unsafe.Pointer(uintptr(unsafe.Pointer(cArgs))+uintptr(index)*PtrSizeInBytes)))
+				goToValue(pair, (**C.metacall_value_t)(unsafe.Pointer(uintptr(unsafe.Pointer(cArgs))+uintptr(index)*PtrSizeInBytes)))
 			}
-			*ptr = C.metacall_value_create_map((*unsafe.Pointer)(cArgs), (C.size_t)(length))
+			*ptr = C.metacall_value_create_map((**C.metacall_value_t)(cArgs), (C.size_t)(length))
 
 		default:
 			*ptr = nil
@@ -721,13 +724,13 @@ func goToValue(arg interface{}, ptr *unsafe.Pointer) {
 }
 
 // Convert a value owned by the caller into Go and destroy it, wrappers (class, object, future) keep their own reference
-func valueToGoOwned(value unsafe.Pointer) interface{} {
+func valueToGoOwned(value *C.metacall_value_t) interface{} {
 	defer C.metacall_value_destroy(value)
 	return valueToGo(value)
 }
 
 // Convert a borrowed value into Go, the value is not destroyed
-func valueToGo(value unsafe.Pointer) interface{} {
+func valueToGo(value *C.metacall_value_t) interface{} {
 	switch C.metacall_value_id(value) {
 	case C.METACALL_NULL:
 		{
@@ -786,7 +789,7 @@ func valueToGo(value unsafe.Pointer) interface{} {
 			array := make([]interface{}, arraySize)
 
 			for iterator := C.size_t(0); iterator < arraySize; iterator++ {
-				currentValue := (*unsafe.Pointer)(unsafe.Pointer(uintptr(unsafe.Pointer(arrayValue)) + uintptr(iterator*PtrSizeInBytes)))
+				currentValue := (**C.metacall_value_t)(unsafe.Pointer(uintptr(unsafe.Pointer(arrayValue)) + uintptr(iterator*PtrSizeInBytes)))
 				array[iterator] = valueToGo(*currentValue)
 			}
 
@@ -812,7 +815,7 @@ func valueToGo(value unsafe.Pointer) interface{} {
 			isUniform := true
 
 			for i := C.size_t(0); i < size; i++ {
-				pair := (*unsafe.Pointer)(unsafe.Pointer(uintptr(unsafe.Pointer(tuples)) + uintptr(i*PtrSizeInBytes)))
+				pair := (**C.metacall_value_t)(unsafe.Pointer(uintptr(unsafe.Pointer(tuples)) + uintptr(i*PtrSizeInBytes)))
 				p := reflect.ValueOf(valueToGo(*pair))
 
 				key := p.Index(0).Interface()
@@ -872,7 +875,7 @@ func valueToGo(value unsafe.Pointer) interface{} {
 		}
 	case C.METACALL_EXCEPTION:
 		{
-			var exception C.struct_metacall_exception_type
+			var exception C.metacall_error_t
 
 			if C.metacall_error_from_value(value, &exception) == 0 {
 				return errors.New(C.GoString(exception.label) + " : " + C.GoString(exception.message))
@@ -881,7 +884,7 @@ func valueToGo(value unsafe.Pointer) interface{} {
 		}
 	case C.METACALL_THROWABLE:
 		{
-			throw := C.metacall_value_to_throwable(unsafe.Pointer(value))
+			throw := C.metacall_value_to_throwable(value)
 			val := C.metacall_throwable_value(throw)
 			v := valueToGo(val)
 
@@ -1072,7 +1075,7 @@ func checkRootCtx() context.Context {
 
 func DestroyUnsafe() {
 	// Destroy the values of the remaining wrappers, the wrappers cannot be used after this
-	registry.drain(valueDestroy)
+	registry.drain(registryValueDestroy)
 
 	C.metacall_destroy()
 }
@@ -1123,6 +1126,10 @@ func startProfilesServer() {
 	}()
 }
 
-func valueDestroy(v unsafe.Pointer) {
+func valueDestroy(v *C.metacall_value_t) {
 	C.metacall_value_destroy(v)
+}
+
+func registryValueDestroy(v unsafe.Pointer) {
+	valueDestroy((*C.metacall_value_t)(v))
 }

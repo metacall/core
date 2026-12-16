@@ -27,20 +27,20 @@
 
 struct log_policy_type
 {
-	log_aspect aspect;
+	struct log_aspect_type *aspect;
 	enum log_aspect_id aspect_id;
 	log_policy_data data;
-	log_policy_interface iface;
+	struct log_policy_interface_type *iface;
 	log_policy_id id;
 };
 
 /* -- Methods -- */
 
-log_policy log_policy_create(enum log_aspect_id aspect_id, const log_policy_interface iface, const log_policy_ctor ctor)
+struct log_policy_type *log_policy_create(enum log_aspect_id aspect_id, struct log_policy_interface_type *const iface, const log_policy_ctor ctor)
 {
 	if (iface != NULL)
 	{
-		log_policy policy = malloc(sizeof(struct log_policy_type));
+		struct log_policy_type *policy = malloc(sizeof(struct log_policy_type));
 
 		if (policy == NULL)
 		{
@@ -66,43 +66,43 @@ log_policy log_policy_create(enum log_aspect_id aspect_id, const log_policy_inte
 	return NULL;
 }
 
-void log_policy_instantiate(log_policy policy, log_policy_data instance, const log_policy_id id)
+void log_policy_instantiate(struct log_policy_type *policy, log_policy_data instance, const log_policy_id id)
 {
 	policy->data = instance;
 	policy->id = id;
 }
 
-void log_policy_classify(log_policy policy, log_aspect aspect)
+void log_policy_classify(struct log_policy_type *policy, struct log_aspect_type *aspect)
 {
 	policy->aspect = aspect;
 }
 
-log_aspect log_policy_aspect(log_policy policy)
+struct log_aspect_type *log_policy_aspect(struct log_policy_type *policy)
 {
 	return policy->aspect;
 }
 
-enum log_aspect_id log_policy_aspect_id(log_policy policy)
+enum log_aspect_id log_policy_aspect_id(struct log_policy_type *policy)
 {
 	return policy->aspect_id;
 }
 
-log_policy_data log_policy_instance(log_policy policy)
+log_policy_data log_policy_instance(struct log_policy_type *policy)
 {
 	return policy->data;
 }
 
-log_policy_interface log_policy_behavior(log_policy policy)
+struct log_policy_interface_type *log_policy_behavior(struct log_policy_type *policy)
 {
 	return policy->iface;
 }
 
-log_policy_impl log_policy_derived(log_policy policy)
+log_policy_impl log_policy_derived(struct log_policy_type *policy)
 {
 	return policy->iface->impl;
 }
 
-int log_policy_destroy(log_policy policy)
+int log_policy_destroy(struct log_policy_type *policy)
 {
 	if (policy != NULL)
 	{

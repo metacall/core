@@ -138,6 +138,10 @@ pub const uint_fast64_t = c_ulong;
 pub const intmax_t = __intmax_t;
 pub const uintmax_t = __uintmax_t;
 pub const wchar_t = c_int;
+// /usr/include/x86_64-linux-gnu/bits/floatn.h:83:24: warning: unsupported type: 'Complex'
+pub const __cfloat128 = @compileError("unable to resolve typedef child type");
+// /usr/include/x86_64-linux-gnu/bits/floatn.h:83:24
+pub const _Float128 = f128;
 pub const _Float32 = f32;
 pub const _Float64 = f64;
 pub const _Float32x = f64;
@@ -280,7 +284,7 @@ pub const struct___pthread_mutex_s = extern struct {
     __nusers: c_uint = @import("std").mem.zeroes(c_uint),
     __kind: c_int = @import("std").mem.zeroes(c_int),
     __spins: c_short = @import("std").mem.zeroes(c_short),
-    __elision: c_short = @import("std").mem.zeroes(c_short),
+    __glibc_reserved: c_short = @import("std").mem.zeroes(c_short),
     __list: __pthread_list_t = @import("std").mem.zeroes(__pthread_list_t),
 };
 pub const struct___pthread_rwlock_arch_t = extern struct {
@@ -292,19 +296,19 @@ pub const struct___pthread_rwlock_arch_t = extern struct {
     __pad4: c_uint = @import("std").mem.zeroes(c_uint),
     __cur_writer: c_int = @import("std").mem.zeroes(c_int),
     __shared: c_int = @import("std").mem.zeroes(c_int),
-    __rwelision: i8 = @import("std").mem.zeroes(i8),
-    __pad1: [7]u8 = @import("std").mem.zeroes([7]u8),
+    __pad1: c_ulong = @import("std").mem.zeroes(c_ulong),
     __pad2: c_ulong = @import("std").mem.zeroes(c_ulong),
     __flags: c_uint = @import("std").mem.zeroes(c_uint),
 };
 pub const struct___pthread_cond_s = extern struct {
     __wseq: __atomic_wide_counter = @import("std").mem.zeroes(__atomic_wide_counter),
     __g1_start: __atomic_wide_counter = @import("std").mem.zeroes(__atomic_wide_counter),
-    __g_refs: [2]c_uint = @import("std").mem.zeroes([2]c_uint),
     __g_size: [2]c_uint = @import("std").mem.zeroes([2]c_uint),
     __g1_orig_size: c_uint = @import("std").mem.zeroes(c_uint),
     __wrefs: c_uint = @import("std").mem.zeroes(c_uint),
     __g_signals: [2]c_uint = @import("std").mem.zeroes([2]c_uint),
+    __unused_initialized_1: c_uint = @import("std").mem.zeroes(c_uint),
+    __unused_initialized_2: c_uint = @import("std").mem.zeroes(c_uint),
 };
 pub const __tss_t = c_uint;
 pub const __thrd_t = c_ulong;
@@ -466,7 +470,7 @@ pub const struct_metacall_allocator_std_type = extern struct {
     realloc: ?*const fn (?*anyopaque, usize) callconv(.C) ?*anyopaque = @import("std").mem.zeroes(?*const fn (?*anyopaque, usize) callconv(.C) ?*anyopaque),
     free: ?*const fn (?*anyopaque) callconv(.C) void = @import("std").mem.zeroes(?*const fn (?*anyopaque) callconv(.C) void),
 };
-pub const metacall_allocator_std = [*c]struct_metacall_allocator_std_type;
+pub const metacall_allocator_std_t = struct_metacall_allocator_std_type;
 pub const ngx_pool_t = struct_ngx_pool_s;
 pub const struct_metacall_allocator_nginx_type = extern struct {
     pool: ?*ngx_pool_t = @import("std").mem.zeroes(?*ngx_pool_t),
@@ -474,22 +478,51 @@ pub const struct_metacall_allocator_nginx_type = extern struct {
     pcopy: ?*const fn (?*anyopaque, ?*const anyopaque, usize) callconv(.C) ?*anyopaque = @import("std").mem.zeroes(?*const fn (?*anyopaque, ?*const anyopaque, usize) callconv(.C) ?*anyopaque),
     pfree: ?*const fn (?*ngx_pool_t, ?*anyopaque) callconv(.C) isize = @import("std").mem.zeroes(?*const fn (?*ngx_pool_t, ?*anyopaque) callconv(.C) isize),
 };
-pub const metacall_allocator_nginx = [*c]struct_metacall_allocator_nginx_type;
+pub const metacall_allocator_nginx_t = struct_metacall_allocator_nginx_type;
 pub extern fn metacall_allocator_create(allocator_id: enum_metacall_allocator_id, ctx: ?*anyopaque) ?*anyopaque;
 pub extern fn metacall_allocator_alloc(allocator: ?*anyopaque, size: usize) ?*anyopaque;
 pub extern fn metacall_allocator_realloc(allocator: ?*anyopaque, data: ?*anyopaque, size: usize, new_size: usize) ?*anyopaque;
 pub extern fn metacall_allocator_free(allocator: ?*anyopaque, data: ?*anyopaque) void;
 pub extern fn metacall_allocator_destroy(allocator: ?*anyopaque) void;
+pub const struct_value_type = opaque {};
+pub const metacall_value_t = struct_value_type;
+pub const struct_type_type = opaque {};
+pub const metacall_type_t = struct_type_type;
+pub const struct_function_type = opaque {};
+pub const metacall_function_t = struct_function_type;
+pub const struct_class_type = opaque {};
+pub const metacall_class_t = struct_class_type;
+pub const struct_object_type = opaque {};
+pub const metacall_object_t = struct_object_type;
+pub const struct_future_type = opaque {};
+pub const metacall_future_t = struct_future_type;
+pub const struct_exception_type = opaque {};
+pub const metacall_exception_t = struct_exception_type;
+pub const struct_throwable_type = opaque {};
+pub const metacall_throwable_t = struct_throwable_type;
+pub const struct_template_type = opaque {};
+pub const metacall_template_t = struct_template_type;
+pub const struct_loader_impl_type = opaque {};
+pub const metacall_loader_t = struct_loader_impl_type;
+pub const struct_loader_handle_impl_type = opaque {};
+pub const metacall_handle_t = struct_loader_handle_impl_type;
 pub const struct_metacall_exception_type = extern struct {
     message: [*c]const u8 = @import("std").mem.zeroes([*c]const u8),
     label: [*c]const u8 = @import("std").mem.zeroes([*c]const u8),
     code: i64 = @import("std").mem.zeroes(i64),
     stacktrace: [*c]const u8 = @import("std").mem.zeroes([*c]const u8),
 };
-pub const metacall_exception = [*c]struct_metacall_exception_type;
-pub extern fn metacall_error_from_value(v: ?*anyopaque, ex: metacall_exception) c_int;
-pub extern fn metacall_error_last(ex: metacall_exception) c_int;
+pub const metacall_error_t = struct_metacall_exception_type;
+pub extern fn metacall_error_exception(message: [*c]const u8, label: [*c]const u8, code: i64, stacktrace: [*c]const u8) ?*metacall_value_t;
+pub extern fn metacall_error_throw(label: [*c]const u8, code: i64, stacktrace: [*c]const u8, message: [*c]const u8, ...) ?*metacall_value_t;
+pub extern fn metacall_error_from_value(v: ?*metacall_value_t, ex: [*c]metacall_error_t) c_int;
+pub extern fn metacall_error_last(ex: [*c]metacall_error_t) c_int;
 pub extern fn metacall_error_clear() void;
+pub extern fn metacall_link_initialize() c_int;
+pub extern fn metacall_link_register(tag: [*c]const u8, library: [*c]const u8, symbol: [*c]const u8, @"fn": ?*const fn () callconv(.C) void) c_int;
+pub extern fn metacall_link_register_loader(loader: ?*metacall_loader_t, library: [*c]const u8, symbol: [*c]const u8, @"fn": ?*const fn () callconv(.C) void) c_int;
+pub extern fn metacall_link_unregister(tag: [*c]const u8, library: [*c]const u8, symbol: [*c]const u8) c_int;
+pub extern fn metacall_link_destroy() void;
 pub const struct___va_list_tag_2 = extern struct {
     gp_offset: c_uint = @import("std").mem.zeroes(c_uint),
     fp_offset: c_uint = @import("std").mem.zeroes(c_uint),
@@ -518,42 +551,13 @@ pub const struct__G_fpos64_t = extern struct {
 };
 pub const __fpos64_t = struct__G_fpos64_t;
 pub const struct__IO_marker = opaque {};
-pub const _IO_lock_t = anyopaque;
-pub const struct__IO_codecvt = opaque {};
-pub const struct__IO_wide_data = opaque {};
-pub const struct__IO_FILE = extern struct {
-    _flags: c_int = @import("std").mem.zeroes(c_int),
-    _IO_read_ptr: [*c]u8 = @import("std").mem.zeroes([*c]u8),
-    _IO_read_end: [*c]u8 = @import("std").mem.zeroes([*c]u8),
-    _IO_read_base: [*c]u8 = @import("std").mem.zeroes([*c]u8),
-    _IO_write_base: [*c]u8 = @import("std").mem.zeroes([*c]u8),
-    _IO_write_ptr: [*c]u8 = @import("std").mem.zeroes([*c]u8),
-    _IO_write_end: [*c]u8 = @import("std").mem.zeroes([*c]u8),
-    _IO_buf_base: [*c]u8 = @import("std").mem.zeroes([*c]u8),
-    _IO_buf_end: [*c]u8 = @import("std").mem.zeroes([*c]u8),
-    _IO_save_base: [*c]u8 = @import("std").mem.zeroes([*c]u8),
-    _IO_backup_base: [*c]u8 = @import("std").mem.zeroes([*c]u8),
-    _IO_save_end: [*c]u8 = @import("std").mem.zeroes([*c]u8),
-    _markers: ?*struct__IO_marker = @import("std").mem.zeroes(?*struct__IO_marker),
-    _chain: [*c]struct__IO_FILE = @import("std").mem.zeroes([*c]struct__IO_FILE),
-    _fileno: c_int = @import("std").mem.zeroes(c_int),
-    _flags2: c_int = @import("std").mem.zeroes(c_int),
-    _old_offset: __off_t = @import("std").mem.zeroes(__off_t),
-    _cur_column: c_ushort = @import("std").mem.zeroes(c_ushort),
-    _vtable_offset: i8 = @import("std").mem.zeroes(i8),
-    _shortbuf: [1]u8 = @import("std").mem.zeroes([1]u8),
-    _lock: ?*_IO_lock_t = @import("std").mem.zeroes(?*_IO_lock_t),
-    _offset: __off64_t = @import("std").mem.zeroes(__off64_t),
-    _codecvt: ?*struct__IO_codecvt = @import("std").mem.zeroes(?*struct__IO_codecvt),
-    _wide_data: ?*struct__IO_wide_data = @import("std").mem.zeroes(?*struct__IO_wide_data),
-    _freeres_list: [*c]struct__IO_FILE = @import("std").mem.zeroes([*c]struct__IO_FILE),
-    _freeres_buf: ?*anyopaque = @import("std").mem.zeroes(?*anyopaque),
-    __pad5: usize = @import("std").mem.zeroes(usize),
-    _mode: c_int = @import("std").mem.zeroes(c_int),
-    _unused2: [20]u8 = @import("std").mem.zeroes([20]u8),
-};
+// /usr/include/x86_64-linux-gnu/bits/types/struct_FILE.h:75:7: warning: struct demoted to opaque type - has bitfield
+pub const struct__IO_FILE = opaque {};
 pub const __FILE = struct__IO_FILE;
 pub const FILE = struct__IO_FILE;
+pub const struct__IO_codecvt = opaque {};
+pub const struct__IO_wide_data = opaque {};
+pub const _IO_lock_t = anyopaque;
 pub const cookie_read_function_t = fn (?*anyopaque, [*c]u8, usize) callconv(.C) __ssize_t;
 pub const cookie_write_function_t = fn (?*anyopaque, [*c]const u8, usize) callconv(.C) __ssize_t;
 pub const cookie_seek_function_t = fn (?*anyopaque, [*c]__off64_t, c_int) callconv(.C) c_int;
@@ -566,33 +570,33 @@ pub const struct__IO_cookie_io_functions_t = extern struct {
 };
 pub const cookie_io_functions_t = struct__IO_cookie_io_functions_t;
 pub const fpos_t = __fpos_t;
-pub extern var stdin: [*c]FILE;
-pub extern var stdout: [*c]FILE;
-pub extern var stderr: [*c]FILE;
+pub extern var stdin: ?*FILE;
+pub extern var stdout: ?*FILE;
+pub extern var stderr: ?*FILE;
 pub extern fn remove(__filename: [*c]const u8) c_int;
 pub extern fn rename(__old: [*c]const u8, __new: [*c]const u8) c_int;
 pub extern fn renameat(__oldfd: c_int, __old: [*c]const u8, __newfd: c_int, __new: [*c]const u8) c_int;
-pub extern fn fclose(__stream: [*c]FILE) c_int;
-pub extern fn tmpfile() [*c]FILE;
+pub extern fn fclose(__stream: ?*FILE) c_int;
+pub extern fn tmpfile() ?*FILE;
 pub extern fn tmpnam([*c]u8) [*c]u8;
 pub extern fn tmpnam_r(__s: [*c]u8) [*c]u8;
 pub extern fn tempnam(__dir: [*c]const u8, __pfx: [*c]const u8) [*c]u8;
-pub extern fn fflush(__stream: [*c]FILE) c_int;
-pub extern fn fflush_unlocked(__stream: [*c]FILE) c_int;
-pub extern fn fopen(__filename: [*c]const u8, __modes: [*c]const u8) [*c]FILE;
-pub extern fn freopen(noalias __filename: [*c]const u8, noalias __modes: [*c]const u8, noalias __stream: [*c]FILE) [*c]FILE;
-pub extern fn fdopen(__fd: c_int, __modes: [*c]const u8) [*c]FILE;
-pub extern fn fopencookie(noalias __magic_cookie: ?*anyopaque, noalias __modes: [*c]const u8, __io_funcs: cookie_io_functions_t) [*c]FILE;
-pub extern fn fmemopen(__s: ?*anyopaque, __len: usize, __modes: [*c]const u8) [*c]FILE;
-pub extern fn open_memstream(__bufloc: [*c][*c]u8, __sizeloc: [*c]usize) [*c]FILE;
-pub extern fn setbuf(noalias __stream: [*c]FILE, noalias __buf: [*c]u8) void;
-pub extern fn setvbuf(noalias __stream: [*c]FILE, noalias __buf: [*c]u8, __modes: c_int, __n: usize) c_int;
-pub extern fn setbuffer(noalias __stream: [*c]FILE, noalias __buf: [*c]u8, __size: usize) void;
-pub extern fn setlinebuf(__stream: [*c]FILE) void;
-pub extern fn fprintf(__stream: [*c]FILE, __format: [*c]const u8, ...) c_int;
+pub extern fn fflush(__stream: ?*FILE) c_int;
+pub extern fn fflush_unlocked(__stream: ?*FILE) c_int;
+pub extern fn fopen(__filename: [*c]const u8, __modes: [*c]const u8) ?*FILE;
+pub extern fn freopen(noalias __filename: [*c]const u8, noalias __modes: [*c]const u8, noalias __stream: ?*FILE) ?*FILE;
+pub extern fn fdopen(__fd: c_int, __modes: [*c]const u8) ?*FILE;
+pub extern fn fopencookie(noalias __magic_cookie: ?*anyopaque, noalias __modes: [*c]const u8, __io_funcs: cookie_io_functions_t) ?*FILE;
+pub extern fn fmemopen(__s: ?*anyopaque, __len: usize, __modes: [*c]const u8) ?*FILE;
+pub extern fn open_memstream(__bufloc: [*c][*c]u8, __sizeloc: [*c]usize) ?*FILE;
+pub extern fn setbuf(noalias __stream: ?*FILE, noalias __buf: [*c]u8) void;
+pub extern fn setvbuf(noalias __stream: ?*FILE, noalias __buf: [*c]u8, __modes: c_int, __n: usize) c_int;
+pub extern fn setbuffer(noalias __stream: ?*FILE, noalias __buf: [*c]u8, __size: usize) void;
+pub extern fn setlinebuf(__stream: ?*FILE) void;
+pub extern fn fprintf(__stream: ?*FILE, __format: [*c]const u8, ...) c_int;
 pub extern fn printf(__format: [*c]const u8, ...) c_int;
 pub extern fn sprintf(__s: [*c]u8, __format: [*c]const u8, ...) c_int;
-pub extern fn vfprintf(__s: [*c]FILE, __format: [*c]const u8, __arg: [*c]struct___va_list_tag_2) c_int;
+pub extern fn vfprintf(__s: ?*FILE, __format: [*c]const u8, __arg: [*c]struct___va_list_tag_2) c_int;
 pub extern fn vprintf(__format: [*c]const u8, __arg: [*c]struct___va_list_tag_2) c_int;
 pub extern fn vsprintf(__s: [*c]u8, __format: [*c]const u8, __arg: [*c]struct___va_list_tag_2) c_int;
 pub extern fn snprintf(__s: [*c]u8, __maxlen: c_ulong, __format: [*c]const u8, ...) c_int;
@@ -602,61 +606,61 @@ pub extern fn __asprintf(noalias __ptr: [*c][*c]u8, noalias __fmt: [*c]const u8,
 pub extern fn asprintf(noalias __ptr: [*c][*c]u8, noalias __fmt: [*c]const u8, ...) c_int;
 pub extern fn vdprintf(__fd: c_int, noalias __fmt: [*c]const u8, __arg: [*c]struct___va_list_tag_2) c_int;
 pub extern fn dprintf(__fd: c_int, noalias __fmt: [*c]const u8, ...) c_int;
-pub extern fn fscanf(noalias __stream: [*c]FILE, noalias __format: [*c]const u8, ...) c_int;
+pub extern fn fscanf(noalias __stream: ?*FILE, noalias __format: [*c]const u8, ...) c_int;
 pub extern fn scanf(noalias __format: [*c]const u8, ...) c_int;
 pub extern fn sscanf(noalias __s: [*c]const u8, noalias __format: [*c]const u8, ...) c_int;
-pub extern fn vfscanf(noalias __s: [*c]FILE, noalias __format: [*c]const u8, __arg: [*c]struct___va_list_tag_2) c_int;
+pub extern fn vfscanf(noalias __s: ?*FILE, noalias __format: [*c]const u8, __arg: [*c]struct___va_list_tag_2) c_int;
 pub extern fn vscanf(noalias __format: [*c]const u8, __arg: [*c]struct___va_list_tag_2) c_int;
 pub extern fn vsscanf(noalias __s: [*c]const u8, noalias __format: [*c]const u8, __arg: [*c]struct___va_list_tag_2) c_int;
-pub extern fn fgetc(__stream: [*c]FILE) c_int;
-pub extern fn getc(__stream: [*c]FILE) c_int;
+pub extern fn fgetc(__stream: ?*FILE) c_int;
+pub extern fn getc(__stream: ?*FILE) c_int;
 pub extern fn getchar() c_int;
-pub extern fn getc_unlocked(__stream: [*c]FILE) c_int;
+pub extern fn getc_unlocked(__stream: ?*FILE) c_int;
 pub extern fn getchar_unlocked() c_int;
-pub extern fn fgetc_unlocked(__stream: [*c]FILE) c_int;
-pub extern fn fputc(__c: c_int, __stream: [*c]FILE) c_int;
-pub extern fn putc(__c: c_int, __stream: [*c]FILE) c_int;
+pub extern fn fgetc_unlocked(__stream: ?*FILE) c_int;
+pub extern fn fputc(__c: c_int, __stream: ?*FILE) c_int;
+pub extern fn putc(__c: c_int, __stream: ?*FILE) c_int;
 pub extern fn putchar(__c: c_int) c_int;
-pub extern fn fputc_unlocked(__c: c_int, __stream: [*c]FILE) c_int;
-pub extern fn putc_unlocked(__c: c_int, __stream: [*c]FILE) c_int;
+pub extern fn fputc_unlocked(__c: c_int, __stream: ?*FILE) c_int;
+pub extern fn putc_unlocked(__c: c_int, __stream: ?*FILE) c_int;
 pub extern fn putchar_unlocked(__c: c_int) c_int;
-pub extern fn getw(__stream: [*c]FILE) c_int;
-pub extern fn putw(__w: c_int, __stream: [*c]FILE) c_int;
-pub extern fn fgets(noalias __s: [*c]u8, __n: c_int, noalias __stream: [*c]FILE) [*c]u8;
-pub extern fn __getdelim(noalias __lineptr: [*c][*c]u8, noalias __n: [*c]usize, __delimiter: c_int, noalias __stream: [*c]FILE) __ssize_t;
-pub extern fn getdelim(noalias __lineptr: [*c][*c]u8, noalias __n: [*c]usize, __delimiter: c_int, noalias __stream: [*c]FILE) __ssize_t;
-pub extern fn getline(noalias __lineptr: [*c][*c]u8, noalias __n: [*c]usize, noalias __stream: [*c]FILE) __ssize_t;
-pub extern fn fputs(noalias __s: [*c]const u8, noalias __stream: [*c]FILE) c_int;
+pub extern fn getw(__stream: ?*FILE) c_int;
+pub extern fn putw(__w: c_int, __stream: ?*FILE) c_int;
+pub extern fn fgets(noalias __s: [*c]u8, __n: c_int, noalias __stream: ?*FILE) [*c]u8;
+pub extern fn __getdelim(noalias __lineptr: [*c][*c]u8, noalias __n: [*c]usize, __delimiter: c_int, noalias __stream: ?*FILE) __ssize_t;
+pub extern fn getdelim(noalias __lineptr: [*c][*c]u8, noalias __n: [*c]usize, __delimiter: c_int, noalias __stream: ?*FILE) __ssize_t;
+pub extern fn getline(noalias __lineptr: [*c][*c]u8, noalias __n: [*c]usize, noalias __stream: ?*FILE) __ssize_t;
+pub extern fn fputs(noalias __s: [*c]const u8, noalias __stream: ?*FILE) c_int;
 pub extern fn puts(__s: [*c]const u8) c_int;
-pub extern fn ungetc(__c: c_int, __stream: [*c]FILE) c_int;
-pub extern fn fread(__ptr: ?*anyopaque, __size: c_ulong, __n: c_ulong, __stream: [*c]FILE) c_ulong;
-pub extern fn fwrite(__ptr: ?*const anyopaque, __size: c_ulong, __n: c_ulong, __s: [*c]FILE) c_ulong;
-pub extern fn fread_unlocked(noalias __ptr: ?*anyopaque, __size: usize, __n: usize, noalias __stream: [*c]FILE) usize;
-pub extern fn fwrite_unlocked(noalias __ptr: ?*const anyopaque, __size: usize, __n: usize, noalias __stream: [*c]FILE) usize;
-pub extern fn fseek(__stream: [*c]FILE, __off: c_long, __whence: c_int) c_int;
-pub extern fn ftell(__stream: [*c]FILE) c_long;
-pub extern fn rewind(__stream: [*c]FILE) void;
-pub extern fn fseeko(__stream: [*c]FILE, __off: __off_t, __whence: c_int) c_int;
-pub extern fn ftello(__stream: [*c]FILE) __off_t;
-pub extern fn fgetpos(noalias __stream: [*c]FILE, noalias __pos: [*c]fpos_t) c_int;
-pub extern fn fsetpos(__stream: [*c]FILE, __pos: [*c]const fpos_t) c_int;
-pub extern fn clearerr(__stream: [*c]FILE) void;
-pub extern fn feof(__stream: [*c]FILE) c_int;
-pub extern fn ferror(__stream: [*c]FILE) c_int;
-pub extern fn clearerr_unlocked(__stream: [*c]FILE) void;
-pub extern fn feof_unlocked(__stream: [*c]FILE) c_int;
-pub extern fn ferror_unlocked(__stream: [*c]FILE) c_int;
+pub extern fn ungetc(__c: c_int, __stream: ?*FILE) c_int;
+pub extern fn fread(__ptr: ?*anyopaque, __size: c_ulong, __n: c_ulong, __stream: ?*FILE) c_ulong;
+pub extern fn fwrite(__ptr: ?*const anyopaque, __size: c_ulong, __n: c_ulong, __s: ?*FILE) c_ulong;
+pub extern fn fread_unlocked(noalias __ptr: ?*anyopaque, __size: usize, __n: usize, noalias __stream: ?*FILE) usize;
+pub extern fn fwrite_unlocked(noalias __ptr: ?*const anyopaque, __size: usize, __n: usize, noalias __stream: ?*FILE) usize;
+pub extern fn fseek(__stream: ?*FILE, __off: c_long, __whence: c_int) c_int;
+pub extern fn ftell(__stream: ?*FILE) c_long;
+pub extern fn rewind(__stream: ?*FILE) void;
+pub extern fn fseeko(__stream: ?*FILE, __off: __off_t, __whence: c_int) c_int;
+pub extern fn ftello(__stream: ?*FILE) __off_t;
+pub extern fn fgetpos(noalias __stream: ?*FILE, noalias __pos: [*c]fpos_t) c_int;
+pub extern fn fsetpos(__stream: ?*FILE, __pos: [*c]const fpos_t) c_int;
+pub extern fn clearerr(__stream: ?*FILE) void;
+pub extern fn feof(__stream: ?*FILE) c_int;
+pub extern fn ferror(__stream: ?*FILE) c_int;
+pub extern fn clearerr_unlocked(__stream: ?*FILE) void;
+pub extern fn feof_unlocked(__stream: ?*FILE) c_int;
+pub extern fn ferror_unlocked(__stream: ?*FILE) c_int;
 pub extern fn perror(__s: [*c]const u8) void;
-pub extern fn fileno(__stream: [*c]FILE) c_int;
-pub extern fn fileno_unlocked(__stream: [*c]FILE) c_int;
-pub extern fn pclose(__stream: [*c]FILE) c_int;
-pub extern fn popen(__command: [*c]const u8, __modes: [*c]const u8) [*c]FILE;
+pub extern fn fileno(__stream: ?*FILE) c_int;
+pub extern fn fileno_unlocked(__stream: ?*FILE) c_int;
+pub extern fn pclose(__stream: ?*FILE) c_int;
+pub extern fn popen(__command: [*c]const u8, __modes: [*c]const u8) ?*FILE;
 pub extern fn ctermid(__s: [*c]u8) [*c]u8;
-pub extern fn flockfile(__stream: [*c]FILE) void;
-pub extern fn ftrylockfile(__stream: [*c]FILE) c_int;
-pub extern fn funlockfile(__stream: [*c]FILE) void;
-pub extern fn __uflow([*c]FILE) c_int;
-pub extern fn __overflow([*c]FILE, c_int) c_int;
+pub extern fn flockfile(__stream: ?*FILE) void;
+pub extern fn ftrylockfile(__stream: ?*FILE) c_int;
+pub extern fn funlockfile(__stream: ?*FILE) void;
+pub extern fn __uflow(?*FILE) c_int;
+pub extern fn __overflow(?*FILE, c_int) c_int;
 pub const METACALL_LOG_STDIO: c_int = 0;
 pub const METACALL_LOG_FILE: c_int = 1;
 pub const METACALL_LOG_SOCKET: c_int = 2;
@@ -665,42 +669,42 @@ pub const METACALL_LOG_NGINX: c_int = 4;
 pub const METACALL_LOG_CUSTOM: c_int = 5;
 pub const enum_metacall_log_id = c_uint;
 pub const struct_metacall_log_stdio_type = extern struct {
-    stream: [*c]FILE = @import("std").mem.zeroes([*c]FILE),
+    stream: ?*FILE = @import("std").mem.zeroes(?*FILE),
 };
+pub const metacall_log_stdio_t = struct_metacall_log_stdio_type;
 pub const struct_metacall_log_file_type = extern struct {
     file_name: [*c]const u8 = @import("std").mem.zeroes([*c]const u8),
     mode: [*c]const u8 = @import("std").mem.zeroes([*c]const u8),
 };
+pub const metacall_log_file_t = struct_metacall_log_file_type;
 pub const struct_metacall_log_socket_type = extern struct {
     ip: [*c]const u8 = @import("std").mem.zeroes([*c]const u8),
     port: u16 = @import("std").mem.zeroes(u16),
 };
+pub const metacall_log_socket_t = struct_metacall_log_socket_type;
 pub const struct_metacall_log_syslog_type = extern struct {
     name: [*c]const u8 = @import("std").mem.zeroes([*c]const u8),
 };
+pub const metacall_log_syslog_t = struct_metacall_log_syslog_type;
 pub const struct_metacall_log_nginx_type = extern struct {
     log: ?*anyopaque = @import("std").mem.zeroes(?*anyopaque),
     log_error: ?*const fn () callconv(.C) void = @import("std").mem.zeroes(?*const fn () callconv(.C) void),
     log_level: u16 = @import("std").mem.zeroes(u16),
 };
+pub const metacall_log_nginx_t = struct_metacall_log_nginx_type;
 pub const struct_metacall_log_custom_va_list_type = extern struct {
     va: va_list = @import("std").mem.zeroes(va_list),
 };
-pub const metacall_log_custom_va_list = [*c]struct_metacall_log_custom_va_list_type;
+pub const metacall_log_custom_va_list_t = struct_metacall_log_custom_va_list_type;
 pub const struct_metacall_log_custom_type = extern struct {
     context: ?*anyopaque = @import("std").mem.zeroes(?*anyopaque),
-    format_size: ?*const fn (?*anyopaque, [*c]const u8, u64, usize, [*c]const u8, [*c]const u8, [*c]const u8, [*c]const u8, metacall_log_custom_va_list) callconv(.C) usize = @import("std").mem.zeroes(?*const fn (?*anyopaque, [*c]const u8, u64, usize, [*c]const u8, [*c]const u8, [*c]const u8, [*c]const u8, metacall_log_custom_va_list) callconv(.C) usize),
-    format_serialize: ?*const fn (?*anyopaque, ?*anyopaque, usize, [*c]const u8, u64, usize, [*c]const u8, [*c]const u8, [*c]const u8, [*c]const u8, metacall_log_custom_va_list) callconv(.C) usize = @import("std").mem.zeroes(?*const fn (?*anyopaque, ?*anyopaque, usize, [*c]const u8, u64, usize, [*c]const u8, [*c]const u8, [*c]const u8, [*c]const u8, metacall_log_custom_va_list) callconv(.C) usize),
-    format_deserialize: ?*const fn (?*anyopaque, ?*const anyopaque, usize, [*c]const u8, u64, usize, [*c]const u8, [*c]const u8, [*c]const u8, [*c]const u8, metacall_log_custom_va_list) callconv(.C) usize = @import("std").mem.zeroes(?*const fn (?*anyopaque, ?*const anyopaque, usize, [*c]const u8, u64, usize, [*c]const u8, [*c]const u8, [*c]const u8, [*c]const u8, metacall_log_custom_va_list) callconv(.C) usize),
+    format_size: ?*const fn (?*anyopaque, [*c]const u8, u64, usize, [*c]const u8, [*c]const u8, [*c]const u8, [*c]const u8, [*c]metacall_log_custom_va_list_t) callconv(.C) usize = @import("std").mem.zeroes(?*const fn (?*anyopaque, [*c]const u8, u64, usize, [*c]const u8, [*c]const u8, [*c]const u8, [*c]const u8, [*c]metacall_log_custom_va_list_t) callconv(.C) usize),
+    format_serialize: ?*const fn (?*anyopaque, ?*anyopaque, usize, [*c]const u8, u64, usize, [*c]const u8, [*c]const u8, [*c]const u8, [*c]const u8, [*c]metacall_log_custom_va_list_t) callconv(.C) usize = @import("std").mem.zeroes(?*const fn (?*anyopaque, ?*anyopaque, usize, [*c]const u8, u64, usize, [*c]const u8, [*c]const u8, [*c]const u8, [*c]const u8, [*c]metacall_log_custom_va_list_t) callconv(.C) usize),
+    format_deserialize: ?*const fn (?*anyopaque, ?*const anyopaque, usize, [*c]const u8, u64, usize, [*c]const u8, [*c]const u8, [*c]const u8, [*c]const u8, [*c]metacall_log_custom_va_list_t) callconv(.C) usize = @import("std").mem.zeroes(?*const fn (?*anyopaque, ?*const anyopaque, usize, [*c]const u8, u64, usize, [*c]const u8, [*c]const u8, [*c]const u8, [*c]const u8, [*c]metacall_log_custom_va_list_t) callconv(.C) usize),
     stream_write: ?*const fn (?*anyopaque, [*c]const u8, usize) callconv(.C) c_int = @import("std").mem.zeroes(?*const fn (?*anyopaque, [*c]const u8, usize) callconv(.C) c_int),
     stream_flush: ?*const fn (?*anyopaque) callconv(.C) c_int = @import("std").mem.zeroes(?*const fn (?*anyopaque) callconv(.C) c_int),
 };
-pub const metacall_log_stdio = [*c]struct_metacall_log_stdio_type;
-pub const metacall_log_file = [*c]struct_metacall_log_file_type;
-pub const metacall_log_socket = [*c]struct_metacall_log_socket_type;
-pub const metacall_log_syslog = [*c]struct_metacall_log_syslog_type;
-pub const metacall_log_nginx = [*c]struct_metacall_log_nginx_type;
-pub const metacall_log_custom = [*c]struct_metacall_log_custom_type;
+pub const metacall_log_custom_t = struct_metacall_log_custom_type;
 pub extern fn metacall_log(log_id: enum_metacall_log_id, ctx: ?*anyopaque) c_int;
 pub const METACALL_BOOL: c_int = 0;
 pub const METACALL_CHAR: c_int = 1;
@@ -721,95 +725,108 @@ pub const METACALL_CLASS: c_int = 15;
 pub const METACALL_OBJECT: c_int = 16;
 pub const METACALL_EXCEPTION: c_int = 17;
 pub const METACALL_THROWABLE: c_int = 18;
-pub const METACALL_SIZE: c_int = 19;
-pub const METACALL_INVALID: c_int = 20;
+pub const METACALL_TYPE: c_int = 19;
+pub const METACALL_TEMPLATE: c_int = 20;
+pub const METACALL_SIZE: c_int = 21;
+pub const METACALL_INVALID: c_int = 22;
 pub const enum_metacall_value_id = c_uint;
-pub extern fn metacall_value_create_bool(b: u8) ?*anyopaque;
-pub extern fn metacall_value_create_char(c: u8) ?*anyopaque;
-pub extern fn metacall_value_create_short(s: c_short) ?*anyopaque;
-pub extern fn metacall_value_create_int(i: c_int) ?*anyopaque;
-pub extern fn metacall_value_create_long(l: c_long) ?*anyopaque;
-pub extern fn metacall_value_create_float(f: f32) ?*anyopaque;
-pub extern fn metacall_value_create_double(d: f64) ?*anyopaque;
-pub extern fn metacall_value_create_string(str: [*c]const u8, length: usize) ?*anyopaque;
-pub extern fn metacall_value_create_buffer(buffer: ?*const anyopaque, size: usize) ?*anyopaque;
-pub extern fn metacall_value_create_array(values: [*c]?*const anyopaque, size: usize) ?*anyopaque;
-pub extern fn metacall_value_create_map(tuples: [*c]?*const anyopaque, size: usize) ?*anyopaque;
-pub extern fn metacall_value_create_ptr(ptr: ?*const anyopaque) ?*anyopaque;
-pub extern fn metacall_value_create_future(f: ?*anyopaque) ?*anyopaque;
-pub extern fn metacall_value_create_function(f: ?*anyopaque) ?*anyopaque;
-pub extern fn metacall_value_create_function_closure(f: ?*anyopaque, c: ?*anyopaque) ?*anyopaque;
-pub extern fn metacall_value_create_null() ?*anyopaque;
-pub extern fn metacall_value_create_class(c: ?*anyopaque) ?*anyopaque;
-pub extern fn metacall_value_create_object(o: ?*anyopaque) ?*anyopaque;
-pub extern fn metacall_value_create_exception(ex: ?*anyopaque) ?*anyopaque;
-pub extern fn metacall_value_create_throwable(th: ?*anyopaque) ?*anyopaque;
-pub extern fn metacall_value_size(v: ?*anyopaque) usize;
-pub extern fn metacall_value_count(v: ?*anyopaque) usize;
-pub extern fn metacall_value_id(v: ?*anyopaque) enum_metacall_value_id;
+pub extern fn metacall_value_create(id: enum_metacall_value_id) ?*metacall_value_t;
+pub extern fn metacall_value_create_bool(b: u8) ?*metacall_value_t;
+pub extern fn metacall_value_create_char(c: u8) ?*metacall_value_t;
+pub extern fn metacall_value_create_short(s: c_short) ?*metacall_value_t;
+pub extern fn metacall_value_create_int(i: c_int) ?*metacall_value_t;
+pub extern fn metacall_value_create_long(l: c_long) ?*metacall_value_t;
+pub extern fn metacall_value_create_float(f: f32) ?*metacall_value_t;
+pub extern fn metacall_value_create_double(d: f64) ?*metacall_value_t;
+pub extern fn metacall_value_create_string(str: [*c]const u8, length: usize) ?*metacall_value_t;
+pub extern fn metacall_value_create_buffer(buffer: ?*const anyopaque, size: usize) ?*metacall_value_t;
+pub extern fn metacall_value_create_array(values: [*c]const ?*metacall_value_t, size: usize) ?*metacall_value_t;
+pub extern fn metacall_value_create_map(tuples: [*c]const ?*metacall_value_t, size: usize) ?*metacall_value_t;
+pub extern fn metacall_value_create_ptr(ptr: ?*const anyopaque) ?*metacall_value_t;
+pub extern fn metacall_value_create_future(f: ?*metacall_future_t) ?*metacall_value_t;
+pub extern fn metacall_value_create_function(f: ?*metacall_function_t) ?*metacall_value_t;
+pub extern fn metacall_value_create_function_closure(f: ?*metacall_function_t, c: ?*anyopaque) ?*metacall_value_t;
+pub extern fn metacall_value_create_null() ?*metacall_value_t;
+pub extern fn metacall_value_create_class(c: ?*metacall_class_t) ?*metacall_value_t;
+pub extern fn metacall_value_create_object(o: ?*metacall_object_t) ?*metacall_value_t;
+pub extern fn metacall_value_create_exception(ex: ?*metacall_exception_t) ?*metacall_value_t;
+pub extern fn metacall_value_create_throwable(th: ?*metacall_throwable_t) ?*metacall_value_t;
+pub extern fn metacall_value_create_type(t: ?*metacall_type_t) ?*metacall_value_t;
+pub extern fn metacall_value_create_template(tpl: ?*metacall_template_t) ?*metacall_value_t;
+pub extern fn metacall_value_size(v: ?*metacall_value_t) usize;
+pub extern fn metacall_value_count(v: ?*metacall_value_t) usize;
+pub extern fn metacall_value_id(v: ?*metacall_value_t) enum_metacall_value_id;
 pub extern fn metacall_value_id_name(id: enum_metacall_value_id) [*c]const u8;
-pub extern fn metacall_value_type_name(v: ?*anyopaque) [*c]const u8;
-pub extern fn metacall_value_copy(v: ?*anyopaque) ?*anyopaque;
-pub extern fn metacall_value_move(src: ?*anyopaque, dest: ?*anyopaque) void;
-pub extern fn metacall_value_to_bool(v: ?*anyopaque) u8;
-pub extern fn metacall_value_to_char(v: ?*anyopaque) u8;
-pub extern fn metacall_value_to_short(v: ?*anyopaque) c_short;
-pub extern fn metacall_value_to_int(v: ?*anyopaque) c_int;
-pub extern fn metacall_value_to_long(v: ?*anyopaque) c_long;
-pub extern fn metacall_value_to_float(v: ?*anyopaque) f32;
-pub extern fn metacall_value_to_double(v: ?*anyopaque) f64;
-pub extern fn metacall_value_to_string(v: ?*anyopaque) [*c]u8;
-pub extern fn metacall_value_to_buffer(v: ?*anyopaque) ?*anyopaque;
-pub extern fn metacall_value_to_array(v: ?*anyopaque) [*c]?*anyopaque;
-pub extern fn metacall_value_to_map(v: ?*anyopaque) [*c]?*anyopaque;
-pub extern fn metacall_value_to_ptr(v: ?*anyopaque) ?*anyopaque;
-pub extern fn metacall_value_to_future(v: ?*anyopaque) ?*anyopaque;
-pub extern fn metacall_value_to_function(v: ?*anyopaque) ?*anyopaque;
-pub extern fn metacall_value_to_null(v: ?*anyopaque) ?*anyopaque;
-pub extern fn metacall_value_to_class(v: ?*anyopaque) ?*anyopaque;
-pub extern fn metacall_value_to_object(v: ?*anyopaque) ?*anyopaque;
-pub extern fn metacall_value_to_exception(v: ?*anyopaque) ?*anyopaque;
-pub extern fn metacall_value_to_throwable(v: ?*anyopaque) ?*anyopaque;
-pub extern fn metacall_value_from_bool(v: ?*anyopaque, b: u8) ?*anyopaque;
-pub extern fn metacall_value_from_char(v: ?*anyopaque, c: u8) ?*anyopaque;
-pub extern fn metacall_value_from_short(v: ?*anyopaque, s: c_short) ?*anyopaque;
-pub extern fn metacall_value_from_int(v: ?*anyopaque, i: c_int) ?*anyopaque;
-pub extern fn metacall_value_from_long(v: ?*anyopaque, l: c_long) ?*anyopaque;
-pub extern fn metacall_value_from_float(v: ?*anyopaque, f: f32) ?*anyopaque;
-pub extern fn metacall_value_from_double(v: ?*anyopaque, d: f64) ?*anyopaque;
-pub extern fn metacall_value_from_string(v: ?*anyopaque, str: [*c]const u8, length: usize) ?*anyopaque;
-pub extern fn metacall_value_from_buffer(v: ?*anyopaque, buffer: ?*const anyopaque, size: usize) ?*anyopaque;
-pub extern fn metacall_value_from_array(v: ?*anyopaque, values: [*c]?*const anyopaque, size: usize) ?*anyopaque;
-pub extern fn metacall_value_from_map(v: ?*anyopaque, tuples: [*c]?*const anyopaque, size: usize) ?*anyopaque;
-pub extern fn metacall_value_from_ptr(v: ?*anyopaque, ptr: ?*const anyopaque) ?*anyopaque;
-pub extern fn metacall_value_from_future(v: ?*anyopaque, f: ?*anyopaque) ?*anyopaque;
-pub extern fn metacall_value_from_function(v: ?*anyopaque, f: ?*anyopaque) ?*anyopaque;
-pub extern fn metacall_value_from_null(v: ?*anyopaque) ?*anyopaque;
-pub extern fn metacall_value_from_class(v: ?*anyopaque, c: ?*anyopaque) ?*anyopaque;
-pub extern fn metacall_value_from_object(v: ?*anyopaque, o: ?*anyopaque) ?*anyopaque;
-pub extern fn metacall_value_from_exception(v: ?*anyopaque, ex: ?*anyopaque) ?*anyopaque;
-pub extern fn metacall_value_from_throwable(v: ?*anyopaque, th: ?*anyopaque) ?*anyopaque;
-pub extern fn metacall_value_cast(v: ?*anyopaque, id: enum_metacall_value_id) ?*anyopaque;
-pub extern fn metacall_value_cast_bool(v: [*c]?*anyopaque) u8;
-pub extern fn metacall_value_cast_char(v: [*c]?*anyopaque) u8;
-pub extern fn metacall_value_cast_short(v: [*c]?*anyopaque) c_short;
-pub extern fn metacall_value_cast_int(v: [*c]?*anyopaque) c_int;
-pub extern fn metacall_value_cast_long(v: [*c]?*anyopaque) c_long;
-pub extern fn metacall_value_cast_float(v: [*c]?*anyopaque) f32;
-pub extern fn metacall_value_cast_double(v: [*c]?*anyopaque) f64;
-pub extern fn metacall_value_cast_string(v: [*c]?*anyopaque) [*c]u8;
-pub extern fn metacall_value_cast_buffer(v: [*c]?*anyopaque) ?*anyopaque;
-pub extern fn metacall_value_cast_array(v: [*c]?*anyopaque) [*c]?*anyopaque;
-pub extern fn metacall_value_cast_map(v: [*c]?*anyopaque) ?*anyopaque;
-pub extern fn metacall_value_cast_ptr(v: [*c]?*anyopaque) ?*anyopaque;
-pub extern fn metacall_value_cast_future(v: [*c]?*anyopaque) ?*anyopaque;
-pub extern fn metacall_value_cast_function(v: [*c]?*anyopaque) ?*anyopaque;
-pub extern fn metacall_value_cast_null(v: [*c]?*anyopaque) ?*anyopaque;
-pub extern fn metacall_value_cast_class(v: [*c]?*anyopaque) ?*anyopaque;
-pub extern fn metacall_value_cast_object(v: [*c]?*anyopaque) ?*anyopaque;
-pub extern fn metacall_value_cast_exception(v: [*c]?*anyopaque) ?*anyopaque;
-pub extern fn metacall_value_cast_throwable(v: [*c]?*anyopaque) ?*anyopaque;
-pub extern fn metacall_value_destroy(v: ?*anyopaque) void;
+pub extern fn metacall_value_type_name(v: ?*metacall_value_t) [*c]const u8;
+pub extern fn metacall_value_copy(v: ?*metacall_value_t) ?*metacall_value_t;
+pub extern fn metacall_value_reference(v: ?*metacall_value_t) ?*metacall_value_t;
+pub extern fn metacall_value_dereference(v: ?*metacall_value_t) ?*metacall_value_t;
+pub extern fn metacall_value_move(src: ?*metacall_value_t, dest: ?*metacall_value_t) void;
+pub extern fn metacall_value_to_bool(v: ?*metacall_value_t) u8;
+pub extern fn metacall_value_to_char(v: ?*metacall_value_t) u8;
+pub extern fn metacall_value_to_short(v: ?*metacall_value_t) c_short;
+pub extern fn metacall_value_to_int(v: ?*metacall_value_t) c_int;
+pub extern fn metacall_value_to_long(v: ?*metacall_value_t) c_long;
+pub extern fn metacall_value_to_float(v: ?*metacall_value_t) f32;
+pub extern fn metacall_value_to_double(v: ?*metacall_value_t) f64;
+pub extern fn metacall_value_to_string(v: ?*metacall_value_t) [*c]u8;
+pub extern fn metacall_value_to_buffer(v: ?*metacall_value_t) ?*anyopaque;
+pub extern fn metacall_value_to_array(v: ?*metacall_value_t) [*c]?*metacall_value_t;
+pub extern fn metacall_value_to_map(v: ?*metacall_value_t) [*c]?*metacall_value_t;
+pub extern fn metacall_value_to_ptr(v: ?*metacall_value_t) ?*anyopaque;
+pub extern fn metacall_value_to_future(v: ?*metacall_value_t) ?*metacall_future_t;
+pub extern fn metacall_value_to_function(v: ?*metacall_value_t) ?*metacall_function_t;
+pub extern fn metacall_value_to_null(v: ?*metacall_value_t) ?*anyopaque;
+pub extern fn metacall_value_to_class(v: ?*metacall_value_t) ?*metacall_class_t;
+pub extern fn metacall_value_to_object(v: ?*metacall_value_t) ?*metacall_object_t;
+pub extern fn metacall_value_to_exception(v: ?*metacall_value_t) ?*metacall_exception_t;
+pub extern fn metacall_value_to_throwable(v: ?*metacall_value_t) ?*metacall_throwable_t;
+pub extern fn metacall_value_to_type(v: ?*metacall_value_t) ?*metacall_type_t;
+pub extern fn metacall_value_to_template(v: ?*metacall_value_t) ?*metacall_template_t;
+pub extern fn metacall_value_from_bool(v: ?*metacall_value_t, b: u8) ?*metacall_value_t;
+pub extern fn metacall_value_from_char(v: ?*metacall_value_t, c: u8) ?*metacall_value_t;
+pub extern fn metacall_value_from_short(v: ?*metacall_value_t, s: c_short) ?*metacall_value_t;
+pub extern fn metacall_value_from_int(v: ?*metacall_value_t, i: c_int) ?*metacall_value_t;
+pub extern fn metacall_value_from_long(v: ?*metacall_value_t, l: c_long) ?*metacall_value_t;
+pub extern fn metacall_value_from_float(v: ?*metacall_value_t, f: f32) ?*metacall_value_t;
+pub extern fn metacall_value_from_double(v: ?*metacall_value_t, d: f64) ?*metacall_value_t;
+pub extern fn metacall_value_from_string(v: ?*metacall_value_t, str: [*c]const u8, length: usize) ?*metacall_value_t;
+pub extern fn metacall_value_from_buffer(v: ?*metacall_value_t, buffer: ?*const anyopaque, size: usize) ?*metacall_value_t;
+pub extern fn metacall_value_from_array(v: ?*metacall_value_t, values: [*c]const ?*metacall_value_t, size: usize) ?*metacall_value_t;
+pub extern fn metacall_value_from_map(v: ?*metacall_value_t, tuples: [*c]const ?*metacall_value_t, size: usize) ?*metacall_value_t;
+pub extern fn metacall_value_from_ptr(v: ?*metacall_value_t, ptr: ?*const anyopaque) ?*metacall_value_t;
+pub extern fn metacall_value_from_future(v: ?*metacall_value_t, f: ?*metacall_future_t) ?*metacall_value_t;
+pub extern fn metacall_value_from_function(v: ?*metacall_value_t, f: ?*metacall_function_t) ?*metacall_value_t;
+pub extern fn metacall_value_from_null(v: ?*metacall_value_t) ?*metacall_value_t;
+pub extern fn metacall_value_from_class(v: ?*metacall_value_t, c: ?*metacall_class_t) ?*metacall_value_t;
+pub extern fn metacall_value_from_object(v: ?*metacall_value_t, o: ?*metacall_object_t) ?*metacall_value_t;
+pub extern fn metacall_value_from_exception(v: ?*metacall_value_t, ex: ?*metacall_exception_t) ?*metacall_value_t;
+pub extern fn metacall_value_from_throwable(v: ?*metacall_value_t, th: ?*metacall_throwable_t) ?*metacall_value_t;
+pub extern fn metacall_value_from_type(v: ?*metacall_value_t, t: ?*metacall_type_t) ?*metacall_value_t;
+pub extern fn metacall_value_from_template(v: ?*metacall_value_t, tpl: ?*metacall_template_t) ?*metacall_value_t;
+pub extern fn metacall_value_cast(v: ?*metacall_value_t, id: enum_metacall_value_id) ?*metacall_value_t;
+pub extern fn metacall_value_cast_bool(v: [*c]?*metacall_value_t) u8;
+pub extern fn metacall_value_cast_char(v: [*c]?*metacall_value_t) u8;
+pub extern fn metacall_value_cast_short(v: [*c]?*metacall_value_t) c_short;
+pub extern fn metacall_value_cast_int(v: [*c]?*metacall_value_t) c_int;
+pub extern fn metacall_value_cast_long(v: [*c]?*metacall_value_t) c_long;
+pub extern fn metacall_value_cast_float(v: [*c]?*metacall_value_t) f32;
+pub extern fn metacall_value_cast_double(v: [*c]?*metacall_value_t) f64;
+pub extern fn metacall_value_cast_string(v: [*c]?*metacall_value_t) [*c]u8;
+pub extern fn metacall_value_cast_buffer(v: [*c]?*metacall_value_t) ?*anyopaque;
+pub extern fn metacall_value_cast_array(v: [*c]?*metacall_value_t) [*c]?*metacall_value_t;
+pub extern fn metacall_value_cast_map(v: [*c]?*metacall_value_t) [*c]?*metacall_value_t;
+pub extern fn metacall_value_cast_ptr(v: [*c]?*metacall_value_t) ?*anyopaque;
+pub extern fn metacall_value_cast_future(v: [*c]?*metacall_value_t) ?*metacall_future_t;
+pub extern fn metacall_value_cast_function(v: [*c]?*metacall_value_t) ?*metacall_function_t;
+pub extern fn metacall_value_cast_null(v: [*c]?*metacall_value_t) ?*anyopaque;
+pub extern fn metacall_value_cast_class(v: [*c]?*metacall_value_t) ?*metacall_class_t;
+pub extern fn metacall_value_cast_object(v: [*c]?*metacall_value_t) ?*metacall_object_t;
+pub extern fn metacall_value_cast_exception(v: [*c]?*metacall_value_t) ?*metacall_exception_t;
+pub extern fn metacall_value_cast_throwable(v: [*c]?*metacall_value_t) ?*metacall_throwable_t;
+pub extern fn metacall_value_cast_type(v: [*c]?*metacall_value_t) ?*metacall_type_t;
+pub extern fn metacall_value_cast_template(v: [*c]?*metacall_value_t) ?*metacall_template_t;
+pub extern fn metacall_value_destroy(v: ?*metacall_value_t) void;
 pub const useconds_t = __useconds_t;
 pub const socklen_t = __socklen_t;
 pub extern fn access(__name: [*c]const u8, __type: c_int) c_int;
@@ -1237,15 +1254,15 @@ pub extern fn metacall_fork_initialize() c_int;
 pub extern fn metacall_fork(pre_callback: metacall_pre_fork_callback_ptr, post_callback: metacall_post_fork_callback_ptr) void;
 pub extern fn metacall_fork_destroy() void;
 pub const struct_metacall_initialize_configuration_type = extern struct {
-    tag: [*c]u8 = @import("std").mem.zeroes([*c]u8),
-    options: ?*anyopaque = @import("std").mem.zeroes(?*anyopaque),
+    tag: [*c]const u8 = @import("std").mem.zeroes([*c]const u8),
+    options: ?*metacall_value_t = @import("std").mem.zeroes(?*metacall_value_t),
 };
-pub const metacall_await_callback = ?*const fn (?*anyopaque, ?*anyopaque) callconv(.C) ?*anyopaque;
+pub const metacall_await_callback = ?*const fn (?*metacall_value_t, ?*anyopaque) callconv(.C) ?*metacall_value_t;
 pub const struct_metacall_await_callbacks_type = extern struct {
     resolve: metacall_await_callback = @import("std").mem.zeroes(metacall_await_callback),
     reject: metacall_await_callback = @import("std").mem.zeroes(metacall_await_callback),
 };
-pub const metacall_await_callbacks = struct_metacall_await_callbacks_type;
+pub const metacall_await_callbacks_t = struct_metacall_await_callbacks_type;
 pub const struct_metacall_version_type = extern struct {
     major: c_uint = @import("std").mem.zeroes(c_uint),
     minor: c_uint = @import("std").mem.zeroes(c_uint),
@@ -1254,8 +1271,14 @@ pub const struct_metacall_version_type = extern struct {
     str: [*c]const u8 = @import("std").mem.zeroes([*c]const u8),
     name: [*c]const u8 = @import("std").mem.zeroes([*c]const u8),
 };
-pub extern var metacall_null_args: [1]?*anyopaque;
+pub const struct_metacall_loader_type = extern struct {
+    name: [*c]const u8 = @import("std").mem.zeroes([*c]const u8),
+    id: enum_metacall_value_id = @import("std").mem.zeroes(enum_metacall_value_id),
+    t: ?*metacall_type_t = @import("std").mem.zeroes(?*metacall_type_t),
+};
+pub extern var metacall_null_args: [1]?*metacall_value_t;
 pub extern fn metacall_serial() [*c]const u8;
+pub extern fn metacall_detour() [*c]const u8;
 pub extern fn metacall_log_null() void;
 pub extern fn metacall_flags(flags: c_int) void;
 pub extern fn metacall_initialize() c_int;
@@ -1264,66 +1287,82 @@ pub extern fn metacall_initialize_args(argc: c_int, argv: [*c][*c]u8) void;
 pub extern fn metacall_argc() c_int;
 pub extern fn metacall_argv() [*c][*c]u8;
 pub extern fn metacall_is_initialized(tag: [*c]const u8) c_int;
+pub extern fn metacall_loader_types(tag: [*c]const u8, out_array: [*c][*c]struct_metacall_loader_type, size: [*c]usize) c_int;
+pub extern fn metacall_loader_type(tag: [*c]const u8, name: [*c]const u8, out: [*c]struct_metacall_loader_type) c_int;
 pub extern fn metacall_args_size() usize;
 pub extern fn metacall_execution_path(tag: [*c]const u8, path: [*c]const u8) c_int;
 pub extern fn metacall_execution_path_s(tag: [*c]const u8, tag_length: usize, path: [*c]const u8, path_length: usize) c_int;
-pub extern fn metacall_load_from_file(tag: [*c]const u8, paths: [*c][*c]const u8, size: usize, handle: [*c]?*anyopaque) c_int;
-pub extern fn metacall_load_from_memory(tag: [*c]const u8, buffer: [*c]const u8, size: usize, handle: [*c]?*anyopaque) c_int;
-pub extern fn metacall_load_from_package(tag: [*c]const u8, path: [*c]const u8, handle: [*c]?*anyopaque) c_int;
-pub extern fn metacall_load_from_configuration(path: [*c]const u8, handle: [*c]?*anyopaque, allocator: ?*anyopaque) c_int;
-pub extern fn metacallv(name: [*c]const u8, args: [*c]?*anyopaque) ?*anyopaque;
-pub extern fn metacallv_s(name: [*c]const u8, args: [*c]?*anyopaque, size: usize) ?*anyopaque;
-pub extern fn metacallhv(handle: ?*anyopaque, name: [*c]const u8, args: [*c]?*anyopaque) ?*anyopaque;
-pub extern fn metacallhv_s(handle: ?*anyopaque, name: [*c]const u8, args: [*c]?*anyopaque, size: usize) ?*anyopaque;
-pub extern fn metacall(name: [*c]const u8, ...) ?*anyopaque;
-pub extern fn metacallt(name: [*c]const u8, ids: [*c]const enum_metacall_value_id, ...) ?*anyopaque;
-pub extern fn metacallt_s(name: [*c]const u8, ids: [*c]const enum_metacall_value_id, size: usize, ...) ?*anyopaque;
-pub extern fn metacallht_s(handle: ?*anyopaque, name: [*c]const u8, ids: [*c]const enum_metacall_value_id, size: usize, ...) ?*anyopaque;
-pub extern fn metacall_function(name: [*c]const u8) ?*anyopaque;
-pub extern fn metacall_handle_function(handle: ?*anyopaque, name: [*c]const u8) ?*anyopaque;
-pub extern fn metacall_function_parameter_type(func: ?*anyopaque, parameter: usize, id: [*c]enum_metacall_value_id) c_int;
-pub extern fn metacall_function_return_type(func: ?*anyopaque, id: [*c]enum_metacall_value_id) c_int;
-pub extern fn metacall_function_size(func: ?*anyopaque) usize;
-pub extern fn metacall_function_async(func: ?*anyopaque) c_int;
-pub extern fn metacall_handle(tag: [*c]const u8, name: [*c]const u8) ?*anyopaque;
-pub extern fn metacall_handle_id(handle: ?*anyopaque) [*c]const u8;
-pub extern fn metacall_handle_export(handle: ?*anyopaque) ?*anyopaque;
-pub extern fn metacallfv(func: ?*anyopaque, args: [*c]?*anyopaque) ?*anyopaque;
-pub extern fn metacallfv_s(func: ?*anyopaque, args: [*c]?*anyopaque, size: usize) ?*anyopaque;
-pub extern fn metacallf(func: ?*anyopaque, ...) ?*anyopaque;
-pub extern fn metacallfs(func: ?*anyopaque, buffer: [*c]const u8, size: usize, allocator: ?*anyopaque) ?*anyopaque;
-pub extern fn metacallfmv(func: ?*anyopaque, keys: [*c]?*anyopaque, values: [*c]?*anyopaque) ?*anyopaque;
-pub extern fn metacallfms(func: ?*anyopaque, buffer: [*c]const u8, size: usize, allocator: ?*anyopaque) ?*anyopaque;
-pub extern fn metacall_register(name: [*c]const u8, invoke: ?*const fn (usize, [*c]?*anyopaque, ?*anyopaque) callconv(.C) ?*anyopaque, func: [*c]?*anyopaque, return_type: enum_metacall_value_id, size: usize, ...) c_int;
-pub extern fn metacall_registerv(name: [*c]const u8, invoke: ?*const fn (usize, [*c]?*anyopaque, ?*anyopaque) callconv(.C) ?*anyopaque, func: [*c]?*anyopaque, return_type: enum_metacall_value_id, size: usize, types: [*c]enum_metacall_value_id) c_int;
-pub extern fn metacall_register_loaderv(loader: ?*anyopaque, context: ?*anyopaque, name: [*c]const u8, invoke: ?*const fn (usize, [*c]?*anyopaque, ?*anyopaque) callconv(.C) ?*anyopaque, return_type: enum_metacall_value_id, size: usize, types: [*c]enum_metacall_value_id) c_int;
-pub extern fn metacall_await(name: [*c]const u8, args: [*c]?*anyopaque, resolve_callback: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.C) ?*anyopaque, reject_callback: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.C) ?*anyopaque, data: ?*anyopaque) ?*anyopaque;
-pub extern fn metacall_await_future(f: ?*anyopaque, resolve_callback: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.C) ?*anyopaque, reject_callback: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.C) ?*anyopaque, data: ?*anyopaque) ?*anyopaque;
-pub extern fn metacall_await_s(name: [*c]const u8, args: [*c]?*anyopaque, size: usize, resolve_callback: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.C) ?*anyopaque, reject_callback: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.C) ?*anyopaque, data: ?*anyopaque) ?*anyopaque;
-pub extern fn metacallfv_await(func: ?*anyopaque, args: [*c]?*anyopaque, resolve_callback: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.C) ?*anyopaque, reject_callback: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.C) ?*anyopaque, data: ?*anyopaque) ?*anyopaque;
-pub extern fn metacallfv_await_s(func: ?*anyopaque, args: [*c]?*anyopaque, size: usize, resolve_callback: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.C) ?*anyopaque, reject_callback: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.C) ?*anyopaque, data: ?*anyopaque) ?*anyopaque;
-pub extern fn metacallfv_await_struct_s(func: ?*anyopaque, args: [*c]?*anyopaque, size: usize, cb: metacall_await_callbacks, data: ?*anyopaque) ?*anyopaque;
-pub extern fn metacallfmv_await(func: ?*anyopaque, keys: [*c]?*anyopaque, values: [*c]?*anyopaque, resolve_callback: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.C) ?*anyopaque, reject_callback: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.C) ?*anyopaque, data: ?*anyopaque) ?*anyopaque;
-pub extern fn metacallfmv_await_s(func: ?*anyopaque, keys: [*c]?*anyopaque, values: [*c]?*anyopaque, size: usize, resolve_callback: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.C) ?*anyopaque, reject_callback: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.C) ?*anyopaque, data: ?*anyopaque) ?*anyopaque;
-pub extern fn metacallfs_await(func: ?*anyopaque, buffer: [*c]const u8, size: usize, allocator: ?*anyopaque, resolve_callback: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.C) ?*anyopaque, reject_callback: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.C) ?*anyopaque, data: ?*anyopaque) ?*anyopaque;
-pub extern fn metacallfms_await(func: ?*anyopaque, buffer: [*c]const u8, size: usize, allocator: ?*anyopaque, resolve_callback: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.C) ?*anyopaque, reject_callback: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.C) ?*anyopaque, data: ?*anyopaque) ?*anyopaque;
-pub extern fn metacall_class(name: [*c]const u8) ?*anyopaque;
-pub extern fn metacallv_class(cls: ?*anyopaque, name: [*c]const u8, args: [*c]?*anyopaque, size: usize) ?*anyopaque;
-pub extern fn metacallt_class(cls: ?*anyopaque, name: [*c]const u8, ret: enum_metacall_value_id, args: [*c]?*anyopaque, size: usize) ?*anyopaque;
-pub extern fn metacall_class_new(cls: ?*anyopaque, name: [*c]const u8, args: [*c]?*anyopaque, size: usize) ?*anyopaque;
-pub extern fn metacall_class_static_get(cls: ?*anyopaque, key: [*c]const u8) ?*anyopaque;
-pub extern fn metacall_class_static_set(cls: ?*anyopaque, key: [*c]const u8, v: ?*anyopaque) c_int;
-pub extern fn metacallv_object(obj: ?*anyopaque, name: [*c]const u8, args: [*c]?*anyopaque, size: usize) ?*anyopaque;
-pub extern fn metacallt_object(obj: ?*anyopaque, name: [*c]const u8, ret: enum_metacall_value_id, args: [*c]?*anyopaque, size: usize) ?*anyopaque;
-pub extern fn metacall_object_get(obj: ?*anyopaque, key: [*c]const u8) ?*anyopaque;
-pub extern fn metacall_object_set(obj: ?*anyopaque, key: [*c]const u8, v: ?*anyopaque) c_int;
-pub extern fn metacall_throwable_value(th: ?*anyopaque) ?*anyopaque;
+pub extern fn metacall_load_from_file(tag: [*c]const u8, paths: [*c][*c]const u8, size: usize, handle: [*c]?*metacall_handle_t) c_int;
+pub extern fn metacall_load_from_file_ex(tag: [*c]const u8, paths: [*c][*c]const u8, size: usize, handle: [*c]?*metacall_handle_t, data: ?*metacall_value_t) c_int;
+pub extern fn metacall_load_from_memory(tag: [*c]const u8, buffer: [*c]const u8, size: usize, handle: [*c]?*metacall_handle_t) c_int;
+pub extern fn metacall_load_from_memory_ex(tag: [*c]const u8, buffer: [*c]const u8, size: usize, handle: [*c]?*metacall_handle_t, data: ?*metacall_value_t) c_int;
+pub extern fn metacall_load_from_package(tag: [*c]const u8, path: [*c]const u8, handle: [*c]?*metacall_handle_t) c_int;
+pub extern fn metacall_load_from_package_ex(tag: [*c]const u8, path: [*c]const u8, handle: [*c]?*metacall_handle_t, data: ?*metacall_value_t) c_int;
+pub extern fn metacall_load_from_configuration(path: [*c]const u8, handle: [*c]?*metacall_handle_t, allocator: ?*anyopaque) c_int;
+pub extern fn metacallv(name: [*c]const u8, args: [*c]?*metacall_value_t) ?*metacall_value_t;
+pub extern fn metacallv_s(name: [*c]const u8, args: [*c]?*metacall_value_t, size: usize) ?*metacall_value_t;
+pub extern fn metacallhv(handle: ?*metacall_handle_t, name: [*c]const u8, args: [*c]?*metacall_value_t) ?*metacall_value_t;
+pub extern fn metacallhv_s(handle: ?*metacall_handle_t, name: [*c]const u8, args: [*c]?*metacall_value_t, size: usize) ?*metacall_value_t;
+pub extern fn metacall(name: [*c]const u8, ...) ?*metacall_value_t;
+pub extern fn metacallt(name: [*c]const u8, ids: [*c]const enum_metacall_value_id, ...) ?*metacall_value_t;
+pub extern fn metacallt_s(name: [*c]const u8, ids: [*c]const enum_metacall_value_id, size: usize, ...) ?*metacall_value_t;
+pub extern fn metacallht_s(handle: ?*metacall_handle_t, name: [*c]const u8, ids: [*c]const enum_metacall_value_id, size: usize, ...) ?*metacall_value_t;
+pub extern fn metacall_function(name: [*c]const u8) ?*metacall_function_t;
+pub extern fn metacall_handle_initialize(loader: ?*metacall_loader_t, name: [*c]const u8, handle_ptr: [*c]?*metacall_handle_t) c_int;
+pub extern fn metacall_handle_populate(handle_dest: ?*metacall_handle_t, handle_src: ?*metacall_handle_t) c_int;
+pub extern fn metacall_handle_function(handle: ?*metacall_handle_t, name: [*c]const u8) ?*metacall_function_t;
+pub extern fn metacall_function_parameter_type(func: ?*metacall_function_t, parameter: usize, id: [*c]enum_metacall_value_id) c_int;
+pub extern fn metacall_function_return_type(func: ?*metacall_function_t, id: [*c]enum_metacall_value_id) c_int;
+pub extern fn metacall_function_size(func: ?*metacall_function_t) usize;
+pub extern fn metacall_function_async(func: ?*metacall_function_t) c_int;
+pub extern fn metacall_template(name: [*c]const u8) ?*metacall_template_t;
+pub extern fn metacall_handle_template(handle: ?*metacall_handle_t, name: [*c]const u8) ?*metacall_template_t;
+pub extern fn metacall_template_size(tpl: ?*metacall_template_t) usize;
+pub extern fn metacall_template_parameter(tpl: ?*metacall_template_t, index: usize) [*c]const u8;
+pub extern fn metacall_template_instantiate(tpl: ?*metacall_template_t, args: [*c]?*metacall_value_t, size: usize) ?*metacall_value_t;
+pub extern fn metacall_handle(tag: [*c]const u8, name: [*c]const u8) ?*metacall_handle_t;
+pub extern fn metacall_handle_id(handle: ?*metacall_handle_t) [*c]const u8;
+pub extern fn metacall_handle_export(handle: ?*metacall_handle_t) ?*metacall_value_t;
+pub extern fn metacallfv(func: ?*metacall_function_t, args: [*c]?*metacall_value_t) ?*metacall_value_t;
+pub extern fn metacallfv_s(func: ?*metacall_function_t, args: [*c]?*metacall_value_t, size: usize) ?*metacall_value_t;
+pub extern fn metacallf(func: ?*metacall_function_t, ...) ?*metacall_value_t;
+pub extern fn metacallfs(func: ?*metacall_function_t, buffer: [*c]const u8, size: usize, allocator: ?*anyopaque) ?*metacall_value_t;
+pub extern fn metacallfmv(func: ?*metacall_function_t, keys: [*c]?*metacall_value_t, values: [*c]?*metacall_value_t) ?*metacall_value_t;
+pub extern fn metacallfms(func: ?*metacall_function_t, buffer: [*c]const u8, size: usize, allocator: ?*anyopaque) ?*metacall_value_t;
+pub extern fn metacall_register(name: [*c]const u8, invoke: ?*const fn (usize, [*c]?*metacall_value_t, ?*anyopaque) callconv(.C) ?*metacall_value_t, func: [*c]?*metacall_value_t, return_type: enum_metacall_value_id, size: usize, ...) c_int;
+pub extern fn metacall_registerv(name: [*c]const u8, invoke: ?*const fn (usize, [*c]?*metacall_value_t, ?*anyopaque) callconv(.C) ?*metacall_value_t, func: [*c]?*metacall_value_t, return_type: enum_metacall_value_id, size: usize, types: [*c]enum_metacall_value_id) c_int;
+pub extern fn metacall_registerv_closure(name: [*c]const u8, invoke: ?*const fn (usize, [*c]?*metacall_value_t, ?*anyopaque) callconv(.C) ?*metacall_value_t, func: [*c]?*metacall_value_t, return_type: enum_metacall_value_id, size: usize, types: [*c]enum_metacall_value_id, data: ?*anyopaque) c_int;
+pub extern fn metacall_loader(tag: [*c]const u8) ?*metacall_loader_t;
+pub extern fn metacall_register_loaderv(loader: ?*metacall_loader_t, handle: ?*metacall_handle_t, name: [*c]const u8, invoke: ?*const fn (usize, [*c]?*metacall_value_t, ?*anyopaque) callconv(.C) ?*metacall_value_t, return_type: enum_metacall_value_id, size: usize, types: [*c]enum_metacall_value_id, data: ?*anyopaque) c_int;
+pub extern fn metacall_await(name: [*c]const u8, args: [*c]?*metacall_value_t, resolve_callback: ?*const fn (?*metacall_value_t, ?*anyopaque) callconv(.C) ?*metacall_value_t, reject_callback: ?*const fn (?*metacall_value_t, ?*anyopaque) callconv(.C) ?*metacall_value_t, data: ?*anyopaque) ?*metacall_value_t;
+pub extern fn metacall_await_future(f: ?*metacall_future_t, resolve_callback: ?*const fn (?*metacall_value_t, ?*anyopaque) callconv(.C) ?*metacall_value_t, reject_callback: ?*const fn (?*metacall_value_t, ?*anyopaque) callconv(.C) ?*metacall_value_t, data: ?*anyopaque) ?*metacall_value_t;
+pub extern fn metacall_await_s(name: [*c]const u8, args: [*c]?*metacall_value_t, size: usize, resolve_callback: ?*const fn (?*metacall_value_t, ?*anyopaque) callconv(.C) ?*metacall_value_t, reject_callback: ?*const fn (?*metacall_value_t, ?*anyopaque) callconv(.C) ?*metacall_value_t, data: ?*anyopaque) ?*metacall_value_t;
+pub extern fn metacallfv_await(func: ?*metacall_function_t, args: [*c]?*metacall_value_t, resolve_callback: ?*const fn (?*metacall_value_t, ?*anyopaque) callconv(.C) ?*metacall_value_t, reject_callback: ?*const fn (?*metacall_value_t, ?*anyopaque) callconv(.C) ?*metacall_value_t, data: ?*anyopaque) ?*metacall_value_t;
+pub extern fn metacallfv_await_s(func: ?*metacall_function_t, args: [*c]?*metacall_value_t, size: usize, resolve_callback: ?*const fn (?*metacall_value_t, ?*anyopaque) callconv(.C) ?*metacall_value_t, reject_callback: ?*const fn (?*metacall_value_t, ?*anyopaque) callconv(.C) ?*metacall_value_t, data: ?*anyopaque) ?*metacall_value_t;
+pub extern fn metacallfv_await_struct_s(func: ?*metacall_function_t, args: [*c]?*metacall_value_t, size: usize, cb: metacall_await_callbacks_t, data: ?*anyopaque) ?*metacall_value_t;
+pub extern fn metacallfmv_await(func: ?*metacall_function_t, keys: [*c]?*metacall_value_t, values: [*c]?*metacall_value_t, resolve_callback: ?*const fn (?*metacall_value_t, ?*anyopaque) callconv(.C) ?*metacall_value_t, reject_callback: ?*const fn (?*metacall_value_t, ?*anyopaque) callconv(.C) ?*metacall_value_t, data: ?*anyopaque) ?*metacall_value_t;
+pub extern fn metacallfmv_await_s(func: ?*metacall_function_t, keys: [*c]?*metacall_value_t, values: [*c]?*metacall_value_t, size: usize, resolve_callback: ?*const fn (?*metacall_value_t, ?*anyopaque) callconv(.C) ?*metacall_value_t, reject_callback: ?*const fn (?*metacall_value_t, ?*anyopaque) callconv(.C) ?*metacall_value_t, data: ?*anyopaque) ?*metacall_value_t;
+pub extern fn metacallfs_await(func: ?*metacall_function_t, buffer: [*c]const u8, size: usize, allocator: ?*anyopaque, resolve_callback: ?*const fn (?*metacall_value_t, ?*anyopaque) callconv(.C) ?*metacall_value_t, reject_callback: ?*const fn (?*metacall_value_t, ?*anyopaque) callconv(.C) ?*metacall_value_t, data: ?*anyopaque) ?*metacall_value_t;
+pub extern fn metacallfms_await(func: ?*metacall_function_t, buffer: [*c]const u8, size: usize, allocator: ?*anyopaque, resolve_callback: ?*const fn (?*metacall_value_t, ?*anyopaque) callconv(.C) ?*metacall_value_t, reject_callback: ?*const fn (?*metacall_value_t, ?*anyopaque) callconv(.C) ?*metacall_value_t, data: ?*anyopaque) ?*metacall_value_t;
+pub extern fn metacall_class(name: [*c]const u8) ?*metacall_class_t;
+pub extern fn metacall_handle_class(handle: ?*metacall_handle_t, name: [*c]const u8) ?*metacall_class_t;
+pub extern fn metacallv_class(cls: ?*metacall_class_t, name: [*c]const u8, args: [*c]?*metacall_value_t, size: usize) ?*metacall_value_t;
+pub extern fn metacallt_class(cls: ?*metacall_class_t, name: [*c]const u8, ret: enum_metacall_value_id, args: [*c]?*metacall_value_t, size: usize) ?*metacall_value_t;
+pub extern fn metacall_class_new(cls: ?*metacall_class_t, name: [*c]const u8, args: [*c]?*metacall_value_t, size: usize) ?*metacall_value_t;
+pub extern fn metacall_class_static_get(cls: ?*metacall_class_t, key: [*c]const u8) ?*metacall_value_t;
+pub extern fn metacall_class_static_set(cls: ?*metacall_class_t, key: [*c]const u8, v: ?*metacall_value_t) c_int;
+pub extern fn metacallv_object(obj: ?*metacall_object_t, name: [*c]const u8, args: [*c]?*metacall_value_t, size: usize) ?*metacall_value_t;
+pub extern fn metacallt_object(obj: ?*metacall_object_t, name: [*c]const u8, ret: enum_metacall_value_id, args: [*c]?*metacall_value_t, size: usize) ?*metacall_value_t;
+pub extern fn metacall_object_get(obj: ?*metacall_object_t, key: [*c]const u8) ?*metacall_value_t;
+pub extern fn metacall_object_set(obj: ?*metacall_object_t, key: [*c]const u8, v: ?*metacall_value_t) c_int;
+pub extern fn metacall_throwable_value(th: ?*metacall_throwable_t) ?*metacall_value_t;
 pub extern fn metacall_inspect(size: [*c]usize, allocator: ?*anyopaque) [*c]u8;
-pub extern fn metacall_inspect_value() ?*anyopaque;
-pub extern fn metacall_serialize(name: [*c]const u8, v: ?*anyopaque, size: [*c]usize, allocator: ?*anyopaque) [*c]u8;
-pub extern fn metacall_deserialize(name: [*c]const u8, buffer: [*c]const u8, size: usize, allocator: ?*anyopaque) ?*anyopaque;
-pub extern fn metacall_clear(handle: ?*anyopaque) c_int;
-pub extern fn metacall_plugin_extension() ?*anyopaque;
+pub extern fn metacall_inspect_value() ?*metacall_value_t;
+pub extern fn metacall_serialize(name: [*c]const u8, v: ?*metacall_value_t, size: [*c]usize, allocator: ?*anyopaque) [*c]u8;
+pub extern fn metacall_deserialize(name: [*c]const u8, buffer: [*c]const u8, size: usize, allocator: ?*anyopaque) ?*metacall_value_t;
+pub extern fn metacall_clear(handle: ?*metacall_handle_t) c_int;
+pub extern fn metacall_plugin_extension() ?*metacall_handle_t;
+pub extern fn metacall_plugin_core() ?*metacall_handle_t;
 pub extern fn metacall_plugin_path() [*c]const u8;
 pub extern fn metacall_destroy() void;
 pub extern fn metacall_version() [*c]const struct_metacall_version_type;
@@ -1333,102 +1372,12 @@ pub extern fn metacall_version_str() [*c]const u8;
 pub extern fn metacall_version_revision() [*c]const u8;
 pub extern fn metacall_version_name() [*c]const u8;
 pub extern fn metacall_print_info() [*c]const u8;
-pub const __INTMAX_C_SUFFIX__ = @compileError("unable to translate macro: undefined identifier `L`"); // (no file):90:9
-pub const __UINTMAX_C_SUFFIX__ = @compileError("unable to translate macro: undefined identifier `UL`"); // (no file):96:9
-pub const __INT64_C_SUFFIX__ = @compileError("unable to translate macro: undefined identifier `L`"); // (no file):193:9
-pub const __UINT32_C_SUFFIX__ = @compileError("unable to translate macro: undefined identifier `U`"); // (no file):215:9
-pub const __UINT64_C_SUFFIX__ = @compileError("unable to translate macro: undefined identifier `UL`"); // (no file):223:9
-pub const __seg_gs = @compileError("unable to translate macro: undefined identifier `address_space`"); // (no file):353:9
-pub const __seg_fs = @compileError("unable to translate macro: undefined identifier `address_space`"); // (no file):354:9
-pub const METACALL_API = @compileError("unable to translate macro: undefined identifier `visibility`"); // ../../../../build/source/metacall/include/metacall/metacall_api.h:15:15
-pub const METACALL_NO_EXPORT = @compileError("unable to translate macro: undefined identifier `visibility`"); // ../../../../build/source/metacall/include/metacall/metacall_api.h:20:13
-pub const METACALL_DEPRECATED = @compileError("unable to translate macro: undefined identifier `__deprecated__`"); // ../../../../build/source/metacall/include/metacall/metacall_api.h:25:11
-pub const __GLIBC_USE = @compileError("unable to translate macro: undefined identifier `__GLIBC_USE_`"); // /usr/include/features.h:188:9
-pub const __glibc_has_attribute = @compileError("unable to translate macro: undefined identifier `__has_attribute`"); // /usr/include/sys/cdefs.h:45:10
-pub const __glibc_has_extension = @compileError("unable to translate macro: undefined identifier `__has_extension`"); // /usr/include/sys/cdefs.h:55:10
-pub const __THROW = @compileError("unable to translate macro: undefined identifier `__nothrow__`"); // /usr/include/sys/cdefs.h:79:11
-pub const __THROWNL = @compileError("unable to translate macro: undefined identifier `__nothrow__`"); // /usr/include/sys/cdefs.h:80:11
-pub const __NTH = @compileError("unable to translate macro: undefined identifier `__nothrow__`"); // /usr/include/sys/cdefs.h:81:11
-pub const __NTHNL = @compileError("unable to translate macro: undefined identifier `__nothrow__`"); // /usr/include/sys/cdefs.h:82:11
-pub const __COLD = @compileError("unable to translate macro: undefined identifier `__cold__`"); // /usr/include/sys/cdefs.h:102:11
-pub const __CONCAT = @compileError("unable to translate C expr: unexpected token '##'"); // /usr/include/sys/cdefs.h:131:9
-pub const __STRING = @compileError("unable to translate C expr: unexpected token '#'"); // /usr/include/sys/cdefs.h:132:9
-pub const __warnattr = @compileError("unable to translate C expr: unexpected token ''"); // /usr/include/sys/cdefs.h:216:10
-pub const __errordecl = @compileError("unable to translate C expr: unexpected token 'extern'"); // /usr/include/sys/cdefs.h:217:10
-pub const __flexarr = @compileError("unable to translate C expr: unexpected token '['"); // /usr/include/sys/cdefs.h:225:10
-pub const __REDIRECT = @compileError("unable to translate C expr: unexpected token '__asm__'"); // /usr/include/sys/cdefs.h:256:10
-pub const __REDIRECT_NTH = @compileError("unable to translate C expr: unexpected token '__asm__'"); // /usr/include/sys/cdefs.h:263:11
-pub const __REDIRECT_NTHNL = @compileError("unable to translate C expr: unexpected token '__asm__'"); // /usr/include/sys/cdefs.h:265:11
-pub const __ASMNAME = @compileError("unable to translate C expr: unexpected token ','"); // /usr/include/sys/cdefs.h:268:10
-pub const __ASMNAME2 = @compileError("unable to translate C expr: unexpected token 'an identifier'"); // /usr/include/sys/cdefs.h:269:10
-pub const __attribute_malloc__ = @compileError("unable to translate macro: undefined identifier `__malloc__`"); // /usr/include/sys/cdefs.h:298:10
-pub const __attribute_alloc_size__ = @compileError("unable to translate C expr: unexpected token ''"); // /usr/include/sys/cdefs.h:309:10
-pub const __attribute_alloc_align__ = @compileError("unable to translate macro: undefined identifier `__alloc_align__`"); // /usr/include/sys/cdefs.h:315:10
-pub const __attribute_pure__ = @compileError("unable to translate macro: undefined identifier `__pure__`"); // /usr/include/sys/cdefs.h:325:10
-pub const __attribute_const__ = @compileError("unable to translate C expr: unexpected token '__attribute__'"); // /usr/include/sys/cdefs.h:332:10
-pub const __attribute_maybe_unused__ = @compileError("unable to translate macro: undefined identifier `__unused__`"); // /usr/include/sys/cdefs.h:338:10
-pub const __attribute_used__ = @compileError("unable to translate macro: undefined identifier `__used__`"); // /usr/include/sys/cdefs.h:347:10
-pub const __attribute_noinline__ = @compileError("unable to translate macro: undefined identifier `__noinline__`"); // /usr/include/sys/cdefs.h:348:10
-pub const __attribute_deprecated__ = @compileError("unable to translate macro: undefined identifier `__deprecated__`"); // /usr/include/sys/cdefs.h:356:10
-pub const __attribute_deprecated_msg__ = @compileError("unable to translate macro: undefined identifier `__deprecated__`"); // /usr/include/sys/cdefs.h:366:10
-pub const __attribute_format_arg__ = @compileError("unable to translate macro: undefined identifier `__format_arg__`"); // /usr/include/sys/cdefs.h:379:10
-pub const __attribute_format_strfmon__ = @compileError("unable to translate macro: undefined identifier `__format__`"); // /usr/include/sys/cdefs.h:389:10
-pub const __attribute_nonnull__ = @compileError("unable to translate macro: undefined identifier `__nonnull__`"); // /usr/include/sys/cdefs.h:401:11
-pub const __returns_nonnull = @compileError("unable to translate macro: undefined identifier `__returns_nonnull__`"); // /usr/include/sys/cdefs.h:414:10
-pub const __attribute_warn_unused_result__ = @compileError("unable to translate macro: undefined identifier `__warn_unused_result__`"); // /usr/include/sys/cdefs.h:423:10
-pub const __always_inline = @compileError("unable to translate macro: undefined identifier `__always_inline__`"); // /usr/include/sys/cdefs.h:441:10
-pub const __attribute_artificial__ = @compileError("unable to translate macro: undefined identifier `__artificial__`"); // /usr/include/sys/cdefs.h:450:10
-pub const __extern_inline = @compileError("unable to translate macro: undefined identifier `__gnu_inline__`"); // /usr/include/sys/cdefs.h:468:11
-pub const __extern_always_inline = @compileError("unable to translate macro: undefined identifier `__gnu_inline__`"); // /usr/include/sys/cdefs.h:469:11
-pub const __restrict_arr = @compileError("unable to translate C expr: unexpected token '__restrict'"); // /usr/include/sys/cdefs.h:512:10
-pub const __attribute_copy__ = @compileError("unable to translate C expr: unexpected token ''"); // /usr/include/sys/cdefs.h:561:10
-pub const __LDBL_REDIR2_DECL = @compileError("unable to translate C expr: unexpected token ''"); // /usr/include/sys/cdefs.h:638:10
-pub const __LDBL_REDIR_DECL = @compileError("unable to translate C expr: unexpected token ''"); // /usr/include/sys/cdefs.h:639:10
-pub const __glibc_macro_warning1 = @compileError("unable to translate macro: undefined identifier `_Pragma`"); // /usr/include/sys/cdefs.h:653:10
-pub const __glibc_macro_warning = @compileError("unable to translate macro: undefined identifier `GCC`"); // /usr/include/sys/cdefs.h:654:10
-pub const __fortified_attr_access = @compileError("unable to translate C expr: unexpected token ''"); // /usr/include/sys/cdefs.h:699:11
-pub const __attr_access = @compileError("unable to translate C expr: unexpected token ''"); // /usr/include/sys/cdefs.h:700:11
-pub const __attr_access_none = @compileError("unable to translate C expr: unexpected token ''"); // /usr/include/sys/cdefs.h:701:11
-pub const __attr_dealloc = @compileError("unable to translate C expr: unexpected token ''"); // /usr/include/sys/cdefs.h:711:10
-pub const __attribute_returns_twice__ = @compileError("unable to translate macro: undefined identifier `__returns_twice__`"); // /usr/include/sys/cdefs.h:718:10
-pub const __STD_TYPE = @compileError("unable to translate C expr: unexpected token 'typedef'"); // /usr/include/bits/types.h:137:10
-pub const __FSID_T_TYPE = @compileError("unable to translate macro: undefined identifier `__val`"); // /usr/include/bits/typesizes.h:73:9
-pub const __CFLOAT32 = @compileError("unable to translate: TODO _Complex"); // /usr/include/bits/floatn-common.h:149:12
-pub const __CFLOAT64 = @compileError("unable to translate: TODO _Complex"); // /usr/include/bits/floatn-common.h:160:13
-pub const __CFLOAT32X = @compileError("unable to translate: TODO _Complex"); // /usr/include/bits/floatn-common.h:169:12
-pub const __CFLOAT64X = @compileError("unable to translate: TODO _Complex"); // /usr/include/bits/floatn-common.h:178:13
-pub const __builtin_nansf32 = @compileError("unable to translate macro: undefined identifier `__builtin_nansf`"); // /usr/include/bits/floatn-common.h:221:12
-pub const __builtin_huge_valf64 = @compileError("unable to translate macro: undefined identifier `__builtin_huge_val`"); // /usr/include/bits/floatn-common.h:255:13
-pub const __builtin_inff64 = @compileError("unable to translate macro: undefined identifier `__builtin_inf`"); // /usr/include/bits/floatn-common.h:256:13
-pub const __builtin_nanf64 = @compileError("unable to translate macro: undefined identifier `__builtin_nan`"); // /usr/include/bits/floatn-common.h:257:13
-pub const __builtin_nansf64 = @compileError("unable to translate macro: undefined identifier `__builtin_nans`"); // /usr/include/bits/floatn-common.h:258:13
-pub const __builtin_huge_valf32x = @compileError("unable to translate macro: undefined identifier `__builtin_huge_val`"); // /usr/include/bits/floatn-common.h:272:12
-pub const __builtin_inff32x = @compileError("unable to translate macro: undefined identifier `__builtin_inf`"); // /usr/include/bits/floatn-common.h:273:12
-pub const __builtin_nanf32x = @compileError("unable to translate macro: undefined identifier `__builtin_nan`"); // /usr/include/bits/floatn-common.h:274:12
-pub const __builtin_nansf32x = @compileError("unable to translate macro: undefined identifier `__builtin_nans`"); // /usr/include/bits/floatn-common.h:275:12
-pub const __builtin_huge_valf64x = @compileError("unable to translate macro: undefined identifier `__builtin_huge_vall`"); // /usr/include/bits/floatn-common.h:289:13
-pub const __builtin_inff64x = @compileError("unable to translate macro: undefined identifier `__builtin_infl`"); // /usr/include/bits/floatn-common.h:290:13
-pub const __builtin_nanf64x = @compileError("unable to translate macro: undefined identifier `__builtin_nanl`"); // /usr/include/bits/floatn-common.h:291:13
-pub const __builtin_nansf64x = @compileError("unable to translate macro: undefined identifier `__builtin_nansl`"); // /usr/include/bits/floatn-common.h:292:13
-pub const __FD_ZERO = @compileError("unable to translate macro: undefined identifier `__i`"); // /usr/include/bits/select.h:25:9
-pub const __FD_SET = @compileError("unable to translate C expr: expected ')' instead got '|='"); // /usr/include/bits/select.h:32:9
-pub const __FD_CLR = @compileError("unable to translate C expr: expected ')' instead got '&='"); // /usr/include/bits/select.h:34:9
-pub const __PTHREAD_MUTEX_INITIALIZER = @compileError("unable to translate C expr: unexpected token '{'"); // /usr/include/bits/struct_mutex.h:56:10
-pub const __PTHREAD_RWLOCK_ELISION_EXTRA = @compileError("unable to translate C expr: unexpected token '{'"); // /usr/include/bits/struct_rwlock.h:40:11
-pub const __ONCE_FLAG_INIT = @compileError("unable to translate C expr: unexpected token '{'"); // /usr/include/bits/thread-shared-types.h:113:9
-pub const va_start = @compileError("unable to translate macro: undefined identifier `__builtin_va_start`"); // /home/raymond/.zvm/master/lib/include/stdarg.h:33:9
-pub const va_end = @compileError("unable to translate macro: undefined identifier `__builtin_va_end`"); // /home/raymond/.zvm/master/lib/include/stdarg.h:35:9
-pub const va_arg = @compileError("unable to translate C expr: unexpected token 'an identifier'"); // /home/raymond/.zvm/master/lib/include/stdarg.h:36:9
-pub const __va_copy = @compileError("unable to translate macro: undefined identifier `__builtin_va_copy`"); // /home/raymond/.zvm/master/lib/include/stdarg.h:41:9
-pub const va_copy = @compileError("unable to translate macro: undefined identifier `__builtin_va_copy`"); // /home/raymond/.zvm/master/lib/include/stdarg.h:46:9
-pub const __getc_unlocked_body = @compileError("TODO postfix inc/dec expr"); // /usr/include/bits/types/struct_FILE.h:102:9
-pub const __putc_unlocked_body = @compileError("TODO postfix inc/dec expr"); // /usr/include/bits/types/struct_FILE.h:106:9
 pub const __llvm__ = @as(c_int, 1);
 pub const __clang__ = @as(c_int, 1);
-pub const __clang_major__ = @as(c_int, 17);
-pub const __clang_minor__ = @as(c_int, 0);
+pub const __clang_major__ = @as(c_int, 18);
+pub const __clang_minor__ = @as(c_int, 1);
 pub const __clang_patchlevel__ = @as(c_int, 6);
-pub const __clang_version__ = "17.0.6 (https://github.com/ziglang/zig-bootstrap fb6231bb12648dc4a54a8afcd16eeebd6657ff4a)";
+pub const __clang_version__ = "18.1.6 (https://github.com/ziglang/zig-bootstrap 98bc6bf4fc4009888d33941daf6b600d20a42a56)";
 pub const __GNUC__ = @as(c_int, 4);
 pub const __GNUC_MINOR__ = @as(c_int, 2);
 pub const __GNUC_PATCHLEVEL__ = @as(c_int, 1);
@@ -1439,6 +1388,11 @@ pub const __ATOMIC_ACQUIRE = @as(c_int, 2);
 pub const __ATOMIC_RELEASE = @as(c_int, 3);
 pub const __ATOMIC_ACQ_REL = @as(c_int, 4);
 pub const __ATOMIC_SEQ_CST = @as(c_int, 5);
+pub const __MEMORY_SCOPE_SYSTEM = @as(c_int, 0);
+pub const __MEMORY_SCOPE_DEVICE = @as(c_int, 1);
+pub const __MEMORY_SCOPE_WRKGRP = @as(c_int, 2);
+pub const __MEMORY_SCOPE_WVFRNT = @as(c_int, 3);
+pub const __MEMORY_SCOPE_SINGLE = @as(c_int, 4);
 pub const __OPENCL_MEMORY_SCOPE_WORK_ITEM = @as(c_int, 0);
 pub const __OPENCL_MEMORY_SCOPE_WORK_GROUP = @as(c_int, 1);
 pub const __OPENCL_MEMORY_SCOPE_DEVICE = @as(c_int, 2);
@@ -1455,7 +1409,7 @@ pub const __FPCLASS_POSSUBNORMAL = @as(c_int, 0x0080);
 pub const __FPCLASS_POSNORMAL = @as(c_int, 0x0100);
 pub const __FPCLASS_POSINF = @as(c_int, 0x0200);
 pub const __PRAGMA_REDEFINE_EXTNAME = @as(c_int, 1);
-pub const __VERSION__ = "Clang 17.0.6 (https://github.com/ziglang/zig-bootstrap fb6231bb12648dc4a54a8afcd16eeebd6657ff4a)";
+pub const __VERSION__ = "Clang 18.1.6 (https://github.com/ziglang/zig-bootstrap 98bc6bf4fc4009888d33941daf6b600d20a42a56)";
 pub const __OBJC_BOOL_IS_BOOL = @as(c_int, 0);
 pub const __CONSTANT_CFSTRINGS__ = @as(c_int, 1);
 pub const __clang_literal_encoding__ = "UTF-8";
@@ -1511,11 +1465,15 @@ pub const __SIZEOF_INT128__ = @as(c_int, 16);
 pub const __INTMAX_TYPE__ = c_long;
 pub const __INTMAX_FMTd__ = "ld";
 pub const __INTMAX_FMTi__ = "li";
+pub const __INTMAX_C_SUFFIX__ = @compileError("unable to translate macro: undefined identifier `L`");
+// (no file):95:9
 pub const __UINTMAX_TYPE__ = c_ulong;
 pub const __UINTMAX_FMTo__ = "lo";
 pub const __UINTMAX_FMTu__ = "lu";
 pub const __UINTMAX_FMTx__ = "lx";
 pub const __UINTMAX_FMTX__ = "lX";
+pub const __UINTMAX_C_SUFFIX__ = @compileError("unable to translate macro: undefined identifier `UL`");
+// (no file):101:9
 pub const __PTRDIFF_TYPE__ = c_long;
 pub const __PTRDIFF_FMTd__ = "ld";
 pub const __PTRDIFF_FMTi__ = "li";
@@ -1612,6 +1570,8 @@ pub const __INT32_C_SUFFIX__ = "";
 pub const __INT64_TYPE__ = c_long;
 pub const __INT64_FMTd__ = "ld";
 pub const __INT64_FMTi__ = "li";
+pub const __INT64_C_SUFFIX__ = @compileError("unable to translate macro: undefined identifier `L`");
+// (no file):198:9
 pub const __UINT8_TYPE__ = u8;
 pub const __UINT8_FMTo__ = "hho";
 pub const __UINT8_FMTu__ = "hhu";
@@ -1633,6 +1593,8 @@ pub const __UINT32_FMTo__ = "o";
 pub const __UINT32_FMTu__ = "u";
 pub const __UINT32_FMTx__ = "x";
 pub const __UINT32_FMTX__ = "X";
+pub const __UINT32_C_SUFFIX__ = @compileError("unable to translate macro: undefined identifier `U`");
+// (no file):220:9
 pub const __UINT32_MAX__ = @import("std").zig.c_translation.promoteIntLiteral(c_uint, 4294967295, .decimal);
 pub const __INT32_MAX__ = @import("std").zig.c_translation.promoteIntLiteral(c_int, 2147483647, .decimal);
 pub const __UINT64_TYPE__ = c_ulong;
@@ -1640,6 +1602,8 @@ pub const __UINT64_FMTo__ = "lo";
 pub const __UINT64_FMTu__ = "lu";
 pub const __UINT64_FMTx__ = "lx";
 pub const __UINT64_FMTX__ = "lX";
+pub const __UINT64_C_SUFFIX__ = @compileError("unable to translate macro: undefined identifier `UL`");
+// (no file):228:9
 pub const __UINT64_MAX__ = @import("std").zig.c_translation.promoteIntLiteral(c_ulong, 18446744073709551615, .decimal);
 pub const __INT64_MAX__ = @import("std").zig.c_translation.promoteIntLiteral(c_long, 9223372036854775807, .decimal);
 pub const __INT_LEAST8_TYPE__ = i8;
@@ -1769,45 +1733,27 @@ pub const __x86_64 = @as(c_int, 1);
 pub const __x86_64__ = @as(c_int, 1);
 pub const __SEG_GS = @as(c_int, 1);
 pub const __SEG_FS = @as(c_int, 1);
-pub const __k8 = @as(c_int, 1);
-pub const __k8__ = @as(c_int, 1);
-pub const __tune_k8__ = @as(c_int, 1);
+pub const __seg_gs = @compileError("unable to translate macro: undefined identifier `address_space`");
+// (no file):358:9
+pub const __seg_fs = @compileError("unable to translate macro: undefined identifier `address_space`");
+// (no file):359:9
+pub const __corei7 = @as(c_int, 1);
+pub const __corei7__ = @as(c_int, 1);
+pub const __tune_corei7__ = @as(c_int, 1);
 pub const __REGISTER_PREFIX__ = "";
 pub const __NO_MATH_INLINES = @as(c_int, 1);
 pub const __AES__ = @as(c_int, 1);
-pub const __VAES__ = @as(c_int, 1);
 pub const __PCLMUL__ = @as(c_int, 1);
-pub const __VPCLMULQDQ__ = @as(c_int, 1);
 pub const __LAHF_SAHF__ = @as(c_int, 1);
 pub const __LZCNT__ = @as(c_int, 1);
 pub const __RDRND__ = @as(c_int, 1);
 pub const __FSGSBASE__ = @as(c_int, 1);
-pub const __BMI__ = @as(c_int, 1);
-pub const __BMI2__ = @as(c_int, 1);
 pub const __POPCNT__ = @as(c_int, 1);
-pub const __PRFCHW__ = @as(c_int, 1);
-pub const __RDSEED__ = @as(c_int, 1);
-pub const __ADX__ = @as(c_int, 1);
 pub const __MOVBE__ = @as(c_int, 1);
-pub const __FMA__ = @as(c_int, 1);
-pub const __F16C__ = @as(c_int, 1);
-pub const __GFNI__ = @as(c_int, 1);
-pub const __SHA__ = @as(c_int, 1);
 pub const __FXSR__ = @as(c_int, 1);
 pub const __XSAVE__ = @as(c_int, 1);
-pub const __XSAVEOPT__ = @as(c_int, 1);
-pub const __XSAVEC__ = @as(c_int, 1);
-pub const __XSAVES__ = @as(c_int, 1);
-pub const __PKU__ = @as(c_int, 1);
-pub const __CLFLUSHOPT__ = @as(c_int, 1);
-pub const __CLWB__ = @as(c_int, 1);
-pub const __SHSTK__ = @as(c_int, 1);
-pub const __RDPID__ = @as(c_int, 1);
-pub const __WAITPKG__ = @as(c_int, 1);
-pub const __MOVDIRI__ = @as(c_int, 1);
-pub const __MOVDIR64B__ = @as(c_int, 1);
-pub const __PTWRITE__ = @as(c_int, 1);
 pub const __INVPCID__ = @as(c_int, 1);
+pub const __CRC32__ = @as(c_int, 1);
 pub const __AVX2__ = @as(c_int, 1);
 pub const __AVX__ = @as(c_int, 1);
 pub const __SSE4_2__ = @as(c_int, 1);
@@ -1838,14 +1784,20 @@ pub const __STDC_HOSTED__ = @as(c_int, 1);
 pub const __STDC_VERSION__ = @as(c_long, 201710);
 pub const __STDC_UTF_16__ = @as(c_int, 1);
 pub const __STDC_UTF_32__ = @as(c_int, 1);
-pub const __GLIBC_MINOR__ = @as(c_int, 38);
+pub const __GLIBC_MINOR__ = @as(c_int, 43);
 pub const _DEBUG = @as(c_int, 1);
 pub const __GCC_HAVE_DWARF2_CFI_ASM = @as(c_int, 1);
-pub const METACALL_H = @as(c_int, 1);
+pub const METACALL_H = "";
 pub const METACALL_API_H = "";
+pub const METACALL_API = @compileError("unable to translate macro: undefined identifier `visibility`");
+// ../../../../build/source/metacall/include/metacall/metacall_api.h:15:15
+pub const METACALL_NO_EXPORT = @compileError("unable to translate macro: undefined identifier `visibility`");
+// ../../../../build/source/metacall/include/metacall/metacall_api.h:20:13
+pub const METACALL_DEPRECATED = @compileError("unable to translate macro: undefined identifier `__deprecated__`");
+// ../../../../build/source/metacall/include/metacall/metacall_api.h:25:11
 pub const METACALL_DEPRECATED_EXPORT = METACALL_API ++ METACALL_DEPRECATED;
 pub const METACALL_DEPRECATED_NO_EXPORT = METACALL_NO_EXPORT ++ METACALL_DEPRECATED;
-pub const METACALL_ALLOCATOR_H = @as(c_int, 1);
+pub const METACALL_ALLOCATOR_H = "";
 pub const __CLANG_STDINT_H = "";
 pub const _STDINT_H = @as(c_int, 1);
 pub const __GLIBC_INTERNAL_STARTING_HEADER_IMPLEMENTATION = "";
@@ -1861,14 +1813,17 @@ pub inline fn __glibc_clang_prereq(maj: anytype, min: anytype) @TypeOf(((__clang
     _ = &min;
     return ((__clang_major__ << @as(c_int, 16)) + __clang_minor__) >= ((maj << @as(c_int, 16)) + min);
 }
+pub const __GLIBC_USE = @compileError("unable to translate macro: undefined identifier `__GLIBC_USE_`");
+// /usr/include/features.h:197:9
 pub const _DEFAULT_SOURCE = @as(c_int, 1);
-pub const __GLIBC_USE_ISOC2X = @as(c_int, 0);
+pub const __GLIBC_USE_ISOC2Y = @as(c_int, 0);
+pub const __GLIBC_USE_ISOC23 = @as(c_int, 0);
 pub const __USE_ISOC11 = @as(c_int, 1);
 pub const __USE_ISOC99 = @as(c_int, 1);
 pub const __USE_ISOC95 = @as(c_int, 1);
 pub const __USE_POSIX_IMPLICITLY = @as(c_int, 1);
 pub const _POSIX_SOURCE = @as(c_int, 1);
-pub const _POSIX_C_SOURCE = @as(c_long, 200809);
+pub const _POSIX_C_SOURCE = @as(c_long, 202405);
 pub const __USE_POSIX = @as(c_int, 1);
 pub const __USE_POSIX2 = @as(c_int, 1);
 pub const __USE_POSIX199309 = @as(c_int, 1);
@@ -1876,16 +1831,18 @@ pub const __USE_POSIX199506 = @as(c_int, 1);
 pub const __USE_XOPEN2K = @as(c_int, 1);
 pub const __USE_XOPEN2K8 = @as(c_int, 1);
 pub const _ATFILE_SOURCE = @as(c_int, 1);
+pub const __USE_XOPEN2K24 = @as(c_int, 1);
 pub const __WORDSIZE = @as(c_int, 64);
 pub const __WORDSIZE_TIME64_COMPAT32 = @as(c_int, 1);
 pub const __SYSCALL_WORDSIZE = @as(c_int, 64);
 pub const __TIMESIZE = __WORDSIZE;
+pub const __USE_TIME_BITS64 = @as(c_int, 1);
 pub const __USE_MISC = @as(c_int, 1);
 pub const __USE_ATFILE = @as(c_int, 1);
 pub const __USE_FORTIFY_LEVEL = @as(c_int, 0);
 pub const __GLIBC_USE_DEPRECATED_GETS = @as(c_int, 0);
 pub const __GLIBC_USE_DEPRECATED_SCANF = @as(c_int, 0);
-pub const __GLIBC_USE_C2X_STRTOL = @as(c_int, 0);
+pub const __GLIBC_USE_C23_STRTOL = @as(c_int, 0);
 pub const _STDC_PREDEF_H = @as(c_int, 1);
 pub const __STDC_IEC_559__ = @as(c_int, 1);
 pub const __STDC_IEC_60559_BFP__ = @as(c_long, 201404);
@@ -1900,12 +1857,26 @@ pub inline fn __GLIBC_PREREQ(maj: anytype, min: anytype) @TypeOf(((__GLIBC__ << 
     return ((__GLIBC__ << @as(c_int, 16)) + __GLIBC_MINOR__) >= ((maj << @as(c_int, 16)) + min);
 }
 pub const _SYS_CDEFS_H = @as(c_int, 1);
+pub const __glibc_has_attribute = @compileError("unable to translate macro: undefined identifier `__has_attribute`");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:45:10
 pub inline fn __glibc_has_builtin(name: anytype) @TypeOf(__has_builtin(name)) {
     _ = &name;
     return __has_builtin(name);
 }
+pub const __glibc_has_extension = @compileError("unable to translate macro: undefined identifier `__has_extension`");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:55:10
 pub const __LEAF = "";
 pub const __LEAF_ATTR = "";
+pub const __THROW = @compileError("unable to translate macro: undefined identifier `__nothrow__`");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:79:11
+pub const __THROWNL = @compileError("unable to translate macro: undefined identifier `__nothrow__`");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:80:11
+pub const __NTH = @compileError("unable to translate macro: undefined identifier `__nothrow__`");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:81:11
+pub const __NTHNL = @compileError("unable to translate macro: undefined identifier `__nothrow__`");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:82:11
+pub const __COLD = @compileError("unable to translate macro: undefined identifier `__cold__`");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:102:11
 pub inline fn __P(args: anytype) @TypeOf(args) {
     _ = &args;
     return args;
@@ -1914,9 +1885,15 @@ pub inline fn __PMT(args: anytype) @TypeOf(args) {
     _ = &args;
     return args;
 }
+pub const __CONCAT = @compileError("unable to translate C expr: unexpected token '##'");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:131:9
+pub const __STRING = @compileError("unable to translate C expr: unexpected token '#'");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:132:9
 pub const __ptr_t = ?*anyopaque;
 pub const __BEGIN_DECLS = "";
 pub const __END_DECLS = "";
+pub const __attribute_overloadable__ = @compileError("unable to translate macro: undefined identifier `__overloadable__`");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:151:10
 pub inline fn __bos(ptr: anytype) @TypeOf(__builtin_object_size(ptr, __USE_FORTIFY_LEVEL > @as(c_int, 1))) {
     _ = &ptr;
     return __builtin_object_size(ptr, __USE_FORTIFY_LEVEL > @as(c_int, 1));
@@ -1933,15 +1910,74 @@ pub inline fn __glibc_objsize(__o: anytype) @TypeOf(__bos(__o)) {
     _ = &__o;
     return __bos(__o);
 }
+pub const __warnattr = @compileError("unable to translate C expr: unexpected token ''");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:370:10
+pub const __errordecl = @compileError("unable to translate C expr: unexpected token 'extern'");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:371:10
+pub const __flexarr = @compileError("unable to translate C expr: unexpected token '['");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:379:10
 pub const __glibc_c99_flexarr_available = @as(c_int, 1);
+pub const __REDIRECT = @compileError("unable to translate C expr: unexpected token '__asm__'");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:410:10
+pub const __REDIRECT_NTH = @compileError("unable to translate C expr: unexpected token '__asm__'");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:417:11
+pub const __REDIRECT_NTHNL = @compileError("unable to translate C expr: unexpected token '__asm__'");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:419:11
+pub const __ASMNAME = @compileError("unable to translate C expr: unexpected token ','");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:422:10
+pub inline fn __ASMNAME2(prefix: anytype, cname: anytype) @TypeOf(__STRING(prefix) ++ cname) {
+    _ = &prefix;
+    _ = &cname;
+    return __STRING(prefix) ++ cname;
+}
 pub const __REDIRECT_FORTIFY = __REDIRECT;
 pub const __REDIRECT_FORTIFY_NTH = __REDIRECT_NTH;
+pub const __attribute_malloc__ = @compileError("unable to translate macro: undefined identifier `__malloc__`");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:452:10
+pub const __attribute_alloc_size__ = @compileError("unable to translate C expr: unexpected token ''");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:463:10
+pub const __attribute_alloc_align__ = @compileError("unable to translate macro: undefined identifier `__alloc_align__`");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:469:10
+pub const __attribute_pure__ = @compileError("unable to translate macro: undefined identifier `__pure__`");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:479:10
+pub const __attribute_const__ = @compileError("unable to translate C expr: unexpected token '__attribute__'");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:486:10
+pub const __attribute_maybe_unused__ = @compileError("unable to translate macro: undefined identifier `__unused__`");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:492:10
+pub const __attribute_used__ = @compileError("unable to translate macro: undefined identifier `__used__`");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:501:10
+pub const __attribute_noinline__ = @compileError("unable to translate macro: undefined identifier `__noinline__`");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:502:10
+pub const __attribute_deprecated__ = @compileError("unable to translate macro: undefined identifier `__deprecated__`");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:510:10
+pub const __attribute_deprecated_msg__ = @compileError("unable to translate macro: undefined identifier `__deprecated__`");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:520:10
+pub const __attribute_format_arg__ = @compileError("unable to translate macro: undefined identifier `__format_arg__`");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:533:10
+pub const __attribute_format_strfmon__ = @compileError("unable to translate macro: undefined identifier `__format__`");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:543:10
+pub const __attribute_nonnull__ = @compileError("unable to translate macro: undefined identifier `__nonnull__`");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:555:11
 pub inline fn __nonnull(params: anytype) @TypeOf(__attribute_nonnull__(params)) {
     _ = &params;
     return __attribute_nonnull__(params);
 }
+pub const __returns_nonnull = @compileError("unable to translate macro: undefined identifier `__returns_nonnull__`");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:568:10
+pub const __attribute_warn_unused_result__ = @compileError("unable to translate macro: undefined identifier `__warn_unused_result__`");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:577:10
 pub const __wur = "";
+pub const __always_inline = @compileError("unable to translate macro: undefined identifier `__always_inline__`");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:595:10
+pub const __attribute_artificial__ = @compileError("unable to translate macro: undefined identifier `__artificial__`");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:604:10
+pub const __extern_inline = @compileError("unable to translate macro: undefined identifier `__gnu_inline__`");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:622:11
+pub const __extern_always_inline = @compileError("unable to translate macro: undefined identifier `__gnu_inline__`");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:623:11
 pub const __fortify_function = __extern_always_inline ++ __attribute_artificial__;
+pub const __restrict_arr = @compileError("unable to translate C expr: unexpected token '__restrict'");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:666:10
 pub inline fn __glibc_unlikely(cond: anytype) @TypeOf(__builtin_expect(cond, @as(c_int, 0))) {
     _ = &cond;
     return __builtin_expect(cond, @as(c_int, 0));
@@ -1951,6 +1987,8 @@ pub inline fn __glibc_likely(cond: anytype) @TypeOf(__builtin_expect(cond, @as(c
     return __builtin_expect(cond, @as(c_int, 1));
 }
 pub const __attribute_nonstring__ = "";
+pub const __attribute_copy__ = @compileError("unable to translate C expr: unexpected token ''");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:715:10
 pub const __LDOUBLE_REDIRECTS_TO_FLOAT128_ABI = @as(c_int, 0);
 pub inline fn __LDBL_REDIR1(name: anytype, proto: anytype, alias: anytype) @TypeOf(name ++ proto) {
     _ = &name;
@@ -1974,6 +2012,10 @@ pub inline fn __LDBL_REDIR_NTH(name: anytype, proto: anytype) @TypeOf(name ++ pr
     _ = &proto;
     return name ++ proto ++ __THROW;
 }
+pub const __LDBL_REDIR2_DECL = @compileError("unable to translate C expr: unexpected token ''");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:792:10
+pub const __LDBL_REDIR_DECL = @compileError("unable to translate C expr: unexpected token ''");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:793:10
 pub inline fn __REDIRECT_LDBL(name: anytype, proto: anytype, alias: anytype) @TypeOf(__REDIRECT(name, proto, alias)) {
     _ = &name;
     _ = &proto;
@@ -1986,8 +2028,26 @@ pub inline fn __REDIRECT_NTH_LDBL(name: anytype, proto: anytype, alias: anytype)
     _ = &alias;
     return __REDIRECT_NTH(name, proto, alias);
 }
+pub const __glibc_macro_warning1 = @compileError("unable to translate macro: undefined identifier `_Pragma`");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:807:10
+pub const __glibc_macro_warning = @compileError("unable to translate macro: undefined identifier `GCC`");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:808:10
 pub const __HAVE_GENERIC_SELECTION = @as(c_int, 1);
+pub const __glibc_const_generic = @compileError("unable to translate C expr: unexpected token '_Generic'");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:837:10
+pub const __fortified_attr_access = @compileError("unable to translate C expr: unexpected token ''");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:865:11
+pub const __attr_access = @compileError("unable to translate C expr: unexpected token ''");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:866:11
+pub const __attr_access_none = @compileError("unable to translate C expr: unexpected token ''");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:867:11
+pub const __attr_dealloc = @compileError("unable to translate C expr: unexpected token ''");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:877:10
 pub const __attr_dealloc_free = "";
+pub const __attribute_returns_twice__ = @compileError("unable to translate macro: undefined identifier `__returns_twice__`");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:884:10
+pub const __attribute_struct_may_alias__ = @compileError("unable to translate macro: undefined identifier `__may_alias__`");
+// /usr/include/x86_64-linux-gnu/sys/cdefs.h:893:10
 pub const __stub___compat_bdflush = "";
 pub const __stub_chflags = "";
 pub const __stub_fchflags = "";
@@ -1998,10 +2058,10 @@ pub const __stub_sigreturn = "";
 pub const __stub_stty = "";
 pub const __GLIBC_USE_LIB_EXT2 = @as(c_int, 0);
 pub const __GLIBC_USE_IEC_60559_BFP_EXT = @as(c_int, 0);
-pub const __GLIBC_USE_IEC_60559_BFP_EXT_C2X = @as(c_int, 0);
+pub const __GLIBC_USE_IEC_60559_BFP_EXT_C23 = @as(c_int, 0);
 pub const __GLIBC_USE_IEC_60559_EXT = @as(c_int, 0);
 pub const __GLIBC_USE_IEC_60559_FUNCS_EXT = @as(c_int, 0);
-pub const __GLIBC_USE_IEC_60559_FUNCS_EXT_C2X = @as(c_int, 0);
+pub const __GLIBC_USE_IEC_60559_FUNCS_EXT_C23 = @as(c_int, 0);
 pub const __GLIBC_USE_IEC_60559_TYPES_EXT = @as(c_int, 0);
 pub const _BITS_TYPES_H = @as(c_int, 1);
 pub const __S16_TYPE = c_short;
@@ -2018,6 +2078,8 @@ pub const __SLONG32_TYPE = c_int;
 pub const __ULONG32_TYPE = c_uint;
 pub const __S64_TYPE = c_long;
 pub const __U64_TYPE = c_ulong;
+pub const __STD_TYPE = @compileError("unable to translate C expr: unexpected token 'typedef'");
+// /usr/include/x86_64-linux-gnu/bits/types.h:137:10
 pub const _BITS_TYPESIZES_H = @as(c_int, 1);
 pub const __SYSCALL_SLONG_TYPE = __SLONGWORD_TYPE;
 pub const __SYSCALL_ULONG_TYPE = __ULONGWORD_TYPE;
@@ -2051,6 +2113,8 @@ pub const __KEY_T_TYPE = __S32_TYPE;
 pub const __CLOCKID_T_TYPE = __S32_TYPE;
 pub const __TIMER_T_TYPE = ?*anyopaque;
 pub const __BLKSIZE_T_TYPE = __SYSCALL_SLONG_TYPE;
+pub const __FSID_T_TYPE = @compileError("unable to translate macro: undefined identifier `__val`");
+// /usr/include/x86_64-linux-gnu/bits/typesizes.h:73:9
 pub const __SSIZE_T_TYPE = __SWORD_TYPE;
 pub const __CPU_MASK_TYPE = __SYSCALL_ULONG_TYPE;
 pub const __OFF_T_MATCHES_OFF64_T = @as(c_int, 1);
@@ -2066,6 +2130,7 @@ pub const __WCHAR_MAX = __WCHAR_MAX__;
 pub const __WCHAR_MIN = -__WCHAR_MAX - @as(c_int, 1);
 pub const _BITS_STDINT_INTN_H = @as(c_int, 1);
 pub const _BITS_STDINT_UINTN_H = @as(c_int, 1);
+pub const _BITS_STDINT_LEAST_H = @as(c_int, 1);
 pub const __intptr_t_defined = "";
 pub const __INT64_C = @import("std").zig.c_translation.Macros.L_SUFFIX;
 pub const __UINT64_C = @import("std").zig.c_translation.Macros.UL_SUFFIX;
@@ -2233,10 +2298,15 @@ pub inline fn WIFCONTINUED(status: anytype) @TypeOf(__WIFCONTINUED(status)) {
     return __WIFCONTINUED(status);
 }
 pub const _BITS_FLOATN_H = "";
-pub const __HAVE_FLOAT128 = @as(c_int, 0);
-pub const __HAVE_DISTINCT_FLOAT128 = @as(c_int, 0);
+pub const __HAVE_FLOAT128 = @as(c_int, 1);
+pub const __HAVE_DISTINCT_FLOAT128 = @as(c_int, 1);
 pub const __HAVE_FLOAT64X = @as(c_int, 1);
 pub const __HAVE_FLOAT64X_LONG_DOUBLE = @as(c_int, 1);
+pub const __f128 = @compileError("unable to translate macro: undefined identifier `q`");
+// /usr/include/x86_64-linux-gnu/bits/floatn.h:70:12
+pub const __CFLOAT128 = __cfloat128;
+pub const __builtin_signbitf128 = @compileError("unable to translate macro: undefined identifier `__signbitf128`");
+// /usr/include/x86_64-linux-gnu/bits/floatn.h:124:12
 pub const _BITS_FLOATN_COMMON_H = "";
 pub const __HAVE_FLOAT16 = @as(c_int, 0);
 pub const __HAVE_FLOAT32 = @as(c_int, 1);
@@ -2261,6 +2331,14 @@ pub inline fn __f32x(x: anytype) @TypeOf(x) {
     return x;
 }
 pub const __f64x = @import("std").zig.c_translation.Macros.L_SUFFIX;
+pub const __CFLOAT32 = @compileError("unable to translate: TODO _Complex");
+// /usr/include/x86_64-linux-gnu/bits/floatn-common.h:149:12
+pub const __CFLOAT64 = @compileError("unable to translate: TODO _Complex");
+// /usr/include/x86_64-linux-gnu/bits/floatn-common.h:160:13
+pub const __CFLOAT32X = @compileError("unable to translate: TODO _Complex");
+// /usr/include/x86_64-linux-gnu/bits/floatn-common.h:169:12
+pub const __CFLOAT64X = @compileError("unable to translate: TODO _Complex");
+// /usr/include/x86_64-linux-gnu/bits/floatn-common.h:178:13
 pub inline fn __builtin_huge_valf32() @TypeOf(__builtin_huge_valf()) {
     return __builtin_huge_valf();
 }
@@ -2271,6 +2349,32 @@ pub inline fn __builtin_nanf32(x: anytype) @TypeOf(__builtin_nanf(x)) {
     _ = &x;
     return __builtin_nanf(x);
 }
+pub const __builtin_nansf32 = @compileError("unable to translate macro: undefined identifier `__builtin_nansf`");
+// /usr/include/x86_64-linux-gnu/bits/floatn-common.h:221:12
+pub const __builtin_huge_valf64 = @compileError("unable to translate macro: undefined identifier `__builtin_huge_val`");
+// /usr/include/x86_64-linux-gnu/bits/floatn-common.h:255:13
+pub const __builtin_inff64 = @compileError("unable to translate macro: undefined identifier `__builtin_inf`");
+// /usr/include/x86_64-linux-gnu/bits/floatn-common.h:256:13
+pub const __builtin_nanf64 = @compileError("unable to translate macro: undefined identifier `__builtin_nan`");
+// /usr/include/x86_64-linux-gnu/bits/floatn-common.h:257:13
+pub const __builtin_nansf64 = @compileError("unable to translate macro: undefined identifier `__builtin_nans`");
+// /usr/include/x86_64-linux-gnu/bits/floatn-common.h:258:13
+pub const __builtin_huge_valf32x = @compileError("unable to translate macro: undefined identifier `__builtin_huge_val`");
+// /usr/include/x86_64-linux-gnu/bits/floatn-common.h:272:12
+pub const __builtin_inff32x = @compileError("unable to translate macro: undefined identifier `__builtin_inf`");
+// /usr/include/x86_64-linux-gnu/bits/floatn-common.h:273:12
+pub const __builtin_nanf32x = @compileError("unable to translate macro: undefined identifier `__builtin_nan`");
+// /usr/include/x86_64-linux-gnu/bits/floatn-common.h:274:12
+pub const __builtin_nansf32x = @compileError("unable to translate macro: undefined identifier `__builtin_nans`");
+// /usr/include/x86_64-linux-gnu/bits/floatn-common.h:275:12
+pub const __builtin_huge_valf64x = @compileError("unable to translate macro: undefined identifier `__builtin_huge_vall`");
+// /usr/include/x86_64-linux-gnu/bits/floatn-common.h:289:13
+pub const __builtin_inff64x = @compileError("unable to translate macro: undefined identifier `__builtin_infl`");
+// /usr/include/x86_64-linux-gnu/bits/floatn-common.h:290:13
+pub const __builtin_nanf64x = @compileError("unable to translate macro: undefined identifier `__builtin_nanl`");
+// /usr/include/x86_64-linux-gnu/bits/floatn-common.h:291:13
+pub const __builtin_nansf64x = @compileError("unable to translate macro: undefined identifier `__builtin_nansl`");
+// /usr/include/x86_64-linux-gnu/bits/floatn-common.h:292:13
 pub const __ldiv_t_defined = @as(c_int, 1);
 pub const __lldiv_t_defined = @as(c_int, 1);
 pub const RAND_MAX = @import("std").zig.c_translation.promoteIntLiteral(c_int, 2147483647, .decimal);
@@ -2379,6 +2483,12 @@ pub inline fn le64toh(x: anytype) @TypeOf(__uint64_identity(x)) {
     return __uint64_identity(x);
 }
 pub const _SYS_SELECT_H = @as(c_int, 1);
+pub const __FD_ZERO = @compileError("unable to translate macro: undefined identifier `__i`");
+// /usr/include/x86_64-linux-gnu/bits/select.h:25:9
+pub const __FD_SET = @compileError("unable to translate C expr: expected ')' instead got '|='");
+// /usr/include/x86_64-linux-gnu/bits/select.h:32:9
+pub const __FD_CLR = @compileError("unable to translate C expr: expected ')' instead got '&='");
+// /usr/include/x86_64-linux-gnu/bits/select.h:34:9
 pub inline fn __FD_ISSET(d: anytype, s: anytype) @TypeOf((__FDS_BITS(s)[@as(usize, @intCast(__FD_ELT(d)))] & __FD_MASK(d)) != @as(c_int, 0)) {
     _ = &d;
     _ = &s;
@@ -2445,6 +2555,8 @@ pub const __ONCE_ALIGNMENT = "";
 pub const _BITS_ATOMIC_WIDE_COUNTER_H = "";
 pub const _THREAD_MUTEX_INTERNAL_H = @as(c_int, 1);
 pub const __PTHREAD_MUTEX_HAVE_PREV = @as(c_int, 1);
+pub const __PTHREAD_MUTEX_INITIALIZER = @compileError("unable to translate C expr: unexpected token '{'");
+// /usr/include/x86_64-linux-gnu/bits/struct_mutex.h:55:10
 pub const _RWLOCK_INTERNAL_H = "";
 pub inline fn __PTHREAD_RWLOCK_INITIALIZER(__flags: anytype) @TypeOf(__flags) {
     _ = &__flags;
@@ -2457,29 +2569,51 @@ pub inline fn __PTHREAD_RWLOCK_INITIALIZER(__flags: anytype) @TypeOf(__flags) {
         _ = @as(c_int, 0);
         _ = @as(c_int, 0);
         _ = @as(c_int, 0);
-        _ = &__PTHREAD_RWLOCK_ELISION_EXTRA;
+        _ = @as(c_int, 0);
         _ = @as(c_int, 0);
         break :blk __flags;
     };
 }
+pub const __ONCE_FLAG_INIT = @compileError("unable to translate C expr: unexpected token '{'");
+// /usr/include/x86_64-linux-gnu/bits/thread-shared-types.h:114:9
 pub const __have_pthread_attr_t = @as(c_int, 1);
 pub const _ALLOCA_H = @as(c_int, 1);
 pub const __COMPAR_FN_T = "";
-pub const METACALL_DEF_H = @as(c_int, 1);
+pub const METACALL_DECL_H = "";
+pub const METACALL_DEF_H = "";
 pub const METACALL_FORK_SAFE = @as(c_int, 1);
-pub const METACALL_ERROR_H = @as(c_int, 1);
-pub const METACALL_LOG_H = @as(c_int, 1);
-pub const __GNUC_VA_LIST = "";
+pub const METACALL_ERROR_H = "";
+pub const METACALL_LINK_H = "";
+pub const METACALL_LOG_H = "";
 pub const __STDARG_H = "";
-pub const _VA_LIST = "";
-pub const _STDIO_H = @as(c_int, 1);
 pub const __need___va_list = "";
+pub const __need_va_list = "";
+pub const __need_va_arg = "";
+pub const __need___va_copy = "";
+pub const __need_va_copy = "";
+pub const __GNUC_VA_LIST = "";
+pub const _VA_LIST = "";
+pub const va_start = @compileError("unable to translate macro: undefined identifier `__builtin_va_start`");
+// /opt/zig/zig-linux-x86_64-0.13.0/lib/include/__stdarg_va_arg.h:17:9
+pub const va_end = @compileError("unable to translate macro: undefined identifier `__builtin_va_end`");
+// /opt/zig/zig-linux-x86_64-0.13.0/lib/include/__stdarg_va_arg.h:19:9
+pub const va_arg = @compileError("unable to translate C expr: unexpected token 'an identifier'");
+// /opt/zig/zig-linux-x86_64-0.13.0/lib/include/__stdarg_va_arg.h:20:9
+pub const __va_copy = @compileError("unable to translate macro: undefined identifier `__builtin_va_copy`");
+// /opt/zig/zig-linux-x86_64-0.13.0/lib/include/__stdarg___va_copy.h:11:9
+pub const va_copy = @compileError("unable to translate macro: undefined identifier `__builtin_va_copy`");
+// /opt/zig/zig-linux-x86_64-0.13.0/lib/include/__stdarg_va_copy.h:11:9
+pub const _STDIO_H = @as(c_int, 1);
 pub const _____fpos_t_defined = @as(c_int, 1);
 pub const ____mbstate_t_defined = @as(c_int, 1);
 pub const _____fpos64_t_defined = @as(c_int, 1);
 pub const ____FILE_defined = @as(c_int, 1);
 pub const __FILE_defined = @as(c_int, 1);
 pub const __struct_FILE_defined = @as(c_int, 1);
+pub const __getc_unlocked_body = @compileError("TODO postfix inc/dec expr");
+// /usr/include/x86_64-linux-gnu/bits/types/struct_FILE.h:113:9
+pub const __putc_unlocked_body = @compileError("TODO postfix inc/dec expr");
+// /usr/include/x86_64-linux-gnu/bits/types/struct_FILE.h:117:9
 pub const _IO_EOF_SEEN = @as(c_int, 0x0010);
 pub inline fn __feof_unlocked_body(_fp: anytype) @TypeOf((_fp.*._flags & _IO_EOF_SEEN) != @as(c_int, 0)) {
     _ = &_fp;
@@ -2509,9 +2643,9 @@ pub const FILENAME_MAX = @as(c_int, 4096);
 pub const L_ctermid = @as(c_int, 9);
 pub const FOPEN_MAX = @as(c_int, 16);
 pub const __attr_dealloc_fclose = __attr_dealloc(fclose, @as(c_int, 1));
-pub const METACALL_VALUE_H = @as(c_int, 1);
+pub const METACALL_VALUE_H = "";
 pub const boolean = u8;
-pub const METACALL_VERSION_H = @as(c_int, 1);
+pub const METACALL_VERSION_H = "";
 pub const METACALL_PROJECT_NAME = "MetaCall";
 pub const METACALL_PROJECT_DESCRIPTION = "A library for providing inter-language foreign function interface calls";
 pub const METACALL_AUTHOR_ORGANIZATION = "MetaCall Inc.";
@@ -2519,14 +2653,14 @@ pub const METACALL_AUTHOR_DOMAIN = "https://metacall.io/";
 pub const METACALL_AUTHOR_MAINTAINER = "vic798@gmail.com";
 pub const METACALL_VERSION_MAJOR = "0";
 pub const METACALL_VERSION_MAJOR_ID = @as(c_int, 0);
-pub const METACALL_VERSION_MINOR = "7";
-pub const METACALL_VERSION_MINOR_ID = @as(c_int, 7);
-pub const METACALL_VERSION_PATCH = "5";
-pub const METACALL_VERSION_PATCH_ID = @as(c_int, 5);
-pub const METACALL_VERSION_REVISION = "34b28423138e";
-pub const METACALL_VERSION = "0.7.5";
-pub const METACALL_NAME_VERSION = "MetaCall v0.7.5 (34b28423138e)";
-pub const METACALL_FORK_H = @as(c_int, 1);
+pub const METACALL_VERSION_MINOR = "9";
+pub const METACALL_VERSION_MINOR_ID = @as(c_int, 9);
+pub const METACALL_VERSION_PATCH = "24";
+pub const METACALL_VERSION_PATCH_ID = @as(c_int, 24);
+pub const METACALL_VERSION_REVISION = "000000000000";
+pub const METACALL_VERSION = "0.9.24";
+pub const METACALL_NAME_VERSION = "MetaCall v0.9.24 (000000000000)";
+pub const METACALL_FORK_H = "";
 pub const _UNISTD_H = @as(c_int, 1);
 pub const _POSIX_VERSION = @as(c_long, 200809);
 pub const __POSIX2_THIS_VERSION = @as(c_long, 200809);
@@ -2555,7 +2689,7 @@ pub const _POSIX_MEMLOCK = @as(c_long, 200809);
 pub const _POSIX_MEMLOCK_RANGE = @as(c_long, 200809);
 pub const _POSIX_MEMORY_PROTECTION = @as(c_long, 200809);
 pub const _POSIX_CHOWN_RESTRICTED = @as(c_int, 0);
-pub const _POSIX_VDISABLE = '\x00';
+pub const _POSIX_VDISABLE = @as(c_int, 0);
 pub const _POSIX_NO_TRUNC = @as(c_int, 1);
 pub const _XOPEN_REALTIME = @as(c_int, 1);
 pub const _XOPEN_REALTIME_THREADS = @as(c_int, 1);
@@ -2654,13 +2788,24 @@ pub const metacall_allocator_id = enum_metacall_allocator_id;
 pub const ngx_pool_s = struct_ngx_pool_s;
 pub const metacall_allocator_std_type = struct_metacall_allocator_std_type;
 pub const metacall_allocator_nginx_type = struct_metacall_allocator_nginx_type;
+pub const value_type = struct_value_type;
+pub const type_type = struct_type_type;
+pub const function_type = struct_function_type;
+pub const class_type = struct_class_type;
+pub const object_type = struct_object_type;
+pub const future_type = struct_future_type;
+pub const exception_type = struct_exception_type;
+pub const throwable_type = struct_throwable_type;
+pub const template_type = struct_template_type;
+pub const loader_impl_type = struct_loader_impl_type;
+pub const loader_handle_impl_type = struct_loader_handle_impl_type;
 pub const metacall_exception_type = struct_metacall_exception_type;
 pub const _G_fpos_t = struct__G_fpos_t;
 pub const _G_fpos64_t = struct__G_fpos64_t;
 pub const _IO_marker = struct__IO_marker;
+pub const _IO_FILE = struct__IO_FILE;
 pub const _IO_codecvt = struct__IO_codecvt;
 pub const _IO_wide_data = struct__IO_wide_data;
-pub const _IO_FILE = struct__IO_FILE;
 pub const _IO_cookie_io_functions_t = struct__IO_cookie_io_functions_t;
 pub const metacall_log_id = enum_metacall_log_id;
 pub const metacall_log_stdio_type = struct_metacall_log_stdio_type;

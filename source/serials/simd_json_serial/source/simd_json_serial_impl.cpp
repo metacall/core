@@ -30,21 +30,20 @@
 
 /* -- Type Definitions -- */
 
-typedef struct simd_json_document_type
+struct simd_json_document_type
 {
 	simdjson::dom::parser parser;
 	simdjson::builder::string_builder builder;
-	memory_allocator allocator;
-
-} *simd_json_document;
+	struct memory_allocator_type *allocator;
+};
 
 /* -- Private Methods -- */
 
-static void simd_json_serial_impl_serialize_value(value v, simdjson::builder::string_builder &builder);
+static void simd_json_serial_impl_serialize_value(struct value_type *v, simdjson::builder::string_builder &builder);
 
-static char *simd_json_serial_impl_document_stringify(simd_json_document document, size_t *size);
+static char *simd_json_serial_impl_document_stringify(struct simd_json_document_type *document, size_t *size);
 
-static value simd_json_serial_impl_deserialize_value(simdjson::dom::element v);
+static struct value_type *simd_json_serial_impl_deserialize_value(simdjson::dom::element v);
 
 /* -- Methods -- */
 
@@ -55,9 +54,9 @@ const char *simd_json_serial_impl_extension()
 	return extension;
 }
 
-serial_handle simd_json_serial_impl_initialize(memory_allocator allocator)
+serial_handle simd_json_serial_impl_initialize(struct memory_allocator_type *allocator)
 {
-	simd_json_document document = new simd_json_document_type();
+	struct simd_json_document_type *document = new simd_json_document_type();
 
 	if (document == nullptr)
 	{
@@ -72,7 +71,7 @@ serial_handle simd_json_serial_impl_initialize(memory_allocator allocator)
 	return (serial_handle)document;
 }
 
-void simd_json_serial_impl_serialize_value(value v, simdjson::builder::string_builder &builder)
+void simd_json_serial_impl_serialize_value(struct value_type *v, simdjson::builder::string_builder &builder)
 {
 	type_id id = value_type_id(v);
 
@@ -158,7 +157,7 @@ void simd_json_serial_impl_serialize_value(value v, simdjson::builder::string_bu
 	}
 	else if (id == TYPE_ARRAY)
 	{
-		value *value_array = value_to_array(v);
+		struct value_type **value_array = value_to_array(v);
 
 		size_t array_size = value_type_count(v);
 
@@ -178,7 +177,7 @@ void simd_json_serial_impl_serialize_value(value v, simdjson::builder::string_bu
 	}
 	else if (id == TYPE_MAP)
 	{
-		value *value_map = value_to_map(v);
+		struct value_type **value_map = value_to_map(v);
 
 		size_t map_size = value_type_count(v);
 
@@ -186,9 +185,9 @@ void simd_json_serial_impl_serialize_value(value v, simdjson::builder::string_bu
 
 		for (size_t iterator = 0; iterator < map_size; ++iterator)
 		{
-			value tupla = value_map[iterator];
+			struct value_type *tupla = value_map[iterator];
 
-			value *tupla_array = value_to_array(tupla);
+			struct value_type **tupla_array = value_to_array(tupla);
 
 			if (iterator > 0)
 			{
@@ -225,6 +224,13 @@ void simd_json_serial_impl_serialize_value(value v, simdjson::builder::string_bu
 
 		builder.append_raw(str, sizeof(str) - 1);
 	}
+	else if (id == TYPE_TYPE)
+	{
+		/* TODO: Improve type serialization */
+		static const char str[] = "\"[Type]\"";
+
+		builder.append_raw(str, sizeof(str) - 1);
+	}
 	else if (id == TYPE_TEMPLATE)
 	{
 		/* TODO: Improve template serialization */
@@ -246,7 +252,7 @@ void simd_json_serial_impl_serialize_value(value v, simdjson::builder::string_bu
 		static const char code_str[] = ",\"code\":";
 		static const char stacktrace_str[] = ",\"stacktrace\":";
 
-		exception ex = value_to_exception(v);
+		struct exception_type *ex = value_to_exception(v);
 
 		builder.start_object();
 
@@ -268,7 +274,7 @@ void simd_json_serial_impl_serialize_value(value v, simdjson::builder::string_bu
 	{
 		static const char str[] = "\"ExceptionThrown\":";
 
-		throwable th = value_to_throwable(v);
+		struct throwable_type *th = value_to_throwable(v);
 
 		builder.start_object();
 
@@ -294,7 +300,7 @@ void simd_json_serial_impl_serialize_value(value v, simdjson::builder::string_bu
 	}
 }
 
-char *simd_json_serial_impl_document_stringify(simd_json_document document, size_t *size)
+char *simd_json_serial_impl_document_stringify(struct simd_json_document_type *document, size_t *size)
 {
 	std::string_view view;
 
@@ -323,9 +329,9 @@ char *simd_json_serial_impl_document_stringify(simd_json_document document, size
 	return buffer_str;
 }
 
-char *simd_json_serial_impl_serialize(serial_handle handle, value v, size_t *size)
+char *simd_json_serial_impl_serialize(serial_handle handle, struct value_type *v, size_t *size)
 {
-	simd_json_document document = static_cast<simd_json_document>(handle);
+	struct simd_json_document_type *document = static_cast<struct simd_json_document_type *>(handle);
 
 	if (handle == NULL || v == NULL || size == NULL)
 	{
@@ -342,7 +348,7 @@ char *simd_json_serial_impl_serialize(serial_handle handle, value v, size_t *siz
 	return simd_json_serial_impl_document_stringify(document, size);
 }
 
-value simd_json_serial_impl_deserialize_value(simdjson::dom::element v)
+struct value_type *simd_json_serial_impl_deserialize_value(simdjson::dom::element v)
 {
 	switch (v.type())
 	{
@@ -370,7 +376,7 @@ value simd_json_serial_impl_deserialize_value(simdjson::dom::element v)
 #if LONG_MAX < INT64_MAX
 			if (i < (int64_t)LONG_MIN || i > (int64_t)LONG_MAX)
 			{
-				return (value)metacall_error_throw("SimdJSON", -1, NULL, "64-bit signed integer value overflows long in SimdJSON implementation");
+				return (struct value_type *)metacall_error_throw("SimdJSON", -1, NULL, "64-bit signed integer value overflows long in SimdJSON implementation");
 			}
 #endif
 
@@ -383,7 +389,7 @@ value simd_json_serial_impl_deserialize_value(simdjson::dom::element v)
 
 			if (ui > (uint64_t)LONG_MAX)
 			{
-				return (value)metacall_error_throw("SimdJSON", -1, NULL, "64-bit unsigned integer value overflows long in SimdJSON implementation");
+				return (struct value_type *)metacall_error_throw("SimdJSON", -1, NULL, "64-bit unsigned integer value overflows long in SimdJSON implementation");
 			}
 
 			return value_create_long((long)ui);
@@ -413,9 +419,9 @@ value simd_json_serial_impl_deserialize_value(simdjson::dom::element v)
 
 			size_t size = array.size();
 
-			value v_array = value_create_array(NULL, size);
+			struct value_type *v_array = value_create_array(NULL, size);
 
-			value *values;
+			struct value_type **values;
 
 			size_t index = 0;
 
@@ -424,7 +430,7 @@ value simd_json_serial_impl_deserialize_value(simdjson::dom::element v)
 				return v_array;
 			}
 
-			values = static_cast<value *>(value_to_array(v_array));
+			values = static_cast<struct value_type **>(value_to_array(v_array));
 
 			for (simdjson::dom::element element : array)
 			{
@@ -453,9 +459,9 @@ value simd_json_serial_impl_deserialize_value(simdjson::dom::element v)
 
 			const size_t size = object.size();
 
-			value v_map = value_create_map(NULL, size);
+			struct value_type *v_map = value_create_map(NULL, size);
 
-			value *tuples;
+			struct value_type **tuples;
 
 			size_t index = 0;
 
@@ -464,11 +470,11 @@ value simd_json_serial_impl_deserialize_value(simdjson::dom::element v)
 				return v_map;
 			}
 
-			tuples = static_cast<value *>(value_to_map(v_map));
+			tuples = static_cast<struct value_type **>(value_to_map(v_map));
 
 			for (simdjson::dom::key_value_pair field : object)
 			{
-				const value tupla[] = {
+				struct value_type *const tupla[] = {
 					value_create_string(field.key.data(), field.key.size()),
 					simd_json_serial_impl_deserialize_value(field.value)
 				};
@@ -502,9 +508,9 @@ value simd_json_serial_impl_deserialize_value(simdjson::dom::element v)
 	return NULL;
 }
 
-value simd_json_serial_impl_deserialize(serial_handle handle, const char *buffer, size_t size)
+struct value_type *simd_json_serial_impl_deserialize(serial_handle handle, const char *buffer, size_t size)
 {
-	simd_json_document document = static_cast<simd_json_document>(handle);
+	struct simd_json_document_type *document = static_cast<struct simd_json_document_type *>(handle);
 
 	if (handle == NULL || buffer == NULL || size == 0)
 	{
@@ -542,7 +548,7 @@ value simd_json_serial_impl_deserialize(serial_handle handle, const char *buffer
 
 int simd_json_serial_impl_destroy(serial_handle handle)
 {
-	simd_json_document document = static_cast<simd_json_document>(handle);
+	struct simd_json_document_type *document = static_cast<struct simd_json_document_type *>(handle);
 
 	if (document != NULL)
 	{

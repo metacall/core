@@ -54,6 +54,7 @@ static const enum metacall_value_id value_id_map[] = {
 	METACALL_OBJECT,
 	METACALL_EXCEPTION,
 	METACALL_THROWABLE,
+	METACALL_TYPE,
 	METACALL_TEMPLATE
 };
 
@@ -81,6 +82,7 @@ portability_static_assert(((int)TYPE_BOOL == (int)METACALL_BOOL) &&
 							  ((int)TYPE_OBJECT == (int)METACALL_OBJECT) &&
 							  ((int)TYPE_EXCEPTION == (int)METACALL_EXCEPTION) &&
 							  ((int)TYPE_THROWABLE == (int)METACALL_THROWABLE) &&
+							  ((int)TYPE_TYPE == (int)METACALL_TYPE) &&
 							  ((int)TYPE_TEMPLATE == (int)METACALL_TEMPLATE) &&
 							  ((int)TYPE_SIZE == (int)METACALL_SIZE) &&
 							  ((int)TYPE_INVALID == (int)METACALL_INVALID),
@@ -91,7 +93,7 @@ portability_static_assert((int)sizeof(value_id_map) / sizeof(value_id_map[0]) ==
 
 /* -- Methods -- */
 
-static int metacall_future_create(future f, future_impl impl)
+static int metacall_future_create(struct future_type *f, future_impl impl)
 {
 	(void)f;
 	(void)impl;
@@ -99,7 +101,7 @@ static int metacall_future_create(future f, future_impl impl)
 	return 0;
 }
 
-static future_return metacall_future_await(future f, future_impl impl, future_resolve_callback resolve, future_reject_callback reject, void *context)
+static struct value_type *metacall_future_await(struct future_type *f, future_impl impl, future_resolve_callback resolve, future_reject_callback reject, void *context)
 {
 	(void)f;
 	(void)impl;
@@ -110,13 +112,13 @@ static future_return metacall_future_await(future f, future_impl impl, future_re
 	return NULL;
 }
 
-static void metacall_future_destroy(future f, future_impl impl)
+static void metacall_future_destroy(struct future_type *f, future_impl impl)
 {
 	(void)f;
 	(void)impl;
 }
 
-static future_interface metacall_future_singleton(void)
+static struct future_interface_type *metacall_future_singleton(void)
 {
 	static struct future_interface_type metacall_future_interface = {
 		&metacall_future_create,
@@ -127,7 +129,7 @@ static future_interface metacall_future_singleton(void)
 	return &metacall_future_interface;
 }
 
-static int metacall_function_create(function f, function_impl impl)
+static int metacall_function_create(struct function_type *f, function_impl impl)
 {
 	(void)f;
 	(void)impl;
@@ -135,7 +137,7 @@ static int metacall_function_create(function f, function_impl impl)
 	return 0;
 }
 
-static function_return metacall_function_invoke(function f, function_impl impl, function_args args, size_t argc)
+static struct value_type *metacall_function_invoke(struct function_type *f, function_impl impl, struct value_type *args[], size_t argc)
 {
 	(void)f;
 	(void)impl;
@@ -145,7 +147,7 @@ static function_return metacall_function_invoke(function f, function_impl impl, 
 	return NULL;
 }
 
-static function_return metacall_function_await(function f, function_impl impl, function_args args, size_t argc, function_resolve_callback resolve, function_reject_callback reject, void *context)
+static struct value_type *metacall_function_await(struct function_type *f, function_impl impl, struct value_type *args[], size_t argc, function_resolve_callback resolve, function_reject_callback reject, void *context)
 {
 	(void)f;
 	(void)impl;
@@ -158,13 +160,13 @@ static function_return metacall_function_await(function f, function_impl impl, f
 	return NULL;
 }
 
-static void metacall_function_destroy(function f, function_impl impl)
+static void metacall_function_destroy(struct function_type *f, function_impl impl)
 {
 	(void)f;
 	(void)impl;
 }
 
-static function_interface metacall_function_singleton(void)
+static struct function_interface_type *metacall_function_singleton(void)
 {
 	static struct function_interface_type metacall_function_interface = {
 		&metacall_function_create,
@@ -176,7 +178,7 @@ static function_interface metacall_function_singleton(void)
 	return &metacall_function_interface;
 }
 
-static int metacall_class_create(klass cls, class_impl impl)
+static int metacall_class_create(struct class_type *cls, class_impl impl)
 {
 	(void)cls;
 	(void)impl;
@@ -184,7 +186,7 @@ static int metacall_class_create(klass cls, class_impl impl)
 	return 0;
 }
 
-static object metacall_class_constructor(klass cls, class_impl impl, const char *name, constructor ctor, class_args args, size_t argc)
+static struct object_type *metacall_class_constructor(struct class_type *cls, class_impl impl, const char *name, struct constructor_type *ctor, struct value_type *args[], size_t argc)
 {
 	(void)cls;
 	(void)impl;
@@ -196,7 +198,7 @@ static object metacall_class_constructor(klass cls, class_impl impl, const char 
 	return NULL;
 }
 
-static value metacall_class_static_get(klass cls, class_impl impl, struct accessor_type *accessor)
+static struct value_type *metacall_class_static_get(struct class_type *cls, class_impl impl, struct accessor_type *accessor)
 {
 	(void)cls;
 	(void)impl;
@@ -205,7 +207,7 @@ static value metacall_class_static_get(klass cls, class_impl impl, struct access
 	return NULL;
 }
 
-static int metacall_class_static_set(klass cls, class_impl impl, struct accessor_type *accessor, value v)
+static int metacall_class_static_set(struct class_type *cls, class_impl impl, struct accessor_type *accessor, struct value_type *v)
 {
 	(void)cls;
 	(void)impl;
@@ -215,7 +217,7 @@ static int metacall_class_static_set(klass cls, class_impl impl, struct accessor
 	return 0;
 }
 
-static value metacall_class_static_invoke(klass cls, class_impl impl, method method, class_args args, size_t argc)
+static struct value_type *metacall_class_static_invoke(struct class_type *cls, class_impl impl, struct method_type *method, struct value_type *args[], size_t argc)
 {
 	(void)cls;
 	(void)impl;
@@ -226,7 +228,7 @@ static value metacall_class_static_invoke(klass cls, class_impl impl, method met
 	return NULL;
 }
 
-static value metacall_class_static_await(klass cls, class_impl impl, method method, class_args args, size_t argc, class_resolve_callback resolve, class_reject_callback reject, void *context)
+static struct value_type *metacall_class_static_await(struct class_type *cls, class_impl impl, struct method_type *method, struct value_type *args[], size_t argc, class_resolve_callback resolve, class_reject_callback reject, void *context)
 {
 	(void)cls;
 	(void)impl;
@@ -240,13 +242,13 @@ static value metacall_class_static_await(klass cls, class_impl impl, method meth
 	return NULL;
 }
 
-static void metacall_class_destroy(klass cls, class_impl impl)
+static void metacall_class_destroy(struct class_type *cls, class_impl impl)
 {
 	(void)cls;
 	(void)impl;
 }
 
-static class_interface metacall_class_singleton(void)
+static struct class_interface_type *metacall_class_singleton(void)
 {
 	static struct class_interface_type metacall_class_interface = {
 		&metacall_class_create,
@@ -261,7 +263,7 @@ static class_interface metacall_class_singleton(void)
 	return &metacall_class_interface;
 }
 
-static int metacall_object_create(object obj, object_impl impl)
+static int metacall_object_create(struct object_type *obj, object_impl impl)
 {
 	(void)obj;
 	(void)impl;
@@ -269,7 +271,7 @@ static int metacall_object_create(object obj, object_impl impl)
 	return 0;
 }
 
-static value metacall_object_get(object obj, object_impl impl, struct accessor_type *accessor)
+static struct value_type *metacall_object_get(struct object_type *obj, object_impl impl, struct accessor_type *accessor)
 {
 	(void)obj;
 	(void)impl;
@@ -278,7 +280,7 @@ static value metacall_object_get(object obj, object_impl impl, struct accessor_t
 	return NULL;
 }
 
-static int metacall_object_set(object obj, object_impl impl, struct accessor_type *accessor, value v)
+static int metacall_object_set(struct object_type *obj, object_impl impl, struct accessor_type *accessor, struct value_type *v)
 {
 	(void)obj;
 	(void)impl;
@@ -288,7 +290,7 @@ static int metacall_object_set(object obj, object_impl impl, struct accessor_typ
 	return 0;
 }
 
-static value metacall_object_method_invoke(object obj, object_impl impl, method method, object_args args, size_t argc)
+static struct value_type *metacall_object_method_invoke(struct object_type *obj, object_impl impl, struct method_type *method, struct value_type *args[], size_t argc)
 {
 	(void)obj;
 	(void)impl;
@@ -299,7 +301,7 @@ static value metacall_object_method_invoke(object obj, object_impl impl, method 
 	return NULL;
 }
 
-static value metacall_object_method_await(object obj, object_impl impl, method method, object_args args, size_t argc, object_resolve_callback resolve, object_reject_callback reject, void *context)
+static struct value_type *metacall_object_method_await(struct object_type *obj, object_impl impl, struct method_type *method, struct value_type *args[], size_t argc, object_resolve_callback resolve, object_reject_callback reject, void *context)
 {
 	(void)obj;
 	(void)impl;
@@ -313,7 +315,7 @@ static value metacall_object_method_await(object obj, object_impl impl, method m
 	return NULL;
 }
 
-static int metacall_object_destructor(object obj, object_impl impl)
+static int metacall_object_destructor(struct object_type *obj, object_impl impl)
 {
 	(void)obj;
 	(void)impl;
@@ -321,13 +323,13 @@ static int metacall_object_destructor(object obj, object_impl impl)
 	return 0;
 }
 
-static void metacall_object_destroy(object obj, object_impl impl)
+static void metacall_object_destroy(struct object_type *obj, object_impl impl)
 {
 	(void)obj;
 	(void)impl;
 }
 
-static object_interface metacall_object_singleton(void)
+static struct object_interface_type *metacall_object_singleton(void)
 {
 	static struct object_interface_type metacall_object_interface = {
 		&metacall_object_create,
@@ -342,7 +344,7 @@ static object_interface metacall_object_singleton(void)
 	return &metacall_object_interface;
 }
 
-static int metacall_template_create(reflect_template tpl, template_impl impl)
+static int metacall_template_create(struct template_type *tpl, template_impl impl)
 {
 	(void)tpl;
 	(void)impl;
@@ -350,7 +352,7 @@ static int metacall_template_create(reflect_template tpl, template_impl impl)
 	return 0;
 }
 
-static value metacall_template_instantiate(reflect_template tpl, template_impl impl, template_argument args[], size_t size)
+static struct value_type *metacall_template_instantiate(struct template_type *tpl, template_impl impl, struct template_argument_type args[], size_t size)
 {
 	(void)tpl;
 	(void)impl;
@@ -360,13 +362,13 @@ static value metacall_template_instantiate(reflect_template tpl, template_impl i
 	return NULL;
 }
 
-static void metacall_template_destroy(reflect_template tpl, template_impl impl)
+static void metacall_template_destroy(struct template_type *tpl, template_impl impl)
 {
 	(void)tpl;
 	(void)impl;
 }
 
-static template_interface metacall_template_singleton(void)
+static struct template_interface_type *metacall_template_singleton(void)
 {
 	static struct template_interface_type metacall_template_interface = {
 		&metacall_template_create,
@@ -377,7 +379,7 @@ static template_interface metacall_template_singleton(void)
 	return &metacall_template_interface;
 }
 
-void *metacall_value_create(enum metacall_value_id id)
+metacall_value_t *metacall_value_create(enum metacall_value_id id)
 {
 	switch (id)
 	{
@@ -438,6 +440,9 @@ void *metacall_value_create(enum metacall_value_id id)
 		case METACALL_THROWABLE:
 			return value_create_throwable(throwable_create(metacall_value_create(METACALL_EXCEPTION)));
 
+		case METACALL_TYPE:
+			return value_create_type(type_create(TYPE_NULL, "", NULL, NULL));
+
 		case METACALL_TEMPLATE:
 			return value_create_template(template_create("", TYPE_FUNCTION, NULL, &metacall_template_singleton));
 
@@ -448,122 +453,127 @@ void *metacall_value_create(enum metacall_value_id id)
 	}
 }
 
-void *metacall_value_create_bool(boolean b)
+metacall_value_t *metacall_value_create_bool(boolean b)
 {
 	return value_create_bool(b);
 }
 
-void *metacall_value_create_char(char c)
+metacall_value_t *metacall_value_create_char(char c)
 {
 	return value_create_char(c);
 }
 
-void *metacall_value_create_short(short s)
+metacall_value_t *metacall_value_create_short(short s)
 {
 	return value_create_short(s);
 }
 
-void *metacall_value_create_int(int i)
+metacall_value_t *metacall_value_create_int(int i)
 {
 	return value_create_int(i);
 }
 
-void *metacall_value_create_long(long l)
+metacall_value_t *metacall_value_create_long(long l)
 {
 	return value_create_long(l);
 }
 
-void *metacall_value_create_float(float f)
+metacall_value_t *metacall_value_create_float(float f)
 {
 	return value_create_float(f);
 }
 
-void *metacall_value_create_double(double d)
+metacall_value_t *metacall_value_create_double(double d)
 {
 	return value_create_double(d);
 }
 
-void *metacall_value_create_string(const char *str, size_t length)
+metacall_value_t *metacall_value_create_string(const char *str, size_t length)
 {
 	return value_create_string(str, length);
 }
 
-void *metacall_value_create_buffer(const void *buffer, size_t size)
+metacall_value_t *metacall_value_create_buffer(const void *buffer, size_t size)
 {
 	return value_create_buffer(buffer, size);
 }
 
-void *metacall_value_create_array(const void *values[], size_t size)
+metacall_value_t *metacall_value_create_array(metacall_value_t *const values[], size_t size)
 {
-	return value_create_array((const value *)values, size);
+	return value_create_array((struct value_type *const *)values, size);
 }
 
-void *metacall_value_create_map(const void *tuples[], size_t size)
+metacall_value_t *metacall_value_create_map(metacall_value_t *const tuples[], size_t size)
 {
-	return value_create_map((const value *)tuples, size);
+	return value_create_map((struct value_type *const *)tuples, size);
 }
 
-void *metacall_value_create_ptr(const void *ptr)
+metacall_value_t *metacall_value_create_ptr(const void *ptr)
 {
 	return value_create_ptr(ptr);
 }
 
-void *metacall_value_create_future(void *f)
+metacall_value_t *metacall_value_create_future(metacall_future_t *f)
 {
 	return value_create_future(f);
 }
 
-void *metacall_value_create_function(void *f)
+metacall_value_t *metacall_value_create_function(metacall_function_t *f)
 {
 	return value_create_function(f);
 }
 
-void *metacall_value_create_function_closure(void *f, void *c)
+metacall_value_t *metacall_value_create_function_closure(metacall_function_t *f, void *c)
 {
 	return value_create_function_closure(f, c);
 }
 
-void *metacall_value_create_null(void)
+metacall_value_t *metacall_value_create_null(void)
 {
 	return value_create_null();
 }
 
-void *metacall_value_create_class(void *c)
+metacall_value_t *metacall_value_create_class(metacall_class_t *c)
 {
 	return value_create_class(c);
 }
 
-void *metacall_value_create_object(void *o)
+metacall_value_t *metacall_value_create_object(metacall_object_t *o)
 {
 	return value_create_object(o);
 }
 
-void *metacall_value_create_exception(void *ex)
+metacall_value_t *metacall_value_create_exception(metacall_exception_t *ex)
 {
 	return value_create_exception(ex);
 }
 
-void *metacall_value_create_throwable(void *th)
+metacall_value_t *metacall_value_create_throwable(metacall_throwable_t *th)
 {
 	return value_create_throwable(th);
 }
 
-void *metacall_value_create_template(void *tpl)
+metacall_value_t *metacall_value_create_type(metacall_type_t *t)
+{
+	return value_create_type(t);
+}
+
+metacall_value_t *metacall_value_create_template(metacall_template_t *tpl)
 {
 	return value_create_template(tpl);
 }
 
-size_t metacall_value_size(void *v)
+size_t metacall_value_size(metacall_value_t *v)
 {
 	return value_type_size(v);
 }
 
-size_t metacall_value_count(void *v)
+size_t metacall_value_count(metacall_value_t *v)
 {
 	return value_type_count(v);
 }
 
-enum metacall_value_id metacall_value_id(void *v)
+enum metacall_value_id metacall_value_id(metacall_value_t *v)
 {
 	type_id id = value_type_id(v);
 
@@ -580,283 +590,295 @@ const char *metacall_value_id_name(enum metacall_value_id id)
 	return type_id_name(id);
 }
 
-const char *metacall_value_type_name(void *v)
+const char *metacall_value_type_name(metacall_value_t *v)
 {
 	type_id id = value_type_id(v);
 
 	return type_id_name(id);
 }
 
-void *metacall_value_copy(void *v)
+metacall_value_t *metacall_value_copy(metacall_value_t *v)
 {
 	return value_type_copy(v);
 }
 
-void *metacall_value_reference(void *v)
+metacall_value_t *metacall_value_reference(metacall_value_t *v)
 {
 	return value_type_reference(v);
 }
 
-void *metacall_value_dereference(void *v)
+metacall_value_t *metacall_value_dereference(metacall_value_t *v)
 {
 	return value_type_dereference(v);
 }
 
-void metacall_value_move(void *src, void *dst)
+void metacall_value_move(metacall_value_t *src, metacall_value_t *dst)
 {
 	value_move(src, dst);
 }
 
-boolean metacall_value_to_bool(void *v)
+boolean metacall_value_to_bool(metacall_value_t *v)
 {
 	portability_assert(value_type_id(v) == TYPE_BOOL);
 
 	return value_to_bool(v);
 }
 
-char metacall_value_to_char(void *v)
+char metacall_value_to_char(metacall_value_t *v)
 {
 	portability_assert(value_type_id(v) == TYPE_CHAR);
 
 	return value_to_char(v);
 }
 
-short metacall_value_to_short(void *v)
+short metacall_value_to_short(metacall_value_t *v)
 {
 	portability_assert(value_type_id(v) == TYPE_SHORT);
 
 	return value_to_short(v);
 }
 
-int metacall_value_to_int(void *v)
+int metacall_value_to_int(metacall_value_t *v)
 {
 	portability_assert(value_type_id(v) == TYPE_INT);
 
 	return value_to_int(v);
 }
 
-long metacall_value_to_long(void *v)
+long metacall_value_to_long(metacall_value_t *v)
 {
 	portability_assert(value_type_id(v) == TYPE_LONG);
 
 	return value_to_long(v);
 }
 
-float metacall_value_to_float(void *v)
+float metacall_value_to_float(metacall_value_t *v)
 {
 	portability_assert(value_type_id(v) == TYPE_FLOAT);
 
 	return value_to_float(v);
 }
 
-double metacall_value_to_double(void *v)
+double metacall_value_to_double(metacall_value_t *v)
 {
 	portability_assert(value_type_id(v) == TYPE_DOUBLE);
 
 	return value_to_double(v);
 }
 
-char *metacall_value_to_string(void *v)
+char *metacall_value_to_string(metacall_value_t *v)
 {
 	portability_assert(value_type_id(v) == TYPE_STRING);
 
 	return value_to_string(v);
 }
 
-void *metacall_value_to_buffer(void *v)
+void *metacall_value_to_buffer(metacall_value_t *v)
 {
 	portability_assert(value_type_id(v) == TYPE_BUFFER);
 
 	return value_to_buffer(v);
 }
 
-void **metacall_value_to_array(void *v)
+metacall_value_t **metacall_value_to_array(metacall_value_t *v)
 {
 	portability_assert(value_type_id(v) == TYPE_ARRAY);
 
 	return value_to_array(v);
 }
 
-void **metacall_value_to_map(void *v)
+metacall_value_t **metacall_value_to_map(metacall_value_t *v)
 {
 	portability_assert(value_type_id(v) == TYPE_MAP);
 
 	return value_to_map(v);
 }
 
-void *metacall_value_to_ptr(void *v)
+void *metacall_value_to_ptr(metacall_value_t *v)
 {
 	portability_assert(value_type_id(v) == TYPE_PTR);
 
 	return value_to_ptr(v);
 }
 
-void *metacall_value_to_future(void *v)
+metacall_future_t *metacall_value_to_future(metacall_value_t *v)
 {
 	portability_assert(value_type_id(v) == TYPE_FUTURE);
 
 	return value_to_future(v);
 }
 
-void *metacall_value_to_function(void *v)
+metacall_function_t *metacall_value_to_function(metacall_value_t *v)
 {
 	portability_assert(value_type_id(v) == TYPE_FUNCTION);
 
 	return value_to_function(v);
 }
 
-void *metacall_value_to_null(void *v)
+void *metacall_value_to_null(metacall_value_t *v)
 {
 	portability_assert(value_type_id(v) == TYPE_NULL);
 
 	return value_to_null(v);
 }
 
-void *metacall_value_to_class(void *v)
+metacall_class_t *metacall_value_to_class(metacall_value_t *v)
 {
 	portability_assert(value_type_id(v) == TYPE_CLASS);
 
 	return value_to_class(v);
 }
 
-void *metacall_value_to_object(void *v)
+metacall_object_t *metacall_value_to_object(metacall_value_t *v)
 {
 	portability_assert(value_type_id(v) == TYPE_OBJECT);
 
 	return value_to_object(v);
 }
 
-void *metacall_value_to_exception(void *v)
+metacall_exception_t *metacall_value_to_exception(metacall_value_t *v)
 {
 	portability_assert(value_type_id(v) == TYPE_EXCEPTION);
 
 	return value_to_exception(v);
 }
 
-void *metacall_value_to_throwable(void *v)
+metacall_throwable_t *metacall_value_to_throwable(metacall_value_t *v)
 {
 	portability_assert(value_type_id(v) == TYPE_THROWABLE);
 
 	return value_to_throwable(v);
 }
 
-void *metacall_value_to_template(void *v)
+metacall_type_t *metacall_value_to_type(metacall_value_t *v)
+{
+	portability_assert(value_type_id(v) == TYPE_TYPE);
+
+	return value_to_type(v);
+}
+
+metacall_template_t *metacall_value_to_template(metacall_value_t *v)
 {
 	portability_assert(value_type_id(v) == TYPE_TEMPLATE);
 
 	return value_to_template(v);
 }
 
-void *metacall_value_from_bool(void *v, boolean b)
+metacall_value_t *metacall_value_from_bool(metacall_value_t *v, boolean b)
 {
 	return value_from_bool(v, b);
 }
 
-void *metacall_value_from_char(void *v, char c)
+metacall_value_t *metacall_value_from_char(metacall_value_t *v, char c)
 {
 	return value_from_char(v, c);
 }
 
-void *metacall_value_from_short(void *v, short s)
+metacall_value_t *metacall_value_from_short(metacall_value_t *v, short s)
 {
 	return value_from_short(v, s);
 }
 
-void *metacall_value_from_int(void *v, int i)
+metacall_value_t *metacall_value_from_int(metacall_value_t *v, int i)
 {
 	return value_from_int(v, i);
 }
 
-void *metacall_value_from_long(void *v, long l)
+metacall_value_t *metacall_value_from_long(metacall_value_t *v, long l)
 {
 	return value_from_long(v, l);
 }
 
-void *metacall_value_from_float(void *v, float f)
+metacall_value_t *metacall_value_from_float(metacall_value_t *v, float f)
 {
 	return value_from_float(v, f);
 }
 
-void *metacall_value_from_double(void *v, double d)
+metacall_value_t *metacall_value_from_double(metacall_value_t *v, double d)
 {
 	return value_from_double(v, d);
 }
 
-void *metacall_value_from_string(void *v, const char *str, size_t length)
+metacall_value_t *metacall_value_from_string(metacall_value_t *v, const char *str, size_t length)
 {
 	return value_from_string(v, str, length);
 }
 
-void *metacall_value_from_buffer(void *v, const void *buffer, size_t size)
+metacall_value_t *metacall_value_from_buffer(metacall_value_t *v, const void *buffer, size_t size)
 {
 	return value_from_buffer(v, buffer, size);
 }
 
-void *metacall_value_from_array(void *v, const void *values[], size_t size)
+metacall_value_t *metacall_value_from_array(metacall_value_t *v, metacall_value_t *const values[], size_t size)
 {
-	return value_from_array(v, (const value *)values, size);
+	return value_from_array(v, (struct value_type *const *)values, size);
 }
 
-void *metacall_value_from_map(void *v, const void *tuples[], size_t size)
+metacall_value_t *metacall_value_from_map(metacall_value_t *v, metacall_value_t *const tuples[], size_t size)
 {
-	return value_from_map(v, (const value *)tuples, size);
+	return value_from_map(v, (struct value_type *const *)tuples, size);
 }
 
-void *metacall_value_from_ptr(void *v, const void *ptr)
+metacall_value_t *metacall_value_from_ptr(metacall_value_t *v, const void *ptr)
 {
 	return value_from_ptr(v, ptr);
 }
 
-void *metacall_value_from_future(void *v, void *f)
+metacall_value_t *metacall_value_from_future(metacall_value_t *v, metacall_future_t *f)
 {
 	return value_from_future(v, f);
 }
 
-void *metacall_value_from_function(void *v, void *f)
+metacall_value_t *metacall_value_from_function(metacall_value_t *v, metacall_function_t *f)
 {
 	return value_from_function(v, f);
 }
 
-void *metacall_value_from_null(void *v)
+metacall_value_t *metacall_value_from_null(metacall_value_t *v)
 {
 	return value_from_null(v);
 }
 
-void *metacall_value_from_class(void *v, void *c)
+metacall_value_t *metacall_value_from_class(metacall_value_t *v, metacall_class_t *c)
 {
 	return value_from_class(v, c);
 }
 
-void *metacall_value_from_object(void *v, void *o)
+metacall_value_t *metacall_value_from_object(metacall_value_t *v, metacall_object_t *o)
 {
 	return value_from_object(v, o);
 }
 
-void *metacall_value_from_exception(void *v, void *ex)
+metacall_value_t *metacall_value_from_exception(metacall_value_t *v, metacall_exception_t *ex)
 {
 	return value_from_exception(v, ex);
 }
 
-void *metacall_value_from_throwable(void *v, void *th)
+metacall_value_t *metacall_value_from_throwable(metacall_value_t *v, metacall_throwable_t *th)
 {
 	return value_from_throwable(v, th);
 }
 
-void *metacall_value_from_template(void *v, void *tpl)
+metacall_value_t *metacall_value_from_type(metacall_value_t *v, metacall_type_t *t)
+{
+	return value_from_type(v, t);
+}
+
+metacall_value_t *metacall_value_from_template(metacall_value_t *v, metacall_template_t *tpl)
 {
 	return value_from_template(v, tpl);
 }
 
-void *metacall_value_cast(void *v, enum metacall_value_id id)
+metacall_value_t *metacall_value_cast(metacall_value_t *v, enum metacall_value_id id)
 {
 	return (void *)value_type_cast(v, (type_id)id);
 }
 
-boolean metacall_value_cast_bool(void **v)
+boolean metacall_value_cast_bool(metacall_value_t **v)
 {
 	if (value_type_id(*v) != TYPE_BOOL)
 	{
-		value v_cast = value_type_cast(*v, TYPE_BOOL);
+		struct value_type *v_cast = value_type_cast(*v, TYPE_BOOL);
 
 		if (v_cast != NULL)
 		{
@@ -867,11 +889,11 @@ boolean metacall_value_cast_bool(void **v)
 	return value_to_bool(*v);
 }
 
-char metacall_value_cast_char(void **v)
+char metacall_value_cast_char(metacall_value_t **v)
 {
 	if (value_type_id(*v) != TYPE_CHAR)
 	{
-		value v_cast = value_type_cast(*v, TYPE_CHAR);
+		struct value_type *v_cast = value_type_cast(*v, TYPE_CHAR);
 
 		if (v_cast != NULL)
 		{
@@ -882,11 +904,11 @@ char metacall_value_cast_char(void **v)
 	return value_to_char(*v);
 }
 
-short metacall_value_cast_short(void **v)
+short metacall_value_cast_short(metacall_value_t **v)
 {
 	if (value_type_id(*v) != TYPE_SHORT)
 	{
-		value v_cast = value_type_cast(*v, TYPE_SHORT);
+		struct value_type *v_cast = value_type_cast(*v, TYPE_SHORT);
 
 		if (v_cast != NULL)
 		{
@@ -897,11 +919,11 @@ short metacall_value_cast_short(void **v)
 	return value_to_short(*v);
 }
 
-int metacall_value_cast_int(void **v)
+int metacall_value_cast_int(metacall_value_t **v)
 {
 	if (value_type_id(*v) != TYPE_INT)
 	{
-		value v_cast = value_type_cast(*v, TYPE_INT);
+		struct value_type *v_cast = value_type_cast(*v, TYPE_INT);
 
 		if (v_cast != NULL)
 		{
@@ -912,11 +934,11 @@ int metacall_value_cast_int(void **v)
 	return value_to_int(*v);
 }
 
-long metacall_value_cast_long(void **v)
+long metacall_value_cast_long(metacall_value_t **v)
 {
 	if (value_type_id(*v) != TYPE_LONG)
 	{
-		value v_cast = value_type_cast(*v, TYPE_LONG);
+		struct value_type *v_cast = value_type_cast(*v, TYPE_LONG);
 
 		if (v_cast != NULL)
 		{
@@ -927,11 +949,11 @@ long metacall_value_cast_long(void **v)
 	return value_to_long(*v);
 }
 
-float metacall_value_cast_float(void **v)
+float metacall_value_cast_float(metacall_value_t **v)
 {
 	if (value_type_id(*v) != TYPE_FLOAT)
 	{
-		value v_cast = value_type_cast(*v, TYPE_FLOAT);
+		struct value_type *v_cast = value_type_cast(*v, TYPE_FLOAT);
 
 		if (v_cast != NULL)
 		{
@@ -942,11 +964,11 @@ float metacall_value_cast_float(void **v)
 	return value_to_float(*v);
 }
 
-double metacall_value_cast_double(void **v)
+double metacall_value_cast_double(metacall_value_t **v)
 {
 	if (value_type_id(*v) != TYPE_DOUBLE)
 	{
-		value v_cast = value_type_cast(*v, TYPE_DOUBLE);
+		struct value_type *v_cast = value_type_cast(*v, TYPE_DOUBLE);
 
 		if (v_cast != NULL)
 		{
@@ -957,11 +979,11 @@ double metacall_value_cast_double(void **v)
 	return value_to_double(*v);
 }
 
-char *metacall_value_cast_string(void **v)
+char *metacall_value_cast_string(metacall_value_t **v)
 {
 	if (value_type_id(*v) != TYPE_STRING)
 	{
-		value v_cast = value_type_cast(*v, TYPE_STRING);
+		struct value_type *v_cast = value_type_cast(*v, TYPE_STRING);
 
 		if (v_cast != NULL)
 		{
@@ -972,11 +994,11 @@ char *metacall_value_cast_string(void **v)
 	return value_to_string(*v);
 }
 
-void *metacall_value_cast_buffer(void **v)
+void *metacall_value_cast_buffer(metacall_value_t **v)
 {
 	if (value_type_id(*v) != TYPE_BUFFER)
 	{
-		value v_cast = value_type_cast(*v, TYPE_BUFFER);
+		struct value_type *v_cast = value_type_cast(*v, TYPE_BUFFER);
 
 		if (v_cast != NULL)
 		{
@@ -987,11 +1009,11 @@ void *metacall_value_cast_buffer(void **v)
 	return value_to_buffer(*v);
 }
 
-void **metacall_value_cast_array(void **v)
+metacall_value_t **metacall_value_cast_array(metacall_value_t **v)
 {
 	if (value_type_id(*v) != TYPE_ARRAY)
 	{
-		value v_cast = value_type_cast(*v, TYPE_ARRAY);
+		struct value_type *v_cast = value_type_cast(*v, TYPE_ARRAY);
 
 		if (v_cast != NULL)
 		{
@@ -1002,11 +1024,11 @@ void **metacall_value_cast_array(void **v)
 	return value_to_array(*v);
 }
 
-void *metacall_value_cast_map(void **v)
+metacall_value_t **metacall_value_cast_map(metacall_value_t **v)
 {
 	if (value_type_id(*v) != TYPE_MAP)
 	{
-		value v_cast = value_type_cast(*v, TYPE_MAP);
+		struct value_type *v_cast = value_type_cast(*v, TYPE_MAP);
 
 		if (v_cast != NULL)
 		{
@@ -1017,11 +1039,11 @@ void *metacall_value_cast_map(void **v)
 	return value_to_map(*v);
 }
 
-void *metacall_value_cast_ptr(void **v)
+void *metacall_value_cast_ptr(metacall_value_t **v)
 {
 	if (value_type_id(*v) != TYPE_PTR)
 	{
-		value v_cast = value_type_cast(*v, TYPE_PTR);
+		struct value_type *v_cast = value_type_cast(*v, TYPE_PTR);
 
 		if (v_cast != NULL)
 		{
@@ -1032,11 +1054,11 @@ void *metacall_value_cast_ptr(void **v)
 	return value_to_ptr(*v);
 }
 
-void *metacall_value_cast_future(void **v)
+metacall_future_t *metacall_value_cast_future(metacall_value_t **v)
 {
 	if (value_type_id(*v) != TYPE_FUTURE)
 	{
-		value v_cast = value_type_cast(*v, TYPE_FUTURE);
+		struct value_type *v_cast = value_type_cast(*v, TYPE_FUTURE);
 
 		if (v_cast != NULL)
 		{
@@ -1047,11 +1069,11 @@ void *metacall_value_cast_future(void **v)
 	return value_to_future(*v);
 }
 
-void *metacall_value_cast_function(void **v)
+metacall_function_t *metacall_value_cast_function(metacall_value_t **v)
 {
 	if (value_type_id(*v) != TYPE_FUNCTION)
 	{
-		value v_cast = value_type_cast(*v, TYPE_FUNCTION);
+		struct value_type *v_cast = value_type_cast(*v, TYPE_FUNCTION);
 
 		if (v_cast != NULL)
 		{
@@ -1062,11 +1084,11 @@ void *metacall_value_cast_function(void **v)
 	return value_to_function(*v);
 }
 
-void *metacall_value_cast_null(void **v)
+void *metacall_value_cast_null(metacall_value_t **v)
 {
 	if (value_type_id(*v) != TYPE_NULL)
 	{
-		value v_cast = value_type_cast(*v, TYPE_NULL);
+		struct value_type *v_cast = value_type_cast(*v, TYPE_NULL);
 
 		if (v_cast != NULL)
 		{
@@ -1077,11 +1099,11 @@ void *metacall_value_cast_null(void **v)
 	return value_to_null(*v);
 }
 
-void *metacall_value_cast_class(void **v)
+metacall_class_t *metacall_value_cast_class(metacall_value_t **v)
 {
 	if (value_type_id(*v) != TYPE_CLASS)
 	{
-		value v_cast = value_type_cast(*v, TYPE_CLASS);
+		struct value_type *v_cast = value_type_cast(*v, TYPE_CLASS);
 
 		if (v_cast != NULL)
 		{
@@ -1092,11 +1114,11 @@ void *metacall_value_cast_class(void **v)
 	return value_to_class(*v);
 }
 
-void *metacall_value_cast_object(void **v)
+metacall_object_t *metacall_value_cast_object(metacall_value_t **v)
 {
 	if (value_type_id(*v) != TYPE_OBJECT)
 	{
-		value v_cast = value_type_cast(*v, TYPE_OBJECT);
+		struct value_type *v_cast = value_type_cast(*v, TYPE_OBJECT);
 
 		if (v_cast != NULL)
 		{
@@ -1107,11 +1129,11 @@ void *metacall_value_cast_object(void **v)
 	return value_to_object(*v);
 }
 
-void *metacall_value_cast_exception(void **v)
+metacall_exception_t *metacall_value_cast_exception(metacall_value_t **v)
 {
 	if (value_type_id(*v) != TYPE_EXCEPTION)
 	{
-		value v_cast = value_type_cast(*v, TYPE_EXCEPTION);
+		struct value_type *v_cast = value_type_cast(*v, TYPE_EXCEPTION);
 
 		if (v_cast != NULL)
 		{
@@ -1122,11 +1144,11 @@ void *metacall_value_cast_exception(void **v)
 	return value_to_exception(*v);
 }
 
-void *metacall_value_cast_throwable(void **v)
+metacall_throwable_t *metacall_value_cast_throwable(metacall_value_t **v)
 {
 	if (value_type_id(*v) != TYPE_THROWABLE)
 	{
-		value v_cast = value_type_cast(*v, TYPE_THROWABLE);
+		struct value_type *v_cast = value_type_cast(*v, TYPE_THROWABLE);
 
 		if (v_cast != NULL)
 		{
@@ -1137,11 +1159,26 @@ void *metacall_value_cast_throwable(void **v)
 	return value_to_throwable(*v);
 }
 
-void *metacall_value_cast_template(void **v)
+metacall_type_t *metacall_value_cast_type(metacall_value_t **v)
+{
+	if (value_type_id(*v) != TYPE_TYPE)
+	{
+		struct value_type *v_cast = value_type_cast(*v, TYPE_TYPE);
+
+		if (v_cast != NULL)
+		{
+			*v = v_cast;
+		}
+	}
+
+	return value_to_type(*v);
+}
+
+metacall_template_t *metacall_value_cast_template(metacall_value_t **v)
 {
 	if (value_type_id(*v) != TYPE_TEMPLATE)
 	{
-		value v_cast = value_type_cast(*v, TYPE_TEMPLATE);
+		struct value_type *v_cast = value_type_cast(*v, TYPE_TEMPLATE);
 
 		if (v_cast != NULL)
 		{
@@ -1152,7 +1189,7 @@ void *metacall_value_cast_template(void **v)
 	return value_to_template(*v);
 }
 
-void metacall_value_destroy(void *v)
+void metacall_value_destroy(metacall_value_t *v)
 {
 	value_type_destroy(v);
 }

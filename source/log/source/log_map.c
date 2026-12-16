@@ -20,42 +20,38 @@
 
 struct log_map_bucket_type;
 
-/* -- Type Definitions -- */
-
-typedef struct log_map_bucket_type *log_map_bucket;
-
 /* -- Member Data -- */
 
 struct log_map_bucket_type
 {
 	const char *key;
 	const void *value;
-	log_map_bucket next;
+	struct log_map_bucket_type *next;
 };
 
 struct log_map_type
 {
 	struct log_map_table_type
 	{
-		log_map_bucket data; /**< Hash table pointer */
-		size_t count;		 /**< Number of unique key-value pairs introduced */
-		size_t size;		 /**< Fixed capacity of the hash table */
+		struct log_map_bucket_type *data; /**< Hash table pointer */
+		size_t count;					  /**< Number of unique key-value pairs introduced */
+		size_t size;					  /**< Fixed capacity of the hash table */
 	} table;
 
 	struct log_map_block_type
 	{
-		log_map_bucket *data; /**< Block storage holding arrays of buckets */
-		size_t count;		  /**< Number of blocks used in the storage */
-		size_t size;		  /**< Fixed capacity of the storage */
-		size_t position;	  /**< Current block bucket iterator */
+		struct log_map_bucket_type **data; /**< Block storage holding arrays of buckets */
+		size_t count;					   /**< Number of blocks used in the storage */
+		size_t size;					   /**< Fixed capacity of the storage */
+		size_t position;				   /**< Current block bucket iterator */
 	} block;
 };
 
 struct log_map_iterator_type
 {
-	log_map map;
-	log_map_bucket bucket;
-	log_map_bucket next;
+	struct log_map_type *map;
+	struct log_map_bucket_type *bucket;
+	struct log_map_bucket_type *next;
 	size_t position;
 };
 
@@ -79,11 +75,11 @@ static size_t log_map_hash_fnv1(const char *key)
 
 /* -- Methods -- */
 
-log_map log_map_create(size_t size)
+struct log_map_type *log_map_create(size_t size)
 {
 	size_t iterator;
 
-	log_map map = NULL;
+	struct log_map_type *map = NULL;
 
 	size = log_valid_size(size);
 
@@ -117,14 +113,14 @@ log_map log_map_create(size_t size)
 
 	for (iterator = 0; iterator < map->table.size; ++iterator)
 	{
-		log_map_bucket bucket = &map->table.data[iterator];
+		struct log_map_bucket_type *bucket = &map->table.data[iterator];
 
 		bucket->key = NULL;
 		bucket->value = NULL;
 		bucket->next = NULL;
 	}
 
-	map->block.data = malloc(sizeof(log_map_bucket) * size);
+	map->block.data = malloc(sizeof(struct log_map_bucket_type *) * size);
 
 	if (map->block.data == NULL)
 	{
@@ -147,23 +143,23 @@ log_map log_map_create(size_t size)
 	return map;
 }
 
-size_t log_map_size(log_map map)
+size_t log_map_size(struct log_map_type *map)
 {
 	return map->table.count;
 }
 
-size_t log_map_collisions(log_map map)
+size_t log_map_collisions(struct log_map_type *map)
 {
 	return map->block.count;
 }
 
-int log_map_insert(log_map map, const char *key, const void *value)
+int log_map_insert(struct log_map_type *map, const char *key, const void *value)
 {
 	size_t hash = log_map_hash_fnv1(key) & (map->table.size - 1);
 
-	log_map_bucket head = &map->table.data[hash];
+	struct log_map_bucket_type *head = &map->table.data[hash];
 
-	log_map_bucket bucket = head;
+	struct log_map_bucket_type *bucket = head;
 
 	if (head->key != NULL)
 	{
@@ -194,7 +190,7 @@ int log_map_insert(log_map map, const char *key, const void *value)
 
 	if (map->block.position >= LOG_MAP_BUCKET_SIZE)
 	{
-		log_map_bucket buckets = NULL;
+		struct log_map_bucket_type *buckets = NULL;
 
 		if (map->block.count >= map->block.size)
 		{
@@ -227,11 +223,11 @@ int log_map_insert(log_map map, const char *key, const void *value)
 	return 0;
 }
 
-const void *log_map_get(log_map map, const char *key)
+const void *log_map_get(struct log_map_type *map, const char *key)
 {
 	size_t hash = log_map_hash_fnv1(key) & (map->table.size - 1);
 
-	log_map_bucket bucket = &map->table.data[hash];
+	struct log_map_bucket_type *bucket = &map->table.data[hash];
 
 	if (bucket->key != NULL)
 	{
@@ -250,7 +246,7 @@ const void *log_map_get(log_map map, const char *key)
 	return NULL;
 }
 
-const void *log_map_remove(log_map map, const char *key)
+const void *log_map_remove(struct log_map_type *map, const char *key)
 {
 	/* TODO: remove log impl from map and clear bucket */
 	(void)map;
@@ -259,9 +255,9 @@ const void *log_map_remove(log_map map, const char *key)
 	return NULL;
 }
 
-int log_map_clear(log_map map)
+int log_map_clear(struct log_map_type *map)
 {
-	log_map_iterator map_iterator;
+	struct log_map_iterator_type *map_iterator;
 
 	size_t block_iterator;
 
@@ -276,7 +272,7 @@ int log_map_clear(log_map map)
 
 	do
 	{
-		log_impl impl = (log_impl)log_map_iterator_value(map_iterator);
+		struct log_impl_type *impl = (struct log_impl_type *)log_map_iterator_value(map_iterator);
 
 		if (!(log_impl_clear(impl) == 0 && log_impl_destroy(impl) == 0))
 		{
@@ -308,7 +304,7 @@ int log_map_clear(log_map map)
 	return result;
 }
 
-int log_map_destroy(log_map map)
+int log_map_destroy(struct log_map_type *map)
 {
 	if (map == NULL)
 	{
@@ -340,9 +336,9 @@ int log_map_destroy(log_map map)
 	return 0;
 }
 
-log_map_iterator log_map_iterator_begin(log_map map)
+struct log_map_iterator_type *log_map_iterator_begin(struct log_map_type *map)
 {
-	log_map_iterator iterator = NULL;
+	struct log_map_iterator_type *iterator = NULL;
 
 	if (map == NULL)
 	{
@@ -371,7 +367,7 @@ log_map_iterator log_map_iterator_begin(log_map map)
 	return iterator;
 }
 
-const char *log_map_iterator_key(log_map_iterator iterator)
+const char *log_map_iterator_key(struct log_map_iterator_type *iterator)
 {
 	if (iterator == NULL)
 	{
@@ -381,7 +377,7 @@ const char *log_map_iterator_key(log_map_iterator iterator)
 	return iterator->bucket->key;
 }
 
-const void *log_map_iterator_value(log_map_iterator iterator)
+const void *log_map_iterator_value(struct log_map_iterator_type *iterator)
 {
 	if (iterator == NULL)
 	{
@@ -391,7 +387,7 @@ const void *log_map_iterator_value(log_map_iterator iterator)
 	return iterator->bucket->value;
 }
 
-int log_map_iterator_next(log_map_iterator iterator)
+int log_map_iterator_next(struct log_map_iterator_type *iterator)
 {
 	if (iterator == NULL)
 	{
@@ -422,7 +418,7 @@ int log_map_iterator_next(log_map_iterator iterator)
 	return 1;
 }
 
-int log_map_iterator_end(log_map_iterator iterator)
+int log_map_iterator_end(struct log_map_iterator_type *iterator)
 {
 	if (iterator == NULL)
 	{

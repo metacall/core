@@ -23,9 +23,9 @@
 extern "C" {
 #endif
 
-/* -- Type Definitions -- */
+/* -- Forward Declarations -- */
 
-typedef plugin serial;
+struct plugin_type;
 
 /* -- Methods -- */
 
@@ -50,7 +50,7 @@ SERIAL_API int serial_initialize(void);
 *    Pointer to serial on correct initialization, null otherwise
 *
 */
-SERIAL_API serial serial_create(const char *name);
+SERIAL_API struct plugin_type *serial_create(const char *name);
 
 /**
 *  @brief
@@ -63,7 +63,7 @@ SERIAL_API serial serial_create(const char *name);
 *    Static const string with serial extension
 *
 */
-SERIAL_API const char *serial_extension(serial s);
+SERIAL_API const char *serial_extension(struct plugin_type *s);
 
 /**
 *  @brief
@@ -76,7 +76,7 @@ SERIAL_API const char *serial_extension(serial s);
 *    Static const string with serial name
 *
 */
-SERIAL_API const char *serial_name(serial s);
+SERIAL_API const char *serial_name(struct plugin_type *s);
 
 /**
 *  @brief
@@ -101,7 +101,7 @@ SERIAL_API const char *serial_name(serial s);
 *    String with the value serialized on correct serialization, null otherwise
 *
 */
-SERIAL_API char *serial_serialize(serial s, value v, size_t *size, memory_allocator allocator);
+SERIAL_API char *serial_serialize(struct plugin_type *s, struct value_type *v, size_t *size, struct memory_allocator_type *allocator);
 
 /**
 *  @brief
@@ -123,14 +123,14 @@ SERIAL_API char *serial_serialize(serial s, value v, size_t *size, memory_alloca
 *    Pointer to value deserialized on correct serialization, null otherwise
 *
 */
-SERIAL_API value serial_deserialize(serial s, const char *buffer, size_t size, memory_allocator allocator);
+SERIAL_API struct value_type *serial_deserialize(struct plugin_type *s, const char *buffer, size_t size, struct memory_allocator_type *allocator);
 
 /**
 *  @brief
 *    Destroy serial by handle @s
 *
 */
-SERIAL_API int serial_clear(serial s);
+SERIAL_API int serial_clear(struct plugin_type *s);
 
 /**
 *  @brief

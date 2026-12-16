@@ -34,41 +34,41 @@ extern "C" {
 #endif
 
 struct loader_impl_py_type;
-typedef struct loader_impl_py_type *loader_impl_py;
+struct loader_impl_py_type;
 
-PY_LOADER_API loader_impl_data py_loader_impl_initialize(loader_impl impl, configuration config);
+PY_LOADER_API loader_impl_data py_loader_impl_initialize(struct loader_impl_type *impl, struct configuration_type *config);
 
-PY_LOADER_API int py_loader_impl_execution_path(loader_impl impl, const loader_path path);
+PY_LOADER_API int py_loader_impl_execution_path(struct loader_impl_type *impl, const loader_path path);
 
-PY_LOADER_API loader_handle py_loader_impl_load_from_file(loader_impl impl, const loader_path paths[], size_t size, void *data);
+PY_LOADER_API loader_handle py_loader_impl_load_from_file(struct loader_impl_type *impl, const loader_path paths[], size_t size, struct value_type *data);
 
-PY_LOADER_API loader_handle py_loader_impl_load_from_memory(loader_impl impl, const loader_name name, const char *buffer, size_t size, void *data);
+PY_LOADER_API loader_handle py_loader_impl_load_from_memory(struct loader_impl_type *impl, const loader_name name, const char *buffer, size_t size, struct value_type *data);
 
-PY_LOADER_API loader_handle py_loader_impl_load_from_package(loader_impl impl, const loader_path path, void *data);
+PY_LOADER_API loader_handle py_loader_impl_load_from_package(struct loader_impl_type *impl, const loader_path path, struct value_type *data);
 
-PY_LOADER_API int py_loader_impl_clear(loader_impl impl, loader_handle handle);
+PY_LOADER_API int py_loader_impl_clear(struct loader_impl_type *impl, loader_handle handle);
 
-PY_LOADER_API int py_loader_impl_discover(loader_impl impl, loader_handle handle, context ctx);
+PY_LOADER_API int py_loader_impl_discover(struct loader_impl_type *impl, loader_handle handle, struct context_type *ctx);
 
-PY_LOADER_API int py_loader_impl_destroy(loader_impl impl);
+PY_LOADER_API int py_loader_impl_destroy(struct loader_impl_type *impl);
 
-PY_LOADER_NO_EXPORT type_id py_loader_impl_capi_to_value_type(loader_impl impl, PyObject *obj);
+PY_LOADER_NO_EXPORT type_id py_loader_impl_capi_to_value_type(struct loader_impl_type *impl, PyObject *obj);
 
-PY_LOADER_NO_EXPORT value py_loader_impl_capi_to_value(loader_impl impl, PyObject *obj, type_id id);
+PY_LOADER_NO_EXPORT struct value_type *py_loader_impl_capi_to_value(struct loader_impl_type *impl, PyObject *obj, type_id id);
 
-PY_LOADER_NO_EXPORT PyObject *py_loader_impl_value_to_capi(loader_impl impl, type_id id, value v);
+PY_LOADER_NO_EXPORT PyObject *py_loader_impl_value_to_capi(struct loader_impl_type *impl, type_id id, struct value_type *v);
 
 PY_LOADER_NO_EXPORT PyObject *py_loader_impl_capsule_new_null(void);
 
-PY_LOADER_NO_EXPORT int py_loader_impl_initialize_asyncio_module(loader_impl_py py_impl, const int host);
+PY_LOADER_NO_EXPORT int py_loader_impl_initialize_asyncio_module(struct loader_impl_py_type *py_impl, const int host);
 
-PY_LOADER_NO_EXPORT PyObject *py_loader_impl_get_running_loop(loader_impl_py py_impl);
+PY_LOADER_NO_EXPORT PyObject *py_loader_impl_get_running_loop(struct loader_impl_py_type *py_impl);
 
-PY_LOADER_NO_EXPORT PyObject *py_loader_impl_future_create(loader_impl_py py_impl, PyObject *loop);
+PY_LOADER_NO_EXPORT PyObject *py_loader_impl_future_create(struct loader_impl_py_type *py_impl, PyObject *loop);
 
-PY_LOADER_NO_EXPORT int py_loader_impl_future_resolve(loader_impl_py py_impl, PyObject *loop, PyObject *f, PyObject *value);
+PY_LOADER_NO_EXPORT int py_loader_impl_future_resolve(struct loader_impl_py_type *py_impl, PyObject *loop, PyObject *f, PyObject *value);
 
-PY_LOADER_NO_EXPORT int py_loader_impl_future_reject(loader_impl_py py_impl, PyObject *loop, PyObject *f, PyObject *exception);
+PY_LOADER_NO_EXPORT int py_loader_impl_future_reject(struct loader_impl_py_type *py_impl, PyObject *loop, PyObject *f, PyObject *exception);
 
 #ifdef __cplusplus
 }

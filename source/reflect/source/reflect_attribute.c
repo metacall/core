@@ -27,20 +27,20 @@
 
 struct attribute_type
 {
-	klass cls;
+	struct class_type *cls;
 	char *name;
-	type t;
+	struct type_type *t;
 	attribute_impl impl;
 	enum class_visibility_id visibility;
-	attribute_interface iface;
+	struct attribute_interface_type *iface;
 };
 
-static value attribute_metadata_name(attribute attr);
-static value attribute_metadata_visibility(attribute attr);
+static struct value_type *attribute_metadata_name(struct attribute_type *attr);
+static struct value_type *attribute_metadata_visibility(struct attribute_type *attr);
 
-attribute attribute_create(klass cls, const char *name, type t, attribute_impl impl, enum class_visibility_id visibility, attribute_impl_interface_singleton singleton)
+struct attribute_type *attribute_create(struct class_type *cls, const char *name, struct type_type *t, attribute_impl impl, enum class_visibility_id visibility, attribute_impl_interface_singleton singleton)
 {
-	attribute attr = malloc(sizeof(struct attribute_type));
+	struct attribute_type *attr = malloc(sizeof(struct attribute_type));
 
 	if (attr == NULL)
 	{
@@ -72,35 +72,35 @@ attribute attribute_create(klass cls, const char *name, type t, attribute_impl i
 	return attr;
 }
 
-klass attribute_class(attribute attr)
+struct class_type *attribute_class(struct attribute_type *attr)
 {
 	return attr->cls;
 }
 
-char *attribute_name(attribute attr)
+char *attribute_name(struct attribute_type *attr)
 {
 	return attr->name;
 }
 
-type attribute_type(attribute attr)
+struct type_type *attribute_type(struct attribute_type *attr)
 {
 	return attr->t;
 }
 
-attribute_impl attribute_data(attribute attr)
+attribute_impl attribute_data(struct attribute_type *attr)
 {
 	return attr->impl;
 }
 
-enum class_visibility_id attribute_visibility(attribute attr)
+enum class_visibility_id attribute_visibility(struct attribute_type *attr)
 {
 	return attr->visibility;
 }
 
-value attribute_metadata_name(attribute attr)
+struct value_type *attribute_metadata_name(struct attribute_type *attr)
 {
 	static const char name_str[] = "name";
-	value *name_array, name = value_create_array(NULL, 2);
+	struct value_type **name_array, *name = value_create_array(NULL, 2);
 
 	if (name == NULL)
 	{
@@ -127,10 +127,10 @@ value attribute_metadata_name(attribute attr)
 	return name;
 }
 
-value attribute_metadata_visibility(attribute attr)
+struct value_type *attribute_metadata_visibility(struct attribute_type *attr)
 {
 	static const char visibility_str[] = "visibility";
-	value *visibility_array, visibility = value_create_array(NULL, 2);
+	struct value_type **visibility_array, *visibility = value_create_array(NULL, 2);
 
 	if (visibility == NULL)
 	{
@@ -157,7 +157,7 @@ value attribute_metadata_visibility(attribute attr)
 	return visibility;
 }
 
-value attribute_metadata(attribute attr)
+struct value_type *attribute_metadata(struct attribute_type *attr)
 {
 	/* The structure of the attribute is:
 	* {
@@ -166,7 +166,7 @@ value attribute_metadata(attribute attr)
 	*	"visibility": "public"
 	* }
 	*/
-	value *v_map, v = value_create_map(NULL, 3);
+	struct value_type **v_map, *v = value_create_map(NULL, 3);
 
 	if (v == NULL)
 	{
@@ -202,7 +202,7 @@ value attribute_metadata(attribute attr)
 	return v;
 }
 
-void attribute_destroy(attribute attr)
+void attribute_destroy(struct attribute_type *attr)
 {
 	if (attr)
 	{
