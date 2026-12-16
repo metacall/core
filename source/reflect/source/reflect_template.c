@@ -498,6 +498,7 @@ static void template_instances_destroy(struct template_type *tpl)
 
 void template_destroy(struct template_type *tpl)
 {
+	uintmax_t count;
 	size_t iterator;
 
 	if (tpl == NULL)
@@ -505,14 +506,18 @@ void template_destroy(struct template_type *tpl)
 		return;
 	}
 
-	if (template_decrement_reference(tpl) != 0)
+	count = threading_atomic_ref_count_fetch_decrement(&tpl->ref);
+
+	if (count == 0)
 	{
-		log_write("metacall", LOG_LEVEL_ERROR, "Invalid reference counter in template: %s", tpl->name);
+		log_write("metacall", LOG_LEVEL_ERROR, "Invalid reference counter in t he template: %s", tpl->name);
+		return;
 	}
 
-	if (threading_atomic_ref_count_load(&tpl->ref) == 0)
+	reflect_memory_tracker_decrement(template_stats);
+
+	if (count == 1)
 	{
-		/* The instances are destroyed before the template implementation, as they may depend on it */
 		template_instances_destroy(tpl);
 
 		if (tpl->interface != NULL && tpl->interface->destroy != NULL)
@@ -540,6 +545,7 @@ void template_destroy(struct template_type *tpl)
 		reflect_memory_tracker_deallocation(template_stats);
 	}
 }
+
 
 void template_stats_debug(void)
 {

@@ -23,6 +23,13 @@
 #include <reflect/reflect_template.h>
 #include <reflect/reflect_value_type.h>
 
+
+#include <atomic>
+#include <thread>
+
+#include <metacall/metacall.h>
+
+
 #include <string>
 
 class reflect_template_test : public testing::Test
@@ -537,9 +544,7 @@ TEST_F(reflect_template_test, InstanceCache)
 
 	EXPECT_EQ(3, impl.instance_destroy);
 	EXPECT_EQ(1, impl.destroy);
-
 	value_type_destroy(cls);
-
 	value_type_destroy(int_type);
 	value_type_destroy(float_type);
 }
@@ -947,4 +952,37 @@ TEST_F(reflect_template_test, TypeLifetime)
 	template_destroy(tpl);
 
 	EXPECT_EQ(1, type_destroyed);
+}
+
+
+TEST_F(reflect_template_test, ConcurrentDestroy){
+	ASSERT_EQ((int)0, (int)metacall_initialize());
+
+	for(int i=0; i<20000; ++i){
+		struct template_test_impl_type impl = { 0, 0, 0, 0 };
+
+		struct template_type *tpl = template_create("concurrent", TYPE_FUNCTION, &impl, &template_test_singleton);
+
+		ASSERT_NE((struct template_type *)NULL, tpl);
+
+
+		/*one reference for each thread  */
+
+		EXPECT_EQ(0, template_increment_reference(tpl));
+		EXPECT_EQ(0, template_increment_reference(tpl));
+
+		std::atomic<int> ready(0);
+
+
+		std::thread t1(template_destroy, tpl);
+
+		std:: thread t2(template_destroy, tpl);
+
+		t1.join();
+
+		t2.join();
+
+		ASSERT_EQ((int)1, (int)impl.destroy);
+
+	}
 }
