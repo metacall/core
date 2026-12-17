@@ -32,8 +32,6 @@
 
 #include <windows.h>
 
-#include <stdlib.h>
-
 /* -- Methods -- */
 
 const char *dynlink_impl_interface_prefix_win32(void)
@@ -81,12 +79,7 @@ dynlink_impl dynlink_impl_interface_load_win32(struct dynlink_type *handle)
 		const char *path = dynlink_get_path(handle);
 		size_t length = strlen(path);
 		size_t iterator;
-		char *native_path = malloc(length + 1);
-
-		if (native_path == NULL)
-		{
-			return NULL;
-		}
+		dynlink_path native_path;
 
 		for (iterator = 0; iterator <= length; ++iterator)
 		{
@@ -101,8 +94,6 @@ dynlink_impl dynlink_impl_interface_load_win32(struct dynlink_type *handle)
 		{
 			impl = LoadLibrary(native_path);
 		}
-
-		free(native_path);
 	}
 	else
 	{
