@@ -11,12 +11,18 @@ permissions:
 
 jobs:
   coverage:
+    name: Coverage
     runs-on: ubuntu-24.04
     env:
       CC: gcc
       CXX: g++
     steps:
       - uses: actions/checkout@v6
+
+      - name: Remove existing Rust installations
+        run: |
+          rustup self uninstall -y || true
+          rm -rf ~/.cargo ~/.rustup
 
       - name: Install coverage dependencies
         run: bash tools/metacall-environment.sh base python ruby netcore8 nodejs typescript file rpc wasm java c cobol go rust lua pack backtrace sandbox coverage # v8rep51
