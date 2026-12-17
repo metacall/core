@@ -26,12 +26,13 @@
 
 #include <log/log.h>
 
+#include <portability/portability_path.h>
+
 #include <string.h>
 
 #include <windows.h>
 
 #include <stdlib.h>
-#include <string.h>
 
 /* -- Methods -- */
 
@@ -66,11 +67,6 @@ static void dynlink_impl_interface_error_win32(const char *action, const char *p
 	LocalFree(message_buffer);
 }
 
-static int dynlink_impl_interface_path_is_absolute_win32(const char *path)
-{
-	return path != NULL && ((((path[0] >= 'A' && path[0] <= 'Z') || (path[0] >= 'a' && path[0] <= 'z')) && path[1] == ':' && (path[2] == '\\' || path[2] == '/')) || (path[0] == '\\' && path[1] == '\\'));
-}
-
 dynlink_impl dynlink_impl_interface_load_win32(struct dynlink_type *handle)
 {
 	HMODULE impl;
@@ -80,39 +76,37 @@ dynlink_impl dynlink_impl_interface_load_win32(struct dynlink_type *handle)
 	{
 		impl = GetModuleHandle(NULL);
 	}
-	else
+	else if (DYNLINK_FLAGS_CHECK(flags, DYNLINK_FLAGS_BIND_SEARCH_PATH))
 	{
 		const char *path = dynlink_get_path(handle);
+		size_t length = strlen(path);
+		size_t iterator;
+		char *native_path = malloc(length + 1);
 
-		if (dynlink_impl_interface_path_is_absolute_win32(path))
+		if (native_path == NULL)
 		{
-			size_t length = strlen(path);
-			size_t iterator;
-			char *native_path = malloc(length + 1);
+			return NULL;
+		}
 
-			if (native_path == NULL)
-			{
-				return NULL;
-			}
+		for (iterator = 0; iterator <= length; ++iterator)
+		{
+			native_path[iterator] = (path[iterator] == '/') ? '\\' : path[iterator];
+		}
 
-			memcpy(native_path, path, length + 1);
-
-			for (iterator = 0; iterator < length; ++iterator)
-			{
-				if (native_path[iterator] == '/')
-				{
-					native_path[iterator] = '\\';
-				}
-			}
-
+		if (portability_path_is_absolute(native_path, length + 1) == 0)
+		{
 			impl = LoadLibraryExA(native_path, NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
-
-			free(native_path);
 		}
 		else
 		{
-			impl = LoadLibrary(path);
+			impl = LoadLibrary(native_path);
 		}
+
+		free(native_path);
+	}
+	else
+	{
+		impl = LoadLibrary(dynlink_get_path(handle));
 	}
 
 	if (impl == NULL)

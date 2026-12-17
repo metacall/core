@@ -281,17 +281,23 @@ install(TARGETS ${target}
 set(Python3_LIBRARY_DEVELOPMENT "${Python3_LIBRARY_NAME_PATH}")
 set(Python3_LIBRARY_INSTALL "${Python3_LIBRARY_NAME_PATH}")
 
+if(PROJECT_OS_FAMILY STREQUAL win32)
+	get_filename_component(Python3_LIBRARY_SEARCH_PATH "${Python3_LIBRARY_NAME_PATH}" DIRECTORY)
+endif()
+
 #
 # Configuration
 #
 
 # Development
 loader_configuration_begin(py_loader)
+loader_configuration_paths("${Python3_LIBRARY_SEARCH_PATH}")
 loader_configuration_deps(python "${Python3_LIBRARY_DEVELOPMENT}")
 loader_configuartion_end_development()
 
 # Install
 loader_configuration_begin(py_loader)
+loader_configuration_paths("${Python3_LIBRARY_SEARCH_PATH}")
 loader_configuration_deps(python "${Python3_LIBRARY_INSTALL}")
 # TODO: The python variables are not defined
 # loader_configuration_env(
