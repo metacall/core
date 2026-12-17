@@ -30,6 +30,9 @@
 
 #include <windows.h>
 
+#include <stdlib.h>
+#include <string.h>
+
 /* -- Methods -- */
 
 const char *dynlink_impl_interface_prefix_win32(void)
@@ -63,6 +66,11 @@ static void dynlink_impl_interface_error_win32(const char *action, const char *p
 	LocalFree(message_buffer);
 }
 
+static int dynlink_impl_interface_path_is_absolute_win32(const char *path)
+{
+	return path != NULL && ((((path[0] >= 'A' && path[0] <= 'Z') || (path[0] >= 'a' && path[0] <= 'z')) && path[1] == ':' && (path[2] == '\\' || path[2] == '/')) || (path[0] == '\\' && path[1] == '\\'));
+}
+
 dynlink_impl dynlink_impl_interface_load_win32(struct dynlink_type *handle)
 {
 	HMODULE impl;
@@ -74,7 +82,37 @@ dynlink_impl dynlink_impl_interface_load_win32(struct dynlink_type *handle)
 	}
 	else
 	{
-		impl = LoadLibrary(dynlink_get_path(handle));
+		const char *path = dynlink_get_path(handle);
+
+		if (dynlink_impl_interface_path_is_absolute_win32(path))
+		{
+			size_t length = strlen(path);
+			size_t iterator;
+			char *native_path = malloc(length + 1);
+
+			if (native_path == NULL)
+			{
+				return NULL;
+			}
+
+			memcpy(native_path, path, length + 1);
+
+			for (iterator = 0; iterator < length; ++iterator)
+			{
+				if (native_path[iterator] == '/')
+				{
+					native_path[iterator] = '\\';
+				}
+			}
+
+			impl = LoadLibraryExA(native_path, NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
+
+			free(native_path);
+		}
+		else
+		{
+			impl = LoadLibrary(path);
+		}
 	}
 
 	if (impl == NULL)

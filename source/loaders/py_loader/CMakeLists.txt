@@ -55,9 +55,7 @@ if(NOT Python3_LIBRARY AND Python3_LIBRARIES)
 	endwhile()
 endif()
 
-# Copy Python DLL into project output directory
-# TODO: https://cmake.org/cmake/help/latest/command/file.html#get-runtime-dependencies
-# TODO: https://gist.github.com/micahsnyder/5d98ac8548b429309ec5a35bca9366da
+# Find Python DLL
 include(Portability)
 
 if(PROJECT_OS_FAMILY STREQUAL win32 AND Python3_LIBRARY)
@@ -74,9 +72,6 @@ if(PROJECT_OS_FAMILY STREQUAL win32 AND Python3_LIBRARY)
 		PATHS "${Python3_ROOT_DIR}"
 		NO_DEFAULT_PATH
 	)
-	# Copy the DLL to the output directory
-	execute_process(COMMAND ${CMAKE_COMMAND} -E make_directory "${PROJECT_OUTPUT_DIR}")
-	file(COPY "${Python3_LIBRARY_NAME_PATH}" DESTINATION "${PROJECT_OUTPUT_DIR}")
 endif()
 
 if(NOT Python3_LIBRARY_NAME_PATH)
@@ -282,22 +277,9 @@ install(TARGETS ${target}
 	ARCHIVE DESTINATION ${INSTALL_LIB}		COMPONENT dev
 )
 
-# Runtime (pack Python DLL in windows)
-# TODO: https://cmake.org/cmake/help/latest/command/file.html#get-runtime-dependencies
-# TODO: https://gist.github.com/micahsnyder/5d98ac8548b429309ec5a35bca9366da
+# Runtime
 set(Python3_LIBRARY_DEVELOPMENT "${Python3_LIBRARY_NAME_PATH}")
-
-if(Python3_LIBRARY_NAME_PATH AND PROJECT_OS_FAMILY STREQUAL win32)
-	install(FILES
-		"${Python3_LIBRARY_NAME_PATH}"
-		DESTINATION ${INSTALL_LIB}
-		COMPONENT runtime
-	)
-
-	set(Python3_LIBRARY_INSTALL "${CMAKE_INSTALL_PREFIX}/${INSTALL_LIB}/${Python3_LIBRARY_NAME}")
-else()
-	set(Python3_LIBRARY_INSTALL "${Python3_LIBRARY_NAME_PATH}")
-endif()
+set(Python3_LIBRARY_INSTALL "${Python3_LIBRARY_NAME_PATH}")
 
 #
 # Configuration
