@@ -61,7 +61,6 @@ static uint64_t main_thread_id = 0;
 static uint64_t main_thread_ref_count = 0;
 thread_local py_thread_state current_thread_state;
 thread_local uint64_t current_thread_id = thread_id_get_current();
-thread_local PyThreadState *suspended_thread_state = NULL;
 static std::vector<PyObject *> delayed_destructor;
 
 int py_loader_thread_initialize(const int host)
@@ -135,18 +134,6 @@ void py_loader_thread_release()
 	{
 		current_thread_state.release();
 	}
-}
-
-/* Releases the GIL even if it has been acquired more than once */
-void py_loader_thread_suspend()
-{
-	suspended_thread_state = PyEval_SaveThread();
-}
-
-void py_loader_thread_resume()
-{
-	PyEval_RestoreThread(suspended_thread_state);
-	suspended_thread_state = NULL;
 }
 
 void py_loader_thread_delayed_destroy(PyObject *obj)

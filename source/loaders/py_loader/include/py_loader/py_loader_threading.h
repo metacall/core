@@ -37,10 +37,6 @@ PY_LOADER_NO_EXPORT void py_loader_thread_acquire(void);
 
 PY_LOADER_NO_EXPORT void py_loader_thread_release(void);
 
-PY_LOADER_NO_EXPORT void py_loader_thread_suspend(void);
-
-PY_LOADER_NO_EXPORT void py_loader_thread_resume(void);
-
 PY_LOADER_NO_EXPORT void py_loader_thread_delayed_destroy(PyObject *obj);
 
 PY_LOADER_NO_EXPORT void py_loader_thread_destroy(void);
