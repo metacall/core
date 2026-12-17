@@ -19,13 +19,13 @@ jobs:
       - uses: actions/checkout@v6
 
       - name: Install coverage dependencies
-        run: bash tools/metacall-environment.sh base python coverage
+        run: bash tools/metacall-environment.sh base python ruby netcore8 nodejs typescript file rpc wasm java c cobol go rust lua pack backtrace sandbox coverage # v8rep51
 
       - name: Configure coverage build
         run: |
           mkdir -p build
           cd build
-          bash ../tools/metacall-configure.sh debug scripts python tests coverage
+          bash ../tools/metacall-configure.sh debug scripts python ruby netcore8 nodejs typescript file rpc wasm java c cobol go rust lua examples tests scripts ports install pack sandbox benchmarks coverage # v8
 
       - name: Build, test and generate the HTML report
         working-directory: build
