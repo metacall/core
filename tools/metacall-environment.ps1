@@ -221,7 +221,7 @@ function Set-Curl {
 	Set-Location $ROOT_DIR
 	$RuntimeDir = "$env:ProgramFiles\curl"
 	$DepsDir = "$ROOT_DIR\dependencies"
-	$Version = "8.19.0_7"
+	$Version = "8.24.0_1"
 
 	if (!(Test-Path -Path "$DepsDir\curl.zip")) {
 		# Download installer
