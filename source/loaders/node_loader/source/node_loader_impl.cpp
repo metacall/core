@@ -199,7 +199,7 @@ struct loader_impl_async_safe_type
 	uv_mutex_t mutex;
 	uv_cond_t cond;
 	T &args;
-	bool done = false;
+	std::atomic<bool> done{ false };
 
 	loader_impl_async_safe_type(T &args) :
 		args(args)
