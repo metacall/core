@@ -332,9 +332,8 @@ template <typename T>
 struct loader_impl_threadsafe_type
 {
 	napi_threadsafe_function threadsafe_function = nullptr;
-	std::atomic<bool> threadsafe_function_released{};
 
-	void initialize(napi_env env, std::string name, void (*safe_func_ptr)(napi_env, T *), bool release_safe = false)
+	void initialize(napi_env env, std::string name, void (*safe_func_ptr)(napi_env, T *))
 	{
 		napi_value func_safe_ptr = nullptr;
 
@@ -350,26 +349,13 @@ struct loader_impl_threadsafe_type
 
 		node_loader_impl_exception(env, status);
 
-		/* Use the amoun of available threads as initial thread count */
-		unsigned int processor_count = std::thread::hardware_concurrency();
-
-		/* Register safety function for controlling release of thread safe function */
-		threadsafe_function_released.store(false);
-
-		auto finalize_callback = [](napi_env, void *finalize_data, void *) {
-			loader_impl_threadsafe_type *threadsafe_function = static_cast<loader_impl_threadsafe_type *>(finalize_data);
-			threadsafe_function->threadsafe_function_released.store(true);
-		};
-
-		auto finalize_cb_null = static_cast<void (*)(napi_env, void *, void *)>(nullptr);
-
 		/* Cast the safe function */
 		node_loader_impl_func_call_js_safe_cast<T> safe_cast(safe_func_ptr);
 
 		status = napi_create_threadsafe_function(env, func_safe_ptr,
 			nullptr, threadsafe_func_name,
-			0, processor_count,
-			this, release_safe ? finalize_callback : finalize_cb_null,
+			0, 1,
+			this, nullptr,
 			safe_cast.context, &node_loader_impl_func_call_js_safe<T>,
 			&threadsafe_function);
 
@@ -378,63 +364,18 @@ struct loader_impl_threadsafe_type
 
 	void invoke(loader_impl_async_safe_type<T> &async_safe)
 	{
-		/* Lock the mutex */
-		async_safe.lock();
-
-		/* Acquire the thread safe function in order to do the call */
-		napi_status status = napi_acquire_threadsafe_function(threadsafe_function);
-
-		if (status != napi_ok)
-		{
-			log_write("metacall", LOG_LEVEL_ERROR, "Invalid to aquire thread safe function invoke function in NodeJS loader");
-		}
-
 		/* Execute the thread safe call in a nonblocking manner */
-		status = napi_call_threadsafe_function(threadsafe_function, &async_safe, napi_tsfn_nonblocking);
+		napi_status status = napi_call_threadsafe_function(threadsafe_function, &async_safe, napi_tsfn_nonblocking);
 
 		if (status != napi_ok)
 		{
 			log_write("metacall", LOG_LEVEL_ERROR, "Invalid to call to thread safe function invoke function in NodeJS loader");
 		}
-
-		/* Wait for the execution of the safe call */
-		async_safe.wait();
 	}
 
-	void release(loader_impl_async_safe_type<T> &async_safe)
+	void finalize(napi_env env)
 	{
-		/* Unlock the mutex */
-		async_safe.unlock();
-
-		/* Release call safe function */
 		napi_status status = napi_release_threadsafe_function(threadsafe_function, napi_tsfn_release);
-
-		if (status != napi_ok)
-		{
-			log_write("metacall", LOG_LEVEL_ERROR, "Invalid to release thread safe function invoke function in NodeJS loader");
-		}
-	}
-
-	void release_safe(loader_impl_async_safe_type<T> &async_safe)
-	{
-		/* Unlock the mutex */
-		async_safe.unlock();
-
-		if (!threadsafe_function_released.load())
-		{
-			/* Release call safe function */
-			napi_status status = napi_release_threadsafe_function(threadsafe_function, napi_tsfn_release);
-
-			if (status != napi_ok)
-			{
-				log_write("metacall", LOG_LEVEL_ERROR, "Invalid to release thread safe function invoke function in NodeJS loader");
-			}
-		}
-	}
-
-	void abort(napi_env env)
-	{
-		napi_status status = napi_release_threadsafe_function(threadsafe_function, napi_tsfn_abort);
 
 		node_loader_impl_exception(env, status);
 	}
@@ -1845,30 +1786,20 @@ struct loader_impl_threadsafe_invoke_type
 	loader_impl_threadsafe_invoke_type(loader_impl_threadsafe_type<T> &threadsafe_func, T &func_safe) :
 		threadsafe_func(threadsafe_func), async_safe(func_safe)
 	{
+		/* Lock the mutex */
+		async_safe.lock();
+
+		/* Invoke the function */
 		threadsafe_func.invoke(async_safe);
+
+		/* Wait for the execution of the safe call */
+		async_safe.wait();
 	}
 
 	~loader_impl_threadsafe_invoke_type()
 	{
-		threadsafe_func.release(async_safe);
-	}
-};
-
-template <typename T>
-struct loader_impl_threadsafe_invoke_safe_type
-{
-	loader_impl_threadsafe_type<T> &threadsafe_func;
-	loader_impl_async_safe_type<T> async_safe;
-
-	loader_impl_threadsafe_invoke_safe_type(loader_impl_threadsafe_type<T> &threadsafe_func, T &func_safe) :
-		threadsafe_func(threadsafe_func), async_safe(func_safe)
-	{
-		threadsafe_func.invoke(async_safe);
-	}
-
-	~loader_impl_threadsafe_invoke_safe_type()
-	{
-		threadsafe_func.release_safe(async_safe);
+		/* Unlock the mutex */
+		async_safe.unlock();
 	}
 };
 
@@ -3873,7 +3804,7 @@ void *node_loader_impl_register(void *node_impl_ptr, void *env_ptr, void *functi
 		node_impl->threadsafe_func_destroy.initialize(env, "node_loader_impl_async_func_destroy_safe", &node_loader_impl_func_destroy_safe);
 		node_impl->threadsafe_future_await.initialize(env, "node_loader_impl_async_future_await_safe", &node_loader_impl_future_await_safe);
 		node_impl->threadsafe_future_delete.initialize(env, "node_loader_impl_async_future_delete_safe", &node_loader_impl_future_delete_safe);
-		node_impl->threadsafe_destroy.initialize(env, "node_loader_impl_async_destroy_safe", &node_loader_impl_destroy_safe, true);
+		node_impl->threadsafe_destroy.initialize(env, "node_loader_impl_async_destroy_safe", &node_loader_impl_destroy_safe);
 	}
 
 /* Run test function, this one can be called without thread safe mechanism */
@@ -4704,18 +4635,18 @@ static void node_loader_impl_destroy_close_cb(struct loader_impl_node_type *node
 		}
 		else
 		{
-			node_impl->threadsafe_initialize.abort(env);
-			node_impl->threadsafe_execution_path.abort(env);
-			node_impl->threadsafe_load_from_file.abort(env);
-			node_impl->threadsafe_load_from_memory.abort(env);
-			node_impl->threadsafe_clear.abort(env);
-			node_impl->threadsafe_discover.abort(env);
-			node_impl->threadsafe_func_call.abort(env);
-			node_impl->threadsafe_func_await.abort(env);
-			node_impl->threadsafe_func_destroy.abort(env);
-			node_impl->threadsafe_future_await.abort(env);
-			node_impl->threadsafe_future_delete.abort(env);
-			node_impl->threadsafe_destroy.abort(env);
+			node_impl->threadsafe_initialize.finalize(env);
+			node_impl->threadsafe_execution_path.finalize(env);
+			node_impl->threadsafe_load_from_file.finalize(env);
+			node_impl->threadsafe_load_from_memory.finalize(env);
+			node_impl->threadsafe_clear.finalize(env);
+			node_impl->threadsafe_discover.finalize(env);
+			node_impl->threadsafe_func_call.finalize(env);
+			node_impl->threadsafe_func_await.finalize(env);
+			node_impl->threadsafe_func_destroy.finalize(env);
+			node_impl->threadsafe_future_await.finalize(env);
+			node_impl->threadsafe_future_delete.finalize(env);
+			node_impl->threadsafe_destroy.finalize(env);
 		}
 	}
 }
@@ -5040,17 +4971,17 @@ void node_loader_impl_destroy_safe_impl(struct loader_impl_node_type *node_impl,
 	/* Clear thread safe functions except by destroy one */
 	if (loader_impl_get_option_host(node_impl->impl) == 0)
 	{
-		node_impl->threadsafe_initialize.abort(env);
-		node_impl->threadsafe_execution_path.abort(env);
-		node_impl->threadsafe_load_from_file.abort(env);
-		node_impl->threadsafe_load_from_memory.abort(env);
-		node_impl->threadsafe_clear.abort(env);
-		node_impl->threadsafe_discover.abort(env);
-		node_impl->threadsafe_func_call.abort(env);
-		node_impl->threadsafe_func_await.abort(env);
-		node_impl->threadsafe_func_destroy.abort(env);
-		node_impl->threadsafe_future_await.abort(env);
-		node_impl->threadsafe_future_delete.abort(env);
+		node_impl->threadsafe_initialize.finalize(env);
+		node_impl->threadsafe_execution_path.finalize(env);
+		node_impl->threadsafe_load_from_file.finalize(env);
+		node_impl->threadsafe_load_from_memory.finalize(env);
+		node_impl->threadsafe_clear.finalize(env);
+		node_impl->threadsafe_discover.finalize(env);
+		node_impl->threadsafe_func_call.finalize(env);
+		node_impl->threadsafe_func_await.finalize(env);
+		node_impl->threadsafe_func_destroy.finalize(env);
+		node_impl->threadsafe_future_await.finalize(env);
+		node_impl->threadsafe_future_delete.finalize(env);
 	}
 
 	/* Clear persistent references */
@@ -5097,14 +5028,14 @@ void node_loader_impl_try_destroy(struct loader_impl_node_type *node_impl)
 	else
 	{
 		/* Submit the task to the async queue */
-		loader_impl_threadsafe_invoke_safe_type<loader_impl_async_destroy_safe_type> invoke(node_impl->threadsafe_destroy, destroy_safe);
+		loader_impl_threadsafe_invoke_type<loader_impl_async_destroy_safe_type> invoke(node_impl->threadsafe_destroy, destroy_safe);
 	}
 
 	if (loader_impl_get_option_host(node_impl->impl) == 0)
 	{
 		if (destroy_safe.has_finished)
 		{
-			node_impl->threadsafe_destroy.abort(node_impl->env);
+			node_impl->threadsafe_destroy.finalize(node_impl->env);
 		}
 	}
 }
