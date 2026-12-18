@@ -781,13 +781,10 @@ func TestNodeJSFuture(t *testing.T) {
 
 func TestGoRoutineLeaks(t *testing.T) {
 	requireLoader(t, "node")
-	// TODO: Shutdown deadlock on MacOS (Destroy() does not finish within 5s), skipped until it is fixed
-	if runtime.GOOS == "darwin" {
-		t.Skip("TODO: TestGoRoutineLeaks deadlocks on MacOS")
-	}
 	// This test is for race condition when shutdown occur with non-empty queue which triggers a deadlock and a goroutine leak
 	// Start the port and fill the queue
-	buffer := "module.exports = { leak_test: (x) => x }"
+	// The unreferenced timer must not delay the shutdown
+	buffer := "setTimeout(() => {}, 60000).unref(); module.exports = { leak_test: (x) => x }"
 	if err := LoadFromMemory("node", buffer); err != nil {
 		t.Fatal(err)
 	}
