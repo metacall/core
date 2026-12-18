@@ -199,6 +199,7 @@ struct loader_impl_async_safe_type
 	uv_mutex_t mutex;
 	uv_cond_t cond;
 	T &args;
+	bool done = false;
 
 	loader_impl_async_safe_type(T &args) :
 		args(args)
@@ -225,11 +226,16 @@ struct loader_impl_async_safe_type
 
 	void wait()
 	{
-		uv_cond_wait(&cond, &mutex);
+		/* uv_cond_wait can wake up spuriously (e.g. on signals), so wait until notify() runs */
+		while (!done)
+		{
+			uv_cond_wait(&cond, &mutex);
+		}
 	}
 
 	void notify()
 	{
+		done = true;
 		uv_cond_signal(&cond);
 	}
 };
