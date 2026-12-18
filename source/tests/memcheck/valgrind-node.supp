@@ -467,3 +467,15 @@
 	fun:_ZN4node8builtins13BuiltinLoader15CompileFunctionERKN2v820FunctionCallbackInfoINS2_5ValueEEE
 	...
 }
+{
+	<openssl_init_crypto_global_ctx>
+	Memcheck:Leak
+	match-leak-kinds: definite
+	fun:malloc
+	fun:CRYPTO_malloc
+	...
+	fun:OPENSSL_init_crypto
+	...
+	fun:_ZN4node5StartEiPPc
+	...
+}
