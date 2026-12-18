@@ -920,10 +920,6 @@ func benchmarkNodeJS(b *testing.B, n int) {
 
 func BenchmarkNodeJSSequential(b *testing.B) {
 	requireLoader(b, "node")
-	// TODO: Aborts on MacOS (uv_mutex_lock on a destroyed mutex in the NodeJS future_delete threadsafe invoke)
-	if runtime.GOOS == "darwin" {
-		b.Skip("TODO: NodeJS future_delete race on MacOS")
-	}
 	for i := 0; i < b.N; i++ {
 		benchmarkNodeJS(b, 5)
 	}
@@ -931,10 +927,6 @@ func BenchmarkNodeJSSequential(b *testing.B) {
 
 func BenchmarkNodeJSParallel(b *testing.B) {
 	requireLoader(b, "node")
-	// TODO: Aborts on MacOS (uv_mutex_lock on a destroyed mutex in the NodeJS future_delete threadsafe invoke)
-	if runtime.GOOS == "darwin" {
-		b.Skip("TODO: NodeJS future_delete race on MacOS")
-	}
 	b.RunParallel(func(pb *testing.PB) {
 		for pb.Next() {
 			benchmarkNodeJS(b, 5)
