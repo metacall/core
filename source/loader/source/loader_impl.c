@@ -444,7 +444,14 @@ dependencies_map_insert:
 
 int loader_impl_dependencies_load(struct loader_impl_type *impl, const char *key_str, struct value_type **paths_array, size_t paths_size)
 {
+	struct value_type *search_paths_value = configuration_value_type(impl->config, "search_paths", TYPE_ARRAY);
+	dynlink_flags flags = DYNLINK_FLAGS_BIND_LAZY | DYNLINK_FLAGS_BIND_GLOBAL;
 	size_t iterator;
+
+	if (search_paths_value != NULL && value_type_count(search_paths_value) > 0)
+	{
+		DYNLINK_FLAGS_ADD(flags, DYNLINK_FLAGS_BIND_SEARCH_PATH);
+	}
 
 	for (iterator = 0; iterator < paths_size; ++iterator)
 	{
@@ -458,7 +465,7 @@ int loader_impl_dependencies_load(struct loader_impl_type *impl, const char *key
 
 			configuration_object_child_path(impl->config, paths_array[iterator], library_path);
 
-			struct dynlink_type *handle = dynlink_load_absolute(library_path, DYNLINK_FLAGS_BIND_LAZY | DYNLINK_FLAGS_BIND_GLOBAL);
+			struct dynlink_type *handle = dynlink_load_absolute(library_path, flags);
 
 			if (handle != NULL && set_insert(impl->library_map, (const set_key)key_str, (set_value)handle) == 0)
 			{
