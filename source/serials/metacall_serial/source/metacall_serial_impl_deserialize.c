@@ -25,6 +25,8 @@
 #include <log/log.h>
 
 #include <ctype.h>
+#include <limits.h>
+#include <stdlib.h>
 #include <string.h>
 
 /* -- Private Methods -- */
@@ -54,6 +56,24 @@ static int metacall_serial_impl_deserialize_map(struct value_type **v, const cha
 static int metacall_serial_impl_deserialize_ptr(struct value_type **v, const char *src, size_t length);
 
 static int metacall_serial_impl_deserialize_null(struct value_type **v, const char *src, size_t length);
+
+/* -- Private Methods (Implementation) -- */
+
+/* Copy a token of the given length into a buffer we terminate ourselves, so the
+ * C library parsers never read past the buffer the caller handed us. */
+static int metacall_serial_impl_copy_token(char *dest, size_t dest_size, const char *src, size_t length)
+{
+	if (length >= dest_size)
+	{
+		return 1;
+	}
+
+	memcpy(dest, src, length);
+
+	dest[length] = '\0';
+
+	return 0;
+}
 
 /* -- Methods -- */
 
@@ -103,16 +123,21 @@ int metacall_serial_impl_deserialize_bool(struct value_type **v, const char *src
 
 int metacall_serial_impl_deserialize_char(struct value_type **v, const char *src, size_t length)
 {
+	char buffer[8];
+
 	long l = 0;
 
-	(void)length;
-
-	if (src[0] != '0' || src[1] != 'x')
+	if (length < 3 || src[0] != '0' || src[1] != 'x')
 	{
 		return 1;
 	}
 
-	l = strtol(src, NULL, 16);
+	if (metacall_serial_impl_copy_token(buffer, sizeof(buffer), src, length) != 0)
+	{
+		return 1;
+	}
+
+	l = strtol(buffer, NULL, 16);
 
 	if (l < 0 || l > 255)
 	{
@@ -136,6 +161,10 @@ int metacall_serial_impl_deserialize_short(struct value_type **v, const char *sr
 
 int metacall_serial_impl_deserialize_int(struct value_type **v, const char *src, size_t length)
 {
+	char buffer[16];
+
+	long number;
+
 	size_t iterator;
 
 	if (isdigit((int)src[0]) == 0 && src[0] != '-' && src[0] != '+')
@@ -151,7 +180,19 @@ int metacall_serial_impl_deserialize_int(struct value_type **v, const char *src,
 		}
 	}
 
-	*v = value_create_int(atoi(src));
+	if (metacall_serial_impl_copy_token(buffer, sizeof(buffer), src, length) != 0)
+	{
+		return 1;
+	}
+
+	number = strtol(buffer, NULL, 10);
+
+	if (number < INT_MIN || number > INT_MAX)
+	{
+		return 1;
+	}
+
+	*v = value_create_int((int)number);
 
 	return (*v == NULL);
 }
@@ -160,11 +201,14 @@ int metacall_serial_impl_deserialize_long(struct value_type **v, const char *src
 {
 	char buffer[24];
 
-	const size_t last = length - 1;
+	size_t last, iterator;
 
-	char *end = (char *)&src[last];
+	if (length < 2)
+	{
+		return 1;
+	}
 
-	size_t iterator;
+	last = length - 1;
 
 	if (isdigit((int)src[0]) == 0 && src[0] != '-' && src[0] != '+')
 	{
@@ -179,14 +223,15 @@ int metacall_serial_impl_deserialize_long(struct value_type **v, const char *src
 		}
 	}
 
-	if (*end != 'L')
+	if (src[last] != 'L')
 	{
 		return 1;
 	}
 
-	memcpy(buffer, src, last);
-
-	buffer[last] = '\0';
+	if (metacall_serial_impl_copy_token(buffer, sizeof(buffer), src, last) != 0)
+	{
+		return 1;
+	}
 
 	*v = value_create_long(strtol(buffer, NULL, 10));
 
@@ -195,6 +240,8 @@ int metacall_serial_impl_deserialize_long(struct value_type **v, const char *src
 
 int metacall_serial_impl_deserialize_float(struct value_type **v, const char *src, size_t length)
 {
+	char buffer[64];
+
 	size_t iterator, is_digit;
 
 	/* TODO: Improve parser */
@@ -221,14 +268,21 @@ int metacall_serial_impl_deserialize_float(struct value_type **v, const char *sr
 		}
 	}
 
+	if (metacall_serial_impl_copy_token(buffer, sizeof(buffer), src, length) != 0)
+	{
+		return 1;
+	}
+
 	/* TODO: Warning possible information lost in casting */
-	*v = value_create_float((float)atof(src));
+	*v = value_create_float((float)strtod(buffer, NULL));
 
 	return (*v == NULL);
 }
 
 int metacall_serial_impl_deserialize_double(struct value_type **v, const char *src, size_t length)
 {
+	char buffer[64];
+
 	size_t iterator, is_digit;
 
 	/* TODO: Improve parser */
@@ -254,7 +308,12 @@ int metacall_serial_impl_deserialize_double(struct value_type **v, const char *s
 		}
 	}
 
-	*v = value_create_double(atof(src));
+	if (metacall_serial_impl_copy_token(buffer, sizeof(buffer), src, length) != 0)
+	{
+		return 1;
+	}
+
+	*v = value_create_double(strtod(buffer, NULL));
 
 	return (*v == NULL);
 }

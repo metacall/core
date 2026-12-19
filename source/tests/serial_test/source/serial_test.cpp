@@ -651,3 +651,78 @@ TEST_F(serial_test, DefaultConstructor)
 	// Destroy allocator
 	memory_allocator_destroy(allocator);
 }
+
+TEST_F(serial_test, MetaCallDeserializeBoundedTokens)
+{
+#if defined(OPTION_BUILD_SERIALS_METACALL)
+	EXPECT_EQ((int)0, (int)log_configure("metacall",
+						  log_policy_format_text(),
+						  log_policy_schedule_sync(),
+						  log_policy_storage_sequential(),
+						  log_policy_stream_stdio(stdout)));
+
+	struct memory_allocator_type *allocator = memory_allocator_std(&malloc, &realloc, &free);
+
+	ASSERT_NE((struct memory_allocator_type *)NULL, (struct memory_allocator_type *)allocator);
+
+	EXPECT_EQ((int)0, (int)serial_initialize());
+
+	struct plugin_type *s = serial_create(metacall_name());
+
+	ASSERT_NE((struct plugin_type *)NULL, (struct plugin_type *)s);
+
+	// A long literal that does not fit the internal buffer must be rejected, not copied over it
+	{
+		static const char overlong[] = "123456789012345678901234567890L";
+
+		struct value_type *v = serial_deserialize(s, overlong, sizeof(overlong) - 1, allocator);
+
+		if (v != NULL)
+		{
+			EXPECT_NE((type_id)TYPE_LONG, value_type_id(v));
+
+			value_type_destroy(v);
+		}
+	}
+
+	// Tokens are parsed from the length, so a buffer without a terminator is safe
+	{
+		char *buffer = (char *)malloc(2);
+
+		ASSERT_NE((char *)NULL, buffer);
+
+		buffer[0] = '4';
+		buffer[1] = '2';
+
+		struct value_type *v = serial_deserialize(s, buffer, 2, allocator);
+
+		ASSERT_NE((struct value_type *)NULL, v);
+
+		EXPECT_EQ((type_id)TYPE_INT, value_type_id(v));
+		EXPECT_EQ(42, value_to_int(v));
+
+		value_type_destroy(v);
+		free(buffer);
+	}
+
+	// A long that fits still deserializes as a long
+	{
+		static const char literal[] = "42L";
+
+		struct value_type *v = serial_deserialize(s, literal, sizeof(literal) - 1, allocator);
+
+		ASSERT_NE((struct value_type *)NULL, v);
+
+		EXPECT_EQ((type_id)TYPE_LONG, value_type_id(v));
+		EXPECT_EQ(42L, value_to_long(v));
+
+		value_type_destroy(v);
+	}
+
+	serial_destroy();
+
+	memory_allocator_destroy(allocator);
+#else
+	GTEST_SKIP() << "MetaCall serial is not built";
+#endif
+}
