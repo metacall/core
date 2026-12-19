@@ -1,9 +1,6 @@
-use crate::{
-    bindings::{
-        metacall_allocator_create, metacall_allocator_destroy, metacall_allocator_id,
-        metacall_allocator_std_type,
-    },
-    types::MetaCallAllocatorError,
+use crate::bindings::{
+    metacall_allocator_create, metacall_allocator_destroy, metacall_allocator_id,
+    metacall_allocator_std_type,
 };
 use std::{ffi::c_void, ptr::NonNull};
 
@@ -12,6 +9,10 @@ extern "C" {
     fn realloc(ptr: *mut c_void, size: usize) -> *mut c_void;
     fn free(ptr: *mut c_void);
 }
+
+#[derive(Debug, Clone)]
+/// This error happens when it's not possible to create the allocator.
+pub struct MetaCallAllocatorError;
 
 #[derive(Debug)]
 /// MetaCall allocator backed by malloc, realloc and free. It is destroyed when dropped.
