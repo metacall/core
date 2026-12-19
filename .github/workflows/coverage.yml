@@ -1,0 +1,49 @@
+name: Coverage
+
+on:
+  pull_request:
+  push:
+    branches: [develop, master, cmake-coverage]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-24.04
+    env:
+      CC: gcc
+      CXX: g++
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Remove existing Rust installations
+        run: |
+          rustup self uninstall -y || true
+          rm -rf ~/.cargo ~/.rustup
+
+      - name: Install coverage dependencies
+        run: bash tools/metacall-environment.sh base python ruby netcore8 nodejs typescript file rpc wasm java c cobol go rust lua pack backtrace sandbox coverage # v8rep51
+
+      - name: Configure coverage build
+        run: |
+          mkdir -p build
+          cd build
+          bash ../tools/metacall-configure.sh debug scripts python ruby netcore8 nodejs typescript file rpc wasm java c cobol go rust lua examples tests scripts ports install pack sandbox benchmarks coverage # v8
+
+      - name: Build, test and generate the HTML report
+        working-directory: build
+        run: |
+          bash ../tools/metacall-build.sh debug coverage
+          test -s coverage.html
+
+      - name: Upload HTML coverage report
+        uses: actions/upload-artifact@v6
+        with:
+          name: coverage-linux-gcc
+          path: |
+            build/coverage*.html
+            build/coverage.css
+          if-no-files-found: error
