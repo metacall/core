@@ -726,12 +726,12 @@ static struct value_type *py_loader_port_await_settle(struct value_type *result,
 	return NULL;
 }
 
-static struct value_type *py_loader_port_await_resolve(struct value_type *result, void *data)
+struct value_type *py_loader_port_await_resolve(struct value_type *result, void *data)
 {
 	return py_loader_port_await_settle(result, data, 0);
 }
 
-static struct value_type *py_loader_port_await_reject(struct value_type *result, void *data)
+struct value_type *py_loader_port_await_reject(struct value_type *result, void *data)
 {
 	return py_loader_port_await_settle(result, data, 1);
 }
