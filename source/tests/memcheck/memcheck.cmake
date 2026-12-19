@@ -1,4 +1,5 @@
 include(ProcessorCount)
+include("${CMAKE_CURRENT_LIST_DIR}/memcheck_summary.cmake")
 
 ProcessorCount(N)
 
@@ -34,6 +35,7 @@ execute_process(
 )
 
 if(res EQUAL 0)
+	memcheck_print_summary_table(${MEMCHECK_TEST_FILTER})
 	return()
 endif()
 
@@ -61,6 +63,7 @@ if(NOT failed_tests)
 		message("${content}")
 	endforeach()
 
+	memcheck_print_summary_table(${MEMCHECK_TEST_FILTER})
 	message(FATAL_ERROR "Memcheck failed")
 endif()
 
@@ -81,6 +84,8 @@ foreach(failed_test ${failed_tests})
 		message("No memcheck log found (${log})")
 	endif()
 endforeach()
+
+memcheck_print_summary_table(${MEMCHECK_TEST_FILTER})
 
 message("")
 message("Memcheck failed tests:")
