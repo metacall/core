@@ -215,6 +215,8 @@ struct trie_node_type *trie_node_insert(struct trie_type *t, struct trie_node_ty
 		return NULL;
 	}
 
+	size_t parent_index = parent->self_index;
+
 	child_ref = malloc(sizeof(struct trie_node_ref_type));
 
 	if (child_ref == NULL)
@@ -299,6 +301,8 @@ struct trie_node_type *trie_node_insert(struct trie_type *t, struct trie_node_ty
 
 		++t->size;
 	}
+
+	parent = &t->node_list[parent_index];
 
 	if (child != NULL)
 	{
