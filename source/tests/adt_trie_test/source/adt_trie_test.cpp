@@ -25,6 +25,8 @@
 
 #include <log/log.h>
 
+#include <cstdio>
+
 #include <cstring>
 
 class adt_trie_test : public testing::Test
@@ -164,6 +166,76 @@ TEST_F(adt_trie_test, DefaultConstructor)
 	vector_destroy(keys);
 
 	trie_destroy(suffix_trie);
+
+	trie_destroy(t);
+}
+
+TEST_F(adt_trie_test, NodeListGrowthInsert)
+{
+	struct trie_type *t = trie_create(&hash_callback_str, &comparable_callback_str);
+
+	ASSERT_NE(t, nullptr);
+
+	trie_key shared_root = strdup("root");
+	trie_key shared_mid = strdup("mid");
+
+	const size_t leaf_count = 128;
+
+	trie_key *leaf_keys = reinterpret_cast<trie_key *>(malloc(leaf_count * sizeof(trie_key)));
+
+	ASSERT_NE(leaf_keys, nullptr);
+
+	for (size_t i = 0; i < leaf_count; ++i)
+	{
+		struct vector_type *keys = vector_create(sizeof(trie_key));
+
+		char leaf[32];
+
+		snprintf(leaf, sizeof(leaf), "leaf_%zu", i);
+
+		leaf_keys[i] = strdup(leaf);
+
+		trie_key path[3] = { shared_root, shared_mid, leaf_keys[i] };
+
+		for (size_t j = 0; j < 3; ++j)
+		{
+			vector_push_back(keys, &path[j]);
+		}
+
+		EXPECT_EQ(0, trie_insert(t, keys, leaf_keys[i]));
+
+		vector_destroy(keys);
+	}
+
+	EXPECT_EQ(leaf_count + 2, trie_size(t));
+
+	for (size_t i = 0; i < leaf_count; i += 32)
+	{
+		struct vector_type *keys = vector_create(sizeof(trie_key));
+
+		trie_key path[3] = { shared_root, shared_mid, leaf_keys[i] };
+
+		for (size_t j = 0; j < 3; ++j)
+		{
+			vector_push_back(keys, &path[j]);
+		}
+
+		trie_value value = trie_get(t, keys);
+
+		ASSERT_NE(value, nullptr);
+		EXPECT_STREQ(reinterpret_cast<const char *>(leaf_keys[i]), reinterpret_cast<const char *>(value));
+
+		vector_destroy(keys);
+	}
+
+	for (size_t i = 0; i < leaf_count; ++i)
+	{
+		free(leaf_keys[i]);
+	}
+
+	free(leaf_keys);
+	free(shared_root);
+	free(shared_mid);
 
 	trie_destroy(t);
 }
