@@ -491,6 +491,7 @@ struct value_type *class_static_get(struct class_type *cls, const char *key)
 	{
 		struct accessor_type accessor;
 		struct attribute_type *attr = set_get(cls->static_attributes, (set_key)key);
+		struct value_type *v;
 
 		if (attr == NULL)
 		{
@@ -514,7 +515,7 @@ struct value_type *class_static_get(struct class_type *cls, const char *key)
 			accessor.id = ACCESSOR_TYPE_STATIC;
 		}
 
-		struct value_type *v = cls->interface->static_get(cls, cls->impl, &accessor);
+		v = cls->interface->static_get(cls, cls->impl, &accessor);
 
 		if (v == NULL)
 		{
@@ -593,12 +594,14 @@ struct constructor_type *class_constructor(struct class_type *cls, type_id args[
 	/* This method tries to find a valid constructor with correct types,
 	* if this cannot be achieved, we return the default constructor and
 	* we let the loader handle the new invokation with variadic arguments */
+	size_t iterator, constructor_size;
+
 	if (cls == NULL)
 	{
 		return NULL;
 	}
 
-	size_t iterator, constructor_size = vector_size(cls->constructors);
+	constructor_size = vector_size(cls->constructors);
 
 	if (constructor_size == 0)
 	{

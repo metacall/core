@@ -230,12 +230,14 @@ struct configuration_type *configuration_create(const char *scope, const char *p
 
 struct configuration_type *configuration_scope(const char *name)
 {
+	struct configuration_type *config;
+
 	if (name == NULL)
 	{
 		return NULL;
 	}
 
-	struct configuration_type *config = configuration_singleton_get(name);
+	config = configuration_singleton_get(name);
 
 	if (config != NULL)
 	{
@@ -271,12 +273,14 @@ struct value_type *configuration_value(struct configuration_type *config, const 
 
 struct value_type *configuration_value_type(struct configuration_type *config, const char *key, type_id id)
 {
+	struct value_type *v;
+
 	if (config == NULL)
 	{
 		return NULL;
 	}
 
-	struct value_type *v = configuration_object_get(config, key);
+	v = configuration_object_get(config, key);
 
 	if (v == NULL)
 	{

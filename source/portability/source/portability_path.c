@@ -172,12 +172,12 @@ size_t portability_path_get_name_canonical(const char *const path, const size_t 
 
 size_t portability_path_get_fullname(const char *path, size_t path_size, char *name, size_t name_size)
 {
+	size_t i, count;
+
 	if (path == NULL || name == NULL || name_size == 0)
 	{
 		return 0;
 	}
-
-	size_t i, count;
 
 	for (i = 0, count = 0; path[i] != '\0' && i < path_size && count < name_size - 1; ++i)
 	{
@@ -196,13 +196,15 @@ size_t portability_path_get_fullname(const char *path, size_t path_size, char *n
 
 size_t portability_path_get_extension(const char *path, size_t path_size, char *extension, size_t extension_size)
 {
+	size_t i;
+	size_t start = SIZE_MAX;
+	size_t ext_length;
+	size_t required_size;
+
 	if (path == NULL)
 	{
 		return 0;
 	}
-
-	size_t i;
-	size_t start = SIZE_MAX;
 
 	for (i = 0; path[i] != '\0' && i < path_size; ++i)
 	{
@@ -221,8 +223,8 @@ size_t portability_path_get_extension(const char *path, size_t path_size, char *
 		start = i;
 	}
 
-	size_t ext_length = i - start;
-	size_t required_size = ext_length + 1;
+	ext_length = i - start;
+	required_size = ext_length + 1;
 
 	if (extension == NULL || extension_size == 0)
 	{
@@ -246,6 +248,8 @@ size_t portability_path_get_extension(const char *path, size_t path_size, char *
 
 size_t portability_path_get_module_name(const char *path, size_t path_size, const char *extension, size_t extension_size, char *name, size_t name_size)
 {
+	size_t i, j;
+
 	if (path == NULL || extension == NULL || name == NULL)
 	{
 		return 0;
@@ -255,8 +259,6 @@ size_t portability_path_get_module_name(const char *path, size_t path_size, cons
 	{
 		return portability_path_get_fullname(path, path_size, name, name_size);
 	}
-
-	size_t i, j;
 
 	for (i = extension_size - 1, j = path_size - 1; i > 0 && j > 0; --i, --j)
 	{
@@ -271,12 +273,14 @@ size_t portability_path_get_module_name(const char *path, size_t path_size, cons
 
 size_t portability_path_get_directory(const char *path, size_t path_size, char *directory, size_t directory_size)
 {
+	size_t i, last, size;
+
 	if (path == NULL || directory == NULL || directory_size == 0)
 	{
 		return 0;
 	}
 
-	size_t i, last, size = path_size < directory_size ? path_size : directory_size;
+	size = path_size < directory_size ? path_size : directory_size;
 
 	for (i = 0, last = 0; path[i] != '\0' && i < size; ++i)
 	{
@@ -300,12 +304,12 @@ size_t portability_path_get_directory(const char *path, size_t path_size, char *
 
 size_t portability_path_get_directory_inplace(char *path, size_t size)
 {
+	size_t i, last;
+
 	if (path == NULL || size == 0)
 	{
 		return 0;
 	}
-
-	size_t i, last;
 
 	for (i = 0, last = 0; i < size && path[i] != '\0'; ++i)
 	{
@@ -327,12 +331,14 @@ size_t portability_path_get_directory_inplace(char *path, size_t size)
 
 size_t portability_path_get_relative(const char *base, size_t base_size, const char *path, size_t path_size, char *relative, size_t relative_size)
 {
+	size_t i, length = 0, size;
+
 	if (base == NULL || path == NULL || relative == NULL || relative_size == 0)
 	{
 		return 0;
 	}
 
-	size_t i, length = 0, size = base_size < path_size ? base_size : path_size;
+	size = base_size < path_size ? base_size : path_size;
 
 	for (i = 0; i < size && base[i] == path[i] && base[i] != '\0'; ++i)
 		;
@@ -449,12 +455,12 @@ int portability_path_is_relative(const char *path, size_t size)
 
 size_t portability_path_join(const char *left_path, size_t left_path_size, const char *right_path, size_t right_path_size, char *join_path, size_t join_size)
 {
+	size_t size = 0;
+
 	if (left_path == NULL || right_path == NULL || join_path == NULL)
 	{
 		return 0;
 	}
-
-	size_t size = 0;
 
 	if (left_path_size > 1)
 	{
@@ -503,14 +509,14 @@ size_t portability_path_join(const char *left_path, size_t left_path_size, const
 
 size_t portability_path_canonical(const char *path, size_t path_size, char *canonical, size_t canonical_size)
 {
+	size_t iterator, size = 0;
+	int separator_found = 1;
+	char separator = PORTABILITY_PATH_SEPARATOR_C; /* Use current platform style as default */
+
 	if (path == NULL || canonical == NULL)
 	{
 		return 0;
 	}
-
-	size_t iterator, size = 0;
-	int separator_found = 1;
-	char separator = PORTABILITY_PATH_SEPARATOR_C; /* Use current platform style as default */
 
 	/* Standarize the separators */
 	for (iterator = 0; iterator < path_size; ++iterator)
@@ -641,13 +647,15 @@ int portability_path_separator_normalize_inplace(char *path, size_t size)
 
 int portability_path_compare(const char *left_path, const char *right_path)
 {
+	size_t left_length, right_length;
+
 	if (left_path == NULL || right_path == NULL)
 	{
 		return 1;
 	}
 
-	size_t left_length = strlen(left_path);
-	size_t right_length = strlen(right_path);
+	left_length = strlen(left_path);
+	right_length = strlen(right_path);
 
 	if (left_length == 0 || right_length == 0)
 	{
@@ -674,12 +682,12 @@ int portability_path_compare(const char *left_path, const char *right_path)
 
 int portability_path_is_pattern(const char *path, size_t size)
 {
+	size_t i;
+
 	if (path == NULL || size == 0)
 	{
 		return 1;
 	}
-
-	size_t i;
 
 	for (i = 0; i < size && path[i] != '\0'; ++i)
 	{
@@ -710,14 +718,16 @@ int portability_path_exists(const char *path)
 
 	return 0;
 #else
-	struct stat buffer;
-
-	if (stat(path, &buffer) != 0)
 	{
-		return 1;
-	}
+		struct stat buffer;
 
-	return 0;
+		if (stat(path, &buffer) != 0)
+		{
+			return 1;
+		}
+
+		return 0;
+	}
 #endif
 }
 

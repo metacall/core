@@ -41,13 +41,16 @@ struct plugin_type
 
 struct plugin_type *plugin_create(const char *name, struct plugin_descriptor_type *descriptor, void *iface, void *impl, void (*dtor)(struct plugin_type *))
 {
+	size_t name_size;
+	struct plugin_type *p;
+
 	if (name == NULL)
 	{
 		log_write("metacall", LOG_LEVEL_ERROR, "Invalid plugin name");
 		return NULL;
 	}
 
-	size_t name_size = strlen(name) + 1;
+	name_size = strlen(name) + 1;
 
 	if (name_size <= 1)
 	{
@@ -55,7 +58,7 @@ struct plugin_type *plugin_create(const char *name, struct plugin_descriptor_typ
 		return NULL;
 	}
 
-	struct plugin_type *p = malloc(sizeof(struct plugin_type));
+	p = malloc(sizeof(struct plugin_type));
 
 	if (p == NULL)
 	{

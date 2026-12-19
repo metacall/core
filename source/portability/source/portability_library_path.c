@@ -58,13 +58,15 @@ static int portability_library_path_ends_with(const char path[], const char name
 
 int portability_library_path_ends_with(const char path[], const char name[])
 {
+	size_t path_length, name_length;
+
 	if (path == NULL || name == NULL)
 	{
 		return 1;
 	}
 
-	size_t path_length = strlen(path);
-	size_t name_length = strlen(name);
+	path_length = strlen(path);
+	name_length = strlen(name);
 
 	return !(name_length <= path_length && strncmp(path + path_length - name_length, name, name_length) == 0);
 }

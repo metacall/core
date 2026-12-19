@@ -66,12 +66,15 @@ static int loader_manager_initialized = 1;
 
 int loader_initialize(void)
 {
+	struct loader_manager_impl_type *manager_impl;
+	int result;
+
 	if (loader_manager_initialized == 0)
 	{
 		return 0;
 	}
 
-	struct loader_manager_impl_type *manager_impl = loader_manager_impl_initialize();
+	manager_impl = loader_manager_impl_initialize();
 
 	if (manager_impl == NULL)
 	{
@@ -79,7 +82,7 @@ int loader_initialize(void)
 		return 1;
 	}
 
-	int result = plugin_manager_initialize(
+	result = plugin_manager_initialize(
 		&loader_manager,
 		LOADER_MANAGER_NAME,
 		LOADER_LIBRARY_PATH,
@@ -313,12 +316,14 @@ const char *loader_library_path(void)
 
 int loader_execution_path(const loader_tag tag, const loader_path path)
 {
+	struct plugin_type *p;
+
 	if (loader_initialize() == 1)
 	{
 		return 1;
 	}
 
-	struct plugin_type *p = loader_get_impl_plugin(tag);
+	p = loader_get_impl_plugin(tag);
 
 	if (p == NULL)
 	{
@@ -334,12 +339,14 @@ int loader_execution_path(const loader_tag tag, const loader_path path)
 
 int loader_load_from_file(const loader_tag tag, const loader_path paths[], size_t size, struct loader_handle_impl_type **handle, struct value_type *data)
 {
+	struct plugin_type *p;
+
 	if (loader_initialize() == 1)
 	{
 		return 1;
 	}
 
-	struct plugin_type *p = loader_get_impl_plugin(tag);
+	p = loader_get_impl_plugin(tag);
 
 	if (p == NULL)
 	{
@@ -355,12 +362,14 @@ int loader_load_from_file(const loader_tag tag, const loader_path paths[], size_
 
 int loader_load_from_memory(const loader_tag tag, const char *buffer, size_t size, struct loader_handle_impl_type **handle, struct value_type *data)
 {
+	struct plugin_type *p;
+
 	if (loader_initialize() == 1)
 	{
 		return 1;
 	}
 
-	struct plugin_type *p = loader_get_impl_plugin(tag);
+	p = loader_get_impl_plugin(tag);
 
 	if (p == NULL)
 	{
@@ -376,12 +385,14 @@ int loader_load_from_memory(const loader_tag tag, const char *buffer, size_t siz
 
 int loader_load_from_package(const loader_tag tag, const loader_path path, struct loader_handle_impl_type **handle, struct value_type *data)
 {
+	struct plugin_type *p;
+
 	if (loader_initialize() == 1)
 	{
 		return 1;
 	}
 
-	struct plugin_type *p = loader_get_impl_plugin(tag);
+	p = loader_get_impl_plugin(tag);
 
 	if (p == NULL)
 	{
@@ -604,12 +615,14 @@ struct set_type *loader_get_types(const loader_tag tag)
 
 int loader_handle_initialize(struct loader_impl_type *impl, const loader_path name, struct loader_handle_impl_type **handle_ptr)
 {
+	struct plugin_type *p;
+
 	if (loader_initialize() == 1)
 	{
 		return 1;
 	}
 
-	struct plugin_type *p = loader_impl_plugin(impl);
+	p = loader_impl_plugin(impl);
 
 	return loader_impl_handle_initialize(&loader_manager, p, impl, name, handle_ptr);
 }

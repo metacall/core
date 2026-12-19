@@ -278,6 +278,7 @@ struct value_type *object_get(struct object_type *obj, const char *key)
 	{
 		struct accessor_type accessor;
 		struct attribute_type *attr = class_attribute(obj->cls, key);
+		struct value_type *v;
 
 		if (attr == NULL)
 		{
@@ -301,7 +302,7 @@ struct value_type *object_get(struct object_type *obj, const char *key)
 			accessor.id = ACCESSOR_TYPE_STATIC;
 		}
 
-		struct value_type *v = obj->interface->get(obj, obj->impl, &accessor);
+		v = obj->interface->get(obj, obj->impl, &accessor);
 
 		if (v == NULL)
 		{
