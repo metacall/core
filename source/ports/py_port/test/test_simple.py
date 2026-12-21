@@ -135,4 +135,3 @@ fn new_string2(idx: i32) -> String {
 
 if __name__ == '__main__':
 	unittest.main()
-
