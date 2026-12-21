@@ -70,7 +70,7 @@ jobs:
         run: |
           mkdir -p build
           cd build
-          printf '%s\n' "-DCOVERAGE_COMMAND=$(command -v gcov)" > CMakeConfig.txt
+          printf '%s\n' "-DCOVERAGE_COMMAND=$(command -v gcov)" '-DCOVERAGE_EXTRA_FLAGS=-x' > CMakeConfig.txt
           bash ../tools/metacall-configure.sh debug tests coverage
           bash ../tools/metacall-build.sh debug coverage
           test -s coverage.html
