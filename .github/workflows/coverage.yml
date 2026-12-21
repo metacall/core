@@ -25,19 +25,20 @@ jobs:
           rm -rf ~/.cargo ~/.rustup
 
       - name: Install coverage dependencies
-        run: bash tools/metacall-environment.sh base python ruby netcore8 nodejs typescript file rpc wasm java c cobol go rust lua pack backtrace sandbox coverage # v8rep51
+        run: bash tools/metacall-environment.sh base python ruby netcore8 nodejs typescript file rpc wasm java c cobol go rust lua pack backtrace sandbox coverage
 
       - name: Configure coverage build
         run: |
           mkdir -p build
           cd build
-          bash ../tools/metacall-configure.sh debug scripts python ruby netcore8 nodejs typescript file rpc wasm java c cobol go rust lua examples tests scripts ports install pack sandbox benchmarks coverage # v8
+          bash ../tools/metacall-configure.sh debug scripts python ruby netcore8 nodejs typescript file rpc wasm java c cobol go rust lua examples tests ports install pack sandbox benchmarks coverage
 
       - name: Build, test and generate the HTML report
         working-directory: build
         run: |
           bash ../tools/metacall-build.sh debug coverage
           test -s coverage.html
+          test -s coverage.json
 
       - name: Upload HTML coverage report
         uses: actions/upload-artifact@v6
@@ -46,6 +47,7 @@ jobs:
           path: |
             build/coverage*.html
             build/coverage.css
+            build/coverage.json
           if-no-files-found: error
 
   coverage-macos:
@@ -53,6 +55,12 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v6
+
+      - name: Set up the macOS loaders
+        run: |
+          export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"
+          echo "SDKROOT=$SDKROOT" >> "$GITHUB_ENV"
+          bash tools/metacall-environment.sh base python nodejs typescript ruby java c wasm rpc file cobol go lua backtrace
 
       - name: Set up gcovr and LLVM coverage tools
         run: |
@@ -66,7 +74,6 @@ jobs:
           xcrun llvm-cov gcov "$@" | sed 's/^Lines executed:nan% of 0$/No executable lines/'
           EOF
           chmod +x "$tools/gcov"
-          echo "$tools" >> "$GITHUB_PATH"
 
       - name: Configure, build and test with coverage
         env:
@@ -75,10 +82,14 @@ jobs:
         run: |
           mkdir -p build
           cd build
-          printf '%s\n' "-DCOVERAGE_COMMAND=$(command -v gcov)" '-DCOVERAGE_EXTRA_FLAGS=-x' > CMakeConfig.txt
-          bash ../tools/metacall-configure.sh debug tests coverage
+          . .env
+          tools="$RUNNER_TEMP/coverage-tools/bin"
+          printf '%s\n' "-DCOVERAGE_COMMAND=$tools/gcov" '-DCOVERAGE_EXTRA_FLAGS=-x' >> CMakeConfig.txt
+          bash ../tools/metacall-configure.sh debug scripts ports tests python nodejs typescript ruby java c wasm rpc file cobol go lua benchmarks coverage
+          export PATH="$tools:$PATH"
           bash ../tools/metacall-build.sh debug coverage
           test -s coverage.html
+          test -s coverage.json
 
       - name: Upload HTML coverage report
         uses: actions/upload-artifact@v6
@@ -87,6 +98,7 @@ jobs:
           path: |
             build/coverage*.html
             build/coverage.css
+            build/coverage.json
           if-no-files-found: error
 
   coverage-windows:
@@ -100,19 +112,29 @@ jobs:
         with:
           msystem: UCRT64
           update: true
-          pacboy: toolchain:p cmake:p make:p gdb:p gcovr:p
+          pacboy: toolchain:p cmake:p make:p gdb:p gcovr:p python-pip:p
 
       - name: Configure, build and test with coverage
         shell: msys2 {0}
         run: |
           set -e
+          # Reuse MSYS2's native dependencies with the same JSON format as Linux and macOS.
+          python -m venv --system-site-packages .coverage-tools
+          if test -f .coverage-tools/bin/activate; then
+            source .coverage-tools/bin/activate
+          else
+            source .coverage-tools/Scripts/activate
+          fi
+          python -m pip install --no-deps gcovr==7.2
+          gcovr --version
           bash tools/metacall-environment.sh base
           mkdir -p build
           cd build
           printf '%s\n' '-DOPTION_BUILD_PLUGINS_BACKTRACE=OFF' '-DCOVERAGE_EXTRA_FLAGS=-x' > CMakeConfig.txt
-          bash ../tools/metacall-configure.sh debug tests coverage
+          bash ../tools/metacall-configure.sh debug scripts file tests coverage
           bash ../tools/metacall-build.sh debug coverage
           test -s coverage.html
+          test -s coverage.json
 
       - name: Upload HTML coverage report
         uses: actions/upload-artifact@v6
@@ -121,4 +143,39 @@ jobs:
           path: |
             build/coverage*.html
             build/coverage.css
+            build/coverage.json
+          if-no-files-found: error
+
+  coverage-merged:
+    name: Combined line coverage
+    needs: [coverage, coverage-macos, coverage-windows]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: coverage-*
+          path: reports
+
+      - name: Merge coverage from all three platforms
+        env:
+          MIN_LINE: ${{ vars.COVERAGE_MIN_LINE || '60' }}
+        run: |
+          python3 -m venv .coverage-tools
+          .coverage-tools/bin/python -m pip install gcovr==7.2
+          mkdir -p merged
+          .coverage-tools/bin/gcovr -r source \
+            --add-tracefile reports/coverage-linux-gcc/coverage.json \
+            --add-tracefile reports/coverage-macos-appleclang/coverage.json \
+            --add-tracefile reports/coverage-windows-mingw/coverage.json \
+            --merge-mode-functions separate \
+            --html-details merged/coverage.html --json merged/coverage.json \
+            --print-summary --fail-under-line "$MIN_LINE"
+
+      - name: Upload combined report even if coverage is below the minimum
+        if: ${{ !cancelled() && hashFiles('merged/coverage.html') != '' }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: coverage-merged
+          path: merged/
           if-no-files-found: error
