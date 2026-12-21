@@ -59,7 +59,12 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/coverage-tools"
           tools="$RUNNER_TEMP/coverage-tools/bin"
           "$tools/python" -m pip install gcovr==7.2
-          printf '%s\n' '#!/bin/sh' 'exec xcrun llvm-cov gcov "$@"' > "$tools/gcov"
+          cat > "$tools/gcov" <<'EOF'
+          #!/bin/bash
+          set -o pipefail
+          # CTest recognizes gcov's message for files with no executable lines.
+          xcrun llvm-cov gcov "$@" | sed 's/^Lines executed:nan% of 0$/No executable lines/'
+          EOF
           chmod +x "$tools/gcov"
           echo "$tools" >> "$GITHUB_PATH"
 
