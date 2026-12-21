@@ -79,8 +79,13 @@ extern char **environ;
 #include <cstring>
 
 #include <atomic>
+#include <chrono>
 #include <string>
 #include <thread>
+
+#if defined(_MSC_VER) && (defined(_M_IX86) || defined(_M_X64))
+	#include <intrin.h>
+#endif
 
 /* Disable warnings from V8 and NodeJS */
 #if defined(_MSC_VER)
@@ -460,6 +465,231 @@ struct loader_impl_async_func_call_safe_type
 		node_impl(node_impl), func(func), node_func(node_func), args(args), size(size), recv(nullptr), ret(NULL) {}
 };
 
+static inline void node_loader_impl_cpu_relax()
+{
+#if defined(_MSC_VER) && (defined(_M_IX86) || defined(_M_X64))
+	_mm_pause();
+#elif (defined(__GNUC__) || defined(__clang__)) && (defined(__i386__) || defined(__x86_64__))
+	__builtin_ia32_pause();
+#elif (defined(__GNUC__) || defined(__clang__)) && defined(__aarch64__)
+	__asm__ __volatile__("yield");
+#endif
+}
+
+/* Function calls from other threads go through an async handle instead of a thread safe function.
+* While calls keep coming, the JavaScript thread keeps polling for them from an idle handle instead of
+* sleeping in the event loop, and the caller spins waiting for the result instead of sleeping in a
+* condition, so neither side pays a wake up (an eventfd write plus an epoll wake up, or a futex wake up),
+* which is most of the cost of a call between threads */
+struct loader_impl_async_func_call_type
+{
+	/* Time the caller spins before sleeping, long enough to cover the wake up of the JavaScript thread plus a short call */
+	static std::chrono::microseconds spin_limit()
+	{
+		return std::chrono::microseconds(50);
+	}
+
+	/* Time the JavaScript thread keeps polling after the last call before going back to sleep */
+	static std::chrono::microseconds poll_limit()
+	{
+		return std::chrono::microseconds(100);
+	}
+
+	uv_async_t async_handle{};
+	uv_idle_t idle_handle{};
+	bool initialized = false;
+	bool spin = false;								   /* Spin and poll only when the JavaScript thread can run in parallel */
+	bool polling = false;							   /* Only accessed from the JavaScript thread */
+	std::chrono::steady_clock::time_point last_call{}; /* Only accessed from the JavaScript thread */
+	uv_mutex_t caller_mutex{};						   /* Serializes the callers, there is only one pending call */
+	uv_mutex_t mutex{};
+	uv_cond_t cond{};
+	std::atomic<loader_impl_async_func_call_safe_type *> pending{ nullptr };
+	std::atomic_bool sleeping{ true };
+	std::atomic_bool done{ false };
+
+	int initialize(struct loader_impl_node_type *node_impl, uv_loop_t *loop, void (*async_cb)(uv_async_t *))
+	{
+		if (uv_mutex_init(&caller_mutex) != 0)
+		{
+			return 1;
+		}
+
+		if (uv_mutex_init(&mutex) != 0)
+		{
+			uv_mutex_destroy(&caller_mutex);
+			return 1;
+		}
+
+		if (uv_cond_init(&cond) != 0)
+		{
+			uv_mutex_destroy(&mutex);
+			uv_mutex_destroy(&caller_mutex);
+			return 1;
+		}
+
+		if (uv_async_init(loop, &async_handle, async_cb) != 0)
+		{
+			uv_cond_destroy(&cond);
+			uv_mutex_destroy(&mutex);
+			uv_mutex_destroy(&caller_mutex);
+			return 1;
+		}
+
+		/* The idle handle cannot fail on initialization */
+		uv_idle_init(loop, &idle_handle);
+
+		/* The idle handle does not keep the event loop alive, it only keeps it polling while it is active */
+		union
+		{
+			uv_handle_t *handle;
+			uv_idle_t *idle;
+		} handle_cast;
+
+		handle_cast.idle = &idle_handle;
+
+		uv_unref(handle_cast.handle);
+
+		async_handle.data = static_cast<void *>(node_impl);
+		idle_handle.data = static_cast<void *>(node_impl);
+
+		spin = std::thread::hardware_concurrency() > 1;
+
+		initialized = true;
+
+		return 0;
+	}
+
+	/* Called from the caller thread, blocks until the JavaScript thread has executed the call */
+	void invoke(loader_impl_async_func_call_safe_type *func_call_safe)
+	{
+		uv_mutex_lock(&caller_mutex);
+
+		done.store(false, std::memory_order_relaxed);
+
+		/* Publish the call before checking if the JavaScript thread sleeps, it publishes that it sleeps before
+		* checking for a call, so at least one of both sees the other and the call cannot be lost */
+		pending.store(func_call_safe, std::memory_order_seq_cst);
+
+		if (sleeping.load(std::memory_order_seq_cst))
+		{
+			uv_async_send(&async_handle);
+		}
+
+		if (spin)
+		{
+			const auto spin_end = std::chrono::steady_clock::now() + spin_limit();
+
+			while (done.load(std::memory_order_acquire) == false && std::chrono::steady_clock::now() < spin_end)
+			{
+				node_loader_impl_cpu_relax();
+			}
+		}
+
+		uv_mutex_lock(&mutex);
+
+		while (done.load(std::memory_order_relaxed) == false)
+		{
+			uv_cond_wait(&cond, &mutex);
+		}
+
+		uv_mutex_unlock(&mutex);
+
+		uv_mutex_unlock(&caller_mutex);
+	}
+
+	/* Called from the JavaScript thread, takes the pending call, if any */
+	loader_impl_async_func_call_safe_type *take()
+	{
+		return pending.exchange(nullptr, std::memory_order_acq_rel);
+	}
+
+	/* Called from the JavaScript thread once the call has been executed, wakes up the caller */
+	void complete()
+	{
+		last_call = std::chrono::steady_clock::now();
+
+		uv_mutex_lock(&mutex);
+		done.store(true, std::memory_order_release);
+		uv_cond_signal(&cond);
+		uv_mutex_unlock(&mutex);
+	}
+
+	/* Called from the JavaScript thread when it is woken up by a call */
+	void wake(void (*idle_cb)(uv_idle_t *))
+	{
+		if (spin == false)
+		{
+			return;
+		}
+
+		sleeping.store(false, std::memory_order_seq_cst);
+
+		last_call = std::chrono::steady_clock::now();
+
+		if (polling == false)
+		{
+			uv_idle_start(&idle_handle, idle_cb);
+			polling = true;
+		}
+	}
+
+	/* Called from the JavaScript thread when there was no call to poll, returns true if a call was submitted meanwhile */
+	bool sleep()
+	{
+		if (std::chrono::steady_clock::now() - last_call < poll_limit())
+		{
+			return false;
+		}
+
+		sleeping.store(true, std::memory_order_seq_cst);
+
+		if (pending.load(std::memory_order_seq_cst) != nullptr)
+		{
+			sleeping.store(false, std::memory_order_seq_cst);
+			return true;
+		}
+
+		uv_idle_stop(&idle_handle);
+		polling = false;
+
+		return false;
+	}
+
+	/* Called from the JavaScript thread */
+	void close()
+	{
+		if (initialized == false)
+		{
+			return;
+		}
+
+		initialized = false;
+
+		union
+		{
+			uv_handle_t *handle;
+			uv_async_t *async;
+			uv_idle_t *idle;
+		} handle_cast;
+
+		handle_cast.async = &async_handle;
+
+		uv_close(handle_cast.handle, nullptr);
+
+		handle_cast.idle = &idle_handle;
+
+		uv_idle_stop(handle_cast.idle);
+		uv_close(handle_cast.handle, nullptr);
+
+		polling = false;
+
+		uv_cond_destroy(&cond);
+		uv_mutex_destroy(&mutex);
+		uv_mutex_destroy(&caller_mutex);
+	}
+};
+
 struct loader_impl_async_func_await_safe_type
 {
 	struct loader_impl_node_type *node_impl;
@@ -645,7 +875,7 @@ struct loader_impl_node_type
 	loader_impl_threadsafe_type<loader_impl_async_load_from_memory_safe_type> threadsafe_load_from_memory;
 	loader_impl_threadsafe_type<loader_impl_async_clear_safe_type> threadsafe_clear;
 	loader_impl_threadsafe_type<loader_impl_async_discover_safe_type> threadsafe_discover;
-	loader_impl_threadsafe_type<loader_impl_async_func_call_safe_type> threadsafe_func_call;
+	loader_impl_async_func_call_type async_func_call;
 	loader_impl_threadsafe_type<loader_impl_async_func_await_safe_type> threadsafe_func_await;
 	loader_impl_threadsafe_type<loader_impl_async_func_destroy_safe_type> threadsafe_func_destroy;
 	loader_impl_threadsafe_type<loader_impl_async_future_await_safe_type> threadsafe_future_await;
@@ -1797,6 +2027,40 @@ struct loader_impl_threadsafe_invoke_type
 	}
 };
 
+static void node_loader_impl_async_func_call_run(struct loader_impl_node_type *node_impl)
+{
+	loader_impl_async_func_call_safe_type *func_call_safe = node_impl->async_func_call.take();
+
+	/* Async sends can be coalesced and calls can be taken by the poll, so there may be no pending call */
+	if (func_call_safe == nullptr)
+	{
+		return;
+	}
+
+	node_loader_impl_func_call_safe(node_impl->env, func_call_safe);
+
+	node_impl->async_func_call.complete();
+}
+
+static void node_loader_impl_async_func_call_poll(uv_idle_t *handle)
+{
+	struct loader_impl_node_type *node_impl = static_cast<struct loader_impl_node_type *>(handle->data);
+
+	if (node_impl->async_func_call.pending.load(std::memory_order_acquire) != nullptr || node_impl->async_func_call.sleep())
+	{
+		node_loader_impl_async_func_call_run(node_impl);
+	}
+}
+
+static void node_loader_impl_async_func_call(uv_async_t *handle)
+{
+	struct loader_impl_node_type *node_impl = static_cast<struct loader_impl_node_type *>(handle->data);
+
+	node_impl->async_func_call.wake(&node_loader_impl_async_func_call_poll);
+
+	node_loader_impl_async_func_call_run(node_impl);
+}
+
 struct value_type *function_node_interface_invoke(struct function_type *func, function_impl impl, struct value_type *args[], size_t size)
 {
 	struct loader_impl_node_function_type *node_func = static_cast<struct loader_impl_node_function_type *>(impl);
@@ -1818,8 +2082,14 @@ struct value_type *function_node_interface_invoke(struct function_type *func, fu
 		return func_call_safe.ret;
 	}
 
-	/* Submit the task to the async queue */
-	loader_impl_threadsafe_invoke_type<loader_impl_async_func_call_safe_type> invoke(node_impl->threadsafe_func_call, func_call_safe);
+	if (node_impl->async_func_call.initialized == false)
+	{
+		log_write("metacall", LOG_LEVEL_ERROR, "Invalid function call in NodeJS loader, the async function call handle is not initialized");
+		return NULL;
+	}
+
+	/* Submit the call to the JavaScript thread */
+	node_impl->async_func_call.invoke(&func_call_safe);
 
 	return func_call_safe.ret;
 }
@@ -3793,12 +4063,17 @@ void *node_loader_impl_register(void *node_impl_ptr, void *env_ptr, void *functi
 		node_impl->threadsafe_load_from_memory.initialize(env, "node_loader_impl_async_load_from_memory_safe", &node_loader_impl_load_from_memory_safe);
 		node_impl->threadsafe_clear.initialize(env, "node_loader_impl_async_clear_safe", &node_loader_impl_clear_safe);
 		node_impl->threadsafe_discover.initialize(env, "node_loader_impl_async_discover_safe", &node_loader_impl_discover_safe);
-		node_impl->threadsafe_func_call.initialize(env, "node_loader_impl_async_func_call_safe", &node_loader_impl_func_call_safe);
 		node_impl->threadsafe_func_await.initialize(env, "node_loader_impl_async_func_await_safe", &node_loader_impl_func_await_safe);
 		node_impl->threadsafe_func_destroy.initialize(env, "node_loader_impl_async_func_destroy_safe", &node_loader_impl_func_destroy_safe);
 		node_impl->threadsafe_future_await.initialize(env, "node_loader_impl_async_future_await_safe", &node_loader_impl_future_await_safe);
 		node_impl->threadsafe_future_delete.initialize(env, "node_loader_impl_async_future_delete_safe", &node_loader_impl_future_delete_safe);
 		node_impl->threadsafe_destroy.initialize(env, "node_loader_impl_async_destroy_safe", &node_loader_impl_destroy_safe);
+	}
+
+	/* Initialize the async handle for function calls */
+	if (node_impl->async_func_call.initialize(node_impl, node_impl->thread_loop, &node_loader_impl_async_func_call) != 0)
+	{
+		log_write("metacall", LOG_LEVEL_ERROR, "Invalid NodeJS async function call handle initialization");
 	}
 
 /* Run test function, this one can be called without thread safe mechanism */
@@ -4635,7 +4910,7 @@ static void node_loader_impl_destroy_close_cb(struct loader_impl_node_type *node
 			node_impl->threadsafe_load_from_memory.finalize(env);
 			node_impl->threadsafe_clear.finalize(env);
 			node_impl->threadsafe_discover.finalize(env);
-			node_impl->threadsafe_func_call.finalize(env);
+			node_impl->async_func_call.close();
 			node_impl->threadsafe_func_await.finalize(env);
 			node_impl->threadsafe_func_destroy.finalize(env);
 			node_impl->threadsafe_future_await.finalize(env);
@@ -4977,7 +5252,7 @@ void node_loader_impl_destroy_safe_impl(struct loader_impl_node_type *node_impl,
 		node_impl->threadsafe_load_from_memory.finalize(env);
 		node_impl->threadsafe_clear.finalize(env);
 		node_impl->threadsafe_discover.finalize(env);
-		node_impl->threadsafe_func_call.finalize(env);
+		node_impl->async_func_call.close();
 		node_impl->threadsafe_func_await.finalize(env);
 		node_impl->threadsafe_func_destroy.finalize(env);
 		node_impl->threadsafe_future_await.finalize(env);
