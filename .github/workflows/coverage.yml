@@ -47,3 +47,73 @@ jobs:
             build/coverage*.html
             build/coverage.css
           if-no-files-found: error
+
+  coverage-macos:
+    name: Coverage (macOS, AppleClang)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up gcovr and LLVM coverage tools
+        run: |
+          python3 -m venv "$RUNNER_TEMP/coverage-tools"
+          tools="$RUNNER_TEMP/coverage-tools/bin"
+          "$tools/python" -m pip install gcovr==7.2
+          printf '%s\n' '#!/bin/sh' 'exec xcrun llvm-cov gcov "$@"' > "$tools/gcov"
+          chmod +x "$tools/gcov"
+          echo "$tools" >> "$GITHUB_PATH"
+
+      - name: Configure, build and test with coverage
+        env:
+          CC: clang
+          CXX: clang++
+        run: |
+          mkdir -p build
+          cd build
+          printf '%s\n' "-DCOVERAGE_COMMAND=$(command -v gcov)" > CMakeConfig.txt
+          bash ../tools/metacall-configure.sh debug tests coverage
+          bash ../tools/metacall-build.sh debug coverage
+          test -s coverage.html
+
+      - name: Upload HTML coverage report
+        uses: actions/upload-artifact@v6
+        with:
+          name: coverage-macos-appleclang
+          path: |
+            build/coverage*.html
+            build/coverage.css
+          if-no-files-found: error
+
+  coverage-windows:
+    name: Coverage (Windows, MinGW GCC)
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up MSYS2
+        uses: msys2/setup-msys2@v2.30.0
+        with:
+          msystem: UCRT64
+          update: true
+          pacboy: toolchain:p cmake:p make:p gdb:p gcovr:p
+
+      - name: Configure, build and test with coverage
+        shell: msys2 {0}
+        run: |
+          set -e
+          bash tools/metacall-environment.sh base
+          mkdir -p build
+          cd build
+          printf '%s\n' '-DOPTION_BUILD_PLUGINS_BACKTRACE=OFF' '-DCOVERAGE_EXTRA_FLAGS=-x' > CMakeConfig.txt
+          bash ../tools/metacall-configure.sh debug tests coverage
+          bash ../tools/metacall-build.sh debug coverage
+          test -s coverage.html
+
+      - name: Upload HTML coverage report
+        uses: actions/upload-artifact@v6
+        with:
+          name: coverage-windows-mingw
+          path: |
+            build/coverage*.html
+            build/coverage.css
+          if-no-files-found: error
