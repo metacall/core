@@ -1191,6 +1191,7 @@ struct value_type *py_loader_impl_capi_to_value(struct loader_impl_type *impl, P
 				++key_iterator;
 			}
 		}
+		Py_DecRef(keys);
 	}
 	else if (id == TYPE_PTR)
 	{
