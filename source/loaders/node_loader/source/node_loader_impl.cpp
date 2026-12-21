@@ -868,6 +868,8 @@ struct loader_impl_node_type
 	napi_env env = nullptr;						  /* Used for storing environment for reentrant calls */
 	napi_ref global_ref = nullptr;				  /* Store global reference */
 	napi_ref function_table_object_ref = nullptr; /* Store function table reference registered by the trampoline */
+	napi_ref await_function_ref = nullptr;		  /* Store await function of the function table, used on each function await */
+	napi_ref await_future_ref = nullptr;		  /* Store await future of the function table, used on each future await */
 
 	loader_impl_threadsafe_type<loader_impl_async_initialize_safe_type> threadsafe_initialize;
 	loader_impl_threadsafe_type<loader_impl_async_execution_path_safe_type> threadsafe_execution_path;
@@ -2543,133 +2545,82 @@ void node_loader_impl_async_func_await_finalize(napi_env, void *finalize_data, v
 
 void node_loader_impl_func_await_safe(napi_env env, loader_impl_async_func_await_safe_type *func_await_safe)
 {
-	static const char await_str[] = "await_function";
-	napi_value await_str_value = nullptr;
-	napi_value function_table_object = nullptr;
+	struct loader_impl_node_type *node_impl = func_await_safe->node_impl;
 	napi_value function_await = nullptr;
-	bool result = false;
 	napi_value argv[3] = {};
 	napi_handle_scope handle_scope = nullptr;
+
+	if (node_impl->await_function_ref == nullptr)
+	{
+		napi_throw_type_error(env, nullptr, "Invalid function await_function in function table object");
+		return;
+	}
 
 	/* Create scope */
 	napi_status status = napi_open_handle_scope(env, &handle_scope);
 
 	node_loader_impl_exception(env, status);
 
-	/* Get function table object from reference */
-	status = napi_get_reference_value(env, func_await_safe->node_impl->function_table_object_ref, &function_table_object);
+	/* Get await function from its reference */
+	status = napi_get_reference_value(env, node_impl->await_function_ref, &function_await);
 
 	node_loader_impl_exception(env, status);
 
-	/* Retrieve resolve function from object table */
-	status = napi_create_string_utf8(env, await_str, sizeof(await_str) - 1, &await_str_value);
+	/* Allocate trampoline object */
+	struct loader_impl_async_func_await_trampoline_type *trampoline = new loader_impl_async_func_await_trampoline_type();
 
-	node_loader_impl_exception(env, status);
-
-	status = napi_has_own_property(env, function_table_object, await_str_value, &result);
-
-	node_loader_impl_exception(env, status);
-
-	if (result == true)
+	if (trampoline != nullptr)
 	{
-		napi_valuetype valuetype{};
+		struct loader_impl_node_function_type *node_func = func_await_safe->node_func;
+		size_t args_size = func_await_safe->size;
+		struct value_type **args = func_await_safe->args;
 
-		status = napi_get_named_property(env, function_table_object, await_str, &function_await);
+		/* Get function reference */
+		status = napi_get_reference_value(env, node_func->func_ref, &argv[0]);
 
 		node_loader_impl_exception(env, status);
 
-		status = napi_typeof(env, function_await, &valuetype);
+		/* Create array for arguments */
+		status = napi_create_array_with_length(env, args_size, &argv[1]);
 
 		node_loader_impl_exception(env, status);
 
-		if (valuetype != napi_function)
+		/* Build parameters */
+		for (size_t args_count = 0; args_count < args_size; ++args_count)
 		{
-			napi_throw_type_error(env, nullptr, "Invalid function test in function table object");
+			napi_value arg = node_loader_impl_value_to_napi(node_impl, env, args[args_count]);
+
+			status = napi_set_element(env, argv[1], static_cast<uint32_t>(args_count), arg);
+
+			node_loader_impl_exception(env, status);
 		}
-		else
-		{
-			/* Allocate trampoline object */
-			struct loader_impl_async_func_await_trampoline_type *trampoline = new loader_impl_async_func_await_trampoline_type();
 
-			if (trampoline != nullptr)
-			{
-				struct signature_type *s = function_signature(func_await_safe->func);
-				const size_t signature_args_size = signature_count(s);
-				struct loader_impl_node_function_type *node_func = func_await_safe->node_func;
+		/* Set trampoline object values */
+		trampoline->node_impl = node_impl;
+		trampoline->resolve_trampoline = &node_loader_impl_async_func_resolve;
+		trampoline->reject_trampoline = &node_loader_impl_async_func_reject;
+		trampoline->resolve_callback = func_await_safe->resolve_callback;
+		trampoline->reject_callback = func_await_safe->reject_callback;
+		trampoline->context = func_await_safe->context;
 
-				/* Get function reference */
-				status = napi_get_reference_value(env, node_func->func_ref, &argv[0]);
+		/* Pass the C trampoline as an external, its finalizer releases it when the external is collected */
+		status = napi_create_external(env, static_cast<void *>(trampoline), &node_loader_impl_async_func_await_finalize, nullptr, &argv[2]);
 
-				node_loader_impl_exception(env, status);
+		node_loader_impl_exception(env, status);
 
-				/* Create array for arguments */
-				status = napi_create_array(env, &argv[1]);
+		/* Call to function */
+		napi_value global = nullptr, await_return = nullptr;
 
-				node_loader_impl_exception(env, status);
+		status = napi_get_reference_value(env, node_impl->global_ref, &global);
 
-				/* Get push property from array */
-				napi_value push_func = nullptr;
+		node_loader_impl_exception(env, status);
 
-				status = napi_get_named_property(env, argv[1], "push", &push_func);
+		status = napi_call_function(env, global, function_await, 3, argv, &await_return);
 
-				node_loader_impl_exception(env, status);
+		node_loader_impl_exception(env, status);
 
-				/* Get function data */
-				size_t args_size = func_await_safe->size;
-				struct value_type **args = func_await_safe->args;
-
-				/* Allocate dynamically more space for values in case of variable arguments */
-				napi_value *func_argv = args_size > signature_args_size ? new napi_value[args_size] : node_func->argv;
-
-				/* Build parameters */
-				for (size_t args_count = 0; args_count < args_size; ++args_count)
-				{
-					/* Define parameter */
-					func_argv[args_count] = node_loader_impl_value_to_napi(func_await_safe->node_impl, env, args[args_count]);
-
-					/* Push parameter to the array */
-					status = napi_call_function(env, argv[1], push_func, 1, &func_argv[args_count], NULL);
-
-					node_loader_impl_exception(env, status);
-				}
-
-				/* Set trampoline object values */
-				trampoline->node_impl = func_await_safe->node_impl;
-				trampoline->resolve_trampoline = &node_loader_impl_async_func_resolve;
-				trampoline->reject_trampoline = &node_loader_impl_async_func_reject;
-				trampoline->resolve_callback = func_await_safe->resolve_callback;
-				trampoline->reject_callback = func_await_safe->reject_callback;
-				trampoline->context = func_await_safe->context;
-
-				/* Set the C trampoline object as JS wrapped object */
-				status = napi_create_object(env, &argv[2]);
-
-				node_loader_impl_exception(env, status);
-
-				status = napi_wrap(env, argv[2], static_cast<void *>(trampoline), &node_loader_impl_async_func_await_finalize, nullptr, nullptr);
-
-				node_loader_impl_exception(env, status);
-
-				/* Call to function */
-				napi_value global = nullptr, await_return = nullptr;
-
-				status = napi_get_reference_value(env, func_await_safe->node_impl->global_ref, &global);
-
-				node_loader_impl_exception(env, status);
-
-				status = napi_call_function(env, global, function_await, 3, argv, &await_return);
-
-				node_loader_impl_exception(env, status);
-
-				/* Proccess the await return */
-				func_await_safe->ret = node_loader_impl_napi_to_value(func_await_safe->node_impl, env, func_await_safe->recv, await_return);
-
-				if (args_size > signature_args_size)
-				{
-					delete[] (func_argv);
-				}
-			}
-		}
+		/* Proccess the await return */
+		func_await_safe->ret = node_loader_impl_napi_to_value(node_impl, env, func_await_safe->recv, await_return);
 	}
 
 	/* Close scope */
@@ -2700,93 +2651,63 @@ void node_loader_impl_func_destroy_safe(napi_env env, loader_impl_async_func_des
 
 void node_loader_impl_future_await_safe(napi_env env, loader_impl_async_future_await_safe_type *future_await_safe)
 {
-	static const char await_str[] = "await_future";
-	napi_value await_str_value = nullptr;
-	napi_value function_table_object = nullptr;
+	struct loader_impl_node_type *node_impl = future_await_safe->node_impl;
 	napi_value future_await = nullptr;
-	bool result = false;
 	napi_value argv[2] = {};
 	napi_handle_scope handle_scope = nullptr;
+
+	if (node_impl->await_future_ref == nullptr)
+	{
+		napi_throw_type_error(env, nullptr, "Invalid function await_future in function table object");
+		return;
+	}
 
 	/* Create scope */
 	napi_status status = napi_open_handle_scope(env, &handle_scope);
 
 	node_loader_impl_exception(env, status);
 
-	/* Get function table object from reference */
-	status = napi_get_reference_value(env, future_await_safe->node_impl->function_table_object_ref, &function_table_object);
+	/* Get await future function from its reference */
+	status = napi_get_reference_value(env, node_impl->await_future_ref, &future_await);
 
 	node_loader_impl_exception(env, status);
 
-	/* Retrieve resolve function from object table */
-	status = napi_create_string_utf8(env, await_str, sizeof(await_str) - 1, &await_str_value);
+	/* Allocate trampoline object */
+	struct loader_impl_async_func_await_trampoline_type *trampoline = new loader_impl_async_func_await_trampoline_type();
 
-	node_loader_impl_exception(env, status);
-
-	status = napi_has_own_property(env, function_table_object, await_str_value, &result);
-
-	node_loader_impl_exception(env, status);
-
-	if (result == true)
+	if (trampoline != nullptr)
 	{
-		napi_valuetype valuetype{};
-
-		status = napi_get_named_property(env, function_table_object, await_str, &future_await);
-
-		node_loader_impl_exception(env, status);
-
-		status = napi_typeof(env, future_await, &valuetype);
+		/* Get function reference */
+		status = napi_get_reference_value(env, future_await_safe->node_future->promise_ref, &argv[0]);
 
 		node_loader_impl_exception(env, status);
 
-		if (valuetype != napi_function)
-		{
-			napi_throw_type_error(env, nullptr, "Invalid function await_future in function table object");
-		}
-		else
-		{
-			/* Allocate trampoline object */
-			struct loader_impl_async_func_await_trampoline_type *trampoline = new loader_impl_async_func_await_trampoline_type();
+		/* Set trampoline object values */
+		trampoline->node_impl = node_impl;
+		trampoline->resolve_trampoline = &node_loader_impl_async_func_resolve;
+		trampoline->reject_trampoline = &node_loader_impl_async_func_reject;
+		trampoline->resolve_callback = future_await_safe->resolve_callback;
+		trampoline->reject_callback = future_await_safe->reject_callback;
+		trampoline->context = future_await_safe->context;
 
-			if (trampoline != nullptr)
-			{
-				/* Get function reference */
-				status = napi_get_reference_value(env, future_await_safe->node_future->promise_ref, &argv[0]);
+		/* Pass the C trampoline as an external, its finalizer releases it when the external is collected */
+		status = napi_create_external(env, static_cast<void *>(trampoline), &node_loader_impl_async_func_await_finalize, nullptr, &argv[1]);
 
-				node_loader_impl_exception(env, status);
+		node_loader_impl_exception(env, status);
 
-				/* Set trampoline object values */
-				trampoline->node_impl = future_await_safe->node_impl;
-				trampoline->resolve_trampoline = &node_loader_impl_async_func_resolve;
-				trampoline->reject_trampoline = &node_loader_impl_async_func_reject;
-				trampoline->resolve_callback = future_await_safe->resolve_callback;
-				trampoline->reject_callback = future_await_safe->reject_callback;
-				trampoline->context = future_await_safe->context;
+		/* Call to function */
+		napi_value global = nullptr, await_return = nullptr;
 
-				/* Set the C trampoline object as JS wrapped object */
-				status = napi_create_object(env, &argv[1]);
+		status = napi_get_reference_value(env, node_impl->global_ref, &global);
 
-				node_loader_impl_exception(env, status);
+		node_loader_impl_exception(env, status);
 
-				status = napi_wrap(env, argv[1], static_cast<void *>(trampoline), &node_loader_impl_async_func_await_finalize, nullptr, nullptr);
+		status = napi_call_function(env, global, future_await, 2, argv, &await_return);
 
-				node_loader_impl_exception(env, status);
+		node_loader_impl_exception(env, status);
 
-				/* Call to function */
-				napi_value global = nullptr, await_return = nullptr;
-
-				status = napi_get_reference_value(env, future_await_safe->node_impl->global_ref, &global);
-
-				node_loader_impl_exception(env, status);
-
-				status = napi_call_function(env, global, future_await, 2, argv, &await_return);
-
-				node_loader_impl_exception(env, status);
-
-				/* Proccess the await return */
-				future_await_safe->ret = node_loader_impl_napi_to_value(future_await_safe->node_impl, env, future_await_safe->recv, await_return);
-			}
-		}
+		/* Proccess the await return */
+		future_await_safe->ret = node_loader_impl_napi_to_value(node_impl, env, future_await_safe->recv, await_return);
 	}
 
 	/* Close scope */
@@ -4017,6 +3938,33 @@ BOOL WINAPI get_module_handle_ex_a_hook(_In_ DWORD dwFlags, _In_opt_ LPCSTR lpMo
 
 #endif
 
+static napi_ref node_loader_impl_function_table_ref(napi_env env, napi_value function_table_object, const char *name)
+{
+	napi_value function = nullptr;
+	napi_valuetype valuetype = napi_undefined;
+	napi_ref ref = nullptr;
+
+	napi_status status = napi_get_named_property(env, function_table_object, name, &function);
+
+	node_loader_impl_exception(env, status);
+
+	status = napi_typeof(env, function, &valuetype);
+
+	node_loader_impl_exception(env, status);
+
+	if (valuetype != napi_function)
+	{
+		log_write("metacall", LOG_LEVEL_ERROR, "Invalid function %s in NodeJS function table object", name);
+		return nullptr;
+	}
+
+	status = napi_create_reference(env, function, 1, &ref);
+
+	node_loader_impl_exception(env, status);
+
+	return ref;
+}
+
 void *node_loader_impl_register(void *node_impl_ptr, void *env_ptr, void *function_table_object_ptr)
 {
 	struct loader_impl_node_type *node_impl = static_cast<struct loader_impl_node_type *>(node_impl_ptr);
@@ -4054,6 +4002,10 @@ void *node_loader_impl_register(void *node_impl_ptr, void *env_ptr, void *functi
 	status = napi_create_reference(env, function_table_object, 1, &node_impl->function_table_object_ref);
 
 	node_loader_impl_exception(env, status);
+
+	/* Store the await functions, so they are not retrieved from the function table object on each await */
+	node_impl->await_function_ref = node_loader_impl_function_table_ref(env, function_table_object, "await_function");
+	node_impl->await_future_ref = node_loader_impl_function_table_ref(env, function_table_object, "await_future");
 
 	/* Initialize thread safe functions */
 	{
@@ -5267,6 +5219,20 @@ void node_loader_impl_destroy_safe_impl(struct loader_impl_node_type *node_impl,
 	status = napi_delete_reference(env, node_impl->function_table_object_ref);
 
 	node_loader_impl_exception(env, status);
+
+	if (node_impl->await_function_ref != nullptr)
+	{
+		status = napi_delete_reference(env, node_impl->await_function_ref);
+
+		node_loader_impl_exception(env, status);
+	}
+
+	if (node_impl->await_future_ref != nullptr)
+	{
+		status = napi_delete_reference(env, node_impl->await_future_ref);
+
+		node_loader_impl_exception(env, status);
+	}
 
 	/* Close scope */
 	status = napi_close_handle_scope(env, handle_scope);
