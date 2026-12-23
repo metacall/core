@@ -345,17 +345,14 @@ struct value_type *future_py_interface_await(struct future_type *f, future_impl 
 
 	if (args_tuple == NULL)
 	{
-		Py_DecRef(coroutine);
-		goto error;
+		goto error_args_tuple;
 	}
 
 	struct loader_impl_py_await_invoke_callback_state_type *callback_state = malloc(sizeof(struct loader_impl_py_await_invoke_callback_state_type));
 
 	if (callback_state == NULL)
 	{
-		Py_DecRef(coroutine);
-		Py_DecRef(args_tuple);
-		goto error;
+		goto error_callback_state;
 	}
 
 	callback_state->resolve_callback = resolve_callback;
@@ -371,10 +368,7 @@ struct value_type *future_py_interface_await(struct future_type *f, future_impl 
 
 	if (callback_status == NULL)
 	{
-		Py_DecRef(coroutine);
-		Py_DecRef(args_tuple);
-		free(callback_state);
-		goto error;
+		goto error_callback_status;
 	}
 
 	Py_IncRef(py_impl->asyncio_loop);
@@ -404,6 +398,12 @@ struct value_type *future_py_interface_await(struct future_type *f, future_impl 
 
 	return v;
 
+error_callback_status:
+	free(callback_state);
+error_callback_state:
+	Py_DecRef(args_tuple);
+error_args_tuple:
+	Py_DecRef(coroutine);
 error:
 	if (PyErr_Occurred() != NULL)
 	{
