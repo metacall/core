@@ -92,10 +92,10 @@ jobs:
         with:
           arch: amd64
       - name: Install coverage dependencies
-        run: powershell -File .\tools\metacall-environment.ps1 file coverage
+        run: powershell -File .\tools\metacall-environment.ps1 coverage python nodejs java ruby typescript wasm rpc lua file
       - name: Configure
         working-directory: build
-        run: powershell -File ..\tools\metacall-configure.ps1 debug scripts file tests
+        run: powershell -File ..\tools\metacall-configure.ps1 debug scripts ports tests python nodejs java ruby typescript wasm rpc lua file benchmarks
       - name: Build and collect native coverage
         working-directory: build
         run: powershell -File ..\tools\metacall-build.ps1 debug coverage
@@ -126,7 +126,7 @@ jobs:
           COVERAGE_MIN_LINE: ${{ vars.COVERAGE_MIN_LINE }}
         run: |
           bash tools/metacall-environment.sh coverage
-          bash tools/metacall-build.sh coverage-merge merged \
+          bash tools/metacall-coverage-merge.sh merged \
             reports/coverage-linux-gcc/coverage.json \
             reports/coverage-macos-appleclang/coverage.json \
             reports/coverage-windows-msvc/coverage.json

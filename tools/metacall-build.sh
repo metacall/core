@@ -126,27 +126,11 @@ sub_help() {
 	echo "	debug | release | relwithdebinfo: build type"
 	echo "	tests: build and run all tests"
 	echo "	coverage: build coverage reports"
-	echo "	coverage-merge OUTPUT_DIR REPORT.json ...: merge existing coverage reports"
 	echo "	memcheck: build and run all tests with memcheck"
 	echo "	install: install all libraries"
 	echo "	nobuild: skip the build and use the existing binaries (i.e: run the tests of a prebuilt build directory)"
 	echo ""
 }
-
-if [ "${1:-}" = coverage-merge ]; then
-	[ "$#" -ge 3 ] || { sub_help; exit 1; }
-	output=$2
-	shift 2
-	for report do
-		[ -s "$report" ] || { echo "Missing or empty report: $report" >&2; exit 1; }
-		shift
-		set -- "$@" --add-tracefile "$report"
-	done
-	mkdir -p "$output"
-	exec gcovr -r "$(dirname "$0")/../source" "$@" --merge-mode-functions separate --merge-lines \
-		--html-details "$output/coverage.html" --json "$output/coverage.json" \
-		--print-summary --fail-under-line "${COVERAGE_MIN_LINE:-60}"
-fi
 
 case "$#" in
 	0)
