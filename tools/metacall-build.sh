@@ -102,7 +102,7 @@ sub_build() {
 			fi
 			ctest -j$(getconf _NPROCESSORS_ONLN) --timeout 5400 -T Coverage
 			# set-small-bench performs about 15 billion comparisons across three repetitions.
-			gcovr -r ../source/ . --gcov-suspicious-hits-threshold 20000000000 \
+			gcovr -r ../source/ . --merge-lines --gcov-suspicious-hits-threshold 20000000000 \
 				--html-details coverage.html --json coverage.json
 			test -s coverage.html
 			test -s coverage.json
@@ -143,7 +143,7 @@ if [ "${1:-}" = coverage-merge ]; then
 		set -- "$@" --add-tracefile "$report"
 	done
 	mkdir -p "$output"
-	exec gcovr -r "$(dirname "$0")/../source" "$@" --merge-mode-functions separate \
+	exec gcovr -r "$(dirname "$0")/../source" "$@" --merge-mode-functions separate --merge-lines \
 		--html-details "$output/coverage.html" --json "$output/coverage.json" \
 		--print-summary --fail-under-line "${COVERAGE_MIN_LINE:-60}"
 fi
