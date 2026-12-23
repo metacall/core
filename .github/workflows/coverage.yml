@@ -10,8 +10,8 @@ permissions:
   contents: read
 
 jobs:
-  coverage:
-    name: Coverage
+  coverage-linux:
+    name: Coverage (Linux, GCC)
     runs-on: ubuntu-24.04
     env:
       CC: gcc
@@ -112,7 +112,7 @@ jobs:
 
   coverage-merged:
     name: Combined line coverage
-    needs: [coverage, coverage-macos, coverage-windows]
+    needs: [coverage-linux, coverage-macos, coverage-windows]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
