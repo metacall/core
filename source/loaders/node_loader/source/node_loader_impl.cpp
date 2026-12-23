@@ -1058,6 +1058,8 @@ static struct value_type *node_loader_impl_promise_resolve(struct value_type *re
 
 static struct value_type *node_loader_impl_promise_reject(struct value_type *result, void *data);
 
+static napi_value node_loader_impl_future_await(struct loader_impl_node_type *node_impl, napi_env env, struct future_type *f);
+
 static void node_loader_impl_destroy_safe(napi_env env, loader_impl_async_destroy_safe_type *destroy_safe);
 
 static void node_loader_impl_destroy_hook(struct loader_impl_node_type *node_impl);
@@ -1845,8 +1847,7 @@ napi_value node_loader_impl_value_to_napi(struct loader_impl_node_type *node_imp
 	}
 	else if (id == TYPE_FUTURE)
 	{
-		/* TODO: Implement promise properly for await */
-		napi_throw_error(env, nullptr, "NodeJS Loader future is not implemented");
+		v = node_loader_impl_future_await(node_impl, env, value_to_future(arg_value));
 	}
 	else if (id == TYPE_FUNCTION)
 	{
@@ -4826,6 +4827,35 @@ struct value_type *node_loader_impl_promise_reject(struct value_type *result, vo
 	node_loader_impl_handle_promise(handle_promise_safe, result, &napi_reject_deferred, promise_error_str);
 
 	return NULL;
+}
+
+napi_value node_loader_impl_future_await(struct loader_impl_node_type *node_impl, napi_env env, struct future_type *f)
+{
+	napi_value promise;
+
+	loader_impl_async_handle_promise_safe_type *handle_promise_safe = node_loader_impl_promise_create(node_impl, env, &promise);
+
+	if (handle_promise_safe == nullptr)
+	{
+		return nullptr;
+	}
+
+	/* Await to the future, the promise is resolved or rejected from its callbacks */
+	struct value_type *ret = future_await(f, &node_loader_impl_promise_resolve, &node_loader_impl_promise_reject, handle_promise_safe);
+
+	if (ret == NULL)
+	{
+		/* The future can not be awaited (for example, its loader does not implement await), close the handle so it does not keep the event loop alive */
+		handle_promise_safe->destroy();
+
+		napi_throw_error(env, nullptr, "NodeJS Loader future could not be awaited");
+
+		return nullptr;
+	}
+
+	value_type_destroy(ret);
+
+	return promise;
 }
 
 napi_value node_loader_impl_promise_await(struct loader_impl_node_type *node_impl, napi_env env, const char *name, struct value_type **args, size_t size)
