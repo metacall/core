@@ -4,7 +4,7 @@ Please include a summary of the change and which issue is fixed. List any depend
 
 Fixes #(issue_no)
 
-<!-- Replace `issue_no` with the issue number which is fixed in this PR -->
+<!-- Replace `issue_no` with the issue number which is fixed in this PR. The issue must be labeled `ready` and assigned to you, otherwise this PR is closed automatically. -->
 
 ## Type of change
 
@@ -29,7 +29,7 @@ Fixes #(issue_no)
 - [ ] I have tested my code with `OPTION_BUILD_THREAD_SANITIZER` or `./docker-compose.sh test-thread-sanitizer &> output`.
 - [ ] I have tested with `Helgrind` in case my code works with threading.
 - [ ] I have run `cmake --build build --target clang-format` (or `cmake -DMODE=fix -P cmake/Format.cmake`) in order to format my code and my code follows the style guidelines.
-- [ ] I have linked the Issue or Discussion with maintainer scope approval (community-first workflow, else the PR stays ignored).
+- [ ] I have linked the issue with maintainer scope approval, labeled `ready` and assigned to me (community-first workflow, else the PR is closed automatically).
 - [ ] I have disclosed AI assistance in the PR description (`AI-ASSISTED: yes/no`, model, human reviewer) and I own each line.
 
 If you are unclear about any of the above checks, have a look at our documentation [here](https://github.com/metacall/core/blob/develop/docs/README.md#73-debugging).
