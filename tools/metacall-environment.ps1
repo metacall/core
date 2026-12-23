@@ -493,6 +493,14 @@ function Configure {
 		if ("$var" -eq 'pack') {
 			Write-Output "pack selected"
 		}
+		if ("$var" -eq 'coverage') {
+			Get-Command Microsoft.CodeCoverage.Console.exe -ErrorAction Stop | Out-Null
+			python -m venv "$ROOT_DIR\build\.venv-coverage"
+			if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+			& "$ROOT_DIR\build\.venv-coverage\Scripts\python.exe" -m pip install gcovr==8.9
+			if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+			Write-Output "-DOPTION_COVERAGE=ON" >> "$ROOT_DIR\build\CMakeConfig.txt"
+		}
 		if ("$var" -eq 'clangformat') {
 			Write-Output "clangformat selected"
 			Set-ClangFormat
@@ -527,6 +535,7 @@ function Help {
 	Write-Output "	lua"
 	Write-Output "	metacall"
 	Write-Output "	pack"
+	Write-Output "	coverage"
 	Write-Output "	clangformat"
 	Write-Output ""
 }

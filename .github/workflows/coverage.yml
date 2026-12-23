@@ -84,37 +84,30 @@ jobs:
           if-no-files-found: error
 
   coverage-windows:
-    name: Coverage (Windows, MinGW GCC)
-    runs-on: windows-2025
+    name: Coverage (Windows, MSVC)
+    runs-on: windows-2022
     steps:
       - uses: actions/checkout@v6
-
-      - name: Set up MSYS2
-        uses: msys2/setup-msys2@v2.30.0
+      - uses: ilammy/msvc-dev-cmd@v1
         with:
-          msystem: UCRT64
-          update: true
-          pacboy: toolchain:p cmake:p make:p gdb:p
-
-      - name: Configure, build and test with coverage
-        shell: msys2 {0}
-        run: |
-          set -e
-          bash tools/metacall-environment.sh base coverage
-          mkdir -p build
-          cd build
-          bash ../tools/metacall-configure.sh debug scripts file tests coverage
-          bash ../tools/metacall-build.sh debug coverage
-
-      - name: Upload HTML coverage report
-        uses: actions/upload-artifact@v6
+          arch: amd64
+      - name: Install coverage dependencies
+        run: powershell -File .\tools\metacall-environment.ps1 file coverage
+      - name: Configure
+        working-directory: build
+        run: powershell -File ..\tools\metacall-configure.ps1 debug scripts file tests
+      - name: Build and collect native coverage
+        working-directory: build
+        run: powershell -File ..\tools\metacall-build.ps1 debug coverage
+      - uses: actions/upload-artifact@v6
         with:
-          name: coverage-windows-mingw
+          name: coverage-windows-msvc
           path: |
             build/coverage*.html
             build/coverage.css
             build/coverage.js
             build/coverage.json
+            build/coverage.xml
           if-no-files-found: error
 
   coverage-merged:
@@ -136,7 +129,7 @@ jobs:
           bash tools/metacall-build.sh coverage-merge merged \
             reports/coverage-linux-gcc/coverage.json \
             reports/coverage-macos-appleclang/coverage.json \
-            reports/coverage-windows-mingw/coverage.json
+            reports/coverage-windows-msvc/coverage.json
 
       - name: Upload combined report even if coverage is below the minimum
         if: ${{ !cancelled() && hashFiles('merged/coverage.html') != '' }}

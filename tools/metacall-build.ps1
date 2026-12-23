@@ -45,6 +45,9 @@ function Sub-Options {
 			echo "Build and run all tests"
 			$Global:BUILD_TESTS = 1
 		}
+		if ("$option" -eq "coverage") {
+			$Global:BUILD_COVERAGE = 1
+		}
 		if ("$option" -eq "benchmarks") {
 			echo "Build and run all benchmarks"
 			$Global:BUILD_BENCHMARKS = 1
@@ -54,6 +57,46 @@ function Sub-Options {
 			$Global:BUILD_INSTALL = 1
 		}
 	}
+}
+
+function Invoke-Coverage($TestArgs) {
+	$ErrorActionPreference = 'Stop'
+	if ($BUILD_TYPE -ne 'Debug') { throw 'MSVC coverage requires debug' }
+	# Instrument CTest child processes and dynamically loaded DLLs without rewriting binaries.
+	@'
+<Configuration>
+	<CodeCoverage>
+		<CollectFromChildProcesses>True</CollectFromChildProcesses>
+		<EnableDynamicNativeInstrumentation>True</EnableDynamicNativeInstrumentation>
+		<EnableStaticNativeInstrumentation>False</EnableStaticNativeInstrumentation>
+	</CodeCoverage>
+</Configuration>
+'@ | Set-Content coverage.config -Encoding UTF8
+	Remove-Item -Path @('coverage.xml', 'coverage-tests.xml') -ErrorAction SilentlyContinue
+	$TestArgs += @("--no-tests=error", "--output-junit", "coverage-tests.xml")
+	Microsoft.CodeCoverage.Console.exe collect --settings coverage.config --output-format cobertura --output coverage.xml ctest.exe @TestArgs
+	if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+	$Suite = ([xml](Get-Content coverage-tests.xml -Raw)).testsuite
+	if ([int]$Suite.tests -eq 0 -or [int]$Suite.failures -gt 0 -or [int]$Suite.errors -gt 0) {
+		throw 'CTest failed or did not run any tests'
+	}
+	# gcovr requires a source root even when the collector emits absolute filenames.
+	$Report = [xml](Get-Content coverage.xml -Raw -Encoding UTF8)
+	if (!$Report.SelectSingleNode('/coverage/sources/source')) {
+		$Sources = $Report.SelectSingleNode('/coverage/sources')
+		if (!$Sources) { $Sources = $Report.coverage.AppendChild($Report.CreateElement('sources')) }
+		$Sources.AppendChild($Report.CreateElement('source')).InnerText = (Resolve-Path ..).Path
+		$Report.Save("$PWD\coverage.xml")
+	}
+	& .\.venv-coverage\Scripts\gcovr.exe -r ../source --cobertura-add-tracefile coverage.xml --merge-lines `
+		--html-details coverage.html --json coverage.json --print-summary
+	if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+	$Files = (Get-Content coverage.json -Raw | ConvertFrom-Json).files
+	$Covered = $Files | Where-Object { ($_.lines | Where-Object { $_.count -gt 0 } | Select-Object -First 1) }
+	if (!$Covered) {
+		throw 'No executed source lines in MSVC coverage'
+	}
+	@($Covered.file) -match '^loaders[\\/]' | ForEach-Object { Write-Output "Covered loader source: $_" }
 }
 
 function Sub-Build {
@@ -74,7 +117,12 @@ function Sub-Build {
 	# Tests
 	if (($BUILD_TESTS -eq 1) -or ($BUILD_BENCHMARKS -eq 1) -or ($BUILD_COVERAGE -eq 1)) {
 		echo "Running the tests..."
-		ctest "-j$((Get-CimInstance Win32_ComputerSystem).NumberOfLogicalProcessors)" --timeout 5400 --output-on-failure -C $BUILD_TYPE
+		$TestArgs = @("-j$((Get-CimInstance Win32_ComputerSystem).NumberOfLogicalProcessors)", "--timeout", "5400", "--output-on-failure", "-C", $BUILD_TYPE)
+		if ($BUILD_COVERAGE -eq 1) {
+			Invoke-Coverage $TestArgs
+		} else {
+			ctest @TestArgs
+		}
 
 		if (-not $?) {
 			$RecentExitCode = $LASTEXITCODE
@@ -107,6 +155,7 @@ function Sub-Help {
 	echo "Options:"
 	echo "	debug | release | relwithdebinfo: build type"
 	echo "	tests: build and run all tests"
+	echo "	coverage: collect native MSVC coverage in Debug mode"
 	echo "	install: install all libraries"
 	echo ""
 }
