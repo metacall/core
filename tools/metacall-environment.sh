@@ -1269,7 +1269,12 @@ sub_coverage(){
 
 		PIP_BREAK_SYSTEM_PACKAGES=`python3 -c 'import sys; sys.version_info.major >= 3 and sys.version_info.minor >= 11 and print("--break-system-packages", end="")'`
 
-		pip3 install ${PIP_BREAK_SYSTEM_PACKAGES} gcovr==7.2
+		# Use the same gcovr JSON format as Homebrew and MSYS2.
+		pip3 install ${PIP_BREAK_SYSTEM_PACKAGES} gcovr==8.9
+	elif [ "${OPERATIVE_SYSTEM}" = "Darwin" ]; then
+		brew install gcovr
+	elif [ "${OPERATIVE_SYSTEM}" = "MinGW" ]; then
+		pacman -S --needed --noconfirm "${MINGW_PACKAGE_PREFIX}-gcovr"
 	fi
 }
 
