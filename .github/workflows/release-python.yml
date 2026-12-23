@@ -71,6 +71,7 @@ jobs:
           # Python scripts
           cp source/scripts/python/helloworld/source/helloworld.py source/ports/py_port/scripts/
           cp source/scripts/python/example/source/example.py source/ports/py_port/scripts/
+          cp source/scripts/python/dicty/source/dicty.py source/ports/py_port/scripts/
 
           # Ruby scripts
           cp source/scripts/ruby/hello/source/hello.rb source/ports/py_port/scripts/
