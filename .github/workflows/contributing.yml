@@ -1,0 +1,29 @@
+name: Contributing
+
+# Closes pull requests from contributors without write access unless they link
+# an issue labeled ready and assigned to the author. See the "Pull request
+# admission" section of .github/CONTRIBUTING.md.
+#
+# It runs on pull_request_target so it can comment on and close pull requests
+# from forks. It never checks out or runs code from the pull request: it only
+# reads metadata through the GitHub API. Do not add a checkout step here.
+
+on:
+  pull_request_target:
+    types: [opened, reopened]
+
+permissions: {}
+
+jobs:
+  contributing:
+    name: Pull Request Admission
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+      issues: read
+    steps:
+    - uses: metacall/contributing-action@6ce57e24ccc449b0f8c0a59622b6cebc993cbc43 # v0.1.0
+      with:
+        ready-labels: ready
+        require-assignee: true
+        contributing-url: https://github.com/metacall/core/blob/develop/.github/CONTRIBUTING.md#pull-request-admission

@@ -38,6 +38,22 @@ Wait for the issue to be acknowledged and for the scope of the work to be clear 
 
 Issues: <https://github.com/metacall/core/issues>
 
+## Pull request admission
+
+Pull requests from contributors without write access are checked automatically when they are opened or reopened. A pull request stays open only if its description links an issue in this repository (for example `Fixes #123`) that is:
+
+1. open,
+2. labeled `ready` by a maintainer, and
+3. assigned to the author of the pull request.
+
+Otherwise it is closed with a comment that says which check failed. Draft pull requests are checked too.
+
+To get an issue ready, comment on it and ask to work on it. A maintainer labels it `ready` once the scope is agreed and assigns it to you. Then open the pull request with `Fixes #<issue number>` in its description.
+
+A pull request closed this way cannot be reopened by its author, and editing its description does not run the check again. Once the issue is ready and assigned to you, open a new pull request from the same branch.
+
+Maintainers and bots are not checked. The check is done by [metacall/contributing-action](https://github.com/metacall/contributing-action).
+
 ## Reproduce the problem with a test
 
 A bug fix must include a regression test that demonstrates the reported failure.
@@ -156,7 +172,7 @@ A useful review discussion should help the next person understand why the code w
 
 Check that:
 
-- [ ] An issue exists and the PR refers to it.
+- [ ] An issue exists, is labeled `ready` and assigned to you, and the PR refers to it.
 - [ ] The change is limited to the agreed scope.
 - [ ] A regression test reproduces the original problem.
 - [ ] The test was observed failing against the unfixed code.
