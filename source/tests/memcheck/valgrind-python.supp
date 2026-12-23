@@ -541,4 +541,6 @@
 	fun:malloc
 	...
 	fun:_PyPathConfig_UpdateGlobal
+	...
+	fun:Py_InitializeEx
 }
