@@ -1052,6 +1052,12 @@ static void node_loader_impl_discover_safe(napi_env env, loader_impl_async_disco
 
 static void node_loader_impl_handle_promise_safe(napi_env env, loader_impl_async_handle_promise_safe_type *handle_promise_safe);
 
+static loader_impl_async_handle_promise_safe_type *node_loader_impl_promise_create(struct loader_impl_node_type *node_impl, napi_env env, napi_value *promise);
+
+static struct value_type *node_loader_impl_promise_resolve(struct value_type *result, void *data);
+
+static struct value_type *node_loader_impl_promise_reject(struct value_type *result, void *data);
+
 static void node_loader_impl_destroy_safe(napi_env env, loader_impl_async_destroy_safe_type *destroy_safe);
 
 static void node_loader_impl_destroy_hook(struct loader_impl_node_type *node_impl);
@@ -4757,7 +4763,7 @@ void node_loader_impl_handle_promise(loader_impl_async_handle_promise_safe_type 
 	}
 }
 
-napi_value node_loader_impl_promise_await(struct loader_impl_node_type *node_impl, napi_env env, const char *name, struct value_type **args, size_t size)
+loader_impl_async_handle_promise_safe_type *node_loader_impl_promise_create(struct loader_impl_node_type *node_impl, napi_env env, napi_value *promise)
 {
 	loader_impl_async_handle_promise_safe_type *handle_promise_safe = new loader_impl_async_handle_promise_safe_type(node_impl, env);
 
@@ -4768,10 +4774,8 @@ napi_value node_loader_impl_promise_await(struct loader_impl_node_type *node_imp
 		return nullptr;
 	}
 
-	napi_value promise;
-
 	/* Create the promise */
-	napi_status status = napi_create_promise(env, &handle_promise_safe->deferred, &promise);
+	napi_status status = napi_create_promise(env, &handle_promise_safe->deferred, promise);
 
 	if (status != napi_ok)
 	{
@@ -4799,28 +4803,44 @@ napi_value node_loader_impl_promise_await(struct loader_impl_node_type *node_imp
 
 	handle_promise_safe->threadsafe_async.async_handle.data = static_cast<void *>(handle_promise_safe);
 
-	auto resolve = [](struct value_type *result, void *data) -> struct value_type * {
-		static const char promise_error_str[] = "Failed to resolve the promise";
+	return handle_promise_safe;
+}
 
-		loader_impl_async_handle_promise_safe_type *handle_promise_safe = static_cast<loader_impl_async_handle_promise_safe_type *>(data);
+struct value_type *node_loader_impl_promise_resolve(struct value_type *result, void *data)
+{
+	static const char promise_error_str[] = "Failed to resolve the promise";
 
-		node_loader_impl_handle_promise(handle_promise_safe, result, &napi_resolve_deferred, promise_error_str);
+	loader_impl_async_handle_promise_safe_type *handle_promise_safe = static_cast<loader_impl_async_handle_promise_safe_type *>(data);
 
-		return NULL;
-	};
+	node_loader_impl_handle_promise(handle_promise_safe, result, &napi_resolve_deferred, promise_error_str);
 
-	auto reject = [](struct value_type *result, void *data) -> struct value_type * {
-		static const char promise_error_str[] = "Failed to reject the promise";
+	return NULL;
+}
 
-		loader_impl_async_handle_promise_safe_type *handle_promise_safe = static_cast<loader_impl_async_handle_promise_safe_type *>(data);
+struct value_type *node_loader_impl_promise_reject(struct value_type *result, void *data)
+{
+	static const char promise_error_str[] = "Failed to reject the promise";
 
-		node_loader_impl_handle_promise(handle_promise_safe, result, &napi_reject_deferred, promise_error_str);
+	loader_impl_async_handle_promise_safe_type *handle_promise_safe = static_cast<loader_impl_async_handle_promise_safe_type *>(data);
 
-		return NULL;
-	};
+	node_loader_impl_handle_promise(handle_promise_safe, result, &napi_reject_deferred, promise_error_str);
+
+	return NULL;
+}
+
+napi_value node_loader_impl_promise_await(struct loader_impl_node_type *node_impl, napi_env env, const char *name, struct value_type **args, size_t size)
+{
+	napi_value promise;
+
+	loader_impl_async_handle_promise_safe_type *handle_promise_safe = node_loader_impl_promise_create(node_impl, env, &promise);
+
+	if (handle_promise_safe == nullptr)
+	{
+		return nullptr;
+	}
 
 	/* Await to the function */
-	struct value_type *ret = metacall_await_s(name, args, size, resolve, reject, handle_promise_safe);
+	struct value_type *ret = metacall_await_s(name, args, size, &node_loader_impl_promise_resolve, &node_loader_impl_promise_reject, handle_promise_safe);
 
 	if (ret == NULL || metacall_value_id(ret) == METACALL_THROWABLE)
 	{
