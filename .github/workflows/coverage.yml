@@ -3,7 +3,7 @@ name: Coverage
 on:
   pull_request:
   push:
-    branches: [develop, master]
+    branches: [develop, master, cmake-coverage]
   workflow_dispatch:
 
 permissions:
