@@ -51,7 +51,7 @@ jobs:
 
   coverage-macos:
     name: Coverage (macOS, AppleClang)
-    runs-on: macos-15-intel
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v6
 
