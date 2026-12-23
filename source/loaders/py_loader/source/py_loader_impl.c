@@ -383,12 +383,13 @@ struct value_type *future_py_interface_await(struct future_type *f, future_impl 
 
 	PyObject *pyfuture = PyObject_Call(py_impl->thread_background_send, args_tuple, NULL);
 
-	Py_DecRef(args_tuple);
-
 	if (pyfuture == NULL)
 	{
-		goto error;
+		/* The task callback will not run, so free the callback state and the coroutine here */
+		goto error_callback_status;
 	}
+
+	Py_DecRef(args_tuple);
 
 	v = py_loader_impl_capi_to_value(py_future->impl, pyfuture, py_loader_impl_capi_to_value_type(py_future->impl, pyfuture));
 
