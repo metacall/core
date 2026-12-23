@@ -313,6 +313,108 @@ int future_py_interface_create(struct future_type *f, future_impl impl)
 	return 0;
 }
 
+struct value_type *future_py_interface_await(struct future_type *f, future_impl impl, future_resolve_callback resolve_callback, future_reject_callback reject_callback, void *context)
+{
+	struct loader_impl_py_future_type *py_future = (struct loader_impl_py_future_type *)impl;
+	struct loader_impl_py_type *py_impl = py_future->py_impl;
+	struct value_type *v = NULL;
+
+	(void)f;
+
+	py_loader_thread_acquire();
+
+	/* The future can belong to any loop, so wrap it into a coroutine that awaits it in its own loop */
+	PyObject *future_loop = PyObject_CallMethod(py_future->future, "get_loop", NULL);
+
+	if (future_loop == NULL)
+	{
+		goto error;
+	}
+
+	PyObject *coroutine = PyObject_CallFunctionObjArgs(py_impl->thread_background_future_wrap, future_loop, py_future->future, NULL);
+
+	Py_DecRef(future_loop);
+
+	if (coroutine == NULL)
+	{
+		goto error;
+	}
+
+	/* Send the coroutine to the asyncio thread, the same way as function_py_interface_await */
+	PyObject *args_tuple = PyTuple_New(4); /* loop, coro, callback, capsule */
+
+	if (args_tuple == NULL)
+	{
+		Py_DecRef(coroutine);
+		goto error;
+	}
+
+	struct loader_impl_py_await_invoke_callback_state_type *callback_state = malloc(sizeof(struct loader_impl_py_await_invoke_callback_state_type));
+
+	if (callback_state == NULL)
+	{
+		Py_DecRef(coroutine);
+		Py_DecRef(args_tuple);
+		goto error;
+	}
+
+	callback_state->resolve_callback = resolve_callback;
+	callback_state->reject_callback = reject_callback;
+	callback_state->impl = py_future->impl;
+	callback_state->context = context;
+	callback_state->coroutine = coroutine;
+
+	/* The coroutine keeps the python future alive, there is no function to keep */
+	callback_state->func_val = NULL;
+
+	PyObject *callback_status = PyCapsule_New(callback_state, NULL, NULL);
+
+	if (callback_status == NULL)
+	{
+		Py_DecRef(coroutine);
+		Py_DecRef(args_tuple);
+		free(callback_state);
+		goto error;
+	}
+
+	Py_IncRef(py_impl->asyncio_loop);
+	Py_IncRef(coroutine);
+	Py_IncRef(py_impl->py_task_callback_handler);
+
+	/* The tuple steals the only reference of callback_status, then the task keeps it alive */
+	PyTuple_SetItem(args_tuple, 0, py_impl->asyncio_loop);
+	PyTuple_SetItem(args_tuple, 1, coroutine);
+	PyTuple_SetItem(args_tuple, 2, py_impl->py_task_callback_handler);
+	PyTuple_SetItem(args_tuple, 3, callback_status);
+
+	PyObject *pyfuture = PyObject_Call(py_impl->thread_background_send, args_tuple, NULL);
+
+	Py_DecRef(args_tuple);
+
+	if (pyfuture == NULL)
+	{
+		goto error;
+	}
+
+	v = py_loader_impl_capi_to_value(py_future->impl, pyfuture, py_loader_impl_capi_to_value_type(py_future->impl, pyfuture));
+
+	Py_DecRef(pyfuture);
+
+	py_loader_thread_release();
+
+	return v;
+
+error:
+	if (PyErr_Occurred() != NULL)
+	{
+		py_loader_impl_error_print(py_impl);
+	}
+
+	py_loader_thread_release();
+
+	return NULL;
+}
+
 void future_py_interface_destroy(struct future_type *f, future_impl impl)
 {
 	struct loader_impl_py_future_type *py_future = (struct loader_impl_py_future_type *)impl;
@@ -334,7 +436,7 @@ struct future_interface_type *future_py_singleton(void)
 {
 	static struct future_interface_type py_future_interface = {
 		&future_py_interface_create,
-		NULL,
+		&future_py_interface_await,
 		&future_py_interface_destroy
 	};
 
