@@ -3,7 +3,7 @@ name: Coverage
 on:
   pull_request:
   push:
-    branches: [develop, master, cmake-coverage]
+    branches: [develop, master]
   workflow_dispatch:
 
 permissions:
@@ -51,7 +51,7 @@ jobs:
 
   coverage-macos:
     name: Coverage (macOS, AppleClang)
-    runs-on: macos-26
+    runs-on: macos
     steps:
       - uses: actions/checkout@v6
 
