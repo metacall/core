@@ -2651,9 +2651,11 @@ int py_loader_impl_initialize_thread_background_module(struct loader_impl_py_typ
 		"	return loop\n"
 		"def send_background_loop(loop, coro, callback, capsule):\n"
 		"	task = asyncio.run_coroutine_threadsafe(coro, loop)\n"
+		"	future = asyncio.wrap_future(task, loop=loop)\n"
 		"	task.__metacall_capsule = capsule\n"
+		/* The callback is added last, so if this function raises the callback is never called */
 		"	task.add_done_callback(callback)\n"
-		"	return asyncio.wrap_future(task, loop=loop)\n"
+		"	return future\n"
 		/* Stop background loop only enqueues the stop request into the event loop and returns
 		immediately, it does not wait for anything. Once processed, run_forever returns and
 		background_loop waits for all pending tasks to finish, so the caller must join the
