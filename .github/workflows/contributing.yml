@@ -22,7 +22,7 @@ jobs:
       pull-requests: write
       issues: read
     steps:
-    - uses: metacall/contributing-action@6ce57e24ccc449b0f8c0a59622b6cebc993cbc43 # v1.0.0
+    - uses: metacall/contributing-action@6ce57e24ccc449b0f8c0a59622b6cebc993cbc43 # v0.1.0
       with:
         ready-labels: ready
         require-assignee: true
