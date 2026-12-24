@@ -616,22 +616,6 @@ sub_configure() {
 	# Coverage
 	if [ $BUILD_COVERAGE = 1 ]; then
 		BUILD_STRING="$BUILD_STRING -DOPTION_COVERAGE=On"
-		case "$OPERATIVE_SYSTEM" in
-			Darwin)
-				# CTest expects gcov's wording for files with no executable lines.
-				mkdir -p coverage-tools
-				cat > coverage-tools/gcov <<-'EOF'
-				#!/usr/bin/env bash
-				set -o pipefail
-				xcrun llvm-cov gcov "$@" | sed 's/^Lines executed:nan% of 0$/No executable lines/'
-				EOF
-				chmod +x coverage-tools/gcov
-				set -- "-DCOVERAGE_COMMAND=$ROOT_DIR/coverage-tools/gcov" -DCOVERAGE_EXTRA_FLAGS=-x
-				;;
-			MinGW)
-				set -- -DOPTION_BUILD_PLUGINS_BACKTRACE=OFF -DCOVERAGE_EXTRA_FLAGS=-x
-				;;
-		esac
 	else
 		BUILD_STRING="$BUILD_STRING -DOPTION_COVERAGE=Off"
 	fi
@@ -708,7 +692,7 @@ sub_configure() {
 		export CC=/usr/bin/clang
 		export CXX=/usr/bin/clang++
 	fi
-	cmake -Wno-dev -DOPTION_GIT_HOOKS=Off "$@" $BUILD_STRING "$SOURCE_DIR"
+	cmake -Wno-dev -DOPTION_GIT_HOOKS=Off $BUILD_STRING "$SOURCE_DIR"
 }
 
 sub_help() {

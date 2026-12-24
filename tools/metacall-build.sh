@@ -96,12 +96,7 @@ sub_build() {
 
 		# Coverage
 		if [ $BUILD_COVERAGE = 1 ]; then
-			if [ "$(uname -s)" = "Darwin" ]; then
-				# Use the same llvm-cov wrapper as CTest.
-				export PATH="$PWD/coverage-tools:$PATH"
-			fi
 			ctest -j$(getconf _NPROCESSORS_ONLN) --timeout 5400 -T Coverage
-			# set-small-bench performs about 15 billion comparisons across three repetitions.
 			gcovr -r ../source/ . --merge-lines --gcov-suspicious-hits-threshold 20000000000 \
 				--html-details coverage.html --json coverage.json
 			test -s coverage.html
