@@ -29,6 +29,8 @@
 struct plugin_descriptor_type *plugin_descriptor_create(char *path, char *library_name, char *symbol_iface_name)
 {
 	struct plugin_descriptor_type *descriptor = malloc(sizeof(struct plugin_descriptor_type));
+	struct dynlink_type *handle;
+	dynlink_symbol_addr address;
 
 	if (descriptor == NULL)
 	{
@@ -43,7 +45,7 @@ struct plugin_descriptor_type *plugin_descriptor_create(char *path, char *librar
 
 	log_write("metacall", LOG_LEVEL_DEBUG, "Loading plugin: %s", library_name);
 
-	struct dynlink_type *handle = dynlink_load(path, library_name, DYNLINK_FLAGS_BIND_LAZY | DYNLINK_FLAGS_BIND_GLOBAL);
+	handle = dynlink_load(path, library_name, DYNLINK_FLAGS_BIND_LAZY | DYNLINK_FLAGS_BIND_GLOBAL);
 
 	if (handle == NULL)
 	{
@@ -55,8 +57,6 @@ struct plugin_descriptor_type *plugin_descriptor_create(char *path, char *librar
 	descriptor->handle = handle;
 
 	log_write("metacall", LOG_LEVEL_DEBUG, "Loading plugin symbol: %s", symbol_iface_name);
-
-	dynlink_symbol_addr address;
 
 	if (dynlink_symbol(handle, symbol_iface_name, &address) != 0)
 	{

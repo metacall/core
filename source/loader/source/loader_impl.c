@@ -455,10 +455,11 @@ int loader_impl_dependencies_load(struct loader_impl_type *impl, const char *key
 			 * Reference: https://github.com/metacall/core/issues/760
 			 */
 			char library_path[PORTABILITY_PATH_SIZE] = { 0 };
+			struct dynlink_type *handle;
 
 			configuration_object_child_path(impl->config, paths_array[iterator], library_path);
 
-			struct dynlink_type *handle = dynlink_load_absolute(library_path, DYNLINK_FLAGS_BIND_LAZY | DYNLINK_FLAGS_BIND_GLOBAL);
+			handle = dynlink_load_absolute(library_path, DYNLINK_FLAGS_BIND_LAZY | DYNLINK_FLAGS_BIND_GLOBAL);
 
 			if (handle != NULL && set_insert(impl->library_map, (const set_key)key_str, (set_value)handle) == 0)
 			{
@@ -1348,6 +1349,7 @@ insert_handle_path_map_error:
 size_t loader_impl_handle_name(struct plugin_manager_type *manager, const loader_path path, loader_path result)
 {
 	struct vector_type *script_paths = plugin_manager_impl_type(manager, struct loader_manager_impl_type *)->script_paths;
+	size_t length;
 
 	if (script_paths != NULL)
 	{
@@ -1367,7 +1369,7 @@ size_t loader_impl_handle_name(struct plugin_manager_type *manager, const loader
 		}
 	}
 
-	size_t length = strnlen(path, LOADER_PATH_SIZE);
+	length = strnlen(path, LOADER_PATH_SIZE);
 
 	strncpy(result, path, length);
 
@@ -1985,6 +1987,8 @@ void loader_impl_destroy(struct plugin_type *p, struct loader_impl_type *impl)
 	{
 		if (p != NULL)
 		{
+			struct plugin_descriptor_type *desc;
+
 			if (impl->init == 0)
 			{
 				(void)loader_impl_destroy_runtime(impl);
@@ -1999,7 +2003,7 @@ void loader_impl_destroy(struct plugin_type *p, struct loader_impl_type *impl)
 			}
 
 			/* Remove the loader library from the library list */
-			struct plugin_descriptor_type *desc = plugin_desc(p);
+			desc = plugin_desc(p);
 
 			set_remove(impl->library_map, (set_key)desc->library_name);
 		}

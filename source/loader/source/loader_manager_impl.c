@@ -57,6 +57,7 @@ struct vector_type *loader_manager_impl_script_paths_initialize(void)
 	char *script_path = NULL;
 	size_t script_path_size = 0;
 	struct vector_type *script_paths = vector_create_type(char *);
+	size_t iterator, last = 0;
 
 	if (script_paths == NULL)
 	{
@@ -80,16 +81,17 @@ struct vector_type *loader_manager_impl_script_paths_initialize(void)
 	log_write("metacall", LOG_LEVEL_DEBUG, "Loader script path: %s", script_path);
 
 	/* Split multiple paths */
-	size_t iterator, last = 0;
-
 	for (iterator = 0; iterator < script_path_size; ++iterator)
 	{
 		if (script_path[iterator] == PORTABILITY_PATH_DELIMITER || script_path[iterator] == '\0')
 		{
+			char **script_path_ptr;
+			size_t size;
+
 			script_path[iterator] = '\0';
 			vector_push_back_empty(script_paths);
-			char **script_path_ptr = vector_back(script_paths);
-			size_t size = iterator - last + 1;
+			script_path_ptr = vector_back(script_paths);
+			size = iterator - last + 1;
 
 			*script_path_ptr = malloc(sizeof(char) * size);
 
