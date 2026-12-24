@@ -406,14 +406,15 @@ error_callback_state:
 error_args_tuple:
 	Py_DecRef(coroutine);
 error:
+	/* Return the python exception as a throwable so the caller can handle it */
 	if (PyErr_Occurred() != NULL)
 	{
-		py_loader_impl_error_print(py_impl);
+		v = py_loader_impl_throwable_value(py_impl);
 	}
 
 	py_loader_thread_release();
 
-	return NULL;
+	return v;
 }
 
 void future_py_interface_destroy(struct future_type *f, future_impl impl)
