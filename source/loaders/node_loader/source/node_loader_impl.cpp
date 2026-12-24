@@ -4843,12 +4843,27 @@ napi_value node_loader_impl_future_await(struct loader_impl_node_type *node_impl
 	/* Await to the future, the promise is resolved or rejected from its callbacks */
 	struct value_type *ret = future_await(f, &node_loader_impl_promise_resolve, &node_loader_impl_promise_reject, handle_promise_safe);
 
-	if (ret == NULL)
+	if (ret == NULL || value_type_id(ret) == TYPE_THROWABLE)
 	{
 		/* The future can not be awaited (for example, its loader does not implement await), close the handle so it does not keep the event loop alive */
-		handle_promise_safe->destroy();
+		if (handle_promise_safe->result == NULL)
+		{
+			handle_promise_safe->destroy();
+		}
 
-		napi_throw_error(env, nullptr, "NodeJS Loader future could not be awaited");
+		if (ret == NULL)
+		{
+			napi_throw_error(env, nullptr, "NodeJS Loader future could not be awaited");
+		}
+		else
+		{
+			/* The loader returned the error as a throwable, so throw it into JavaScript */
+			napi_value result = node_loader_impl_value_to_napi(node_impl, env, ret);
+
+			napi_throw(env, result);
+
+			value_type_destroy(ret);
+		}
 
 		return nullptr;
 	}
