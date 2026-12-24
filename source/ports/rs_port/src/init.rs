@@ -1,9 +1,10 @@
 use crate::{
     bindings::{metacall_destroy, metacall_initialize, metacall_is_initialized},
-    types::MetaCallInitError,
+    error::MetaCallInitError,
 };
 use std::ptr;
 
+/// Destroys MetaCall when dropped, it is returned by [initialize].
 pub struct MetaCallDestroy(unsafe extern "C" fn());
 
 impl Drop for MetaCallDestroy {
