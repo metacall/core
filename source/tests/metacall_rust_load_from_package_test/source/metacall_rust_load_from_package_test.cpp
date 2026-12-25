@@ -170,3 +170,21 @@ TEST_F(metacall_rust_load_from_mem_test, DefaultConstructor)
 
 	metacall_destroy();
 }
+
+/* Only the first lib prefix is removed from the name of the package, liblibrary is the crate library */
+TEST_F(metacall_rust_load_from_mem_test, LibPrefix)
+{
+	const char *rs_script = "liblibrary.rlib";
+
+	ASSERT_EQ((int)0, (int)metacall_initialize());
+
+	EXPECT_EQ((int)0, (int)metacall_load_from_package("rs", rs_script, NULL));
+
+	metacall_value_t *ret = metacallv_s("library_value", metacall_null_args, 0);
+	ASSERT_NE((metacall_value_t *)NULL, (metacall_value_t *)ret);
+	EXPECT_EQ((enum metacall_value_id)METACALL_INT, (enum metacall_value_id)metacall_value_id(ret));
+	EXPECT_EQ((int)7, (int)metacall_value_to_int(ret));
+	metacall_value_destroy(ret);
+
+	metacall_destroy();
+}

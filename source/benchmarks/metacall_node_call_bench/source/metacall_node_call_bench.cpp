@@ -23,6 +23,10 @@
 #include <metacall/metacall.h>
 #include <metacall/metacall_loaders.h>
 
+#include <atomic>
+#include <thread>
+#include <vector>
+
 class metacall_node_call_bench : public benchmark::Fixture
 {
 public:
@@ -151,6 +155,13 @@ BENCHMARK_DEFINE_F(metacall_node_call_bench, call_async)
 	const int64_t call_count = 100000;
 	const int64_t call_size = sizeof(double) * 3; // (double, double) -> double
 
+	struct async_counters
+	{
+		std::atomic<int64_t> resolved{ 0 };
+		std::atomic<int64_t> rejected{ 0 };
+		std::atomic<int64_t> invalid{ 0 };
+	};
+
 	// Print memory usage
 	// metacall_value_destroy(metacall("mem_check"));
 
@@ -166,41 +177,74 @@ BENCHMARK_DEFINE_F(metacall_node_call_bench, call_async)
 				metacall_value_create_double(0.0)
 			};
 
+			async_counters counters;
+
+			std::vector<metacall_value_t *> futures;
+
+			futures.reserve(call_count);
+
 			state.ResumeTiming();
 
+			/* Submit all the calls without waiting for any of them to be resolved */
 			for (int64_t it = 0; it < call_count; ++it)
 			{
-				metacall_value_t *ret = metacall_await(
+				futures.push_back(metacall_await(
 					"int_mem_async_type", args, [](metacall_value_t *result, void *data) -> metacall_value_t * {
-						benchmark::State *state = static_cast<benchmark::State *>(data);
+						async_counters *counters = static_cast<async_counters *>(data);
 
 						if (metacall_value_to_double(result) != 0.0)
 						{
-							state->SkipWithError("Invalid return value from int_mem_async_type");
+							counters->invalid.fetch_add(1, std::memory_order_relaxed);
 						}
 
-						state->PauseTiming();
+						counters->resolved.fetch_add(1, std::memory_order_release);
+
+						return NULL; },
+					[](metacall_value_t *, void *data) -> metacall_value_t * {
+						async_counters *counters = static_cast<async_counters *>(data);
+
+						counters->rejected.fetch_add(1, std::memory_order_release);
 
 						return NULL;
 					},
-					NULL, static_cast<void *>(&state));
+					static_cast<void *>(&counters)));
+			}
 
-				if (ret == NULL)
-				{
-					state.SkipWithError("Null return value from int_mem_async_type");
-				}
-
-				if (metacall_value_id(ret) != METACALL_FUTURE)
-				{
-					state.SkipWithError("Invalid return type from int_mem_async_type");
-				}
-
-				metacall_value_destroy(ret);
-
-				state.ResumeTiming();
+			/* Wait for the whole batch to be resolved */
+			while (counters.resolved.load(std::memory_order_acquire) + counters.rejected.load(std::memory_order_acquire) < call_count)
+			{
+				std::this_thread::yield();
 			}
 
 			state.PauseTiming();
+
+			if (counters.rejected.load() != 0)
+			{
+				state.SkipWithError("Rejected promise from int_mem_async_type");
+			}
+
+			if (counters.invalid.load() != 0)
+			{
+				state.SkipWithError("Invalid return value from int_mem_async_type");
+			}
+
+			/* The futures are destroyed out of the measurement, destroying them requires a call to the JavaScript thread */
+			for (auto future : futures)
+			{
+				if (future == NULL)
+				{
+					state.SkipWithError("Null return value from int_mem_async_type");
+				}
+				else
+				{
+					if (metacall_value_id(future) != METACALL_FUTURE)
+					{
+						state.SkipWithError("Invalid return type from int_mem_async_type");
+					}
+
+					metacall_value_destroy(future);
+				}
+			}
 
 			for (auto arg : args)
 			{
@@ -215,10 +259,12 @@ BENCHMARK_DEFINE_F(metacall_node_call_bench, call_async)
 	state.SetLabel("MetaCall NodeJS Call Benchmark - Async Call");
 	state.SetBytesProcessed(call_size * call_count);
 	state.SetItemsProcessed(call_count);
+	state.counters["time_per_call"] = benchmark::Counter(static_cast<double>(call_count), benchmark::Counter::kIsIterationInvariantRate | benchmark::Counter::kInvert);
 }
 
 BENCHMARK_REGISTER_F(metacall_node_call_bench, call_async)
 	->Unit(benchmark::kMillisecond)
+	->UseRealTime()
 	->Iterations(1)
 	->Repetitions(3);
 
@@ -268,7 +314,7 @@ int main(int argc, char **argv)
 			"module.exports = {\n"
 			"	mem_check,\n"
 			"	int_mem_type: (left, right) => 0,\n"
-			"	int_mem_async_type: async (left, right) => new Promise(resolve => 0),\n"
+			"	int_mem_async_type: async (left, right) => 0,\n"
 			"};\n";
 
 		if (metacall_load_from_memory(tag, int_mem_type, sizeof(int_mem_type), NULL) != 0)

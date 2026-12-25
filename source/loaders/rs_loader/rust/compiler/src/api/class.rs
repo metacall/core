@@ -3,7 +3,7 @@ use super::object::{
 };
 use super::*;
 use crate::wrapper::class;
-use crate::Class;
+use crate::{Class, FunctionType};
 
 use std::{
     ffi::{CStr, CString},
@@ -243,11 +243,20 @@ pub unsafe fn create_class(loader_impl: OpaqueType, create: ClassCreate) -> Opaq
     for method in class_info.methods.iter() {
         let name =
             CString::new(method.name.clone()).expect("Failed to convert function name to C string");
+
+        // The receiver (self) is the object the method is called on, not an argument, so it must
+        // not be part of the signature, otherwise every argument is cast to the previous parameter type
+        let params: Vec<_> = method
+            .args
+            .iter()
+            .filter(|param| !matches!(param.ty, FunctionType::This))
+            .collect();
+
         let m = unsafe {
             method_create(
                 class,
                 name.as_ptr(),
-                method.args.len(),
+                params.len(),
                 std::ptr::null_mut(),
                 0,
                 0,
@@ -261,7 +270,7 @@ pub unsafe fn create_class(loader_impl: OpaqueType, create: ClassCreate) -> Opaq
             signature_set_return(s, resolve_return_type(loader_impl, method.ret.as_ref()));
         };
 
-        for (idx, param) in method.args.iter().enumerate() {
+        for (idx, param) in params.into_iter().enumerate() {
             let name = CString::new(param.name.clone())
                 .expect("Failed to convert function parameter name to C string");
 

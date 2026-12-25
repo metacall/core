@@ -79,8 +79,13 @@ extern char **environ;
 #include <cstring>
 
 #include <atomic>
+#include <chrono>
 #include <string>
 #include <thread>
+
+#if defined(_MSC_VER) && (defined(_M_IX86) || defined(_M_X64))
+	#include <intrin.h>
+#endif
 
 /* Disable warnings from V8 and NodeJS */
 #if defined(_MSC_VER)
@@ -326,9 +331,8 @@ template <typename T>
 struct loader_impl_threadsafe_type
 {
 	napi_threadsafe_function threadsafe_function = nullptr;
-	std::atomic<bool> threadsafe_function_released{};
 
-	void initialize(napi_env env, std::string name, void (*safe_func_ptr)(napi_env, T *), bool release_safe = false)
+	void initialize(napi_env env, std::string name, void (*safe_func_ptr)(napi_env, T *))
 	{
 		napi_value func_safe_ptr = nullptr;
 
@@ -344,26 +348,13 @@ struct loader_impl_threadsafe_type
 
 		node_loader_impl_exception(env, status);
 
-		/* Use the amoun of available threads as initial thread count */
-		unsigned int processor_count = std::thread::hardware_concurrency();
-
-		/* Register safety function for controlling release of thread safe function */
-		threadsafe_function_released.store(false);
-
-		auto finalize_callback = [](napi_env, void *finalize_data, void *) {
-			loader_impl_threadsafe_type *threadsafe_function = static_cast<loader_impl_threadsafe_type *>(finalize_data);
-			threadsafe_function->threadsafe_function_released.store(true);
-		};
-
-		auto finalize_cb_null = static_cast<void (*)(napi_env, void *, void *)>(nullptr);
-
 		/* Cast the safe function */
 		node_loader_impl_func_call_js_safe_cast<T> safe_cast(safe_func_ptr);
 
 		status = napi_create_threadsafe_function(env, func_safe_ptr,
 			nullptr, threadsafe_func_name,
-			0, processor_count,
-			this, release_safe ? finalize_callback : finalize_cb_null,
+			0, 1,
+			this, nullptr,
 			safe_cast.context, &node_loader_impl_func_call_js_safe<T>,
 			&threadsafe_function);
 
@@ -372,63 +363,18 @@ struct loader_impl_threadsafe_type
 
 	void invoke(loader_impl_async_safe_type<T> &async_safe)
 	{
-		/* Lock the mutex */
-		async_safe.lock();
-
-		/* Acquire the thread safe function in order to do the call */
-		napi_status status = napi_acquire_threadsafe_function(threadsafe_function);
-
-		if (status != napi_ok)
-		{
-			log_write("metacall", LOG_LEVEL_ERROR, "Invalid to aquire thread safe function invoke function in NodeJS loader");
-		}
-
 		/* Execute the thread safe call in a nonblocking manner */
-		status = napi_call_threadsafe_function(threadsafe_function, &async_safe, napi_tsfn_nonblocking);
+		napi_status status = napi_call_threadsafe_function(threadsafe_function, &async_safe, napi_tsfn_nonblocking);
 
 		if (status != napi_ok)
 		{
 			log_write("metacall", LOG_LEVEL_ERROR, "Invalid to call to thread safe function invoke function in NodeJS loader");
 		}
-
-		/* Wait for the execution of the safe call */
-		async_safe.wait();
 	}
 
-	void release(loader_impl_async_safe_type<T> &async_safe)
+	void finalize(napi_env env)
 	{
-		/* Unlock the mutex */
-		async_safe.unlock();
-
-		/* Release call safe function */
 		napi_status status = napi_release_threadsafe_function(threadsafe_function, napi_tsfn_release);
-
-		if (status != napi_ok)
-		{
-			log_write("metacall", LOG_LEVEL_ERROR, "Invalid to release thread safe function invoke function in NodeJS loader");
-		}
-	}
-
-	void release_safe(loader_impl_async_safe_type<T> &async_safe)
-	{
-		/* Unlock the mutex */
-		async_safe.unlock();
-
-		if (!threadsafe_function_released.load())
-		{
-			/* Release call safe function */
-			napi_status status = napi_release_threadsafe_function(threadsafe_function, napi_tsfn_release);
-
-			if (status != napi_ok)
-			{
-				log_write("metacall", LOG_LEVEL_ERROR, "Invalid to release thread safe function invoke function in NodeJS loader");
-			}
-		}
-	}
-
-	void abort(napi_env env)
-	{
-		napi_status status = napi_release_threadsafe_function(threadsafe_function, napi_tsfn_abort);
 
 		node_loader_impl_exception(env, status);
 	}
@@ -517,6 +463,231 @@ struct loader_impl_async_func_call_safe_type
 
 	loader_impl_async_func_call_safe_type(struct loader_impl_node_type *node_impl, struct function_type *func, struct loader_impl_node_function_type *node_func, struct value_type *args[], size_t size) :
 		node_impl(node_impl), func(func), node_func(node_func), args(args), size(size), recv(nullptr), ret(NULL) {}
+};
+
+static inline void node_loader_impl_cpu_relax()
+{
+#if defined(_MSC_VER) && (defined(_M_IX86) || defined(_M_X64))
+	_mm_pause();
+#elif (defined(__GNUC__) || defined(__clang__)) && (defined(__i386__) || defined(__x86_64__))
+	__builtin_ia32_pause();
+#elif (defined(__GNUC__) || defined(__clang__)) && defined(__aarch64__)
+	__asm__ __volatile__("yield");
+#endif
+}
+
+/* Function calls from other threads go through an async handle instead of a thread safe function.
+* While calls keep coming, the JavaScript thread keeps polling for them from an idle handle instead of
+* sleeping in the event loop, and the caller spins waiting for the result instead of sleeping in a
+* condition, so neither side pays a wake up (an eventfd write plus an epoll wake up, or a futex wake up),
+* which is most of the cost of a call between threads */
+struct loader_impl_async_func_call_type
+{
+	/* Time the caller spins before sleeping, long enough to cover the wake up of the JavaScript thread plus a short call */
+	static std::chrono::microseconds spin_limit()
+	{
+		return std::chrono::microseconds(50);
+	}
+
+	/* Time the JavaScript thread keeps polling after the last call before going back to sleep */
+	static std::chrono::microseconds poll_limit()
+	{
+		return std::chrono::microseconds(100);
+	}
+
+	uv_async_t async_handle{};
+	uv_idle_t idle_handle{};
+	bool initialized = false;
+	bool spin = false;								   /* Spin and poll only when the JavaScript thread can run in parallel */
+	bool polling = false;							   /* Only accessed from the JavaScript thread */
+	std::chrono::steady_clock::time_point last_call{}; /* Only accessed from the JavaScript thread */
+	uv_mutex_t caller_mutex{};						   /* Serializes the callers, there is only one pending call */
+	uv_mutex_t mutex{};
+	uv_cond_t cond{};
+	std::atomic<loader_impl_async_func_call_safe_type *> pending{ nullptr };
+	std::atomic_bool sleeping{ true };
+	std::atomic_bool done{ false };
+
+	int initialize(struct loader_impl_node_type *node_impl, uv_loop_t *loop, void (*async_cb)(uv_async_t *))
+	{
+		if (uv_mutex_init(&caller_mutex) != 0)
+		{
+			return 1;
+		}
+
+		if (uv_mutex_init(&mutex) != 0)
+		{
+			uv_mutex_destroy(&caller_mutex);
+			return 1;
+		}
+
+		if (uv_cond_init(&cond) != 0)
+		{
+			uv_mutex_destroy(&mutex);
+			uv_mutex_destroy(&caller_mutex);
+			return 1;
+		}
+
+		if (uv_async_init(loop, &async_handle, async_cb) != 0)
+		{
+			uv_cond_destroy(&cond);
+			uv_mutex_destroy(&mutex);
+			uv_mutex_destroy(&caller_mutex);
+			return 1;
+		}
+
+		/* The idle handle cannot fail on initialization */
+		uv_idle_init(loop, &idle_handle);
+
+		/* The idle handle does not keep the event loop alive, it only keeps it polling while it is active */
+		union
+		{
+			uv_handle_t *handle;
+			uv_idle_t *idle;
+		} handle_cast;
+
+		handle_cast.idle = &idle_handle;
+
+		uv_unref(handle_cast.handle);
+
+		async_handle.data = static_cast<void *>(node_impl);
+		idle_handle.data = static_cast<void *>(node_impl);
+
+		spin = std::thread::hardware_concurrency() > 1;
+
+		initialized = true;
+
+		return 0;
+	}
+
+	/* Called from the caller thread, blocks until the JavaScript thread has executed the call */
+	void invoke(loader_impl_async_func_call_safe_type *func_call_safe)
+	{
+		uv_mutex_lock(&caller_mutex);
+
+		done.store(false, std::memory_order_relaxed);
+
+		/* Publish the call before checking if the JavaScript thread sleeps, it publishes that it sleeps before
+		* checking for a call, so at least one of both sees the other and the call cannot be lost */
+		pending.store(func_call_safe, std::memory_order_seq_cst);
+
+		if (sleeping.load(std::memory_order_seq_cst))
+		{
+			uv_async_send(&async_handle);
+		}
+
+		if (spin)
+		{
+			const auto spin_end = std::chrono::steady_clock::now() + spin_limit();
+
+			while (done.load(std::memory_order_acquire) == false && std::chrono::steady_clock::now() < spin_end)
+			{
+				node_loader_impl_cpu_relax();
+			}
+		}
+
+		uv_mutex_lock(&mutex);
+
+		while (done.load(std::memory_order_relaxed) == false)
+		{
+			uv_cond_wait(&cond, &mutex);
+		}
+
+		uv_mutex_unlock(&mutex);
+
+		uv_mutex_unlock(&caller_mutex);
+	}
+
+	/* Called from the JavaScript thread, takes the pending call, if any */
+	loader_impl_async_func_call_safe_type *take()
+	{
+		return pending.exchange(nullptr, std::memory_order_acq_rel);
+	}
+
+	/* Called from the JavaScript thread once the call has been executed, wakes up the caller */
+	void complete()
+	{
+		last_call = std::chrono::steady_clock::now();
+
+		uv_mutex_lock(&mutex);
+		done.store(true, std::memory_order_release);
+		uv_cond_signal(&cond);
+		uv_mutex_unlock(&mutex);
+	}
+
+	/* Called from the JavaScript thread when it is woken up by a call */
+	void wake(void (*idle_cb)(uv_idle_t *))
+	{
+		if (spin == false)
+		{
+			return;
+		}
+
+		sleeping.store(false, std::memory_order_seq_cst);
+
+		last_call = std::chrono::steady_clock::now();
+
+		if (polling == false)
+		{
+			uv_idle_start(&idle_handle, idle_cb);
+			polling = true;
+		}
+	}
+
+	/* Called from the JavaScript thread when there was no call to poll, returns true if a call was submitted meanwhile */
+	bool sleep()
+	{
+		if (std::chrono::steady_clock::now() - last_call < poll_limit())
+		{
+			return false;
+		}
+
+		sleeping.store(true, std::memory_order_seq_cst);
+
+		if (pending.load(std::memory_order_seq_cst) != nullptr)
+		{
+			sleeping.store(false, std::memory_order_seq_cst);
+			return true;
+		}
+
+		uv_idle_stop(&idle_handle);
+		polling = false;
+
+		return false;
+	}
+
+	/* Called from the JavaScript thread */
+	void close()
+	{
+		if (initialized == false)
+		{
+			return;
+		}
+
+		initialized = false;
+
+		union
+		{
+			uv_handle_t *handle;
+			uv_async_t *async;
+			uv_idle_t *idle;
+		} handle_cast;
+
+		handle_cast.async = &async_handle;
+
+		uv_close(handle_cast.handle, nullptr);
+
+		handle_cast.idle = &idle_handle;
+
+		uv_idle_stop(handle_cast.idle);
+		uv_close(handle_cast.handle, nullptr);
+
+		polling = false;
+
+		uv_cond_destroy(&cond);
+		uv_mutex_destroy(&mutex);
+		uv_mutex_destroy(&caller_mutex);
+	}
 };
 
 struct loader_impl_async_func_await_safe_type
@@ -697,6 +868,8 @@ struct loader_impl_node_type
 	napi_env env = nullptr;						  /* Used for storing environment for reentrant calls */
 	napi_ref global_ref = nullptr;				  /* Store global reference */
 	napi_ref function_table_object_ref = nullptr; /* Store function table reference registered by the trampoline */
+	napi_ref await_function_ref = nullptr;		  /* Store await function of the function table, used on each function await */
+	napi_ref await_future_ref = nullptr;		  /* Store await future of the function table, used on each future await */
 
 	loader_impl_threadsafe_type<loader_impl_async_initialize_safe_type> threadsafe_initialize;
 	loader_impl_threadsafe_type<loader_impl_async_execution_path_safe_type> threadsafe_execution_path;
@@ -704,7 +877,7 @@ struct loader_impl_node_type
 	loader_impl_threadsafe_type<loader_impl_async_load_from_memory_safe_type> threadsafe_load_from_memory;
 	loader_impl_threadsafe_type<loader_impl_async_clear_safe_type> threadsafe_clear;
 	loader_impl_threadsafe_type<loader_impl_async_discover_safe_type> threadsafe_discover;
-	loader_impl_threadsafe_type<loader_impl_async_func_call_safe_type> threadsafe_func_call;
+	loader_impl_async_func_call_type async_func_call;
 	loader_impl_threadsafe_type<loader_impl_async_func_await_safe_type> threadsafe_func_await;
 	loader_impl_threadsafe_type<loader_impl_async_func_destroy_safe_type> threadsafe_func_destroy;
 	loader_impl_threadsafe_type<loader_impl_async_future_await_safe_type> threadsafe_future_await;
@@ -1839,32 +2012,56 @@ struct loader_impl_threadsafe_invoke_type
 	loader_impl_threadsafe_invoke_type(loader_impl_threadsafe_type<T> &threadsafe_func, T &func_safe) :
 		threadsafe_func(threadsafe_func), async_safe(func_safe)
 	{
+		/* Lock the mutex */
+		async_safe.lock();
+
+		/* Invoke the function */
 		threadsafe_func.invoke(async_safe);
+
+		/* Wait for the execution of the safe call */
+		async_safe.wait();
 	}
 
 	~loader_impl_threadsafe_invoke_type()
 	{
-		threadsafe_func.release(async_safe);
+		/* Unlock the mutex */
+		async_safe.unlock();
 	}
 };
 
-template <typename T>
-struct loader_impl_threadsafe_invoke_safe_type
+static void node_loader_impl_async_func_call_run(struct loader_impl_node_type *node_impl)
 {
-	loader_impl_threadsafe_type<T> &threadsafe_func;
-	loader_impl_async_safe_type<T> async_safe;
+	loader_impl_async_func_call_safe_type *func_call_safe = node_impl->async_func_call.take();
 
-	loader_impl_threadsafe_invoke_safe_type(loader_impl_threadsafe_type<T> &threadsafe_func, T &func_safe) :
-		threadsafe_func(threadsafe_func), async_safe(func_safe)
+	/* Async sends can be coalesced and calls can be taken by the poll, so there may be no pending call */
+	if (func_call_safe == nullptr)
 	{
-		threadsafe_func.invoke(async_safe);
+		return;
 	}
 
-	~loader_impl_threadsafe_invoke_safe_type()
+	node_loader_impl_func_call_safe(node_impl->env, func_call_safe);
+
+	node_impl->async_func_call.complete();
+}
+
+static void node_loader_impl_async_func_call_poll(uv_idle_t *handle)
+{
+	struct loader_impl_node_type *node_impl = static_cast<struct loader_impl_node_type *>(handle->data);
+
+	if (node_impl->async_func_call.pending.load(std::memory_order_acquire) != nullptr || node_impl->async_func_call.sleep())
 	{
-		threadsafe_func.release_safe(async_safe);
+		node_loader_impl_async_func_call_run(node_impl);
 	}
-};
+}
+
+static void node_loader_impl_async_func_call(uv_async_t *handle)
+{
+	struct loader_impl_node_type *node_impl = static_cast<struct loader_impl_node_type *>(handle->data);
+
+	node_impl->async_func_call.wake(&node_loader_impl_async_func_call_poll);
+
+	node_loader_impl_async_func_call_run(node_impl);
+}
 
 struct value_type *function_node_interface_invoke(struct function_type *func, function_impl impl, struct value_type *args[], size_t size)
 {
@@ -1887,8 +2084,14 @@ struct value_type *function_node_interface_invoke(struct function_type *func, fu
 		return func_call_safe.ret;
 	}
 
-	/* Submit the task to the async queue */
-	loader_impl_threadsafe_invoke_type<loader_impl_async_func_call_safe_type> invoke(node_impl->threadsafe_func_call, func_call_safe);
+	if (node_impl->async_func_call.initialized == false)
+	{
+		log_write("metacall", LOG_LEVEL_ERROR, "Invalid function call in NodeJS loader, the async function call handle is not initialized");
+		return NULL;
+	}
+
+	/* Submit the call to the JavaScript thread */
+	node_impl->async_func_call.invoke(&func_call_safe);
 
 	return func_call_safe.ret;
 }
@@ -2342,133 +2545,82 @@ void node_loader_impl_async_func_await_finalize(napi_env, void *finalize_data, v
 
 void node_loader_impl_func_await_safe(napi_env env, loader_impl_async_func_await_safe_type *func_await_safe)
 {
-	static const char await_str[] = "await_function";
-	napi_value await_str_value = nullptr;
-	napi_value function_table_object = nullptr;
+	struct loader_impl_node_type *node_impl = func_await_safe->node_impl;
 	napi_value function_await = nullptr;
-	bool result = false;
 	napi_value argv[3] = {};
 	napi_handle_scope handle_scope = nullptr;
+
+	if (node_impl->await_function_ref == nullptr)
+	{
+		napi_throw_type_error(env, nullptr, "Invalid function await_function in function table object");
+		return;
+	}
 
 	/* Create scope */
 	napi_status status = napi_open_handle_scope(env, &handle_scope);
 
 	node_loader_impl_exception(env, status);
 
-	/* Get function table object from reference */
-	status = napi_get_reference_value(env, func_await_safe->node_impl->function_table_object_ref, &function_table_object);
+	/* Get await function from its reference */
+	status = napi_get_reference_value(env, node_impl->await_function_ref, &function_await);
 
 	node_loader_impl_exception(env, status);
 
-	/* Retrieve resolve function from object table */
-	status = napi_create_string_utf8(env, await_str, sizeof(await_str) - 1, &await_str_value);
+	/* Allocate trampoline object */
+	struct loader_impl_async_func_await_trampoline_type *trampoline = new loader_impl_async_func_await_trampoline_type();
 
-	node_loader_impl_exception(env, status);
-
-	status = napi_has_own_property(env, function_table_object, await_str_value, &result);
-
-	node_loader_impl_exception(env, status);
-
-	if (result == true)
+	if (trampoline != nullptr)
 	{
-		napi_valuetype valuetype{};
+		struct loader_impl_node_function_type *node_func = func_await_safe->node_func;
+		size_t args_size = func_await_safe->size;
+		struct value_type **args = func_await_safe->args;
 
-		status = napi_get_named_property(env, function_table_object, await_str, &function_await);
+		/* Get function reference */
+		status = napi_get_reference_value(env, node_func->func_ref, &argv[0]);
 
 		node_loader_impl_exception(env, status);
 
-		status = napi_typeof(env, function_await, &valuetype);
+		/* Create array for arguments */
+		status = napi_create_array_with_length(env, args_size, &argv[1]);
 
 		node_loader_impl_exception(env, status);
 
-		if (valuetype != napi_function)
+		/* Build parameters */
+		for (size_t args_count = 0; args_count < args_size; ++args_count)
 		{
-			napi_throw_type_error(env, nullptr, "Invalid function test in function table object");
+			napi_value arg = node_loader_impl_value_to_napi(node_impl, env, args[args_count]);
+
+			status = napi_set_element(env, argv[1], static_cast<uint32_t>(args_count), arg);
+
+			node_loader_impl_exception(env, status);
 		}
-		else
-		{
-			/* Allocate trampoline object */
-			struct loader_impl_async_func_await_trampoline_type *trampoline = new loader_impl_async_func_await_trampoline_type();
 
-			if (trampoline != nullptr)
-			{
-				struct signature_type *s = function_signature(func_await_safe->func);
-				const size_t signature_args_size = signature_count(s);
-				struct loader_impl_node_function_type *node_func = func_await_safe->node_func;
+		/* Set trampoline object values */
+		trampoline->node_impl = node_impl;
+		trampoline->resolve_trampoline = &node_loader_impl_async_func_resolve;
+		trampoline->reject_trampoline = &node_loader_impl_async_func_reject;
+		trampoline->resolve_callback = func_await_safe->resolve_callback;
+		trampoline->reject_callback = func_await_safe->reject_callback;
+		trampoline->context = func_await_safe->context;
 
-				/* Get function reference */
-				status = napi_get_reference_value(env, node_func->func_ref, &argv[0]);
+		/* Pass the C trampoline as an external, its finalizer releases it when the external is collected */
+		status = napi_create_external(env, static_cast<void *>(trampoline), &node_loader_impl_async_func_await_finalize, nullptr, &argv[2]);
 
-				node_loader_impl_exception(env, status);
+		node_loader_impl_exception(env, status);
 
-				/* Create array for arguments */
-				status = napi_create_array(env, &argv[1]);
+		/* Call to function */
+		napi_value global = nullptr, await_return = nullptr;
 
-				node_loader_impl_exception(env, status);
+		status = napi_get_reference_value(env, node_impl->global_ref, &global);
 
-				/* Get push property from array */
-				napi_value push_func = nullptr;
+		node_loader_impl_exception(env, status);
 
-				status = napi_get_named_property(env, argv[1], "push", &push_func);
+		status = napi_call_function(env, global, function_await, 3, argv, &await_return);
 
-				node_loader_impl_exception(env, status);
+		node_loader_impl_exception(env, status);
 
-				/* Get function data */
-				size_t args_size = func_await_safe->size;
-				struct value_type **args = func_await_safe->args;
-
-				/* Allocate dynamically more space for values in case of variable arguments */
-				napi_value *func_argv = args_size > signature_args_size ? new napi_value[args_size] : node_func->argv;
-
-				/* Build parameters */
-				for (size_t args_count = 0; args_count < args_size; ++args_count)
-				{
-					/* Define parameter */
-					func_argv[args_count] = node_loader_impl_value_to_napi(func_await_safe->node_impl, env, args[args_count]);
-
-					/* Push parameter to the array */
-					status = napi_call_function(env, argv[1], push_func, 1, &func_argv[args_count], NULL);
-
-					node_loader_impl_exception(env, status);
-				}
-
-				/* Set trampoline object values */
-				trampoline->node_impl = func_await_safe->node_impl;
-				trampoline->resolve_trampoline = &node_loader_impl_async_func_resolve;
-				trampoline->reject_trampoline = &node_loader_impl_async_func_reject;
-				trampoline->resolve_callback = func_await_safe->resolve_callback;
-				trampoline->reject_callback = func_await_safe->reject_callback;
-				trampoline->context = func_await_safe->context;
-
-				/* Set the C trampoline object as JS wrapped object */
-				status = napi_create_object(env, &argv[2]);
-
-				node_loader_impl_exception(env, status);
-
-				status = napi_wrap(env, argv[2], static_cast<void *>(trampoline), &node_loader_impl_async_func_await_finalize, nullptr, nullptr);
-
-				node_loader_impl_exception(env, status);
-
-				/* Call to function */
-				napi_value global = nullptr, await_return = nullptr;
-
-				status = napi_get_reference_value(env, func_await_safe->node_impl->global_ref, &global);
-
-				node_loader_impl_exception(env, status);
-
-				status = napi_call_function(env, global, function_await, 3, argv, &await_return);
-
-				node_loader_impl_exception(env, status);
-
-				/* Proccess the await return */
-				func_await_safe->ret = node_loader_impl_napi_to_value(func_await_safe->node_impl, env, func_await_safe->recv, await_return);
-
-				if (args_size > signature_args_size)
-				{
-					delete[] (func_argv);
-				}
-			}
-		}
+		/* Proccess the await return */
+		func_await_safe->ret = node_loader_impl_napi_to_value(node_impl, env, func_await_safe->recv, await_return);
 	}
 
 	/* Close scope */
@@ -2499,93 +2651,63 @@ void node_loader_impl_func_destroy_safe(napi_env env, loader_impl_async_func_des
 
 void node_loader_impl_future_await_safe(napi_env env, loader_impl_async_future_await_safe_type *future_await_safe)
 {
-	static const char await_str[] = "await_future";
-	napi_value await_str_value = nullptr;
-	napi_value function_table_object = nullptr;
+	struct loader_impl_node_type *node_impl = future_await_safe->node_impl;
 	napi_value future_await = nullptr;
-	bool result = false;
 	napi_value argv[2] = {};
 	napi_handle_scope handle_scope = nullptr;
+
+	if (node_impl->await_future_ref == nullptr)
+	{
+		napi_throw_type_error(env, nullptr, "Invalid function await_future in function table object");
+		return;
+	}
 
 	/* Create scope */
 	napi_status status = napi_open_handle_scope(env, &handle_scope);
 
 	node_loader_impl_exception(env, status);
 
-	/* Get function table object from reference */
-	status = napi_get_reference_value(env, future_await_safe->node_impl->function_table_object_ref, &function_table_object);
+	/* Get await future function from its reference */
+	status = napi_get_reference_value(env, node_impl->await_future_ref, &future_await);
 
 	node_loader_impl_exception(env, status);
 
-	/* Retrieve resolve function from object table */
-	status = napi_create_string_utf8(env, await_str, sizeof(await_str) - 1, &await_str_value);
+	/* Allocate trampoline object */
+	struct loader_impl_async_func_await_trampoline_type *trampoline = new loader_impl_async_func_await_trampoline_type();
 
-	node_loader_impl_exception(env, status);
-
-	status = napi_has_own_property(env, function_table_object, await_str_value, &result);
-
-	node_loader_impl_exception(env, status);
-
-	if (result == true)
+	if (trampoline != nullptr)
 	{
-		napi_valuetype valuetype{};
-
-		status = napi_get_named_property(env, function_table_object, await_str, &future_await);
-
-		node_loader_impl_exception(env, status);
-
-		status = napi_typeof(env, future_await, &valuetype);
+		/* Get function reference */
+		status = napi_get_reference_value(env, future_await_safe->node_future->promise_ref, &argv[0]);
 
 		node_loader_impl_exception(env, status);
 
-		if (valuetype != napi_function)
-		{
-			napi_throw_type_error(env, nullptr, "Invalid function await_future in function table object");
-		}
-		else
-		{
-			/* Allocate trampoline object */
-			struct loader_impl_async_func_await_trampoline_type *trampoline = new loader_impl_async_func_await_trampoline_type();
+		/* Set trampoline object values */
+		trampoline->node_impl = node_impl;
+		trampoline->resolve_trampoline = &node_loader_impl_async_func_resolve;
+		trampoline->reject_trampoline = &node_loader_impl_async_func_reject;
+		trampoline->resolve_callback = future_await_safe->resolve_callback;
+		trampoline->reject_callback = future_await_safe->reject_callback;
+		trampoline->context = future_await_safe->context;
 
-			if (trampoline != nullptr)
-			{
-				/* Get function reference */
-				status = napi_get_reference_value(env, future_await_safe->node_future->promise_ref, &argv[0]);
+		/* Pass the C trampoline as an external, its finalizer releases it when the external is collected */
+		status = napi_create_external(env, static_cast<void *>(trampoline), &node_loader_impl_async_func_await_finalize, nullptr, &argv[1]);
 
-				node_loader_impl_exception(env, status);
+		node_loader_impl_exception(env, status);
 
-				/* Set trampoline object values */
-				trampoline->node_impl = future_await_safe->node_impl;
-				trampoline->resolve_trampoline = &node_loader_impl_async_func_resolve;
-				trampoline->reject_trampoline = &node_loader_impl_async_func_reject;
-				trampoline->resolve_callback = future_await_safe->resolve_callback;
-				trampoline->reject_callback = future_await_safe->reject_callback;
-				trampoline->context = future_await_safe->context;
+		/* Call to function */
+		napi_value global = nullptr, await_return = nullptr;
 
-				/* Set the C trampoline object as JS wrapped object */
-				status = napi_create_object(env, &argv[1]);
+		status = napi_get_reference_value(env, node_impl->global_ref, &global);
 
-				node_loader_impl_exception(env, status);
+		node_loader_impl_exception(env, status);
 
-				status = napi_wrap(env, argv[1], static_cast<void *>(trampoline), &node_loader_impl_async_func_await_finalize, nullptr, nullptr);
+		status = napi_call_function(env, global, future_await, 2, argv, &await_return);
 
-				node_loader_impl_exception(env, status);
+		node_loader_impl_exception(env, status);
 
-				/* Call to function */
-				napi_value global = nullptr, await_return = nullptr;
-
-				status = napi_get_reference_value(env, future_await_safe->node_impl->global_ref, &global);
-
-				node_loader_impl_exception(env, status);
-
-				status = napi_call_function(env, global, future_await, 2, argv, &await_return);
-
-				node_loader_impl_exception(env, status);
-
-				/* Proccess the await return */
-				future_await_safe->ret = node_loader_impl_napi_to_value(future_await_safe->node_impl, env, future_await_safe->recv, await_return);
-			}
-		}
+		/* Proccess the await return */
+		future_await_safe->ret = node_loader_impl_napi_to_value(node_impl, env, future_await_safe->recv, await_return);
 	}
 
 	/* Close scope */
@@ -3816,6 +3938,33 @@ BOOL WINAPI get_module_handle_ex_a_hook(_In_ DWORD dwFlags, _In_opt_ LPCSTR lpMo
 
 #endif
 
+static napi_ref node_loader_impl_function_table_ref(napi_env env, napi_value function_table_object, const char *name)
+{
+	napi_value function = nullptr;
+	napi_valuetype valuetype = napi_undefined;
+	napi_ref ref = nullptr;
+
+	napi_status status = napi_get_named_property(env, function_table_object, name, &function);
+
+	node_loader_impl_exception(env, status);
+
+	status = napi_typeof(env, function, &valuetype);
+
+	node_loader_impl_exception(env, status);
+
+	if (valuetype != napi_function)
+	{
+		log_write("metacall", LOG_LEVEL_ERROR, "Invalid function %s in NodeJS function table object", name);
+		return nullptr;
+	}
+
+	status = napi_create_reference(env, function, 1, &ref);
+
+	node_loader_impl_exception(env, status);
+
+	return ref;
+}
+
 void *node_loader_impl_register(void *node_impl_ptr, void *env_ptr, void *function_table_object_ptr)
 {
 	struct loader_impl_node_type *node_impl = static_cast<struct loader_impl_node_type *>(node_impl_ptr);
@@ -3854,6 +4003,10 @@ void *node_loader_impl_register(void *node_impl_ptr, void *env_ptr, void *functi
 
 	node_loader_impl_exception(env, status);
 
+	/* Store the await functions, so they are not retrieved from the function table object on each await */
+	node_impl->await_function_ref = node_loader_impl_function_table_ref(env, function_table_object, "await_function");
+	node_impl->await_future_ref = node_loader_impl_function_table_ref(env, function_table_object, "await_future");
+
 	/* Initialize thread safe functions */
 	{
 		node_impl->threadsafe_initialize.initialize(env, "node_loader_impl_async_initialize_safe", &node_loader_impl_initialize_safe);
@@ -3862,12 +4015,17 @@ void *node_loader_impl_register(void *node_impl_ptr, void *env_ptr, void *functi
 		node_impl->threadsafe_load_from_memory.initialize(env, "node_loader_impl_async_load_from_memory_safe", &node_loader_impl_load_from_memory_safe);
 		node_impl->threadsafe_clear.initialize(env, "node_loader_impl_async_clear_safe", &node_loader_impl_clear_safe);
 		node_impl->threadsafe_discover.initialize(env, "node_loader_impl_async_discover_safe", &node_loader_impl_discover_safe);
-		node_impl->threadsafe_func_call.initialize(env, "node_loader_impl_async_func_call_safe", &node_loader_impl_func_call_safe);
 		node_impl->threadsafe_func_await.initialize(env, "node_loader_impl_async_func_await_safe", &node_loader_impl_func_await_safe);
 		node_impl->threadsafe_func_destroy.initialize(env, "node_loader_impl_async_func_destroy_safe", &node_loader_impl_func_destroy_safe);
 		node_impl->threadsafe_future_await.initialize(env, "node_loader_impl_async_future_await_safe", &node_loader_impl_future_await_safe);
 		node_impl->threadsafe_future_delete.initialize(env, "node_loader_impl_async_future_delete_safe", &node_loader_impl_future_delete_safe);
-		node_impl->threadsafe_destroy.initialize(env, "node_loader_impl_async_destroy_safe", &node_loader_impl_destroy_safe, true);
+		node_impl->threadsafe_destroy.initialize(env, "node_loader_impl_async_destroy_safe", &node_loader_impl_destroy_safe);
+	}
+
+	/* Initialize the async handle for function calls */
+	if (node_impl->async_func_call.initialize(node_impl, node_impl->thread_loop, &node_loader_impl_async_func_call) != 0)
+	{
+		log_write("metacall", LOG_LEVEL_ERROR, "Invalid NodeJS async function call handle initialization");
 	}
 
 /* Run test function, this one can be called without thread safe mechanism */
@@ -4698,18 +4856,18 @@ static void node_loader_impl_destroy_close_cb(struct loader_impl_node_type *node
 		}
 		else
 		{
-			node_impl->threadsafe_initialize.abort(env);
-			node_impl->threadsafe_execution_path.abort(env);
-			node_impl->threadsafe_load_from_file.abort(env);
-			node_impl->threadsafe_load_from_memory.abort(env);
-			node_impl->threadsafe_clear.abort(env);
-			node_impl->threadsafe_discover.abort(env);
-			node_impl->threadsafe_func_call.abort(env);
-			node_impl->threadsafe_func_await.abort(env);
-			node_impl->threadsafe_func_destroy.abort(env);
-			node_impl->threadsafe_future_await.abort(env);
-			node_impl->threadsafe_future_delete.abort(env);
-			node_impl->threadsafe_destroy.abort(env);
+			node_impl->threadsafe_initialize.finalize(env);
+			node_impl->threadsafe_execution_path.finalize(env);
+			node_impl->threadsafe_load_from_file.finalize(env);
+			node_impl->threadsafe_load_from_memory.finalize(env);
+			node_impl->threadsafe_clear.finalize(env);
+			node_impl->threadsafe_discover.finalize(env);
+			node_impl->async_func_call.close();
+			node_impl->threadsafe_func_await.finalize(env);
+			node_impl->threadsafe_func_destroy.finalize(env);
+			node_impl->threadsafe_future_await.finalize(env);
+			node_impl->threadsafe_future_delete.finalize(env);
+			node_impl->threadsafe_destroy.finalize(env);
 		}
 	}
 }
@@ -5040,17 +5198,17 @@ void node_loader_impl_destroy_safe_impl(struct loader_impl_node_type *node_impl,
 	/* Clear thread safe functions except by destroy one */
 	if (loader_impl_get_option_host(node_impl->impl) == 0)
 	{
-		node_impl->threadsafe_initialize.abort(env);
-		node_impl->threadsafe_execution_path.abort(env);
-		node_impl->threadsafe_load_from_file.abort(env);
-		node_impl->threadsafe_load_from_memory.abort(env);
-		node_impl->threadsafe_clear.abort(env);
-		node_impl->threadsafe_discover.abort(env);
-		node_impl->threadsafe_func_call.abort(env);
-		node_impl->threadsafe_func_await.abort(env);
-		node_impl->threadsafe_func_destroy.abort(env);
-		node_impl->threadsafe_future_await.abort(env);
-		node_impl->threadsafe_future_delete.abort(env);
+		node_impl->threadsafe_initialize.finalize(env);
+		node_impl->threadsafe_execution_path.finalize(env);
+		node_impl->threadsafe_load_from_file.finalize(env);
+		node_impl->threadsafe_load_from_memory.finalize(env);
+		node_impl->threadsafe_clear.finalize(env);
+		node_impl->threadsafe_discover.finalize(env);
+		node_impl->async_func_call.close();
+		node_impl->threadsafe_func_await.finalize(env);
+		node_impl->threadsafe_func_destroy.finalize(env);
+		node_impl->threadsafe_future_await.finalize(env);
+		node_impl->threadsafe_future_delete.finalize(env);
 	}
 
 	/* Clear persistent references */
@@ -5061,6 +5219,20 @@ void node_loader_impl_destroy_safe_impl(struct loader_impl_node_type *node_impl,
 	status = napi_delete_reference(env, node_impl->function_table_object_ref);
 
 	node_loader_impl_exception(env, status);
+
+	if (node_impl->await_function_ref != nullptr)
+	{
+		status = napi_delete_reference(env, node_impl->await_function_ref);
+
+		node_loader_impl_exception(env, status);
+	}
+
+	if (node_impl->await_future_ref != nullptr)
+	{
+		status = napi_delete_reference(env, node_impl->await_future_ref);
+
+		node_loader_impl_exception(env, status);
+	}
 
 	/* Close scope */
 	status = napi_close_handle_scope(env, handle_scope);
@@ -5097,14 +5269,14 @@ void node_loader_impl_try_destroy(struct loader_impl_node_type *node_impl)
 	else
 	{
 		/* Submit the task to the async queue */
-		loader_impl_threadsafe_invoke_safe_type<loader_impl_async_destroy_safe_type> invoke(node_impl->threadsafe_destroy, destroy_safe);
+		loader_impl_threadsafe_invoke_type<loader_impl_async_destroy_safe_type> invoke(node_impl->threadsafe_destroy, destroy_safe);
 	}
 
 	if (loader_impl_get_option_host(node_impl->impl) == 0)
 	{
 		if (destroy_safe.has_finished)
 		{
-			node_impl->threadsafe_destroy.abort(node_impl->env);
+			node_impl->threadsafe_destroy.finalize(node_impl->env);
 		}
 	}
 }

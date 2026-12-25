@@ -113,6 +113,18 @@ TEST_F(metacall_rust_class_test, DefaultConstructor)
 		ASSERT_EQ((int)100, (int)metacall_value_to_int(param2));
 		metacall_value_destroy(param2);
 
+		/* The receiver must not be part of the signature, otherwise the arguments are casted to the type of the previous parameter */
+		metacall_value_t *total_args[] = {
+			metacall_value_create_int(2),
+			metacall_value_create_double(0.5)
+		};
+		metacall_value_t *total = metacallv_object(new_object, "total", total_args, sizeof(total_args) / sizeof(total_args[0]));
+		metacall_value_destroy(total_args[0]);
+		metacall_value_destroy(total_args[1]);
+		ASSERT_EQ((enum metacall_value_id)METACALL_DOUBLE, (enum metacall_value_id)metacall_value_id(total));
+		EXPECT_EQ((double)199.5, (double)metacall_value_to_double(total));
+		metacall_value_destroy(total);
+
 		metacall_value_destroy(new_object_v);
 		metacall_value_destroy(ret);
 	}
