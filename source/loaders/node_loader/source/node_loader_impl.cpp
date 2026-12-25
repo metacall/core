@@ -1058,7 +1058,7 @@ static struct value_type *node_loader_impl_promise_resolve(struct value_type *re
 
 static struct value_type *node_loader_impl_promise_reject(struct value_type *result, void *data);
 
-static napi_value node_loader_impl_future_await(struct loader_impl_node_type *node_impl, napi_env env, struct future_type *f);
+static napi_value node_loader_impl_future_to_promise(struct loader_impl_node_type *node_impl, napi_env env, struct future_type *f);
 
 static void node_loader_impl_destroy_safe(napi_env env, loader_impl_async_destroy_safe_type *destroy_safe);
 
@@ -1847,7 +1847,7 @@ napi_value node_loader_impl_value_to_napi(struct loader_impl_node_type *node_imp
 	}
 	else if (id == TYPE_FUTURE)
 	{
-		v = node_loader_impl_future_await(node_impl, env, value_to_future(arg_value));
+		v = node_loader_impl_future_to_promise(node_impl, env, value_to_future(arg_value));
 	}
 	else if (id == TYPE_FUNCTION)
 	{
@@ -4829,7 +4829,7 @@ struct value_type *node_loader_impl_promise_reject(struct value_type *result, vo
 	return NULL;
 }
 
-napi_value node_loader_impl_future_await(struct loader_impl_node_type *node_impl, napi_env env, struct future_type *f)
+napi_value node_loader_impl_future_to_promise(struct loader_impl_node_type *node_impl, napi_env env, struct future_type *f)
 {
 	napi_value promise;
 
