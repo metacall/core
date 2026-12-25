@@ -499,7 +499,6 @@ function Configure {
 			if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 			& "$ROOT_DIR\build\.venv-coverage\Scripts\python.exe" -m pip install gcovr==8.9
 			if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-			Write-Output "-DOPTION_COVERAGE=ON" >> "$ROOT_DIR\build\CMakeConfig.txt"
 		}
 		if ("$var" -eq 'clangformat') {
 			Write-Output "clangformat selected"

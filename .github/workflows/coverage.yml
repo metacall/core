@@ -3,7 +3,7 @@ name: Coverage
 on:
   pull_request:
   push:
-    branches: [develop, master]
+    branches: [develop, master, cmake-coverage]
   workflow_dispatch:
 
 permissions:
@@ -95,7 +95,7 @@ jobs:
         run: powershell -File .\tools\metacall-environment.ps1 coverage python nodejs java ruby typescript wasm rpc lua file
       - name: Configure
         working-directory: build
-        run: powershell -File ..\tools\metacall-configure.ps1 debug scripts ports tests python nodejs java ruby typescript wasm rpc lua file benchmarks
+        run: powershell -File ..\tools\metacall-configure.ps1 debug scripts ports tests python nodejs java ruby typescript wasm rpc lua file benchmarks coverage
       - name: Build and collect native coverage
         working-directory: build
         run: powershell -File ..\tools\metacall-build.ps1 debug coverage
