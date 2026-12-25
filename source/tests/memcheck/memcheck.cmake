@@ -1,4 +1,5 @@
 include(ProcessorCount)
+include("${CMAKE_CURRENT_LIST_DIR}/memcheck_summary.cmake")
 
 ProcessorCount(N)
 
@@ -33,10 +34,6 @@ execute_process(
 	RESULT_VARIABLE res
 )
 
-if(res EQUAL 0)
-	return()
-endif()
-
 # Print only the logs of the failed tests, the output of the CI gets truncated
 # when it is too big. The list has one "<number>:<name>" line per failed test,
 # and ctest names it LastTestsFailed_<tag>.log when using --test-action
@@ -49,7 +46,7 @@ foreach(failed_list ${failed_lists})
 	list(APPEND failed_tests ${lines})
 endforeach()
 
-if(NOT failed_tests)
+if(NOT res EQUAL 0 AND NOT failed_tests)
 	# Do not hide anything if ctest failed without listing the tests
 	file(GLOB logs "${CMAKE_BINARY_DIR}/Testing/Temporary/MemoryChecker.*.log")
 
@@ -81,6 +78,12 @@ foreach(failed_test ${failed_tests})
 		message("No memcheck log found (${log})")
 	endif()
 endforeach()
+
+memcheck_print_summary_table()
+
+if(res EQUAL 0)
+	return()
+endif()
 
 message("")
 message("Memcheck failed tests:")
