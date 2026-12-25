@@ -1809,6 +1809,10 @@ PyObject *py_task_callback_handler_impl(PyObject *self, PyObject *py_future)
 
 			Py_DecRef(args);
 
+			Py_DecRef(error_type);
+			Py_DecRef(error_value);
+			Py_DecRef(error_traceback);
+
 			PyErr_Clear();
 		}
 
@@ -4484,6 +4488,10 @@ struct value_type *py_loader_impl_throwable_value(struct loader_impl_py_type *py
 	PyErr_Fetch(&type_obj, &value_obj, &traceback_obj);
 
 	struct value_type *v = py_loader_impl_exception_value(py_impl, type_obj, value_obj, traceback_obj);
+
+	Py_DecRef(type_obj);
+	Py_DecRef(value_obj);
+	Py_DecRef(traceback_obj);
 
 	PyErr_Clear();
 
