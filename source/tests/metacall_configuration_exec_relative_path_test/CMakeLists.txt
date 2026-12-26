@@ -224,6 +224,8 @@ if(NOT Python3_LIBRARY_NAME_PATH)
 	set(Python3_LIBRARY_NAME_PATH "${Python3_LIBRARIES}")
 endif()
 
+get_filename_component(Python3_LIBRARY_SEARCH_PATH "${Python3_LIBRARY_NAME_PATH}" DIRECTORY)
+
 #
 # Configure test data
 #

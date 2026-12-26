@@ -26,6 +26,8 @@
 
 #include <log/log.h>
 
+#include <portability/portability_path.h>
+
 #include <string.h>
 
 #include <windows.h>
@@ -71,6 +73,27 @@ dynlink_impl dynlink_impl_interface_load_win32(struct dynlink_type *handle)
 	if (DYNLINK_FLAGS_CHECK(flags, DYNLINK_FLAGS_BIND_SELF))
 	{
 		impl = GetModuleHandle(NULL);
+	}
+	else if (DYNLINK_FLAGS_CHECK(flags, DYNLINK_FLAGS_BIND_SEARCH_PATH))
+	{
+		const char *path = dynlink_get_path(handle);
+		size_t length = strlen(path);
+		size_t iterator;
+		dynlink_path native_path;
+
+		for (iterator = 0; iterator <= length; ++iterator)
+		{
+			native_path[iterator] = (path[iterator] == '/') ? '\\' : path[iterator];
+		}
+
+		if (portability_path_is_absolute(native_path, length + 1) == 0)
+		{
+			impl = LoadLibraryExA(native_path, NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
+		}
+		else
+		{
+			impl = LoadLibrary(native_path);
+		}
 	}
 	else
 	{
