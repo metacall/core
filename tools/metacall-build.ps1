@@ -77,6 +77,8 @@ function Invoke-Coverage($TestArgs) {
 	#Debug
 	ctest.exe -C Debug -R "^metacall-node-extension-test$" --output-on-failure --no-tests=error
 	Write-Output "Node extension test without instrumentation: $LASTEXITCODE"
+	Microsoft.CodeCoverage.Console.exe collect --settings coverage.config --output-format cobertura --output node-coverage.xml ctest.exe -C Debug -R "^metacall-node-extension-test$" --output-on-failure --no-tests=error
+	Write-Output "Node extension test with instrumentation: $LASTEXITCODE"
 	#End Debug
 	Microsoft.CodeCoverage.Console.exe collect --settings coverage.config --output-format cobertura --output coverage.xml ctest.exe @TestArgs
 	if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
