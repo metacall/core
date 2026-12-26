@@ -21,14 +21,25 @@ if(NOT OPTION_COVERAGE)
 	return()
 endif()
 
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND
+	CMAKE_C_COMPILER_ID STREQUAL "GNU" AND
+	CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+	# Hash source paths to disambiguate headers without producing long file names.
+	set(COVERAGE_EXTRA_FLAGS "-x" CACHE STRING "Extra command line flags to pass to the coverage tool")
+endif()
+
 include(CTest)
 
+if(MSVC)
+	add_link_options(/PROFILE)
+endif()
+
 if("${CMAKE_C_COMPILER_ID}" STREQUAL "GNU")
-	set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} --coverage")
+	set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} --coverage -fprofile-update=atomic")
 endif()
 
 if("${CMAKE_CXX_COMPILER_ID}" STREQUAL "GNU")
-	set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} --coverage")
+	set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} --coverage -fprofile-update=atomic")
 endif()
 
 if("${CMAKE_C_COMPILER_ID}" STREQUAL "GNU" OR

@@ -1269,7 +1269,29 @@ sub_coverage(){
 
 		PIP_BREAK_SYSTEM_PACKAGES=`python3 -c 'import sys; sys.version_info.major >= 3 and sys.version_info.minor >= 11 and print("--break-system-packages", end="")'`
 
-		pip3 install ${PIP_BREAK_SYSTEM_PACKAGES} gcovr==7.2
+		# Use the same gcovr JSON format as Homebrew and MSYS2.
+		pip3 install ${PIP_BREAK_SYSTEM_PACKAGES} gcovr==8.9
+	elif [ "${OPERATIVE_SYSTEM}" = "Darwin" ]; then
+		brew install gcovr
+
+		# CTest expects gcov's wording for files with no executable lines.
+		mkdir -p "$ROOT_DIR/build/coverage-tools"
+		cat > "$ROOT_DIR/build/coverage-tools/gcov" <<-'EOF'
+		#!/usr/bin/env bash
+		set -o pipefail
+		xcrun llvm-cov gcov "$@" | sed 's/^Lines executed:nan% of 0$/No executable lines/'
+		EOF
+		chmod +x "$ROOT_DIR/build/coverage-tools/gcov"
+		echo 'export GCOV="$PWD/coverage-tools/gcov"' >> "$ROOT_DIR/build/.env"
+		CMAKE_CONFIG_PATH="$ROOT_DIR/build/CMakeConfig.txt"
+		echo "-DCOVERAGE_COMMAND=$ROOT_DIR/build/coverage-tools/gcov" >> "$CMAKE_CONFIG_PATH"
+		echo "-DCOVERAGE_EXTRA_FLAGS=-x" >> "$CMAKE_CONFIG_PATH"
+	elif [ "${OPERATIVE_SYSTEM}" = "MinGW" ]; then
+		pacman -S --needed --noconfirm "${MINGW_PACKAGE_PREFIX}-gcovr"
+
+		mkdir -p "$ROOT_DIR/build"
+		CMAKE_CONFIG_PATH="$ROOT_DIR/build/CMakeConfig.txt"
+		echo "-DCOVERAGE_EXTRA_FLAGS=-x" >> "$CMAKE_CONFIG_PATH"
 	fi
 }
 
