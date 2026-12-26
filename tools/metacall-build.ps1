@@ -62,16 +62,21 @@ function Sub-Options {
 function Invoke-Coverage($TestArgs) {
 	$ErrorActionPreference = 'Stop'
 	if ($BUILD_TYPE -ne 'Debug') { throw 'MSVC coverage requires debug' }
-	# Instrument CTest child processes and dynamically loaded DLLs without rewriting binaries.
-	@'
+	$CoverageDir = [System.Security.SecurityElement]::Escape((Resolve-Path $BUILD_TYPE).Path)
+	@"
 <Configuration>
 	<CodeCoverage>
+		<ModulePaths>
+			<IncludeDirectories>
+				<Directory Recursive="true">$CoverageDir</Directory>
+			</IncludeDirectories>
+		</ModulePaths>
 		<CollectFromChildProcesses>True</CollectFromChildProcesses>
-		<EnableDynamicNativeInstrumentation>True</EnableDynamicNativeInstrumentation>
-		<EnableStaticNativeInstrumentation>False</EnableStaticNativeInstrumentation>
+		<EnableDynamicNativeInstrumentation>False</EnableDynamicNativeInstrumentation>
+		<EnableStaticNativeInstrumentation>True</EnableStaticNativeInstrumentation>
 	</CodeCoverage>
 </Configuration>
-'@ | Set-Content coverage.config -Encoding UTF8
+"@ | Set-Content coverage.config -Encoding UTF8
 	Remove-Item -Path @('coverage.xml', 'coverage-tests.xml') -ErrorAction SilentlyContinue
 	$TestArgs += @("--no-tests=error", "--output-junit", "coverage-tests.xml")
 	#Debug

@@ -30,6 +30,10 @@ endif()
 
 include(CTest)
 
+if(MSVC)
+	add_link_options(/PROFILE)
+endif()
+
 if("${CMAKE_C_COMPILER_ID}" STREQUAL "GNU")
 	set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} --coverage -fprofile-update=atomic")
 endif()
