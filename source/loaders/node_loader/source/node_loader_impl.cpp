@@ -204,7 +204,9 @@ struct loader_impl_async_safe_type
 	uv_mutex_t mutex;
 	uv_cond_t cond;
 	T &args;
+#if (defined(__APPLE__) && defined(__MACH__)) || defined(__MACOSX__)
 	std::atomic<bool> done{ false };
+#endif
 
 	loader_impl_async_safe_type(T &args) :
 		args(args)
@@ -231,16 +233,24 @@ struct loader_impl_async_safe_type
 
 	void wait()
 	{
+#if (defined(__APPLE__) && defined(__MACH__)) || defined(__MACOSX__)
 		/* uv_cond_wait can wake up spuriously (e.g. on signals), so wait until notify() runs */
 		while (!done)
 		{
 			uv_cond_wait(&cond, &mutex);
 		}
+
+		done = false;
+#else
+		uv_cond_wait(&cond, &mutex);
+#endif
 	}
 
 	void notify()
 	{
+#if (defined(__APPLE__) && defined(__MACH__)) || defined(__MACOSX__)
 		done = true;
+#endif
 		uv_cond_signal(&cond);
 	}
 };
