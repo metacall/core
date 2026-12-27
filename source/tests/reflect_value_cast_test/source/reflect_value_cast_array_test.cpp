@@ -80,3 +80,34 @@ TEST_F(reflect_value_cast_array_test, array_to_single_promoted_type_cast)
 
 	value_type_destroy(dest);
 }
+
+/* Casting a 1-element array whose inner element cannot be cast to the
+ * target type must destroy the temporary copy before returning NULL,
+ * otherwise LeakSanitizer/Valgrind reports a memory leak. */
+TEST_F(reflect_value_cast_array_test, array_to_single_failed_int_cast_no_leak)
+{
+	value inner = value_create_string("hello", 5);
+	value arr = value_type_create(&inner, sizeof(value), TYPE_ARRAY);
+
+	ASSERT_NE((value)NULL, arr);
+
+	value dest = value_type_cast(arr, TYPE_INT);
+
+	EXPECT_EQ((value)NULL, dest);
+
+	value_type_destroy(arr);
+}
+
+TEST_F(reflect_value_cast_array_test, array_to_single_failed_double_cast_no_leak)
+{
+	value inner = value_create_string("world", 5);
+	value arr = value_type_create(&inner, sizeof(value), TYPE_ARRAY);
+
+	ASSERT_NE((value)NULL, arr);
+
+	value dest = value_type_cast(arr, TYPE_DOUBLE);
+
+	EXPECT_EQ((value)NULL, dest);
+
+	value_type_destroy(arr);
+}
