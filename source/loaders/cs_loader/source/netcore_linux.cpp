@@ -46,17 +46,12 @@ netcore_linux::netcore_linux(char *dotnet_root, char *dotnet_loader_assembly_pat
 	}
 	else
 	{
-		if (dotnet_root[strlen(dotnet_root)] == '/')
-		{
-			this->runtimePath.append(dotnet_root);
-		}
-		else
-		{
-			char new_dotnet_root[0xff];
-			strcpy(new_dotnet_root, dotnet_root);
-			strcat(new_dotnet_root, "/");
-			this->runtimePath.append(new_dotnet_root);
-		}
+		this->runtimePath.append(dotnet_root);
+	}
+
+	if (!this->runtimePath.empty() && this->runtimePath.back() != '/')
+	{
+		this->runtimePath.push_back('/');
 	}
 
 	if (getcwd(this->appPath, MAX_LONGPATH) == NULL)
