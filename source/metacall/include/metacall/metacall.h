@@ -254,6 +254,26 @@ METACALL_API int metacall_loader_type(const char *tag, const char *name, struct 
 
 /**
 *  @brief
+*    Gets the type named @name supported by the loader
+*    identified by @tag as a value (METACALL_TYPE) and it is equivalent to
+*    metacall_loader_type followed by metacall_value_create_type but it
+*    does not need an output struct so it can be used from languages that
+*    call the C API through the C Loader (which does not support structs)
+*
+*  @param[in] tag
+*    Extension of the script e.g. "py", "node"
+*
+*  @param[in] name
+*    Language side name of the type e.g. "f64" in Rust
+*
+*  @return
+*    Value of type METACALL_TYPE owned by the caller and it must be destroyed
+*    with metacall_value_destroy and null if the type does not exist
+*/
+METACALL_API metacall_value_t *metacall_loader_type_value(const char *tag, const char *name);
+
+/**
+*  @brief
 *    Amount of function call arguments supported by MetaCall
 *
 *  @return
