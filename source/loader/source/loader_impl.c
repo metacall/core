@@ -1046,13 +1046,9 @@ void loader_impl_destroy_handle(struct loader_handle_impl_type *handle_impl)
 			{
 				log_write("metacall", LOG_LEVEL_ERROR, "Error when calling destructor from handle impl: %p (%s)", (void *)handle_impl, func_fini_name);
 			}
-
-			if (handle_impl->module != NULL && handle_impl->iface->clear(handle_impl->impl, handle_impl->module) != 0)
-			{
-				log_write("metacall", LOG_LEVEL_ERROR, "Error when clearing handle impl: %p", (void *)handle_impl);
-			}
 		}
 
+		/* Remove the scope keys before clearing the handle, the loader may own the key strings (e.g. python module dict) */
 		if (handle_impl->populated == 0)
 		{
 			context_remove(handle_impl->impl->ctx, handle_impl->ctx);
@@ -1068,6 +1064,11 @@ void loader_impl_destroy_handle(struct loader_handle_impl_type *handle_impl)
 			}
 
 			context_remove(populated_handle_impl->ctx, handle_impl->ctx);
+		}
+
+		if (handle_impl->impl->init == 0 && handle_impl->module != NULL && handle_impl->iface->clear(handle_impl->impl, handle_impl->module) != 0)
+		{
+			log_write("metacall", LOG_LEVEL_ERROR, "Error when clearing handle impl: %p", (void *)handle_impl);
 		}
 
 		context_destroy(handle_impl->ctx);

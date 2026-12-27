@@ -163,17 +163,17 @@ napi_value node_loader_trampoline_resolve(napi_env env, napi_callback_info info)
 
 	node_loader_impl_exception(env, status);
 
-	if (valuetype[0] != napi_object /* TODO: check valuetype[1] */)
+	if (valuetype[0] != napi_external /* TODO: check valuetype[1] */)
 	{
 		napi_throw_type_error(env, nullptr, "Wrong arguments type");
 
 		return nullptr;
 	}
 
-	/* Unwrap trampoline pointer */
+	/* Get trampoline pointer */
 	void *result;
 
-	status = napi_remove_wrap(env, args[0], &result);
+	status = napi_get_value_external(env, args[0], &result);
 
 	node_loader_impl_exception(env, status);
 
@@ -186,9 +186,6 @@ napi_value node_loader_trampoline_resolve(napi_env env, napi_callback_info info)
 	struct loader_impl_async_func_await_trampoline_type *trampoline = static_cast<struct loader_impl_async_func_await_trampoline_type *>(result);
 
 	napi_value ret = trampoline->resolve_trampoline(trampoline->node_impl, env, trampoline->resolve_callback, recv, args[1], trampoline->context);
-
-	/* The wrap has been removed so the finalizer will not be called, release the trampoline here */
-	delete trampoline;
 
 	return ret;
 }
@@ -223,17 +220,17 @@ napi_value node_loader_trampoline_reject(napi_env env, napi_callback_info info)
 
 	node_loader_impl_exception(env, status);
 
-	if (valuetype[0] != napi_object /* TODO: check valuetype[1] */)
+	if (valuetype[0] != napi_external /* TODO: check valuetype[1] */)
 	{
 		napi_throw_type_error(env, nullptr, "Wrong arguments type");
 
 		return nullptr;
 	}
 
-	/* Unwrap trampoline pointer */
+	/* Get trampoline pointer */
 	void *result;
 
-	status = napi_remove_wrap(env, args[0], &result);
+	status = napi_get_value_external(env, args[0], &result);
 
 	node_loader_impl_exception(env, status);
 
@@ -246,9 +243,6 @@ napi_value node_loader_trampoline_reject(napi_env env, napi_callback_info info)
 	struct loader_impl_async_func_await_trampoline_type *trampoline = static_cast<struct loader_impl_async_func_await_trampoline_type *>(result);
 
 	napi_value ret = trampoline->reject_trampoline(trampoline->node_impl, env, trampoline->reject_callback, recv, args[1], trampoline->context);
-
-	/* The wrap has been removed so the finalizer will not be called, release the trampoline here */
-	delete trampoline;
 
 	return ret;
 }

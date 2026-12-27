@@ -534,3 +534,13 @@
 	fun:PyUnicode_FSConverter
 }
 
+{
+	CPython keeps the global path configuration after Py_Finalize
+	Memcheck:Leak
+	match-leak-kinds: possible,reachable
+	fun:malloc
+	...
+	fun:_PyPathConfig_UpdateGlobal
+	...
+	fun:Py_InitializeEx
+}

@@ -134,6 +134,7 @@ struct loader_impl_py_type
 	PyObject *thread_background_future_create;
 	PyObject *thread_background_future_resolve;
 	PyObject *thread_background_future_reject;
+	PyObject *thread_background_future_wrap;
 	PyObject *thread_background_module;
 	PyObject *thread_background_start;
 	PyObject *thread_background_run;
@@ -312,6 +313,110 @@ int future_py_interface_create(struct future_type *f, future_impl impl)
 	return 0;
 }
 
+struct value_type *future_py_interface_await(struct future_type *f, future_impl impl, future_resolve_callback resolve_callback, future_reject_callback reject_callback, void *context)
+{
+	struct loader_impl_py_future_type *py_future = (struct loader_impl_py_future_type *)impl;
+	struct loader_impl_py_type *py_impl = py_future->py_impl;
+	struct value_type *v = NULL;
+
+	(void)f;
+
+	py_loader_thread_acquire();
+
+	/* The future can belong to any loop, so wrap it into a coroutine that awaits it in its own loop */
+	PyObject *future_loop = PyObject_CallMethod(py_future->future, "get_loop", NULL);
+
+	if (future_loop == NULL)
+	{
+		goto error;
+	}
+
+	PyObject *coroutine = PyObject_CallFunctionObjArgs(py_impl->thread_background_future_wrap, future_loop, py_future->future, NULL);
+
+	Py_DecRef(future_loop);
+
+	if (coroutine == NULL)
+	{
+		goto error;
+	}
+
+	/* Send the coroutine to the asyncio thread, the same way as function_py_interface_await */
+	PyObject *args_tuple = PyTuple_New(4); /* loop, coro, callback, capsule */
+
+	if (args_tuple == NULL)
+	{
+		goto error_args_tuple;
+	}
+
+	struct loader_impl_py_await_invoke_callback_state_type *callback_state = malloc(sizeof(struct loader_impl_py_await_invoke_callback_state_type));
+
+	if (callback_state == NULL)
+	{
+		goto error_callback_state;
+	}
+
+	callback_state->resolve_callback = resolve_callback;
+	callback_state->reject_callback = reject_callback;
+	callback_state->impl = py_future->impl;
+	callback_state->context = context;
+	callback_state->coroutine = coroutine;
+
+	/* The coroutine keeps the python future alive, there is no function to keep */
+	callback_state->func_val = NULL;
+
+	PyObject *callback_status = PyCapsule_New(callback_state, NULL, NULL);
+
+	if (callback_status == NULL)
+	{
+		goto error_callback_status;
+	}
+
+	Py_IncRef(py_impl->asyncio_loop);
+	Py_IncRef(coroutine);
+	Py_IncRef(py_impl->py_task_callback_handler);
+
+	/* The tuple steals the only reference of callback_status, then the task keeps it alive */
+	PyTuple_SetItem(args_tuple, 0, py_impl->asyncio_loop);
+	PyTuple_SetItem(args_tuple, 1, coroutine);
+	PyTuple_SetItem(args_tuple, 2, py_impl->py_task_callback_handler);
+	PyTuple_SetItem(args_tuple, 3, callback_status);
+
+	PyObject *pyfuture = PyObject_Call(py_impl->thread_background_send, args_tuple, NULL);
+
+	if (pyfuture == NULL)
+	{
+		/* The task callback will not run, so free the callback state and the coroutine here */
+		goto error_callback_status;
+	}
+
+	Py_DecRef(args_tuple);
+
+	v = py_loader_impl_capi_to_value(py_future->impl, pyfuture, py_loader_impl_capi_to_value_type(py_future->impl, pyfuture));
+
+	Py_DecRef(pyfuture);
+
+	py_loader_thread_release();
+
+	return v;
+
+error_callback_status:
+	free(callback_state);
+error_callback_state:
+	Py_DecRef(args_tuple);
+error_args_tuple:
+	Py_DecRef(coroutine);
+error:
+	/* Return the python exception as a throwable so the caller can handle it */
+	if (PyErr_Occurred() != NULL)
+	{
+		v = py_loader_impl_throwable_value(py_impl);
+	}
+
+	py_loader_thread_release();
+
+	return v;
+}
+
 void future_py_interface_destroy(struct future_type *f, future_impl impl)
 {
 	struct loader_impl_py_future_type *py_future = (struct loader_impl_py_future_type *)impl;
@@ -333,7 +438,7 @@ struct future_interface_type *future_py_singleton(void)
 {
 	static struct future_interface_type py_future_interface = {
 		&future_py_interface_create,
-		NULL,
+		&future_py_interface_await,
 		&future_py_interface_destroy
 	};
 
@@ -1494,9 +1599,54 @@ PyObject *py_loader_impl_value_to_capi(struct loader_impl_type *impl, type_id id
 	}
 	else if (id == TYPE_FUTURE)
 	{
-		/* TODO */
-		log_write("metacall", LOG_LEVEL_ERROR, "TODO: Python future not implemented yet for arguments");
-		return Py_ReturnNone();
+		struct loader_impl_py_type *py_impl = loader_impl_get(impl);
+		PyObject *f, *loop_future, *coroutine;
+		PyThreadState *thread_state;
+		struct value_type *ret;
+
+		/* The future lives in the background loop, so it can be awaited from any loop */
+		f = py_loader_impl_future_create(py_impl, py_impl->asyncio_loop);
+
+		if (f == NULL)
+		{
+			return NULL;
+		}
+
+		/* Released by the await callbacks */
+		loop_future = PyTuple_Pack(2, py_impl->asyncio_loop, f);
+
+		if (loop_future == NULL)
+		{
+			Py_DecRef(f);
+			return NULL;
+		}
+
+		/* The await callbacks need the GIL from the other runtime thread */
+		thread_state = PyEval_SaveThread();
+
+		ret = metacall_await_future(value_to_future(v), &py_loader_port_await_resolve, &py_loader_port_await_reject, loop_future);
+
+		PyEval_RestoreThread(thread_state);
+
+		if (ret == NULL)
+		{
+			Py_DecRef(loop_future);
+			Py_DecRef(f);
+			PyErr_SetString(PyExc_RuntimeErrorPtr(), "Failed to await the future");
+			return NULL;
+		}
+
+		thread_state = PyEval_SaveThread();
+
+		value_type_destroy(ret);
+
+		PyEval_RestoreThread(thread_state);
+
+		coroutine = PyObject_CallFunctionObjArgs(py_impl->thread_background_future_wrap, py_impl->asyncio_loop, f, NULL);
+
+		Py_DecRef(f);
+
+		return coroutine;
 	}
 	else if (id == TYPE_FUNCTION)
 	{
@@ -2455,6 +2605,10 @@ int py_loader_impl_initialize_thread_background_module(struct loader_impl_py_typ
 		"	loop.call_soon_threadsafe(f.set_result, value)\n"
 		"def future_reject(loop, f, exception):\n"
 		"	loop.call_soon_threadsafe(f.set_exception, exception)\n"
+		"async def future_wrap(loop, f):\n"
+		"	async def future_wait():\n"
+		"		return await f\n"
+		"	return await asyncio.wrap_future(asyncio.run_coroutine_threadsafe(future_wait(), loop))\n"
 		"def background_loop(loop):\n"
 		"	asyncio.set_event_loop(loop)\n"
 		"	try:\n"
@@ -2499,9 +2653,11 @@ int py_loader_impl_initialize_thread_background_module(struct loader_impl_py_typ
 		"	return loop\n"
 		"def send_background_loop(loop, coro, callback, capsule):\n"
 		"	task = asyncio.run_coroutine_threadsafe(coro, loop)\n"
+		"	future = asyncio.wrap_future(task, loop=loop)\n"
 		"	task.__metacall_capsule = capsule\n"
+		/* The callback is added last, so if this function raises the callback is never called */
 		"	task.add_done_callback(callback)\n"
-		"	return asyncio.wrap_future(task, loop=loop)\n"
+		"	return future\n"
 		/* Stop background loop only enqueues the stop request into the event loop and returns
 		immediately, it does not wait for anything. Once processed, run_forever returns and
 		background_loop waits for all pending tasks to finish, so the caller must join the
@@ -2587,6 +2743,14 @@ int py_loader_impl_initialize_thread_background_module(struct loader_impl_py_typ
 		goto error_thread_background_future_reject;
 	}
 
+	py_impl->thread_background_future_wrap = PyObject_GetAttrString(py_impl->thread_background_module, "future_wrap");
+
+	if (py_impl->thread_background_future_wrap == NULL || !PyCallable_Check(py_impl->thread_background_future_wrap))
+	{
+		log_write("metacall", LOG_LEVEL_ERROR, "Error getting future_wrap function");
+		goto error_thread_background_future_wrap;
+	}
+
 	py_impl->thread_background_start = PyObject_GetAttrString(py_impl->thread_background_module, "start_background_loop");
 
 	if (py_impl->thread_background_start == NULL || !PyCallable_Check(py_impl->thread_background_start))
@@ -2639,6 +2803,8 @@ error_thread_background_run:
 	Py_DecRef(py_impl->thread_background_run);
 error_thread_background_start:
 	Py_DecRef(py_impl->thread_background_start);
+error_thread_background_future_wrap:
+	Py_DecRef(py_impl->thread_background_future_wrap);
 error_thread_background_future_reject:
 	Py_DecRef(py_impl->thread_background_future_reject);
 error_thread_background_future_resolve:
@@ -2919,6 +3085,7 @@ error_after_thread_background_module:
 	Py_DecRef(py_impl->thread_background_future_create);
 	Py_DecRef(py_impl->thread_background_future_resolve);
 	Py_DecRef(py_impl->thread_background_future_reject);
+	Py_DecRef(py_impl->thread_background_future_wrap);
 error_after_import:
 	Py_DecRef(py_impl->import_module);
 	Py_DecRef(py_impl->import_function);
@@ -4539,6 +4706,7 @@ int py_loader_impl_destroy(struct loader_impl_type *impl)
 	Py_DecRef(py_impl->thread_background_future_create);
 	Py_DecRef(py_impl->thread_background_future_resolve);
 	Py_DecRef(py_impl->thread_background_future_reject);
+	Py_DecRef(py_impl->thread_background_future_wrap);
 	Py_DecRef(py_impl->thread_background_module);
 	Py_DecRef(py_impl->thread_background_start);
 	Py_DecRef(py_impl->thread_background_run);

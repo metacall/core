@@ -23,11 +23,17 @@
 
 #include <py_loader/py_loader_api.h>
 
+#include <reflect/reflect_value_type.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 PY_LOADER_NO_EXPORT int py_port_initialize(void);
+
+PY_LOADER_NO_EXPORT struct value_type *py_loader_port_await_resolve(struct value_type *result, void *data);
+
+PY_LOADER_NO_EXPORT struct value_type *py_loader_port_await_reject(struct value_type *result, void *data);
 
 #ifdef __cplusplus
 }
