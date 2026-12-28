@@ -53,6 +53,22 @@ TEST_F(metacall_python_builtins_test, DefaultConstructor)
 		EXPECT_EQ((int)0, (int)metacall_load_from_file("py", py_scripts_ref, sizeof(py_scripts_ref) / sizeof(py_scripts_ref[0]), &handle));
 
 		EXPECT_EQ((int)0, metacall_clear(handle));
+
+		/* The function random is implemented in C and it is already bound to an object, so it does not have arguments (issue #1052) */
+		static const char buffer[] =
+			"from random import random\n"
+			"class Player:\n"
+			"	pass\n";
+
+		ASSERT_EQ((int)0, (int)metacall_load_from_memory("py", buffer, sizeof(buffer), NULL));
+
+		EXPECT_EQ((size_t)0, (size_t)metacall_function_size(metacall_function("random")));
+
+		metacall_value_t *ret = metacall("random");
+
+		EXPECT_EQ((enum metacall_value_id)METACALL_DOUBLE, (enum metacall_value_id)metacall_value_id(ret));
+
+		metacall_value_destroy(ret);
 	}
 #endif /* OPTION_BUILD_LOADERS_PY */
 
