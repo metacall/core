@@ -20,6 +20,8 @@
 
 #include <gtest/gtest.h>
 
+#include <cstring>
+
 #include <metacall/metacall.h>
 #include <metacall/metacall_loaders.h>
 #include <metacall/metacall_value.h>
@@ -196,6 +198,30 @@ TEST_F(metacall_node_test, DefaultConstructor)
 		EXPECT_EQ((int)0, (int)metacall_load_from_file("node", node_module_scripts, sizeof(node_module_scripts) / sizeof(node_module_scripts[0]), &handle));
 
 		EXPECT_NE((void *)NULL, (void *)handle);
+
+		static const char identity_script[] = "module.exports = { identity: x => x }";
+		metacall_handle_t *identity_handle = NULL;
+		ASSERT_EQ((int)0, (int)metacall_load_from_memory("node", identity_script, sizeof(identity_script), &identity_handle));
+
+		const unsigned char bytes[] = { 0x41, 0x00, 0x80, 0xFF };
+		for (size_t size : { sizeof(bytes), size_t(0) })
+		{
+			metacall_value_t *buffer_args[] = { metacall_value_create_buffer(bytes, size) };
+			ASSERT_NE((void *)NULL, (void *)buffer_args[0]);
+
+			metacall_value_t *buffer_ret = metacallhv(identity_handle, "identity", buffer_args);
+			metacall_value_destroy(buffer_args[0]);
+
+			ASSERT_NE((void *)NULL, (void *)buffer_ret);
+			EXPECT_EQ((enum metacall_value_id)METACALL_BUFFER, (enum metacall_value_id)metacall_value_id(buffer_ret));
+			EXPECT_EQ(size, metacall_value_size(buffer_ret));
+			if (size != 0)
+			{
+				EXPECT_EQ((int)0, (int)std::memcmp(bytes, metacall_value_to_buffer(buffer_ret), size));
+			}
+
+			metacall_value_destroy(buffer_ret);
+		}
 	}
 #endif /* OPTION_BUILD_LOADERS_NODE */
 
