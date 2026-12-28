@@ -204,6 +204,9 @@ struct loader_impl_async_safe_type
 	uv_mutex_t mutex;
 	uv_cond_t cond;
 	T &args;
+#if (defined(__APPLE__) && defined(__MACH__)) || defined(__MACOSX__)
+	std::atomic<bool> done{ false };
+#endif
 
 	loader_impl_async_safe_type(T &args) :
 		args(args)
@@ -230,11 +233,24 @@ struct loader_impl_async_safe_type
 
 	void wait()
 	{
+#if (defined(__APPLE__) && defined(__MACH__)) || defined(__MACOSX__)
+		/* uv_cond_wait can wake up spuriously (e.g. on signals), so wait until notify() runs */
+		while (!done)
+		{
+			uv_cond_wait(&cond, &mutex);
+		}
+
+		done = false;
+#else
 		uv_cond_wait(&cond, &mutex);
+#endif
 	}
 
 	void notify()
 	{
+#if (defined(__APPLE__) && defined(__MACH__)) || defined(__MACOSX__)
+		done = true;
+#endif
 		uv_cond_signal(&cond);
 	}
 };
@@ -4984,16 +5000,10 @@ void node_loader_impl_walk_async_handles_count(uv_handle_t *handle, void *arg)
 {
 	uint64_t *async_count = static_cast<uint64_t *>(arg);
 
-	if (uv_is_active(handle) && !uv_is_closing(handle))
+	/* Unreferenced handles and signals do not prevent the event loop from closing */
+	if (uv_is_active(handle) && uv_has_ref(handle) && !uv_is_closing(handle) && handle->type != UV_SIGNAL)
 	{
-		// NOTE: I am not sure if this check for timers is correct, at least for versions
-		// previous from v11.0.0. Now the node loader seems to be working for versions >=v12.
-		// If there is any other error when closing, improve counter for timers and timeouts.
-		// Signals have been added because they do not prevent the event loop from closing.
-		if (/*(!(handle->type == UV_TIMER && !uv_has_ref(handle))) ||*/ handle->type != UV_SIGNAL)
-		{
-			(*async_count)++;
-		}
+		(*async_count)++;
 	}
 }
 #endif
