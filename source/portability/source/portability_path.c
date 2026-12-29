@@ -503,7 +503,7 @@ size_t portability_path_join(const char *left_path, size_t left_path_size, const
 
 size_t portability_path_canonical(const char *path, size_t path_size, char *canonical, size_t canonical_size)
 {
-	if (path == NULL || canonical == NULL)
+	if (path == NULL || canonical == NULL || canonical_size == 0)
 	{
 		return 0;
 	}
@@ -524,17 +524,17 @@ size_t portability_path_canonical(const char *path, size_t path_size, char *cano
 	}
 
 	/* Remove first dots */
-	for (iterator = 0; path[iterator] == '.' && size < canonical_size; ++iterator)
+	for (iterator = 0; iterator < path_size && path[iterator] == '.' && size < canonical_size; ++iterator)
 	{
 		size_t next_first = iterator + 1;
 		size_t next_second = iterator + 2;
 
-		if (PORTABILITY_PATH_SEPARATOR(path[next_first]))
+		if (next_first < path_size && PORTABILITY_PATH_SEPARATOR(path[next_first]))
 		{
 			++iterator;
 			size = 0;
 		}
-		else if (path[next_first] == '.' && PORTABILITY_PATH_SEPARATOR(path[next_second]))
+		else if (next_second < path_size && path[next_first] == '.' && PORTABILITY_PATH_SEPARATOR(path[next_second]))
 		{
 			iterator += 2;
 			size = 0;
@@ -548,11 +548,13 @@ size_t portability_path_canonical(const char *path, size_t path_size, char *cano
 	/* Canonicalize the path */
 	for (/* void */; iterator < path_size && size < canonical_size; ++iterator)
 	{
-		if (path[iterator] == '.')
+		if (path[iterator] == '.' && (iterator == 0 || PORTABILITY_PATH_SEPARATOR(path[iterator - 1])))
 		{
 			size_t next = iterator + 1;
+			size_t after = iterator + 2;
 
-			if (path[next] == '.')
+			if (next < path_size && path[next] == '.' &&
+				(after >= path_size || PORTABILITY_PATH_SEPARATOR(path[after]) || path[after] == '\0'))
 			{
 				if (size > 2)
 				{
@@ -562,52 +564,66 @@ size_t portability_path_canonical(const char *path, size_t path_size, char *cano
 					{
 						--size;
 					}
-
-					iterator += 2;
 				}
 				else
 				{
 					size = 0;
-
-					if (path[iterator + 3] == '.')
-					{
-						iterator += 2;
-					}
-					else
-					{
-						iterator += 3;
-					}
 				}
+
+				if (after < path_size && PORTABILITY_PATH_SEPARATOR(path[after]))
+				{
+					if ((size > 0 && PORTABILITY_PATH_SEPARATOR(canonical[size])) ||
+						(size == 0 && path_size > 0 && PORTABILITY_PATH_SEPARATOR(path[0])))
+					{
+						canonical[size++] = separator;
+					}
+
+					iterator = after;
+					continue;
+				}
+
+				if (size == 0 && path_size > 0 && PORTABILITY_PATH_SEPARATOR(path[0]))
+				{
+					canonical[size++] = separator;
+				}
+
+				break;
 			}
-			else if (PORTABILITY_PATH_SEPARATOR(path[next]))
+			else if (next < path_size && PORTABILITY_PATH_SEPARATOR(path[next]))
 			{
-				if (path[next + 1] == '.')
-				{
-					iterator += 1;
-
-					if (size > 0)
-					{
-						--size;
-					}
-				}
-				else
-				{
-					iterator += 2;
-				}
+				iterator = next;
+				continue;
 			}
-			else if (path[next] == '\0')
+			else if (next >= path_size || path[next] == '\0')
 			{
 				if (size > 1)
 				{
 					--size;
 				}
 
-				++iterator;
+				break;
 			}
 		}
 
 		/* Store the correct separator */
 		canonical[size++] = PORTABILITY_PATH_SEPARATOR(path[iterator]) && separator_found == 0 ? separator : path[iterator];
+	}
+
+	/* Guarantee NUL termination */
+	if (size == 0)
+	{
+		canonical[size++] = '\0';
+	}
+	else if (canonical[size - 1] != '\0')
+	{
+		if (size < canonical_size)
+		{
+			canonical[size++] = '\0';
+		}
+		else
+		{
+			canonical[canonical_size - 1] = '\0';
+		}
 	}
 
 	return size;

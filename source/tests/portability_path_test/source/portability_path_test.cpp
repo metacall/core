@@ -795,6 +795,7 @@ TEST_F(portability_path_test, portability_path_test_canonical_double_dot_in_file
 TEST_F(portability_path_test, portability_path_test_canonical_relative_end_double_dot)
 {
 	static const char src[] = "a/..";
+	static const char result[] = "";
 	char *path = (char *)malloc(sizeof(src));
 	ASSERT_NE(path, nullptr);
 	memcpy(path, src, sizeof(src));
@@ -807,6 +808,8 @@ TEST_F(portability_path_test, portability_path_test_canonical_relative_end_doubl
 
 	free(path);
 
+	EXPECT_STREQ(canonical, result);
+	EXPECT_EQ((size_t)size, (size_t)sizeof(result));
 	ASSERT_GT((size_t)size, (size_t)0);
 	ASSERT_LE((size_t)size, PATH_SIZE);
 	EXPECT_EQ((char)'\0', (char)canonical[size - 1]);
