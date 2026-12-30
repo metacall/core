@@ -103,6 +103,7 @@ int portability_atexit_register(portability_atexit_fn handler)
 	else
 	{
 		struct atexit_node_type *iterator = atexit_list;
+		struct atexit_node_type *node;
 
 		/* Find the last or duplicates */
 		for (;;)
@@ -122,7 +123,7 @@ int portability_atexit_register(portability_atexit_fn handler)
 		}
 
 		/* Allocate the new node */
-		struct atexit_node_type *node = malloc(sizeof(struct atexit_node_type));
+		node = malloc(sizeof(struct atexit_node_type));
 
 		if (node == NULL)
 		{

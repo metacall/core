@@ -85,6 +85,8 @@ metacall_value_t *metacall_error_throw(const char *label, int64_t code, const ch
 
 int metacall_error_from_value(metacall_value_t *v, metacall_error_t *ex)
 {
+	void *ex_impl;
+
 	if (v == NULL || ex == NULL)
 	{
 		return 1;
@@ -100,7 +102,7 @@ int metacall_error_from_value(metacall_value_t *v, metacall_error_t *ex)
 		return 1;
 	}
 
-	void *ex_impl = value_to_exception(v);
+	ex_impl = value_to_exception(v);
 
 	ex->message = exception_message(ex_impl);
 	ex->label = exception_label(ex_impl);

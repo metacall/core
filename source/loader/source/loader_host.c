@@ -115,6 +115,7 @@ struct plugin_type *loader_host_initialize(void)
 {
 	static const loader_tag tag = LOADER_HOST_NAME;
 	struct loader_impl_type *host = loader_impl_create_host(tag);
+	struct plugin_type *p;
 	type_id id;
 
 	if (host == NULL)
@@ -136,7 +137,7 @@ struct plugin_type *loader_host_initialize(void)
 		}
 	}
 
-	struct plugin_type *p = plugin_create(LOADER_HOST_NAME, NULL, NULL, host, &loader_host_destroy_dtor);
+	p = plugin_create(LOADER_HOST_NAME, NULL, NULL, host, &loader_host_destroy_dtor);
 
 	if (p == NULL)
 	{
@@ -158,16 +159,23 @@ struct plugin_type *loader_host_get(void)
 
 int loader_host_register(struct loader_impl_type *host, struct context_type *ctx, const char *name, loader_register_invoke invoke, struct value_type **func, type_id return_type, size_t arg_size, type_id args_type_id[], void *data)
 {
+	void **invoke_ptr;
+	struct function_type *f;
+	struct signature_type *s;
+	struct type_type *t;
+	struct value_type *v;
+	size_t iterator;
+
 	if (name == NULL && func == NULL)
 	{
 		/* It must have a function pointer to set if the name is null otherwise it creates memory leak */
 		return 1;
 	}
 
-	void **invoke_ptr = (void *)&invoke;
+	invoke_ptr = (void *)&invoke;
 
 	/* Create function */
-	struct function_type *f = function_create(name, arg_size, *invoke_ptr, &function_host_singleton);
+	f = function_create(name, arg_size, *invoke_ptr, &function_host_singleton);
 
 	if (f == NULL)
 	{
@@ -175,20 +183,18 @@ int loader_host_register(struct loader_impl_type *host, struct context_type *ctx
 	}
 
 	/* Set signature */
-	struct signature_type *s = function_signature(f);
-
-	size_t iterator;
+	s = function_signature(f);
 
 	for (iterator = 0; iterator < arg_size; ++iterator)
 	{
 		static const char empty_argument_name[] = "";
 
-		struct type_type *t = loader_impl_type(host, type_id_name(args_type_id[iterator]));
+		t = loader_impl_type(host, type_id_name(args_type_id[iterator]));
 
 		signature_set(s, iterator, empty_argument_name, t);
 	}
 
-	struct type_type *t = loader_impl_type(host, type_id_name(return_type));
+	t = loader_impl_type(host, type_id_name(return_type));
 
 	signature_set_return(s, t);
 
@@ -196,7 +202,7 @@ int loader_host_register(struct loader_impl_type *host, struct context_type *ctx
 	function_bind(f, data);
 
 	/* Create the function value */
-	struct value_type *v = value_create_function(f);
+	v = value_create_function(f);
 
 	if (v == NULL)
 	{
@@ -206,12 +212,14 @@ int loader_host_register(struct loader_impl_type *host, struct context_type *ctx
 	/* Register into context by name */
 	if (name != NULL)
 	{
+		struct scope_type *sp;
+
 		if (ctx == NULL)
 		{
 			ctx = loader_impl_context(host);
 		}
 
-		struct scope_type *sp = context_scope(ctx);
+		sp = context_scope(ctx);
 
 		if (scope_define(sp, name, v) != 0)
 		{

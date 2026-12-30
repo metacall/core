@@ -437,10 +437,11 @@ int mock_loader_impl_discover(struct loader_impl_type *impl, loader_handle handl
 		struct function_type *f = function_create("my_empty_func", 0, mock_function, &function_mock_singleton);
 
 		struct signature_type *s = function_signature(f);
+		struct value_type *v;
 
 		signature_set_return(s, loader_impl_type(impl, "Integer"));
 
-		struct value_type *v = value_create_function(f);
+		v = value_create_function(f);
 
 		if (scope_define(sp, function_name(f), v) != 0)
 		{
@@ -456,6 +457,7 @@ int mock_loader_impl_discover(struct loader_impl_type *impl, loader_handle handl
 		struct function_type *f = function_create("two_doubles", 2, mock_function, &function_mock_singleton);
 
 		struct signature_type *s = function_signature(f);
+		struct value_type *v;
 
 		signature_set_return(s, loader_impl_type(impl, "Double"));
 
@@ -463,7 +465,7 @@ int mock_loader_impl_discover(struct loader_impl_type *impl, loader_handle handl
 
 		signature_set(s, 1, "second_parameter", loader_impl_type(impl, "Double"));
 
-		struct value_type *v = value_create_function(f);
+		v = value_create_function(f);
 
 		if (scope_define(sp, function_name(f), v) != 0)
 		{
@@ -479,6 +481,7 @@ int mock_loader_impl_discover(struct loader_impl_type *impl, loader_handle handl
 		struct function_type *f = function_create("mixed_args", 5, mock_function, &function_mock_singleton);
 
 		struct signature_type *s = function_signature(f);
+		struct value_type *v;
 
 		signature_set_return(s, loader_impl_type(impl, "Char"));
 
@@ -492,7 +495,7 @@ int mock_loader_impl_discover(struct loader_impl_type *impl, loader_handle handl
 
 		signature_set(s, 4, "e_ptr", loader_impl_type(impl, "Ptr"));
 
-		struct value_type *v = value_create_function(f);
+		v = value_create_function(f);
 
 		if (scope_define(sp, function_name(f), v) != 0)
 		{
@@ -508,12 +511,13 @@ int mock_loader_impl_discover(struct loader_impl_type *impl, loader_handle handl
 		struct function_type *f = function_create("new_args", 1, mock_function, &function_mock_singleton);
 
 		struct signature_type *s = function_signature(f);
+		struct value_type *v;
 
 		signature_set_return(s, loader_impl_type(impl, "String"));
 
 		signature_set(s, 0, "a_str", loader_impl_type(impl, "String"));
 
-		struct value_type *v = value_create_function(f);
+		v = value_create_function(f);
 
 		if (scope_define(sp, function_name(f), v) != 0)
 		{
@@ -529,6 +533,7 @@ int mock_loader_impl_discover(struct loader_impl_type *impl, loader_handle handl
 		struct function_type *f = function_create("two_str", 2, mock_function, &function_mock_singleton);
 
 		struct signature_type *s = function_signature(f);
+		struct value_type *v;
 
 		signature_set_return(s, loader_impl_type(impl, "String"));
 
@@ -536,7 +541,7 @@ int mock_loader_impl_discover(struct loader_impl_type *impl, loader_handle handl
 
 		signature_set(s, 1, "b_str", loader_impl_type(impl, "String"));
 
-		struct value_type *v = value_create_function(f);
+		v = value_create_function(f);
 
 		if (scope_define(sp, function_name(f), v) != 0)
 		{
@@ -552,6 +557,7 @@ int mock_loader_impl_discover(struct loader_impl_type *impl, loader_handle handl
 		struct function_type *f = function_create("three_str", 3, mock_function, &function_mock_singleton);
 
 		struct signature_type *s = function_signature(f);
+		struct value_type *v;
 
 		signature_set_return(s, loader_impl_type(impl, "String"));
 
@@ -561,7 +567,7 @@ int mock_loader_impl_discover(struct loader_impl_type *impl, loader_handle handl
 
 		signature_set(s, 2, "c_str", loader_impl_type(impl, "String"));
 
-		struct value_type *v = value_create_function(f);
+		v = value_create_function(f);
 
 		if (scope_define(sp, function_name(f), v) != 0)
 		{
@@ -577,10 +583,11 @@ int mock_loader_impl_discover(struct loader_impl_type *impl, loader_handle handl
 		struct function_type *f = function_create("my_empty_func_str", 0, mock_function, &function_mock_singleton);
 
 		struct signature_type *s = function_signature(f);
+		struct value_type *v;
 
 		signature_set_return(s, loader_impl_type(impl, "String"));
 
-		struct value_type *v = value_create_function(f);
+		v = value_create_function(f);
 
 		if (scope_define(sp, function_name(f), v) != 0)
 		{
@@ -596,10 +603,11 @@ int mock_loader_impl_discover(struct loader_impl_type *impl, loader_handle handl
 		struct function_type *f = function_create("my_empty_func_int", 0, mock_function, &function_mock_singleton);
 
 		struct signature_type *s = function_signature(f);
+		struct value_type *v;
 
 		signature_set_return(s, loader_impl_type(impl, "Integer"));
 
-		struct value_type *v = value_create_function(f);
+		v = value_create_function(f);
 
 		if (scope_define(sp, function_name(f), v) != 0)
 		{

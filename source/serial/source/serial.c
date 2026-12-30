@@ -66,6 +66,9 @@ const char *serial_name(struct plugin_type *s)
 
 char *serial_serialize(struct plugin_type *s, struct value_type *v, size_t *size, struct memory_allocator_type *allocator)
 {
+	serial_handle handle;
+	char *buffer;
+
 	if (s == NULL || v == NULL || size == NULL)
 	{
 		log_write("metacall", LOG_LEVEL_ERROR, "Invalid serialization arguments");
@@ -73,7 +76,7 @@ char *serial_serialize(struct plugin_type *s, struct value_type *v, size_t *size
 		return NULL;
 	}
 
-	serial_handle handle = serial_iface(s)->initialize(allocator);
+	handle = serial_iface(s)->initialize(allocator);
 
 	if (handle == NULL)
 	{
@@ -82,7 +85,7 @@ char *serial_serialize(struct plugin_type *s, struct value_type *v, size_t *size
 		return NULL;
 	}
 
-	char *buffer = serial_iface(s)->serialize(handle, v, size);
+	buffer = serial_iface(s)->serialize(handle, v, size);
 
 	if (buffer == NULL)
 	{
@@ -99,6 +102,9 @@ char *serial_serialize(struct plugin_type *s, struct value_type *v, size_t *size
 
 struct value_type *serial_deserialize(struct plugin_type *s, const char *buffer, size_t size, struct memory_allocator_type *allocator)
 {
+	serial_handle handle;
+	struct value_type *v;
+
 	if (s == NULL || buffer == NULL || size == 0)
 	{
 		log_write("metacall", LOG_LEVEL_ERROR, "Invalid deserialization arguments");
@@ -106,7 +112,7 @@ struct value_type *serial_deserialize(struct plugin_type *s, const char *buffer,
 		return NULL;
 	}
 
-	serial_handle handle = serial_iface(s)->initialize(allocator);
+	handle = serial_iface(s)->initialize(allocator);
 
 	if (handle == NULL)
 	{
@@ -115,7 +121,7 @@ struct value_type *serial_deserialize(struct plugin_type *s, const char *buffer,
 		return NULL;
 	}
 
-	struct value_type *v = serial_iface(s)->deserialize(handle, buffer, size);
+	v = serial_iface(s)->deserialize(handle, buffer, size);
 
 	if (v == NULL)
 	{

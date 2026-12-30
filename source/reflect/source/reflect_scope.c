@@ -286,8 +286,14 @@ struct value_type *scope_metadata_name(struct scope_type *sp)
 
 struct value_type *scope_metadata(struct scope_type *sp)
 {
+	static const char funcs[] = "funcs";
+	static const char classes[] = "classes";
+	static const char objects[] = "objects";
 	struct value_type **v_map, *v = value_create_map(NULL, 4);
 	struct value_type *v_array[3] = { NULL, NULL, NULL }; // 0: funcs, 1: cls, 2: obj
+	struct value_type **v_funcs_ptr, *v_funcs;
+	struct value_type **v_classes_ptr, *v_classes;
+	struct value_type **v_objects_ptr, *v_objects;
 
 	if (v == NULL)
 	{
@@ -312,24 +318,21 @@ struct value_type *scope_metadata(struct scope_type *sp)
 	}
 
 	/* Functions */
-	static const char funcs[] = "funcs";
-	struct value_type **v_funcs_ptr, *v_funcs = value_create_array(NULL, 2);
+	v_funcs = value_create_array(NULL, 2);
 	v_funcs_ptr = value_to_array(v_funcs);
 	v_funcs_ptr[0] = value_create_string(funcs, sizeof(funcs) - 1);
 	v_funcs_ptr[1] = v_array[0];
 	v_map[1] = v_funcs;
 
 	/* Classes */
-	static const char classes[] = "classes";
-	struct value_type **v_classes_ptr, *v_classes = value_create_array(NULL, 2);
+	v_classes = value_create_array(NULL, 2);
 	v_classes_ptr = value_to_array(v_classes);
 	v_classes_ptr[0] = value_create_string(classes, sizeof(classes) - 1);
 	v_classes_ptr[1] = v_array[1];
 	v_map[2] = v_classes;
 
 	/* Objects */
-	static const char objects[] = "objects";
-	struct value_type **v_objects_ptr, *v_objects = value_create_array(NULL, 2);
+	v_objects = value_create_array(NULL, 2);
 	v_objects_ptr = value_to_array(v_objects);
 	v_objects_ptr[0] = value_create_string(objects, sizeof(objects) - 1);
 	v_objects_ptr[1] = v_array[2];

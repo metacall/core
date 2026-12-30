@@ -49,13 +49,15 @@ int plugin_manager_initialize(struct plugin_manager_type *manager, const char *n
 	/* Initialize the name */
 	if (manager->name == NULL)
 	{
+		size_t name_size;
+
 		if (name == NULL)
 		{
 			log_write("metacall", LOG_LEVEL_ERROR, "Invalid plugin manager name");
 			return 1;
 		}
 
-		size_t name_size = strlen(name) + 1;
+		name_size = strlen(name) + 1;
 
 		if (name_size <= 1)
 		{
@@ -248,13 +250,15 @@ int plugin_manager_unregister(struct plugin_manager_type *manager, struct plugin
 
 int plugin_manager_clear(struct plugin_manager_type *manager, struct plugin_type *p)
 {
+	int result;
+
 	if (p == NULL)
 	{
 		return 1;
 	}
 
 	/* Remove the plugin from the plugins set */
-	int result = plugin_manager_unregister(manager, p);
+	result = plugin_manager_unregister(manager, p);
 
 	/* Unload the dynamic link library and destroy the plugin */
 	plugin_destroy(p);

@@ -119,13 +119,16 @@ int plugin_loader_symbol_iface_suffix(struct plugin_loader_type *l, const char *
 
 struct plugin_loader_type *plugin_loader_create(struct plugin_manager_type *manager)
 {
+	struct plugin_loader_type *l;
+	size_t name_length;
+
 	if (manager == NULL)
 	{
 		log_write("metacall", LOG_LEVEL_ERROR, "Invalid plugin loader manager");
 		return NULL;
 	}
 
-	struct plugin_loader_type *l = malloc(sizeof(struct plugin_loader_type));
+	l = malloc(sizeof(struct plugin_loader_type));
 
 	if (l == NULL)
 	{
@@ -138,7 +141,7 @@ struct plugin_loader_type *plugin_loader_create(struct plugin_manager_type *mana
 	l->symbol_iface_suffix = NULL;
 
 	/* Generate the suffixes */
-	size_t name_length = strlen(manager->name);
+	name_length = strlen(manager->name);
 
 	if (plugin_loader_library_suffix(l, manager->name, name_length) != 0)
 	{
@@ -198,6 +201,8 @@ char *plugin_loader_generate_symbol_iface_name(const char *name, char *suffix)
 struct plugin_type *plugin_loader_load(struct plugin_loader_type *l, const char *name, void *impl, void (*dtor)(struct plugin_type *))
 {
 	char *library_name = plugin_loader_generate_library_name(name, l->library_suffix);
+	char *symbol_iface_name;
+	struct plugin_descriptor_type *descriptor;
 
 	if (library_name == NULL)
 	{
@@ -205,7 +210,7 @@ struct plugin_type *plugin_loader_load(struct plugin_loader_type *l, const char 
 		return NULL;
 	}
 
-	char *symbol_iface_name = plugin_loader_generate_symbol_iface_name(name, l->symbol_iface_suffix);
+	symbol_iface_name = plugin_loader_generate_symbol_iface_name(name, l->symbol_iface_suffix);
 
 	if (symbol_iface_name == NULL)
 	{
@@ -214,7 +219,7 @@ struct plugin_type *plugin_loader_load(struct plugin_loader_type *l, const char 
 		return NULL;
 	}
 
-	struct plugin_descriptor_type *descriptor = plugin_descriptor_create(l->manager->library_path, library_name, symbol_iface_name);
+	descriptor = plugin_descriptor_create(l->manager->library_path, library_name, symbol_iface_name);
 
 	if (descriptor == NULL)
 	{
