@@ -201,6 +201,19 @@ set(TEST_COMMAND_RUNNER "${CMAKE_CURRENT_SOURCE_DIR}/test/commands/command_runne
 
 include(TestEnvironmentVariables)
 
+if(TARGET cli_cmd_plugin)
+	add_test(NAME ${target}-version COMMAND $<TARGET_FILE:${target}> --version)
+	set_tests_properties(${target}-version PROPERTIES
+		LABELS ${target}
+		PASS_REGULAR_EXPRESSION "(^|\n)${META_VERSION_MAJOR}[.]${META_VERSION_MINOR}[.]${META_VERSION_PATCH}\r?(\n|$)"
+		TIMEOUT 30
+	)
+	test_environment_variables(${target}-version
+		""
+		${TESTS_ENVIRONMENT_VARIABLES}
+	)
+endif()
+
 add_test(NAME ${target}
 	COMMAND ${CMAKE_COMMAND} -D "EXECUTABLE=$<TARGET_FILE:${target}>" -D "INPUT=${TEST_COMMAND_INPUT}.txt" -P ${TEST_COMMAND_RUNNER}
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}

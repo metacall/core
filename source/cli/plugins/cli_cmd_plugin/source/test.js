@@ -1,5 +1,6 @@
 const assert = require('assert').strict;
-const { command_register, command_parse } = require('./cli_cmd_plugin')
+const path = require('path');
+const { command_initialize, command_register, command_parse } = require('./cli_cmd_plugin');
 
 command_register('empty', {});
 command_register('help', { short: 'h', type: 'METACALL_BOOL' });
@@ -13,3 +14,6 @@ assert.deepEqual(command_parse('--help'), [{ help: true }, []]);
 assert.deepEqual(command_parse('--help', 'a.js'), [{ help: true }, ['a.js']]);
 assert.deepEqual(command_parse('--option=hello', 'a.js'), [{ option: 'hello' }, ['a.js']]);
 assert.deepEqual(command_parse('--multiple=a', '--multiple=b', '--multiple=c'), [{ multiple: ['a', 'b', 'c'] }, []]);
+
+command_initialize(path.join(__dirname, 'fixtures'));
+assert.deepEqual(command_parse('--version'), [{ version: true }, []]);
