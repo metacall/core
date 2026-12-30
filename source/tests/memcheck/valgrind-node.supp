@@ -479,3 +479,11 @@
 	fun:_ZN4node5StartEiPPc
 	...
 }
+{
+	<node_cppgc_conservative_stack_scan>
+	Memcheck:Cond
+	...
+	fun:_ZNK4heap4base5Stack*IteratePointers*
+	fun:_ZN5cppgc8internal10MarkerBase10VisitRoots*
+	...
+}
