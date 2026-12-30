@@ -5117,7 +5117,6 @@ void node_loader_impl_walk(uv_handle_t *handle, void *arg)
 }
 #endif
 
-#if NODE_MAJOR_VERSION < 18
 /* In NodeJS < 18, the second pass phantom callbacks of N-API references are posted by V8 as a platform task
 * after a non-forced GC, and node_napi_env__::CallFinalizer defers the finalizer with a SetImmediate capturing
 * the raw napi_env (without taking a reference to it). If a GC happens in the last JavaScript turn (process 'exit'),
@@ -5137,6 +5136,7 @@ static void node_loader_impl_destroy_flush_finalizers(void)
 	}
 }
 
+#if NODE_MAJOR_VERSION < 18
 static napi_value node_loader_impl_destroy_flush_finalizers_callback(napi_env env, napi_callback_info info)
 {
 	(void)env;
@@ -5248,6 +5248,12 @@ void node_loader_impl_destroy_safe_impl(struct loader_impl_node_type *node_impl,
 	status = napi_close_handle_scope(env, handle_scope);
 
 	node_loader_impl_exception(env, status);
+
+#if NODE_MAJOR_VERSION >= 18
+	/* Force a full GC so the externals that are not referenced anymore run their weak callbacks,
+	* otherwise the wrapper allocated by napi_create_external is leaked if no GC happens before exit */
+	node_loader_impl_destroy_flush_finalizers();
+#endif
 
 	/* NodeJS Loader needs to register that it is destroyed, because after this step
 	* some destructors can be still triggered, before the node_loader->destroy() has
