@@ -97,7 +97,10 @@ sub_build() {
 		# Coverage
 		if [ $BUILD_COVERAGE = 1 ]; then
 			ctest -j$(getconf _NPROCESSORS_ONLN) --timeout 5400 -T Coverage
-			gcovr -r ../source/ . --html-details coverage.html
+			gcovr -r ../source/ . --merge-lines --gcov-suspicious-hits-threshold 20000000000 \
+				--html-details coverage.html --json coverage.json
+			test -s coverage.html
+			test -s coverage.json
 		fi
 	fi
 

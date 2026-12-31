@@ -41,6 +41,7 @@ $Global:BUILD_SCRIPTS =           0
 $Global:BUILD_EXAMPLES =          0
 $Global:BUILD_TESTS =             0
 $Global:BUILD_BENCHMARKS =        0
+$Global:BUILD_COVERAGE =          0
 $Global:BUILD_PORTS =             0
 $Global:BUILD_ADDRESS_SANITIZER = 0
 $Global:BUILD_THREAD_SANITIZER =  0
@@ -147,6 +148,10 @@ function sub-options {
 		if ("$option" -eq 'benchmarks') {
 			echo "Build all benchmarks"
 			$Global:BUILD_BENCHMARKS = 1
+		}
+		if ("$option" -eq 'coverage') {
+			echo "Enable coverage"
+			$Global:BUILD_COVERAGE = 1
 		}
 		if ("$option" -eq 'ports') {
 			echo "Build all ports"
@@ -405,6 +410,12 @@ function sub-configure {
 		$Global:BUILD_STRING = "$BUILD_STRING -DOPTION_BUILD_BENCHMARKS=Off"
 	}
 
+	if ($BUILD_COVERAGE -eq 1) {
+		$Global:BUILD_STRING = "$BUILD_STRING -DOPTION_COVERAGE=On"
+	} else {
+		$Global:BUILD_STRING = "$BUILD_STRING -DOPTION_COVERAGE=Off"
+	}
+
 	# Ports
 	if ($BUILD_PORTS -eq 1) {
 		$Global:BUILD_STRING = "$BUILD_STRING -DOPTION_BUILD_PORTS=On"
@@ -476,6 +487,7 @@ function sub-help {
 	echo "	examples: build all examples"
 	echo "	tests: build and run all tests"
 	echo "	benchmarks: build and run all benchmarks"
+	echo "	coverage: enable code coverage"
 	echo "	install: install all libraries"
 	echo "	static: build as static libraries"
 	echo "	ports: build all ports"
