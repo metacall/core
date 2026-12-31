@@ -24,6 +24,8 @@
 
 #include <portability/portability_assert.h>
 
+#include <reflect/reflect_exception.h>
+
 #include <serial/serial.h>
 
 #include <log/log.h>
@@ -496,7 +498,36 @@ public:
 
 			EXPECT_NE((struct value_type *)NULL, (struct value_type *)v);
 			EXPECT_EQ((type_id)TYPE_THROWABLE, (type_id)value_type_id(v));
+
+			// Regression (#1050): serializing the overflow throwable (stacktrace == NULL)
+			// must emit JSON null instead of crashing with SIGSEGV.
+			{
+				size_t size = 0;
+				char *buffer = serial_serialize(s, v, &size, allocator);
+
+				EXPECT_NE((char *)NULL, (char *)buffer);
+				if (buffer != NULL)
+				{
+					EXPECT_GT((size_t)size, (size_t)0);
+					EXPECT_NE((const char *)NULL, strstr(buffer, "\"stacktrace\":null"));
+					memory_allocator_deallocate(allocator, buffer);
+				}
+			}
+
 			value_type_destroy(v);
+		}
+
+		// Regression (#1050): serializing TYPE_EXCEPTION with NULL message, label, or stacktrace
+		// must emit JSON null instead of dereferencing NULL and segfaulting.
+		{
+			check_serialize(s, allocator, value_create_exception(exception_create_const(NULL, NULL, -1, NULL)),
+				"{\"message\":null,\"label\":null,\"code\":-1,\"stacktrace\":null}");
+			check_serialize(s, allocator, value_create_exception(exception_create_const(NULL, "err", 1, "trace")),
+				"{\"message\":null,\"label\":\"err\",\"code\":1,\"stacktrace\":\"trace\"}");
+			check_serialize(s, allocator, value_create_exception(exception_create_const("msg", NULL, 2, "trace")),
+				"{\"message\":\"msg\",\"label\":null,\"code\":2,\"stacktrace\":\"trace\"}");
+			check_serialize(s, allocator, value_create_exception(exception_create_const("msg", "err", 3, NULL)),
+				"{\"message\":\"msg\",\"label\":\"err\",\"code\":3,\"stacktrace\":null}");
 		}
 		// Floating point numbers must be always deserialized as double, without precision loss
 		{
