@@ -114,3 +114,22 @@ impl Drop for MetaCallPointer {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::MetaCallPointer;
+
+    // each clone must own a distinct boxed value, consuming both must not double free.
+    #[test]
+    #[ignore = "reproduces #618: clone shares rust_value, enabled by fix PR"]
+    fn clone_and_consume_does_not_share_value() {
+        let original = MetaCallPointer::new(String::from("hi"));
+        let cloned = original.clone();
+
+        let value = cloned.get_value::<String>().unwrap();
+        let original_value = original.get_value::<String>().unwrap();
+
+        assert_eq!(value, "hi");
+        assert_eq!(original_value, "hi");
+    }
+}

@@ -313,3 +313,19 @@ impl Drop for MetaCallFuture {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::MetaCallFuture;
+    use std::ptr::null_mut;
+
+    // raw futures start with null data, Debug must not treat it as an owned Box.
+    #[test]
+    #[ignore = "reproduces #618: Debug calls Box::from_raw on null, enabled by fix PR"]
+    fn debug_null_raw_future_does_not_take_ownership() {
+        let future = MetaCallFuture::new_raw(null_mut());
+        let output = format!("{future:?}");
+
+        assert!(output.contains("MetaCallFuture"));
+    }
+}
