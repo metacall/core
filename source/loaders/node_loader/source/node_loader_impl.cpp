@@ -5125,6 +5125,8 @@ void node_loader_impl_walk(uv_handle_t *handle, void *arg)
 * synchronously, so the finalizers are deferred before node::FreeEnvironment and they run in the first CleanupHandles,
 * while the napi_env is still alive. This must be the last JavaScript executed, so it is registered at destroy time
 * in order to run after the 'exit' handlers registered by the user code.
+* In NodeJS >= 18 it is needed too, the wrapper allocated by napi_create_external is only freed from its weak
+* callback, so the externals that are not referenced anymore are leaked if no GC happens before exit.
 */
 static void node_loader_impl_destroy_flush_finalizers(void)
 {
@@ -5136,7 +5138,6 @@ static void node_loader_impl_destroy_flush_finalizers(void)
 	}
 }
 
-#if NODE_MAJOR_VERSION < 18
 static napi_value node_loader_impl_destroy_flush_finalizers_callback(napi_env env, napi_callback_info info)
 {
 	(void)env;
@@ -5176,7 +5177,6 @@ static void node_loader_impl_destroy_flush_finalizers_register(struct loader_imp
 
 	node_loader_impl_exception(env, status);
 }
-#endif
 
 void node_loader_impl_destroy_safe_impl(struct loader_impl_node_type *node_impl, napi_env env)
 {
@@ -5191,7 +5191,6 @@ void node_loader_impl_destroy_safe_impl(struct loader_impl_node_type *node_impl,
 
 	node_loader_impl_exception(env, status);
 
-#if NODE_MAJOR_VERSION < 18
 	if (loader_impl_get_option_host(node_impl->impl) == 0)
 	{
 		/* Register the flush as the last 'exit' handler, it will run after the user ones */
@@ -5203,7 +5202,6 @@ void node_loader_impl_destroy_safe_impl(struct loader_impl_node_type *node_impl,
 		* invoked by the current emit, flush the finalizers directly instead */
 		node_loader_impl_destroy_flush_finalizers();
 	}
-#endif
 
 	/* Clear thread safe functions except by destroy one */
 	if (loader_impl_get_option_host(node_impl->impl) == 0)
@@ -5248,12 +5246,6 @@ void node_loader_impl_destroy_safe_impl(struct loader_impl_node_type *node_impl,
 	status = napi_close_handle_scope(env, handle_scope);
 
 	node_loader_impl_exception(env, status);
-
-#if NODE_MAJOR_VERSION >= 18
-	/* Force a full GC so the externals that are not referenced anymore run their weak callbacks,
-	* otherwise the wrapper allocated by napi_create_external is leaked if no GC happens before exit */
-	node_loader_impl_destroy_flush_finalizers();
-#endif
 
 	/* NodeJS Loader needs to register that it is destroyed, because after this step
 	* some destructors can be still triggered, before the node_loader->destroy() has
