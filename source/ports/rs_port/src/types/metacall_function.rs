@@ -1,9 +1,7 @@
 use super::{MetaCallError, MetaCallNull, MetaCallValue};
-use crate::{
-    bindings::{metacall_value_destroy, metacall_value_to_function, metacallfv_s},
-    cast,
-};
+use crate::cast;
 use crate::{metacall_function_t, metacall_value_t};
+use metacall_sys::{metacall_value_destroy, metacall_value_to_function, metacallfv_s};
 use std::fmt::{self, Debug, Formatter};
 
 /// Represents MetaCall function.

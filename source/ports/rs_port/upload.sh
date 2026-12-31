@@ -19,16 +19,20 @@
 #	limitations under the License.
 #
 
-set -exuo pipefail
+set -euo pipefail
 
 function publish() {
-    local crate_version=`cargo search --quiet $1 | grep "$1" | head -n 1 | awk '{ print $3 }'`
-    local project_version=`cargo metadata --format-version=1 --no-deps | jq ".packages[] | select(.name == \"$1\") | .version"`
+    local crate_name="$1"
+    local crate_version
+    crate_version="$(cargo search --quiet "${crate_name}" | grep -E "^${crate_name} = " | head -n 1 | awk '{ print $3 }' || true)"
+    local project_version
+    project_version="$(cargo metadata --format-version=1 --no-deps | jq ".packages[] | select(.name == \"${crate_name}\") | .version")"
 
     # Check if versions do not match, and if so, publish them
-    if [ ! "${crate_version}" = "${project_version}" ]; then
-        echo "Publishing $1: ${crate_version} -> ${project_version}"
-        cargo publish --verbose --locked --no-verify --token ${CARGO_REGISTRY_TOKEN}
+    if [ "${crate_version}" != "${project_version}" ]; then
+        echo "Publishing ${crate_name}: ${crate_version:-<unpublished>} -> ${project_version}"
+        # cargo reads CARGO_REGISTRY_TOKEN from the environment without exposing it on argv
+        cargo publish --verbose --no-verify
     fi
 }
 

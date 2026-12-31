@@ -1,7 +1,5 @@
-use crate::{
-    bindings::{metacall_destroy, metacall_initialize, metacall_is_initialized},
-    types::MetaCallInitError,
-};
+use crate::types::MetaCallInitError;
+use metacall_sys::{metacall_destroy, metacall_initialize, metacall_is_initialized};
 use std::ptr;
 
 pub struct MetaCallDestroy(unsafe extern "C" fn());

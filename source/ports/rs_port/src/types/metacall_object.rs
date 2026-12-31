@@ -3,12 +3,10 @@ use super::{
     MetaCallValue,
 };
 use crate::metacall_value_t;
-use crate::{
-    bindings::{
-        metacall_object_get, metacall_object_set, metacall_value_destroy, metacall_value_to_object,
-        metacallv_object,
-    },
-    cast, cstring_enum,
+use crate::{cast, cstring_enum};
+use metacall_sys::{
+    metacall_object_get, metacall_object_set, metacall_value_destroy, metacall_value_to_object,
+    metacallv_object,
 };
 use std::fmt::{self, Debug, Formatter};
 

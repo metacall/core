@@ -1,9 +1,7 @@
 use super::MetaCallValue;
 use crate::metacall_value_t;
-use crate::{
-    bindings::{metacall_value_create_ptr, metacall_value_destroy, metacall_value_to_ptr},
-    MetaCallNull,
-};
+use crate::MetaCallNull;
+use metacall_sys::{metacall_value_create_ptr, metacall_value_destroy, metacall_value_to_ptr};
 use std::{
     fmt::{self, Debug, Formatter},
     ptr::null_mut,

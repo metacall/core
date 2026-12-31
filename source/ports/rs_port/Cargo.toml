@@ -16,10 +16,7 @@ path = "src/lib.rs"
 
 [dependencies]
 metacall-inline = { path = "./inline", version = "0.2.0" }
-
-[build-dependencies]
-bindgen = "0.72.1"
-metacall-sys = { path = "./sys", version = "0.1.6" }
+metacall-sys = { path = "./sys", version = "0.2.0" }
 
 [workspace]
 members = [

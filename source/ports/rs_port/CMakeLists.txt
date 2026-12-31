@@ -23,8 +23,6 @@ set(target rs_port)
 # Exit here if required dependencies are not met
 message(STATUS "Port ${target}")
 
-set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/src/bindings.rs" PROPERTIES GENERATED TRUE)
-
 # Build Rust Port
 if(CMAKE_BUILD_TYPE STREQUAL "Release")
 	set(TARGET_BUILD_TYPE "--release")
@@ -87,23 +85,31 @@ if(NOT Rust_RUSTUP_EXECUTABLE)
 	set(NIGHTLY_FLAGS)
 endif()
 
+# Only enable bindgen clippy checks when libclang is available on the build host
+find_package(LibClang QUIET)
+if(LibClang_FOUND OR DEFINED ENV{LIBCLANG_PATH})
+	set(RS_PORT_CLIPPY_FEATURES "--all-features")
+else()
+	set(RS_PORT_CLIPPY_FEATURES)
+endif()
+
 add_custom_target(${target}_clippy ALL
-	WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-	COMMAND ${CMAKE_COMMAND} -E env CMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE} CMAKE_BINARY_DIR=${CMAKE_BINARY_DIR} PROJECT_OUTPUT_DIR=${PROJECT_OUTPUT_DIR} ${SANITIZER_FLAGS}
-		${Rust_CARGO_EXECUTABLE} ${NIGHTLY_FLAGS} clippy ${BUILD_STD_FLAGS} -- -D warnings
+	WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+	COMMAND ${CMAKE_COMMAND} -E env "CMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}" "CMAKE_BINARY_DIR=${CMAKE_BINARY_DIR}" "PROJECT_OUTPUT_DIR=${PROJECT_OUTPUT_DIR}" ${SANITIZER_FLAGS}
+		"${Rust_CARGO_EXECUTABLE}" ${NIGHTLY_FLAGS} clippy --workspace ${RS_PORT_CLIPPY_FEATURES} ${BUILD_STD_FLAGS} -- -D warnings
 	DEPENDS ${META_PROJECT_NAME}::metacall
 )
 
 add_custom_target(${target}_fmt ALL
-    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-    COMMAND ${Rust_CARGO_EXECUTABLE} fmt -- --check
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    COMMAND "${Rust_CARGO_EXECUTABLE}" fmt --all -- --check
     COMMENT "Checking Rust code formatting for ${target}"
 )
 
 add_custom_target(${target} ALL
-	WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-	COMMAND ${CMAKE_COMMAND} -E env CMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE} CMAKE_BINARY_DIR=${CMAKE_BINARY_DIR} PROJECT_OUTPUT_DIR=${PROJECT_OUTPUT_DIR} ${SANITIZER_FLAGS}
-		${Rust_CARGO_EXECUTABLE} ${NIGHTLY_FLAGS} build ${BUILD_STD_FLAGS} ${TARGET_BUILD_TYPE}
+	WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+	COMMAND ${CMAKE_COMMAND} -E env "CMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}" "CMAKE_BINARY_DIR=${CMAKE_BINARY_DIR}" "PROJECT_OUTPUT_DIR=${PROJECT_OUTPUT_DIR}" ${SANITIZER_FLAGS}
+		"${Rust_CARGO_EXECUTABLE}" ${NIGHTLY_FLAGS} build --workspace ${BUILD_STD_FLAGS} ${TARGET_BUILD_TYPE}
 	DEPENDS ${META_PROJECT_NAME}::metacall ${target}_clippy
 )
 
@@ -164,7 +170,7 @@ endif()
 # --test=metacall_test --package=metacall
 # To the command, and it will run metacall_test only
 add_test(NAME ${target}
-	COMMAND ${Rust_CARGO_EXECUTABLE} ${CARGO_VALGRIND} ${NIGHTLY_FLAGS} test ${BUILD_STD_FLAGS}
+	COMMAND ${Rust_CARGO_EXECUTABLE} ${CARGO_VALGRIND} ${NIGHTLY_FLAGS} test --workspace ${BUILD_STD_FLAGS}
 	WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
@@ -213,6 +219,7 @@ endforeach()
 # Create config.toml for supporting vscode debugging
 set(RS_PORT_BUILD_ENVIRONMENT_VARIABLES
 	"CMAKE_BUILD_TYPE = { value = \"${CMAKE_BUILD_TYPE}\", force = true }"
+	"CMAKE_BINARY_DIR = { value = \"${CMAKE_BINARY_DIR}\", force = true }"
 	"PROJECT_OUTPUT_DIR = { value = \"${PROJECT_OUTPUT_DIR}\", force = true }"
 )
 

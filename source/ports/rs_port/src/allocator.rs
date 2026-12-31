@@ -1,9 +1,7 @@
-use crate::{
-    bindings::{
-        metacall_allocator_create, metacall_allocator_destroy, metacall_allocator_id,
-        metacall_allocator_std_type,
-    },
-    types::MetaCallAllocatorError,
+use crate::types::MetaCallAllocatorError;
+use metacall_sys::{
+    metacall_allocator_create, metacall_allocator_destroy, metacall_allocator_id,
+    metacall_allocator_std_type,
 };
 use std::{ffi::c_void, ptr::NonNull};
 

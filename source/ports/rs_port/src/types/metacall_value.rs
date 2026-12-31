@@ -3,11 +3,11 @@ use super::{
     MetaCallObject, MetaCallPointer, MetaCallThrowable,
 };
 use crate::{
-    bindings::*,
     cast, cstring,
     helpers::{MetaCallClone, MetaCallDowncast},
     match_metacall_value,
 };
+use metacall_sys::*;
 use std::{
     collections::HashMap,
     ffi::{c_char, c_int, c_void, CStr},

@@ -65,8 +65,8 @@ if(OPTION_BUILD_MUSL)
 	)
 endif()
 
-# Environment for the rs_port build script, it generates the bindings from
-# the build folder and links against the MetaCall library of this build
+# Environment for the metacall-sys build script when building rs_port in-tree
+# against the MetaCall library and headers of this build
 set(RS_PORT_ENV
 	CMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
 	CMAKE_BINARY_DIR=${CMAKE_BINARY_DIR}

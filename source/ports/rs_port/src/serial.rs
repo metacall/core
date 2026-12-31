@@ -1,11 +1,11 @@
 use crate::{
     allocator::MetaCallAllocator,
-    bindings::{
-        metacall_allocator_free, metacall_deserialize, metacall_serial, metacall_serialize,
-        metacall_value_destroy,
-    },
     cast,
     types::{MetaCallSerialError, MetaCallStringConversionError, MetaCallValue},
+};
+use metacall_sys::{
+    metacall_allocator_free, metacall_deserialize, metacall_serial, metacall_serialize,
+    metacall_value_destroy,
 };
 use std::{
     ffi::{CStr, CString},

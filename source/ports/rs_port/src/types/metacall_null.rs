@@ -1,5 +1,5 @@
-use crate::bindings::metacall_value_create_null;
 use crate::metacall_value_t;
+use metacall_sys::metacall_value_create_null;
 use std::fmt::{self, Debug, Formatter};
 
 #[derive(Clone)]

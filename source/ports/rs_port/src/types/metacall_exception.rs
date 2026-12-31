@@ -1,11 +1,9 @@
 use super::{MetaCallStringConversionError, MetaCallValue};
 use crate::metacall_value_t;
-use crate::{
-    bindings::{
-        metacall_error_exception, metacall_error_from_value, metacall_error_t,
-        metacall_throwable_value, metacall_value_destroy, metacall_value_to_throwable,
-    },
-    cast, cstring,
+use crate::{cast, cstring};
+use metacall_sys::{
+    metacall_error_exception, metacall_error_from_value, metacall_error_t,
+    metacall_throwable_value, metacall_value_destroy, metacall_value_to_throwable,
 };
 use std::{
     ffi::{c_char, CStr},

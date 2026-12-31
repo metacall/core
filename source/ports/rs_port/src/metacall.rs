@@ -1,10 +1,10 @@
 use crate::metacall_value_t;
 use crate::{
-    bindings::{metacall_function, metacall_value_destroy, metacallfv_s, metacallhv_s},
     cast, cstring_enum,
     load::Handle,
     types::{MetaCallError, MetaCallNull, MetaCallValue},
 };
+use metacall_sys::{metacall_function, metacall_value_destroy, metacallfv_s, metacallhv_s};
 
 // Used for documentation.
 #[allow(unused_imports)]

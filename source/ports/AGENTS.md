@@ -81,18 +81,7 @@ node test.js
 
 ## Rust Port: Linking
 
-Toolchain file `source/ports/rs_port/rust-toolchain` pins `stable`. For out-of-tree projects, use `metacall-sys` as a build dependency (`source/ports/rs_port/README.md`):
-
-```toml
-[build-dependencies]
-metacall-sys = "0.1.2"
-```
-
-```rust
-fn main() {
-    metacall_sys::build();
-}
-```
+Toolchain file `source/ports/rs_port/rust-toolchain` pins `stable`. `metacall` depends on `metacall-sys` (`links = "metacall"`), which links `libmetacall` automatically using checked-in portable `core::ffi` bindings (no manual `build.rs` or `libclang` needed). Override discovery with `METACALL_INSTALL_PATH`, `METACALL_LIB_DIR`, `METACALL_LIB_NAME`, or `METACALL_INCLUDE_DIR` (when `--features metacall-sys/bindgen` is enabled).
 
 ### Rust Port Testing
 

@@ -2,7 +2,8 @@ use super::{
     MetaCallClassFromNameError, MetaCallError, MetaCallGetAttributeError, MetaCallNull,
     MetaCallObject, MetaCallSetAttributeError, MetaCallStringConversionError, MetaCallValue,
 };
-use crate::{bindings::*, cast, cstring, cstring_enum};
+use crate::{cast, cstring, cstring_enum};
+use metacall_sys::*;
 use std::fmt::{self, Debug, Formatter};
 
 /// Represents MetaCall Class. You can get this type when returned by a function or get a class by its

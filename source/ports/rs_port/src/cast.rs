@@ -1,11 +1,9 @@
 use crate::metacall_value_t;
-use crate::{
-    bindings::metacall_value_id,
-    types::{
-        MetaCallClass, MetaCallException, MetaCallFunction, MetaCallFuture, MetaCallNull,
-        MetaCallObject, MetaCallPointer, MetaCallThrowable, MetaCallValue,
-    },
+use crate::types::{
+    MetaCallClass, MetaCallException, MetaCallFunction, MetaCallFuture, MetaCallNull,
+    MetaCallObject, MetaCallPointer, MetaCallThrowable, MetaCallValue,
 };
+use metacall_sys::metacall_value_id;
 use std::collections::HashMap;
 
 fn metacallobj_result_wrap<T: MetaCallValue>(
@@ -259,7 +257,7 @@ pub fn metacall_box(v: impl MetaCallValue) -> Box<dyn MetaCallValue> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::bindings::metacall_value_destroy;
+    use metacall_sys::metacall_value_destroy;
 
     #[test]
     fn untyped_containers_to_raw() {

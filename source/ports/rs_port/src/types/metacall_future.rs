@@ -1,14 +1,12 @@
 use self::cast::metacallobj_untyped_to_raw;
 use crate::metacall_value_t;
+use metacall_sys::{
+    metacall_await_future, metacall_value_copy, metacall_value_create_null, metacall_value_destroy,
+    metacall_value_to_future,
+};
 
 use super::{MetaCallNull, MetaCallValue};
-use crate::{
-    bindings::{
-        metacall_await_future, metacall_value_copy, metacall_value_create_null,
-        metacall_value_destroy, metacall_value_to_future,
-    },
-    cast,
-};
+use crate::cast;
 use std::{
     any::Any,
     ffi::c_void,

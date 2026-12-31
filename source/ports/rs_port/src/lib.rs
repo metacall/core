@@ -123,13 +123,7 @@ pub mod inline {
     pub use metacall_inline::*;
 }
 
-#[allow(warnings)]
-#[doc(hidden)]
-pub mod bindings {
-    include!(concat!(env!("OUT_DIR"), "/bindings.rs"));
-}
-
-pub use bindings::{
+pub use metacall_sys::{
     metacall_class_t, metacall_exception_t, metacall_function_t, metacall_future_t,
     metacall_handle_t, metacall_object_t, metacall_throwable_t, metacall_value_t,
 };
