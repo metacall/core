@@ -497,6 +497,8 @@ static inline void node_loader_impl_cpu_relax()
 * sleeping in the event loop, and the caller spins waiting for the result instead of sleeping in a
 * condition, so neither side pays a wake up (an eventfd write plus an epoll wake up, or a futex wake up),
 * which is most of the cost of a call between threads */
+static bool node_loader_impl_is_js_thread(struct loader_impl_node_type *node_impl);
+
 struct loader_impl_async_func_call_type
 {
 	/* Time the caller spins before sleeping, long enough to cover the wake up of the JavaScript thread plus a short call */
@@ -526,6 +528,12 @@ struct loader_impl_async_func_call_type
 
 	int initialize(struct loader_impl_node_type *node_impl, uv_loop_t *loop, void (*async_cb)(uv_async_t *))
 	{
+		if (node_loader_impl_is_js_thread(node_impl) == false)
+		{
+			log_write("metacall", LOG_LEVEL_ERROR, "Cannot initialize async function call handle outside the JavaScript thread");
+			return 1;
+		}
+
 		if (uv_mutex_init(&caller_mutex) != 0)
 		{
 			return 1;
@@ -544,6 +552,7 @@ struct loader_impl_async_func_call_type
 			return 1;
 		}
 
+		/* uv_async_init modifies the loop handle queue without locking, so it must run in the JavaScript thread, only uv_async_send is thread safe (see #519) */
 		if (uv_async_init(loop, &async_handle, async_cb) != 0)
 		{
 			uv_cond_destroy(&cond);
@@ -929,6 +938,11 @@ struct loader_impl_node_type
 	struct loader_impl_type *impl = nullptr;
 };
 
+static bool node_loader_impl_is_js_thread(struct loader_impl_node_type *node_impl)
+{
+	return node_impl->js_thread_id == std::this_thread::get_id();
+}
+
 template <typename T>
 struct loader_impl_threadsafe_async_type
 {
@@ -940,6 +954,13 @@ struct loader_impl_threadsafe_async_type
 
 	int initialize(struct loader_impl_node_type *node_impl, void (*async_cb)(uv_async_t *))
 	{
+		if (node_loader_impl_is_js_thread(node_impl) == false)
+		{
+			log_write("metacall", LOG_LEVEL_ERROR, "Cannot initialize promise async handle outside the JavaScript thread");
+			return 1;
+		}
+
+		/* uv_async_init modifies the loop handle queue without locking, so it must run in the JavaScript thread, only uv_async_send is thread safe (see #519) */
 		int result = uv_async_init(node_impl->thread_loop, &async_handle, async_cb);
 
 		initialized = (result == 0);
@@ -3993,7 +4014,7 @@ void *node_loader_impl_register(void *node_impl_ptr, void *env_ptr, void *functi
 	/* Lock node implementation mutex */
 	uv_mutex_lock(&node_impl->mutex);
 
-	/* Retrieve the js thread id */
+	/* Retrieve the js thread id, async handles check against it so they are only initialized in this thread */
 	node_impl->js_thread_id = std::this_thread::get_id();
 
 	/* Obtain environment and function table */
