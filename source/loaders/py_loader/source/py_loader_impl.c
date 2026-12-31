@@ -3685,46 +3685,57 @@ struct type_type *py_loader_impl_discover_type(struct loader_impl_type *impl, Py
 
 size_t py_loader_impl_discover_callable_args_count(struct loader_impl_py_type *py_impl, PyObject *callable)
 {
-	/* TODO: Improve this in the future, adding positional arguments, variable arguments and others */
+	/* TODO: Improve this in the future, adding variable arguments and others */
 	size_t args_count = 0;
-	PyObject *spec = PyObject_CallFunction(py_impl->inspect_getfullargspec, "O", callable);
+	PyObject *args = Py_BuildValue("(O)", callable);
+	PyObject *kwargs = Py_BuildValue("{s:i}", "follow_wrapped", 0);
+	PyObject *result = NULL, *parameters = NULL, *parameter_list = NULL;
 
-	if (spec == NULL)
+	if (args == NULL || kwargs == NULL)
+	{
+		goto clear;
+	}
+
+	/* The signature does not include self if it is already bound (i.e: random.random or an object with __call__) */
+	/* The wrapped function is not followed because the arguments are passed to the wrapper */
+	result = PyObject_Call(py_impl->inspect_signature, args, kwargs);
+
+	if (result == NULL)
 	{
 		/* This means we have a PyCFunction which cannot be introspected, we let varargs to do the calls */
 		/* TODO: In the future we should check if this is a callback from metacall because then we can obtain the function signature */
-		PyErr_Clear();
-		goto unsupported_callable;
+		goto clear;
 	}
 
-	PyObject *args = PyTuple_GetItem(spec, 0);
+	parameters = PyObject_GetAttrString(result, "parameters");
+	parameter_list = parameters != NULL ? PyMapping_Values(parameters) : NULL;
 
-	if (args == NULL)
+	if (parameter_list == NULL)
 	{
-		/* If there's no arguments, let's Python deal with this as variable arguments */
-		goto clear_spec;
+		goto clear;
 	}
 
-	/* Get the number of arguments */
-	args_count = (size_t)PyObject_Size(args);
-
-	PyObject *is_method = PyObject_CallFunction(py_impl->inspect_ismethod, "O", callable);
-
-	if (is_method == NULL)
+	for (Py_ssize_t iterator = 0; iterator < PyList_Size(parameter_list); ++iterator)
 	{
-		goto clear_spec;
+		/* Count only the positional arguments: POSITIONAL_ONLY (0) and POSITIONAL_OR_KEYWORD (1) */
+		PyObject *kind = PyObject_GetAttrString(PyList_GetItem(parameter_list, iterator), "kind");
+
+		if (kind != NULL && PyLong_AsLong(kind) <= 1)
+		{
+			++args_count;
+		}
+
+		Py_DecRef(kind);
 	}
 
-	/* Do not count self parameter */
-	if (PyObject_IsTrue(is_method) == 1)
-	{
-		args_count--;
-	}
+clear:
+	PyErr_Clear();
+	Py_DecRef(parameter_list);
+	Py_DecRef(parameters);
+	Py_DecRef(result);
+	Py_DecRef(kwargs);
+	Py_DecRef(args);
 
-	Py_DecRef(is_method);
-clear_spec:
-	Py_DecRef(spec); /* The elements from the tuple (args) are cleaned here */
-unsupported_callable:
 	return args_count;
 }
 
@@ -3760,7 +3771,7 @@ int py_loader_impl_discover_func(struct loader_impl_type *impl, PyObject *func, 
 				Py_ssize_t parameter_list_size = PyMapping_Size(parameters);
 				size_t args_count = signature_count(s);
 
-				if ((size_t)parameter_list_size != args_count)
+				if ((size_t)parameter_list_size > args_count)
 				{
 					/* TODO: Implement properly variable arguments with inspection of the names */
 					/* co_argcount in py_loader_impl_discover_callable_args_count returns the number */
@@ -3860,7 +3871,7 @@ int py_loader_impl_discover_method(struct loader_impl_type *impl, PyObject *call
 				Py_ssize_t parameter_list_size = PyMapping_Size(parameters);
 				size_t args_count = signature_count(s);
 
-				if ((size_t)parameter_list_size != args_count)
+				if ((size_t)parameter_list_size > args_count)
 				{
 					/* TODO: Implement properly variable arguments with inspection of the names */
 					/* co_argcount in py_loader_impl_discover_callable_args_count returns the number */
