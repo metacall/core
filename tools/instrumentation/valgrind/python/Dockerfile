@@ -36,6 +36,7 @@ RUN mkdir -p scripts \
 	&& cp /app/scripts/python/helloworld/source/helloworld.py scripts/ \
 	&& cp /app/scripts/python/example/source/example.py scripts/ \
 	&& cp /app/scripts/ruby/hello/source/hello.rb scripts/ \
+	&& cp /app/scripts/python/dicty/source/dicty.py scripts/ \
 	&& cp /app/scripts/ruby/second/source/second.rb scripts/ \
 	&& cp /app/scripts/node/derpyramda/source/derpyramda.js scripts/
 

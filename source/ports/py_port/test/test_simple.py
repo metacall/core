@@ -42,6 +42,14 @@ class py_port_test(unittest.TestCase):
 
 		self.assertEqual(metacall('s_sum', 5, 5), 10)
 
+	# MetaCall (Python dict)
+	def test_python_dict(self):
+		self.assertEqual(metacall_load_from_file('py', ['dicty.py']), True)
+
+		self.assertEqual(metacall('nice_dict'), { 'hello': 'world', 'asd': 123, 'efg': 3.4 })
+
+		self.assertEqual(metacall('with_love_for_pragma_devs', { 'old': 'world', 'whatever': 42 }), { 'new': 'world', 'whatever': 42 })
+
 	# MetaCall (Ruby)
 	def test_ruby(self):
 		from second.rb import get_second, get_second_untyped
