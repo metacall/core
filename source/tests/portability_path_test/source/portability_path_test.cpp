@@ -10,6 +10,7 @@
 
 #include <portability/portability_path.h>
 
+#include <cstdlib>
 #include <cstring>
 
 #define NAME_SIZE ((size_t)PORTABILITY_PATH_SIZE / 2)
@@ -773,6 +774,45 @@ TEST_F(portability_path_test, portability_path_test_canonical_absolute_end_many_
 	EXPECT_STREQ(canonical, result);
 	EXPECT_EQ((size_t)size, (size_t)sizeof(result));
 	EXPECT_EQ((char)'\0', (char)result[size - 1]);
+}
+
+TEST_F(portability_path_test, portability_path_test_canonical_double_dot_in_filename)
+{
+	static const char path[] = "/dir/file..py";
+	static const char result[] = "/dir/file..py";
+
+	string_path canonical;
+
+	size_t size = portability_path_canonical(path, sizeof(path), canonical, PATH_SIZE);
+
+	EXPECT_STREQ(canonical, result);
+	EXPECT_EQ((size_t)size, (size_t)sizeof(result));
+	ASSERT_GT((size_t)size, (size_t)0);
+	ASSERT_LE((size_t)size, PATH_SIZE);
+	EXPECT_EQ((char)'\0', (char)canonical[size - 1]);
+}
+
+TEST_F(portability_path_test, portability_path_test_canonical_relative_end_double_dot)
+{
+	static const char src[] = "a/..";
+	static const char result[] = "";
+	char *path = (char *)malloc(sizeof(src));
+	ASSERT_NE(path, nullptr);
+	memcpy(path, src, sizeof(src));
+
+	string_path canonical;
+
+	memset(canonical, 'X', sizeof(canonical));
+
+	size_t size = portability_path_canonical(path, sizeof(src), canonical, PATH_SIZE);
+
+	free(path);
+
+	EXPECT_STREQ(canonical, result);
+	EXPECT_EQ((size_t)size, (size_t)sizeof(result));
+	ASSERT_GT((size_t)size, (size_t)0);
+	ASSERT_LE((size_t)size, PATH_SIZE);
+	EXPECT_EQ((char)'\0', (char)canonical[size - 1]);
 }
 
 TEST_F(portability_path_test, portability_path_test_compare_root_equal)
