@@ -5,8 +5,16 @@ use crate::{
     error::{CallError, ConversionError, DestroyError, Error, InitError, LoadError, SerialError},
     ffi::{cstr_opt, with_cstr, Allocator},
     handle::{GlobalScope, Handle, LoadBuilder, Tag},
-    types::{Class, Function},
-    value::{FromValueOwned, IntoValue, Value},
+    register::{
+        create_closure, create_closure_raw, register_global, register_global_raw, RegisterFn,
+        RegisteredClosure,
+    },
+    types::{
+        future::{call_global_async_local, call_global_async_typed, IntoCallbackReturn},
+        template::{lookup_global_template, query_loader_type, query_loader_types},
+        Class, Function, LoaderType, LocalFuture, MetaCallFuture, Template,
+    },
+    value::{FromValue, FromValueOwned, IntoValue, Value, ValueRef},
 };
 use metacall_sys::{
     metacall_class, metacall_destroy, metacall_flags, metacall_function, metacall_initialize,
@@ -21,7 +29,10 @@ use std::{
     path::Path,
     ptr::{self, NonNull},
     rc::{Rc, Weak},
-    sync::atomic::{AtomicU8, Ordering},
+    sync::{
+        atomic::{AtomicU8, AtomicUsize, Ordering},
+        Arc,
+    },
 };
 
 /// minimum linked `libmetacall` version (`0.9.0`, guaranteeing `metacall_error_exception` and the
@@ -47,6 +58,21 @@ pub(crate) struct RuntimeInner {
     // keeps `char **` passed to `metacall_initialize_args` alive until after teardown reset.
     _argv_strings: Vec<CString>,
     _argv_ptrs: Vec<*mut c_char>,
+    // keeps registered closure boxes and scope key `CString`s alive until after `metacall_destroy()`.
+    registered: RefCell<Vec<RegisteredClosure>>,
+    // counts live `Send` `MetaCallFuture` handles so `MetaCall::try_destroy()` refuses teardown
+    // while a cross-thread future is still held alive.
+    live_send_futures: Arc<AtomicUsize>,
+}
+
+impl RuntimeInner {
+    pub(crate) fn push_registered(&self, entry: RegisteredClosure) {
+        self.registered.borrow_mut().push(entry);
+    }
+
+    pub(crate) fn live_send_futures(&self) -> Arc<AtomicUsize> {
+        Arc::clone(&self.live_send_futures)
+    }
 }
 
 impl Drop for RuntimeInner {
@@ -118,9 +144,11 @@ impl std::fmt::Display for Version {
 
 /// handle to the process-singleton MetaCall runtime.
 ///
-/// dropping `MetaCall` shuts down the runtime once all owned [`Value`] and [`Handle`]
-/// instances created from it have also been dropped. use [`MetaCall::try_destroy`] when you want
-/// deterministic shutdown that reports lingering references instead of deferring teardown.
+/// dropping `MetaCall` shuts down the runtime once all owned [`Value`], [`Handle`], and
+/// [`LocalFuture`] instances created from it have also been dropped. note that `drop(mc)` does
+/// not wait for detached `Send` [`MetaCallFuture`] handles; use [`MetaCall::try_destroy`] when
+/// you want deterministic shutdown that reports lingering references (including live
+/// `MetaCallFuture`s) instead of deferring teardown.
 ///
 /// `MetaCall` is `!Send` and `!Sync` because MetaCall requires `metacall_initialize` and
 /// `metacall_destroy` to run on the same thread.
@@ -142,8 +170,10 @@ pub struct MetaCall {
 
 impl std::fmt::Debug for MetaCall {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let active_refs = (Rc::strong_count(&self.inner) - 1)
+            + self.inner.live_send_futures.load(Ordering::Acquire);
         f.debug_struct("MetaCall")
-            .field("active_refs", &(Rc::strong_count(&self.inner) - 1))
+            .field("active_refs", &active_refs)
             .finish()
     }
 }
@@ -161,16 +191,23 @@ impl MetaCall {
 
     /// attempts to shut down MetaCall immediately.
     ///
-    /// fails and returns `(self, DestroyError::ActiveReferences { count })` if any [`Handle`] or
-    /// runtime-bound [`Value`] is still alive, preventing use-after-free during teardown.
+    /// fails and returns `(self, DestroyError::ActiveReferences { count })` if any [`Handle`],
+    /// runtime-bound [`Value`], [`LocalFuture`], or live [`MetaCallFuture`] is still alive,
+    /// preventing use-after-free during teardown.
     pub fn try_destroy(self) -> Result<(), (Self, DestroyError)> {
+        let send_futures = self.inner.live_send_futures.load(Ordering::Acquire);
+        if send_futures > 0 {
+            let count = Rc::strong_count(&self.inner).saturating_sub(1) + send_futures;
+            return Err((self, DestroyError::ActiveReferences { count }));
+        }
         match Rc::try_unwrap(self.inner) {
             Ok(inner) => {
                 drop(inner);
                 Ok(())
             }
             Err(inner) => {
-                let count = Rc::strong_count(&inner).saturating_sub(1);
+                let count = Rc::strong_count(&inner).saturating_sub(1)
+                    + inner.live_send_futures.load(Ordering::Acquire);
                 Err((Self { inner }, DestroyError::ActiveReferences { count }))
             }
         }
@@ -254,6 +291,21 @@ impl MetaCall {
         lookup_global_class(name, Some(self.runtime_rc()))
     }
 
+    /// looks up a generic template by name in the global scope (`metacall_template`).
+    pub fn template(&self, name: &str) -> Result<Template, Error> {
+        lookup_global_template(name, Some(self.runtime_rc()))
+    }
+
+    /// lists all language-side types registered by loader `tag` (`metacall_loader_types`).
+    pub fn loader_types(&self, tag: Tag) -> Result<Vec<LoaderType>, Error> {
+        query_loader_types(&tag, Some(self.runtime_rc()))
+    }
+
+    /// looks up a single language-side type registered by loader `tag` (`metacall_loader_type`).
+    pub fn loader_type(&self, tag: Tag, name: &str) -> Result<LoaderType, Error> {
+        query_loader_type(&tag, name, Some(self.runtime_rc()))
+    }
+
     /// calls a function in the global scope and converts its return value to `R`.
     pub fn call<R: FromValueOwned>(&self, name: &str, args: impl IntoArgs) -> Result<R, Error> {
         call_global_typed(name, args, Some(self.runtime_rc()))
@@ -265,6 +317,88 @@ impl MetaCall {
     /// `CallError::Thrown`. a `NULL` return from C still fails with `CallError::NullReturn`.
     pub fn call_raw(&self, name: &str, args: impl IntoArgs) -> Result<Value, Error> {
         call_global_raw(name, args, Some(self.runtime_rc()))
+    }
+
+    /// invokes a global async function in one `metacallfv_await_s` call, returning a `Send`
+    /// [`MetaCallFuture`] decoding into `T`.
+    pub fn call_async<T>(&self, name: &str, args: impl IntoArgs) -> Result<MetaCallFuture<T>, Error>
+    where
+        T: for<'a> FromValue<'a> + Send + 'static,
+    {
+        call_global_async_typed(name, args, Some(self.inner.live_send_futures()))
+    }
+
+    /// invokes a global async function in one `metacallfv_await_s` call, returning a `!Send`
+    /// [`LocalFuture`] supporting any [`FromValueOwned`] return type.
+    pub fn call_async_local<R: FromValueOwned>(
+        &self,
+        name: &str,
+        args: impl IntoArgs,
+    ) -> Result<LocalFuture<R>, Error> {
+        call_global_async_local(name, args, Some(self.runtime_rc()))
+    }
+
+    /// registers a typed Rust function or closure (`0..=16` args) into the global host scope.
+    ///
+    /// registered closures stay alive until after `metacall_destroy()` completes.
+    ///
+    /// # Examples
+    ///
+    /// non-`Send` closures are rejected at compile time because foreign runtimes invoke callbacks
+    /// from their own threads:
+    ///
+    /// ```compile_fail
+    /// use std::rc::Rc;
+    /// fn test(mc: &metacall::MetaCall) {
+    ///     let local = Rc::new(1_i64);
+    ///     let _ = mc.register("bad", move || *local);
+    /// }
+    /// ```
+    pub fn register<F, Args, Marker>(&self, name: &str, func: F) -> Result<(), Error>
+    where
+        F: RegisterFn<Args, Marker>,
+        Args: 'static,
+        Marker: 'static,
+    {
+        register_global(&self.inner, name, func)
+    }
+
+    /// registers a dynamic-arity Rust closure receiving `&[ValueRef<'_>]` into the global host scope.
+    pub fn register_raw<F, R, M>(&self, name: &str, func: F) -> Result<(), Error>
+    where
+        F: Fn(&[ValueRef<'_>]) -> R + Send + Sync + 'static,
+        R: IntoCallbackReturn<M> + 'static,
+        M: 'static,
+    {
+        register_global_raw(&self.inner, name, func)
+    }
+
+    /// wraps a typed Rust closure (`0..=16` args) as an anonymous first-class MetaCall [`Function`]
+    /// that can be passed directly into foreign languages (for example as a JS callback).
+    ///
+    /// note: because MetaCall's host function interface has no closure destructor, the boxed
+    /// closure stays owned by the runtime until `metacall_destroy()` completes even after the
+    /// returned `Function` is dropped. avoid calling this in unbounded loops.
+    pub fn closure<F, Args, Marker>(&self, func: F) -> Result<Function, Error>
+    where
+        F: RegisterFn<Args, Marker>,
+        Args: 'static,
+        Marker: 'static,
+    {
+        create_closure(&self.inner, func)
+    }
+
+    /// wraps a dynamic-arity Rust closure receiving `&[ValueRef<'_>]` as an anonymous [`Function`].
+    ///
+    /// like [`Self::closure`], the boxed closure remains owned by the runtime until
+    /// `metacall_destroy()` completes.
+    pub fn closure_raw<F, R, M>(&self, func: F) -> Result<Function, Error>
+    where
+        F: Fn(&[ValueRef<'_>]) -> R + Send + Sync + 'static,
+        R: IntoCallbackReturn<M> + 'static,
+        M: 'static,
+    {
+        create_closure_raw(&self.inner, func)
     }
 
     /// returns JSON introspection metadata for all loaded modules and symbols.
@@ -519,6 +653,8 @@ impl MetaCallBuilder {
         let inner = Rc::new(RuntimeInner {
             _argv_strings: argv_strings,
             _argv_ptrs: argv_ptrs,
+            registered: RefCell::new(Vec::new()),
+            live_send_futures: Arc::new(AtomicUsize::new(0)),
         });
 
         ACTIVE_RUNTIME.with(|cell| {

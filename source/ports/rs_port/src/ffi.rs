@@ -3,9 +3,11 @@
 use crate::error::{ConversionError, SerialError};
 use metacall_sys::{
     metacall_allocator_create, metacall_allocator_destroy, metacall_allocator_free,
-    metacall_allocator_id, metacall_allocator_std_type,
+    metacall_allocator_id, metacall_allocator_std_type, metacall_error_throw,
+    metacall_initialize_configuration_type, metacall_initialize_ex, metacall_value_t,
 };
 use std::{
+    any::Any,
     ffi::{c_char, c_void, CStr, CString},
     mem::MaybeUninit,
     ptr::NonNull,
@@ -19,6 +21,86 @@ extern "C" {
     fn malloc(size: usize) -> *mut c_void;
     fn realloc(ptr: *mut c_void, size: usize) -> *mut c_void;
     fn free(ptr: *mut c_void);
+}
+
+/// frees a C heap allocation created with C `malloc` (for example `metacall_loader_types`).
+///
+/// # Safety
+/// `ptr` must be null or a pointer returned by C `malloc` and not freed elsewhere.
+pub(crate) unsafe fn c_free(ptr: *mut c_void) {
+    if !ptr.is_null() {
+        // SAFETY: caller guarantees `ptr` came from C `malloc`.
+        unsafe { free(ptr) };
+    }
+}
+
+/// constructs a `METACALL_THROWABLE` carrying a non-null label, empty non-null stacktrace, and
+/// sanitized message via `metacall_error_throw(label, 0, "", "%s", msg)`.
+///
+/// passing non-null strings and `%s` avoids both format-string injection and `node_loader`'s
+/// unchecked `strlen(exception_label)` / `std::string(exception_stacktrace)` dereferences.
+pub(crate) fn throw_metacall_error(label: &CStr, message: &str) -> *mut metacall_value_t {
+    let sanitized: std::borrow::Cow<'_, str> = if message.as_bytes().contains(&0) {
+        std::borrow::Cow::Owned(message.replace('\0', "?"))
+    } else {
+        std::borrow::Cow::Borrowed(message)
+    };
+
+    let c_msg = match CString::new(sanitized.as_bytes()) {
+        Ok(s) => s,
+        Err(_) => return std::ptr::null_mut(),
+    };
+
+    // SAFETY: `label`, `c""`, `c"%s"`, and `c_msg` are all valid NUL-terminated C strings.
+    unsafe {
+        metacall_error_throw(
+            label.as_ptr(),
+            0,
+            c"".as_ptr(),
+            c"%s".as_ptr(),
+            c_msg.as_ptr(),
+        )
+    }
+}
+
+/// safely checks whether a loader plugin for `c_tag` exists without triggering C core's
+/// `plugin_impl(NULL)` dereference in `metacall_loader` / `metacall_loader_types`.
+///
+/// checks `metacall_is_initialized(NULL)` first so this helper can never boot an uninitialized
+/// runtime, uses `metacall_is_initialized(tag)` as a read-only fast path for already-loaded
+/// plugins, and falls back to `metacall_initialize_ex` with `options = NULL`.
+pub(crate) fn probe_loader_exists(c_tag: &CStr) -> bool {
+    // SAFETY: `NULL` queries core initialization state without side effects.
+    if unsafe { metacall_sys::metacall_is_initialized(std::ptr::null()) } != 0 {
+        return false;
+    }
+    // fast read-only path when the loader plugin is already initialized.
+    if unsafe { metacall_sys::metacall_is_initialized(c_tag.as_ptr()) } == 0 {
+        return true;
+    }
+    let mut entries = [
+        metacall_initialize_configuration_type {
+            tag: c_tag.as_ptr(),
+            options: std::ptr::null_mut(),
+        },
+        metacall_initialize_configuration_type {
+            tag: std::ptr::null(),
+            options: std::ptr::null_mut(),
+        },
+    ];
+    // SAFETY: MetaCall is already initialized and `entries` is NULL-terminated with NULL options.
+    unsafe { metacall_initialize_ex(entries.as_mut_ptr()) == 0 }
+}
+
+/// extracts a human-readable message from a `std::panic::catch_unwind` payload.
+pub(crate) fn panic_payload_message(payload: Box<dyn Any + Send>) -> String {
+    if let Some(s) = payload.downcast_ref::<&'static str>() {
+        (*s).to_owned()
+    } else if let Some(s) = payload.downcast_ref::<String>() {
+        s.clone()
+    } else {
+        "rust callback panicked".to_owned()
+    }
 }
 
 /// runs `f` with a NUL-terminated pointer for `s`, using a stack buffer for short strings.

@@ -662,6 +662,12 @@ impl Debug for ValueRef<'_> {
     }
 }
 
+impl<'a> From<&'a Value> for ValueRef<'a> {
+    fn from(value: &'a Value) -> Self {
+        value.as_ref()
+    }
+}
+
 /// owned RAII wrapper around a heap-allocated `metacall_value_t`.
 ///
 /// holds an optional runtime reference so values created while a Rust [`MetaCall`](crate::MetaCall)

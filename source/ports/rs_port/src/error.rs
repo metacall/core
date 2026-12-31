@@ -28,6 +28,10 @@ pub enum Error {
     Conversion(ConversionError),
     /// foreign function, method, or attribute invocation failure.
     Call(CallError),
+    /// async future settlement, await, or timeout failure.
+    Async(AsyncError),
+    /// Rust closure or function registration failure.
+    Register(RegisterError),
     /// value serialization or deserialization failure.
     Serial(SerialError),
 }
@@ -47,19 +51,22 @@ impl Error {
             self,
             Self::Load(LoadError::NotInitialized)
                 | Self::Call(CallError::NotInitialized)
+                | Self::Register(RegisterError::NotInitialized)
                 | Self::Serial(SerialError::NotInitialized)
         )
     }
 
-    /// returns `true` if foreign code threw an exception or throwable.
+    /// returns `true` if foreign code threw an exception or rejected a future.
     pub fn is_thrown(&self) -> bool {
         self.as_thrown().is_some()
     }
 
-    /// returns the captured [`ThrownError`] snapshot if foreign code threw.
+    /// returns the captured [`ThrownError`] snapshot if foreign code threw or rejected a future.
     pub fn as_thrown(&self) -> Option<&ThrownError> {
         match self {
-            Self::Call(CallError::Thrown(thrown)) => Some(thrown),
+            Self::Call(CallError::Thrown(thrown)) | Self::Async(AsyncError::Rejected(thrown)) => {
+                Some(thrown)
+            }
             _ => None,
         }
     }
@@ -73,6 +80,8 @@ impl Display for Error {
             Self::Load(err) => Display::fmt(err, f),
             Self::Conversion(err) => Display::fmt(err, f),
             Self::Call(err) => Display::fmt(err, f),
+            Self::Async(err) => Display::fmt(err, f),
+            Self::Register(err) => Display::fmt(err, f),
             Self::Serial(err) => Display::fmt(err, f),
         }
     }
@@ -86,6 +95,8 @@ impl std::error::Error for Error {
             Self::Load(err) => Some(err),
             Self::Conversion(err) => Some(err),
             Self::Call(err) => Some(err),
+            Self::Async(err) => Some(err),
+            Self::Register(err) => Some(err),
             Self::Serial(err) => Some(err),
         }
     }
@@ -118,6 +129,18 @@ impl From<ConversionError> for Error {
 impl From<CallError> for Error {
     fn from(err: CallError) -> Self {
         Self::Call(err)
+    }
+}
+
+impl From<AsyncError> for Error {
+    fn from(err: AsyncError) -> Self {
+        Self::Async(err)
+    }
+}
+
+impl From<RegisterError> for Error {
+    fn from(err: RegisterError) -> Self {
+        Self::Register(err)
     }
 }
 
@@ -196,7 +219,7 @@ impl Display for DestroyError {
         match self {
             Self::ActiveReferences { count } => write!(
                 f,
-                "cannot destroy metacall runtime while {count} handle or value reference(s) remain alive"
+                "cannot destroy metacall runtime while {count} handle, value, or future reference(s) remain alive"
             ),
         }
     }
@@ -232,7 +255,8 @@ pub enum LoadError {
     HandlePopulate,
     /// `metacall_clear` returned non-zero.
     HandleClear,
-    /// `Handle::clear` was called while another handle populated into it is still alive.
+    /// `Handle::clear` was called while another handle populated into it or an extracted
+    /// `Function`/`Class`/`Object`/`Template` handle is still alive.
     HandleInUse,
     /// `metacall_handle_export` returned null.
     HandleExport,
@@ -318,6 +342,9 @@ pub enum ConversionError {
     AllocationFailed,
     /// value had `METACALL_INVALID` or an unrecognized type id.
     InvalidValue,
+    /// direct `serde` serialization or deserialization failure.
+    #[cfg(feature = "serde")]
+    Serde(String),
 }
 
 impl Display for ConversionError {
@@ -346,6 +373,8 @@ impl Display for ConversionError {
             Self::MalformedMapEntry => write!(f, "map entry is not a 2-element [key, value] pair"),
             Self::AllocationFailed => write!(f, "metacall value allocation returned null"),
             Self::InvalidValue => write!(f, "metacall value has invalid type id"),
+            #[cfg(feature = "serde")]
+            Self::Serde(msg) => f.write_str(msg),
         }
     }
 }
@@ -432,6 +461,87 @@ impl std::error::Error for CallError {
         }
     }
 }
+
+/// errors returned by asynchronous future attachment, polling, or blocking wait.
+#[derive(Debug, Clone)]
+#[non_exhaustive]
+pub enum AsyncError {
+    /// attaching callbacks via `metacall_await_future` or `metacallfv_await_s` returned `NULL`.
+    AwaitFailed,
+    /// foreign future or promise rejected with a value or exception.
+    Rejected(Box<ThrownError>),
+    /// Rust callback or decoder panicked while settling the future.
+    CallbackPanicked(String),
+    /// `Future::block_on_timeout` elapsed before the foreign future settled.
+    Timeout,
+}
+
+impl Display for AsyncError {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::AwaitFailed => write!(f, "metacall async await returned null"),
+            Self::Rejected(thrown) => write!(f, "future rejected: {thrown}"),
+            Self::CallbackPanicked(msg) => write!(f, "async callback panicked: {msg}"),
+            Self::Timeout => write!(f, "timed out waiting for metacall future"),
+        }
+    }
+}
+
+impl std::error::Error for AsyncError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Rejected(thrown) => Some(thrown),
+            _ => None,
+        }
+    }
+}
+
+/// errors returned when registering Rust closures or functions into MetaCall.
+#[derive(Debug, Clone)]
+#[non_exhaustive]
+pub enum RegisterError {
+    /// MetaCall has not been initialized on this process.
+    NotInitialized,
+    /// target loader tag could not be resolved or loaded.
+    LoaderNotFound { tag: String },
+    /// `Handle::register` was called with a loader tag that does not match the handle's owning loader.
+    LoaderMismatch { expected: String, got: String },
+    /// `metacall_registerv_closure` or `metacall_register_loaderv` returned non-zero (for example,
+    /// duplicate symbol name in the target scope).
+    AlreadyExistsOrFailed { name: Option<String> },
+    /// symbol name or loader tag contained an interior NUL byte.
+    InvalidName,
+    /// anonymous closure registration succeeded with a null function value pointer.
+    NullFunction,
+}
+
+impl Display for RegisterError {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NotInitialized => write!(f, "metacall runtime is not initialized"),
+            Self::LoaderNotFound { tag } => write!(f, "metacall loader '{tag}' was not found"),
+            Self::LoaderMismatch { expected, got } => write!(
+                f,
+                "cannot register into handle owned by loader '{expected}' using mismatched tag '{got}'"
+            ),
+            Self::AlreadyExistsOrFailed { name: Some(name) } => {
+                write!(
+                    f,
+                    "failed to register function '{name}' (already defined or invalid)"
+                )
+            }
+            Self::AlreadyExistsOrFailed { name: None } => {
+                write!(f, "failed to register anonymous closure")
+            }
+            Self::InvalidName => write!(f, "registration name or tag contained an interior NUL"),
+            Self::NullFunction => {
+                write!(f, "anonymous closure registration returned a null function")
+            }
+        }
+    }
+}
+
+impl std::error::Error for RegisterError {}
 
 /// errors returned by serialization, deserialization, and runtime introspection.
 #[derive(Debug, Clone)]

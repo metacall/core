@@ -46,22 +46,29 @@ mod call;
 mod error;
 mod ffi;
 mod handle;
+mod register;
 mod runtime;
+#[cfg(feature = "serde")]
+pub mod serde;
 mod serial;
 mod types;
 mod value;
 
 pub use call::{Args, IntoArgs};
 pub use error::{
-    CallError, ConversionError, DestroyError, Error, InitError, LoadError, SerialError, ThrownError,
+    AsyncError, CallError, ConversionError, DestroyError, Error, InitError, LoadError,
+    RegisterError, SerialError, ThrownError,
 };
 pub use handle::{GlobalScope, Handle, IntoHandleScope, LoadBuilder, ScopedScope, Tag};
+pub use register::{MetaCallType, RegisterFn};
 pub use runtime::{MetaCall, MetaCallBuilder, Version, MIN_CORE_VERSION};
+#[cfg(feature = "serde")]
+pub use serde::Serde;
 pub use serial::{deserialize, deserialize_with, serialize, serialize_with};
 pub use types::{
-    Class, ClassRef, Exception, ExceptionRef, Function, FunctionRef, Future, FutureRef, Object,
-    ObjectRef, Pointer, Signature, Template, TemplateRef, Throwable, ThrowableRef, Type, TypeRef,
-    TypedFunction,
+    Class, ClassRef, Exception, ExceptionRef, Function, FunctionRef, Future, FutureRef,
+    IntoCallbackReturn, LoaderType, LocalFuture, MetaCallFuture, Object, ObjectRef, Pointer,
+    Signature, Template, TemplateRef, Throwable, ThrowableRef, Type, TypeRef, TypedFunction,
 };
 pub use value::{
     ArrayIter, ArrayRef, Bytes, BytesRef, FromValue, FromValueOwned, IntoValue, MapIter, MapRef,
@@ -125,6 +132,24 @@ pub fn class(name: &str) -> Result<Class, Error> {
     runtime::lookup_global_class(name, rt)
 }
 
+/// looks up a global generic template on the active runtime (`metacall_template`).
+pub fn template(name: &str) -> Result<Template, Error> {
+    let rt = runtime::require_initialized_runtime().map_err(|()| CallError::NotInitialized)?;
+    types::template::lookup_global_template(name, rt)
+}
+
+/// lists all language-side types registered by loader `tag` (`metacall_loader_types`).
+pub fn loader_types(tag: Tag) -> Result<Vec<LoaderType>, Error> {
+    let rt = runtime::require_initialized_runtime().map_err(|()| CallError::NotInitialized)?;
+    types::template::query_loader_types(&tag, rt)
+}
+
+/// looks up a single language-side type registered by loader `tag` (`metacall_loader_type`).
+pub fn loader_type(tag: Tag, name: &str) -> Result<LoaderType, Error> {
+    let rt = runtime::require_initialized_runtime().map_err(|()| CallError::NotInitialized)?;
+    types::template::query_loader_type(&tag, name, rt)
+}
+
 /// calls a global function on the active runtime and converts the return value to `R`.
 pub fn call<R: FromValueOwned>(name: &str, args: impl IntoArgs) -> Result<R, Error> {
     let rt = runtime::require_initialized_runtime().map_err(|()| CallError::NotInitialized)?;
@@ -135,6 +160,82 @@ pub fn call<R: FromValueOwned>(name: &str, args: impl IntoArgs) -> Result<R, Err
 pub fn call_raw(name: &str, args: impl IntoArgs) -> Result<Value, Error> {
     let rt = runtime::require_initialized_runtime().map_err(|()| CallError::NotInitialized)?;
     call::call_global_raw(name, args, rt)
+}
+
+/// calls a global async function on the active runtime, returning a `Send` [`MetaCallFuture`].
+pub fn call_async<T>(name: &str, args: impl IntoArgs) -> Result<MetaCallFuture<T>, Error>
+where
+    T: for<'a> FromValue<'a> + Send + 'static,
+{
+    let rt = runtime::require_initialized_runtime().map_err(|()| CallError::NotInitialized)?;
+    let counter = rt.map(|r| r.live_send_futures());
+    types::future::call_global_async_typed(name, args, counter)
+}
+
+/// calls a global async function on the active runtime, returning a `!Send` [`LocalFuture`].
+pub fn call_async_local<R: FromValueOwned>(
+    name: &str,
+    args: impl IntoArgs,
+) -> Result<LocalFuture<R>, Error> {
+    let rt = runtime::require_initialized_runtime().map_err(|()| CallError::NotInitialized)?;
+    types::future::call_global_async_local(name, args, rt)
+}
+
+/// registers a typed Rust closure (`0..=16` args) into the global host scope on the active runtime.
+///
+/// must be called from the thread that initialized [`MetaCall`]. registered closures remain owned
+/// by the runtime until `metacall_destroy()`.
+pub fn register<F, Args, Marker>(name: &str, func: F) -> Result<(), Error>
+where
+    F: RegisterFn<Args, Marker>,
+    Args: 'static,
+    Marker: 'static,
+{
+    let rt = runtime::active_runtime_rc().ok_or(RegisterError::NotInitialized)?;
+    register::register_global(&rt, name, func)
+}
+
+/// registers a dynamic-arity Rust closure receiving `&[ValueRef<'_>]` on the active runtime.
+///
+/// must be called from the thread that initialized [`MetaCall`]. registered closures remain owned
+/// by the runtime until `metacall_destroy()`.
+pub fn register_raw<F, R, M>(name: &str, func: F) -> Result<(), Error>
+where
+    F: Fn(&[ValueRef<'_>]) -> R + Send + Sync + 'static,
+    R: IntoCallbackReturn<M> + 'static,
+    M: 'static,
+{
+    let rt = runtime::active_runtime_rc().ok_or(RegisterError::NotInitialized)?;
+    register::register_global_raw(&rt, name, func)
+}
+
+/// wraps a typed Rust closure (`0..=16` args) as an anonymous first-class [`Function`].
+///
+/// must be called from the thread that initialized [`MetaCall`]. note: MetaCall C does not
+/// destroy host closure data when the returned `Function` drops, so closure memory is retained
+/// until `metacall_destroy()`. avoid creating anonymous closures in unbounded loops.
+pub fn closure<F, Args, Marker>(func: F) -> Result<Function, Error>
+where
+    F: RegisterFn<Args, Marker>,
+    Args: 'static,
+    Marker: 'static,
+{
+    let rt = runtime::active_runtime_rc().ok_or(RegisterError::NotInitialized)?;
+    register::create_closure(&rt, func)
+}
+
+/// wraps a dynamic-arity Rust closure receiving `&[ValueRef<'_>]` as an anonymous [`Function`].
+///
+/// must be called from the thread that initialized [`MetaCall`]. closure memory is retained until
+/// `metacall_destroy()`, so avoid calling this in unbounded loops.
+pub fn closure_raw<F, R, M>(func: F) -> Result<Function, Error>
+where
+    F: Fn(&[ValueRef<'_>]) -> R + Send + Sync + 'static,
+    R: IntoCallbackReturn<M> + 'static,
+    M: 'static,
+{
+    let rt = runtime::active_runtime_rc().ok_or(RegisterError::NotInitialized)?;
+    register::create_closure_raw(&rt, func)
 }
 
 /// returns JSON introspection metadata for all loaded modules on the active runtime.

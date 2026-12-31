@@ -488,3 +488,294 @@ fn tag_equality_value_accessors_and_error_helpers() {
     assert!(!ver.to_string().is_empty());
     assert_eq!(ValueType::Int.to_string(), "int");
 }
+
+// ---------------------------------------------------------------------------
+// Pure-Rust Miri-safe tests for the async state machine (`AwaitCtx`, `FutureSlot`, `BlockSlot`)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn miri_await_ctx_claim_and_reclaim_invariants() {
+    use crate::types::future::AwaitCtx;
+    use std::sync::Arc;
+
+    // case 1: normal callback claim drops C ref cleanly.
+    let ctx = AwaitCtx::new(42_u32);
+    let c_ptr = AwaitCtx::into_c_ptr(&ctx);
+    assert_eq!(Arc::strong_count(&ctx), 2);
+    let claimed = unsafe { AwaitCtx::<u32>::claim_from_c(c_ptr) }.unwrap();
+    assert_eq!(*claimed.state(), 42);
+    drop(claimed);
+    assert_eq!(Arc::strong_count(&ctx), 1);
+
+    // case 2: pre-attach NULL return without callback invocation reclaims cleanly.
+    let ctx2 = AwaitCtx::new(7_u32);
+    let c_ptr2 = AwaitCtx::into_c_ptr(&ctx2);
+    assert_eq!(Arc::strong_count(&ctx2), 2);
+    unsafe { ctx2.reclaim_on_null(c_ptr2) };
+    assert_eq!(Arc::strong_count(&ctx2), 1);
+
+    // case 3: callback ran synchronously AND then C returned NULL -> zero double-free.
+    let ctx3 = AwaitCtx::new(9_u32);
+    let c_ptr3 = AwaitCtx::into_c_ptr(&ctx3);
+    let claimed3 = unsafe { AwaitCtx::<u32>::claim_from_c(c_ptr3) }.unwrap();
+    drop(claimed3);
+    unsafe { ctx3.reclaim_on_null(c_ptr3) };
+    assert_eq!(Arc::strong_count(&ctx3), 1);
+}
+
+#[test]
+fn miri_future_slot_waker_inline_repoll_and_cancel() {
+    use crate::types::future::FutureSlot;
+    use std::{
+        sync::{
+            atomic::{AtomicUsize, Ordering},
+            Arc,
+        },
+        task::{Context, Poll, Wake, Waker},
+    };
+
+    struct InlineRepollWaker {
+        slot: Arc<FutureSlot<i32>>,
+        wakes: AtomicUsize,
+        polled_ready: AtomicUsize,
+    }
+
+    impl Wake for InlineRepollWaker {
+        fn wake(self: Arc<Self>) {
+            self.wakes.fetch_add(1, Ordering::SeqCst);
+            // re-poll synchronously inside `wake()` to prove `complete()` dropped the lock first.
+            let w = Waker::from(Arc::clone(&self));
+            let mut cx = Context::from_waker(&w);
+            if let Poll::Ready(Ok(v)) = self.slot.poll(&mut cx) {
+                assert_eq!(v, 123);
+                self.polled_ready.fetch_add(1, Ordering::SeqCst);
+            }
+        }
+    }
+
+    let slot = Arc::new(FutureSlot::<i32>::new());
+    let waker_state = Arc::new(InlineRepollWaker {
+        slot: Arc::clone(&slot),
+        wakes: AtomicUsize::new(0),
+        polled_ready: AtomicUsize::new(0),
+    });
+    let waker = Waker::from(Arc::clone(&waker_state));
+    let mut cx = Context::from_waker(&waker);
+
+    assert!(matches!(slot.poll(&mut cx), Poll::Pending));
+    // second poll with identical waker exercises `will_wake` fast path.
+    assert!(matches!(slot.poll(&mut cx), Poll::Pending));
+
+    slot.complete(Ok(123));
+    assert_eq!(waker_state.wakes.load(Ordering::SeqCst), 1);
+    assert_eq!(waker_state.polled_ready.load(Ordering::SeqCst), 1);
+
+    // drop-cancellation suppresses waking and marks slot cancelled.
+    let slot2 = Arc::new(FutureSlot::<String>::new());
+    assert!(!slot2.is_cancelled());
+    slot2.cancel();
+    assert!(slot2.is_cancelled());
+    slot2.complete(Ok("dropped".to_owned()));
+}
+
+#[test]
+#[should_panic(expected = "metacall future polled after completion")]
+fn miri_future_slot_repoll_after_ready_panics() {
+    use crate::types::future::FutureSlot;
+    use std::{
+        sync::Arc,
+        task::{Context, Poll, Wake, Waker},
+    };
+
+    struct NoopWake;
+    impl Wake for NoopWake {
+        fn wake(self: Arc<Self>) {}
+    }
+
+    let slot = FutureSlot::<i32>::new();
+    slot.complete(Ok(1));
+    let w = Waker::from(Arc::new(NoopWake));
+    let mut cx = Context::from_waker(&w);
+    assert!(matches!(slot.poll(&mut cx), Poll::Ready(Ok(1))));
+    let _ = slot.poll(&mut cx);
+}
+
+#[test]
+fn miri_block_slot_settle_and_timeout() {
+    use crate::{error::AsyncError, types::future::BlockSlot};
+    use std::{sync::Arc, time::Duration};
+
+    let slot = Arc::new(BlockSlot::<i32>::new());
+    let producer = Arc::clone(&slot);
+    let handle = std::thread::spawn(move || {
+        producer.complete(Ok(55));
+    });
+    assert_eq!(slot.wait().unwrap(), 55);
+    handle.join().unwrap();
+
+    let stuck = BlockSlot::<i32>::new();
+    assert!(matches!(
+        stuck.wait_timeout(Duration::from_millis(5)),
+        Err(Error::Async(AsyncError::Timeout))
+    ));
+    assert!(stuck.is_cancelled());
+
+    // Duration::MAX must not overflow Instant::now() + timeout.
+    let big_slot = Arc::new(BlockSlot::<i32>::new());
+    let big_prod = Arc::clone(&big_slot);
+    let big_handle = std::thread::spawn(move || {
+        big_prod.complete(Ok(88));
+    });
+    assert_eq!(big_slot.wait_timeout(Duration::MAX).unwrap(), 88);
+    big_handle.join().unwrap();
+}
+
+#[cfg(feature = "serde")]
+#[test]
+fn serde_direct_round_trip_zero_copy_and_edges() {
+    use crate::serde::{from_value, to_value, Serde};
+    use serde::{Deserialize, Serialize};
+
+    #[derive(Debug, PartialEq, Serialize, Deserialize)]
+    enum Status {
+        Idle,
+        Code(u32),
+        Pair(i32, String),
+        Detail { ok: bool, note: Option<String> },
+    }
+
+    #[derive(Debug, PartialEq, Serialize, Deserialize)]
+    struct Payload {
+        flag: bool,
+        count: u32,
+        big: i64,
+        ratio: f64,
+        glyph: char,
+        ascii: char,
+        label: String,
+        tags: Vec<String>,
+        status: Vec<Status>,
+        maybe: Option<i32>,
+        none: Option<i32>,
+        scores: BTreeMap<String, i32>,
+    }
+
+    let mut scores = BTreeMap::new();
+    scores.insert("rust".to_owned(), 100);
+    scores.insert("node".to_owned(), 95);
+
+    let input = Payload {
+        flag: true,
+        count: 42,
+        big: -987_654_321,
+        ratio: 3.5,
+        glyph: '🦀',
+        ascii: 'A',
+        label: "direct-serde".to_owned(),
+        tags: vec!["ffi".to_owned(), "zero-json".to_owned()],
+        status: vec![
+            Status::Idle,
+            Status::Code(200),
+            Status::Pair(-1, "err".to_owned()),
+            Status::Detail {
+                ok: true,
+                note: Some("done".to_owned()),
+            },
+        ],
+        maybe: Some(7),
+        none: None,
+        scores,
+    };
+
+    let mc_val = to_value(&input).unwrap();
+    assert_eq!(mc_val.kind(), Some(ValueType::Map));
+    let decoded: Payload = from_value(mc_val.as_ref()).unwrap();
+    assert_eq!(decoded, input);
+
+    // Serde<T> IntoValue / FromValueOwned path.
+    let wrapped = Serde(&input).into_value().unwrap();
+    let Serde(owned_decoded): Serde<Payload> = wrapped.into_rust().unwrap();
+    assert_eq!(owned_decoded, input);
+
+    // true zero-copy borrowing of `&'de str` and `&'de [u8]` directly from pinned C storage.
+    #[derive(Debug, Deserialize)]
+    struct Borrowed<'a> {
+        #[serde(borrow)]
+        text: &'a str,
+    }
+    let mut raw_map = BTreeMap::new();
+    raw_map.insert("text".to_owned(), "pinned-in-c".to_owned());
+    let pinned = raw_map.into_value().unwrap();
+    let borrowed: Borrowed<'_> = from_value(pinned.as_ref()).unwrap();
+    assert_eq!(borrowed.text, "pinned-in-c");
+    assert_eq!(
+        borrowed.text.as_ptr(),
+        pinned.get("text").unwrap().as_str().unwrap().as_ptr()
+    );
+
+    let pinned_buf = Bytes(vec![10, 20, 30, 40]).into_value().unwrap();
+    let borrowed_bytes: &[u8] = from_value(pinned_buf.as_ref()).unwrap();
+    assert_eq!(borrowed_bytes, &[10, 20, 30, 40]);
+    assert_eq!(
+        borrowed_bytes.as_ptr(),
+        pinned_buf.as_ref().as_bytes().unwrap().as_ptr()
+    );
+
+    // METACALL_CHAR decodes into Rust `char` via serde too.
+    let mc_char = 'K'.into_value().unwrap();
+    assert_eq!(from_value::<char>(mc_char.as_ref()).unwrap(), 'K');
+
+    // JS-style Double(42.0) coerces into u32; fractional 42.5 fails cleanly.
+    let d42 = 42.0_f64.into_value().unwrap();
+    assert_eq!(from_value::<u32>(d42.as_ref()).unwrap(), 42);
+    let dfrac = 42.5_f64.into_value().unwrap();
+    assert!(matches!(
+        from_value::<u32>(dfrac.as_ref()),
+        Err(ConversionError::NotAnInteger { .. })
+    ));
+
+    // i128 / u128 rejected explicitly.
+    assert!(matches!(to_value(&1_i128), Err(ConversionError::Serde(_))));
+    assert!(matches!(to_value(&1_u128), Err(ConversionError::Serde(_))));
+
+    // non-serde MetaCall handle fails via `deserialize_any` (untagged enum) as well as typed paths,
+    // but is skipped cleanly when present as an unknown struct field.
+    let ptr_v = Pointer::new(ptr::null_mut()).into_value().unwrap();
+    assert!(matches!(
+        from_value::<i32>(ptr_v.as_ref()),
+        Err(ConversionError::TypeMismatch { .. })
+    ));
+    #[derive(Debug, Deserialize)]
+    #[serde(untagged)]
+    #[allow(dead_code)]
+    enum AnyVal {
+        Int(i64),
+        Str(String),
+    }
+    assert!(matches!(
+        from_value::<AnyVal>(ptr_v.as_ref()),
+        Err(ConversionError::Serde(msg)) if msg.contains("Pointer")
+    ));
+    assert!(from_value::<serde::de::IgnoredAny>(ptr_v.as_ref()).is_ok());
+
+    // externally-tagged unit variants require a string, not a map `{"Idle": null}`.
+    let mut bad_unit = BTreeMap::new();
+    bad_unit.insert("Idle".to_owned(), ());
+    let bad_unit_val = bad_unit.into_value().unwrap();
+    assert!(matches!(
+        from_value::<Status>(bad_unit_val.as_ref()),
+        Err(ConversionError::TypeMismatch { .. })
+    ));
+
+    // dangling serialize_key without value is rejected cleanly (no silent drop).
+    struct BadMap;
+    impl Serialize for BadMap {
+        fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+            use serde::ser::SerializeMap;
+            let mut m = serializer.serialize_map(Some(1))?;
+            m.serialize_key("orphan")?;
+            m.end()
+        }
+    }
+    assert!(matches!(to_value(&BadMap), Err(ConversionError::Serde(_))));
+}

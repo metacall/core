@@ -5,7 +5,11 @@ use crate::{
     error::{ConversionError, Error},
     handle::HandleInner,
     runtime::active_runtime_rc,
-    value::{FromValueOwned, Value, ValueRef, ValueType},
+    types::future::{
+        call_fn_async_local, call_fn_async_typed, call_fn_await_with, Future, IntoCallbackReturn,
+        LocalFuture, MetaCallFuture,
+    },
+    value::{FromValue, FromValueOwned, Value, ValueRef, ValueType},
 };
 use metacall_sys::{
     metacall_function_async, metacall_function_parameter_type, metacall_function_return_type,
@@ -115,6 +119,52 @@ impl<'a> FunctionRef<'a> {
         )
     }
 
+    /// invokes this function asynchronously in one `metacallfv_await_s` call, returning a `Send`
+    /// [`MetaCallFuture`] decoding into `T`.
+    pub fn call_async<T>(self, args: impl IntoArgs) -> Result<MetaCallFuture<T>, Error>
+    where
+        T: for<'v> FromValue<'v> + Send + 'static,
+    {
+        let counter = active_runtime_rc().map(|rt| rt.live_send_futures());
+        call_fn_async_typed(self.as_raw_function(), args, counter)
+    }
+
+    /// invokes this function asynchronously in one `metacallfv_await_s` call, returning a `!Send`
+    /// [`LocalFuture`] supporting any [`FromValueOwned`] return type.
+    pub fn call_async_local<R: FromValueOwned>(
+        self,
+        args: impl IntoArgs,
+    ) -> Result<LocalFuture<R>, Error> {
+        call_fn_async_local(self.as_raw_function(), args, active_runtime_rc())
+    }
+
+    /// invokes this function asynchronously with explicit resolve and reject callbacks, returning
+    /// the chained [`Future`].
+    ///
+    /// note: in `node_loader`, if a non-async JS function throws synchronously, `bootstrap.js`
+    /// invokes `on_reject` synchronously and returns its plain value rather than a `Promise`,
+    /// which surfaces here as `ConversionError::TypeMismatch`.
+    pub fn await_with<R1, M1, R2, M2, F1, F2>(
+        self,
+        args: impl IntoArgs,
+        on_resolve: F1,
+        on_reject: F2,
+    ) -> Result<Future, Error>
+    where
+        R1: IntoCallbackReturn<M1>,
+        R2: IntoCallbackReturn<M2>,
+        F1: FnOnce(ValueRef<'_>) -> R1 + Send + 'static,
+        F2: FnOnce(ValueRef<'_>) -> R2 + Send + 'static,
+    {
+        call_fn_await_with(
+            self.as_raw_function(),
+            args,
+            on_resolve,
+            on_reject,
+            active_runtime_rc(),
+        )
+    }
+
     /// clones into an owned [`Function`].
     pub fn to_owned(self) -> Result<Function, ConversionError> {
         Ok(Function::from_checked_value(self.value.to_owned()?))
@@ -216,6 +266,48 @@ impl Function {
             self.as_raw_function(),
             "<function>",
             args,
+            self.value.runtime_rc(),
+        )
+    }
+
+    /// calls this function asynchronously in one `metacallfv_await_s` call, returning a `Send`
+    /// [`MetaCallFuture`] decoding into `T`.
+    pub fn call_async<T>(&self, args: impl IntoArgs) -> Result<MetaCallFuture<T>, Error>
+    where
+        T: for<'v> FromValue<'v> + Send + 'static,
+    {
+        let counter = self.value.runtime_rc().map(|rt| rt.live_send_futures());
+        call_fn_async_typed(self.as_raw_function(), args, counter)
+    }
+
+    /// calls this function asynchronously in one `metacallfv_await_s` call, returning a `!Send`
+    /// [`LocalFuture`] supporting any [`FromValueOwned`] return type.
+    pub fn call_async_local<R: FromValueOwned>(
+        &self,
+        args: impl IntoArgs,
+    ) -> Result<LocalFuture<R>, Error> {
+        call_fn_async_local(self.as_raw_function(), args, self.value.runtime_rc())
+    }
+
+    /// calls this function asynchronously with explicit resolve and reject callbacks, returning
+    /// the chained [`Future`].
+    pub fn await_with<R1, M1, R2, M2, F1, F2>(
+        &self,
+        args: impl IntoArgs,
+        on_resolve: F1,
+        on_reject: F2,
+    ) -> Result<Future, Error>
+    where
+        R1: IntoCallbackReturn<M1>,
+        R2: IntoCallbackReturn<M2>,
+        F1: FnOnce(ValueRef<'_>) -> R1 + Send + 'static,
+        F2: FnOnce(ValueRef<'_>) -> R2 + Send + 'static,
+    {
+        call_fn_await_with(
+            self.as_raw_function(),
+            args,
+            on_resolve,
+            on_reject,
             self.value.runtime_rc(),
         )
     }

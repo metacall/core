@@ -90,7 +90,7 @@ find_package(LibClang QUIET)
 if(LibClang_FOUND OR DEFINED ENV{LIBCLANG_PATH})
 	set(RS_PORT_CLIPPY_FEATURES "--all-features")
 else()
-	set(RS_PORT_CLIPPY_FEATURES)
+	set(RS_PORT_CLIPPY_FEATURES "--features" "metacall/serde")
 endif()
 
 add_custom_target(${target}_clippy ALL
@@ -170,8 +170,8 @@ endif()
 # --test=metacall_test --package=metacall
 # To the command, and it will run metacall_test only
 add_test(NAME ${target}
-	COMMAND ${Rust_CARGO_EXECUTABLE} ${CARGO_VALGRIND} ${NIGHTLY_FLAGS} test --workspace ${BUILD_STD_FLAGS}
-	WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+	COMMAND "${Rust_CARGO_EXECUTABLE}" ${CARGO_VALGRIND} ${NIGHTLY_FLAGS} test --workspace --features metacall/serde ${BUILD_STD_FLAGS}
+	WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
 )
 
 set_property(TEST ${target}

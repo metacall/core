@@ -11,7 +11,7 @@ use crate::{
 use metacall_sys::{
     metacall_class_new, metacall_class_static_get, metacall_class_static_set, metacall_class_t,
     metacall_object_get, metacall_object_set, metacall_object_t, metacall_value_to_class,
-    metacall_value_to_object, metacallv_class, metacallv_object,
+    metacall_value_to_object, metacallt_class, metacallt_object, metacallv_class, metacallv_object,
 };
 use std::{
     fmt::{self, Debug, Formatter},
@@ -73,6 +73,41 @@ impl<'a> ClassRef<'a> {
     /// invokes a static method on this class and returns the raw [`Value`].
     pub fn call_static_raw(self, method: &str, args: impl IntoArgs) -> Result<Value, Error> {
         class_call_static_raw(self.as_raw_class(), method, args, active_runtime_rc())
+    }
+
+    /// invokes an overloaded static method disambiguated by `return_type` and runtime argument
+    /// types (`metacallt_class`), converting the return value to `R`.
+    pub fn call_static_typed<R: FromValueOwned>(
+        self,
+        method: &str,
+        return_type: ValueType,
+        args: impl IntoArgs,
+    ) -> Result<R, Error> {
+        let val = class_call_static_typed_raw(
+            self.as_raw_class(),
+            method,
+            return_type,
+            args,
+            active_runtime_rc(),
+        )?;
+        decode_call_return(val)
+    }
+
+    /// invokes an overloaded static method disambiguated by `return_type` (`metacallt_class`)
+    /// and returns the raw [`Value`].
+    pub fn call_static_typed_raw(
+        self,
+        method: &str,
+        return_type: ValueType,
+        args: impl IntoArgs,
+    ) -> Result<Value, Error> {
+        class_call_static_typed_raw(
+            self.as_raw_class(),
+            method,
+            return_type,
+            args,
+            active_runtime_rc(),
+        )
     }
 
     pub fn to_owned(self) -> Result<Class, ConversionError> {
@@ -169,6 +204,41 @@ impl Class {
     pub fn call_static_raw(&self, method: &str, args: impl IntoArgs) -> Result<Value, Error> {
         class_call_static_raw(self.as_raw_class(), method, args, self.value.runtime_rc())
     }
+
+    /// invokes an overloaded static method disambiguated by `return_type` and runtime argument
+    /// types (`metacallt_class`), converting the return value to `R`.
+    pub fn call_static_typed<R: FromValueOwned>(
+        &self,
+        method: &str,
+        return_type: ValueType,
+        args: impl IntoArgs,
+    ) -> Result<R, Error> {
+        let val = class_call_static_typed_raw(
+            self.as_raw_class(),
+            method,
+            return_type,
+            args,
+            self.value.runtime_rc(),
+        )?;
+        decode_call_return(val)
+    }
+
+    /// invokes an overloaded static method disambiguated by `return_type` (`metacallt_class`)
+    /// and returns the raw [`Value`].
+    pub fn call_static_typed_raw(
+        &self,
+        method: &str,
+        return_type: ValueType,
+        args: impl IntoArgs,
+    ) -> Result<Value, Error> {
+        class_call_static_typed_raw(
+            self.as_raw_class(),
+            method,
+            return_type,
+            args,
+            self.value.runtime_rc(),
+        )
+    }
 }
 
 impl Debug for Class {
@@ -228,6 +298,41 @@ impl<'a> ObjectRef<'a> {
     /// invokes a method on this object and returns the raw [`Value`].
     pub fn call_raw(self, method: &str, args: impl IntoArgs) -> Result<Value, Error> {
         object_call_raw(self.as_raw_object(), method, args, active_runtime_rc())
+    }
+
+    /// invokes an overloaded method disambiguated by `return_type` and runtime argument types
+    /// (`metacallt_object`), converting the return value to `R`.
+    pub fn call_typed<R: FromValueOwned>(
+        self,
+        method: &str,
+        return_type: ValueType,
+        args: impl IntoArgs,
+    ) -> Result<R, Error> {
+        let val = object_call_typed_raw(
+            self.as_raw_object(),
+            method,
+            return_type,
+            args,
+            active_runtime_rc(),
+        )?;
+        decode_call_return(val)
+    }
+
+    /// invokes an overloaded method disambiguated by `return_type` (`metacallt_object`) and
+    /// returns the raw [`Value`].
+    pub fn call_typed_raw(
+        self,
+        method: &str,
+        return_type: ValueType,
+        args: impl IntoArgs,
+    ) -> Result<Value, Error> {
+        object_call_typed_raw(
+            self.as_raw_object(),
+            method,
+            return_type,
+            args,
+            active_runtime_rc(),
+        )
     }
 
     pub fn to_owned(self) -> Result<Object, ConversionError> {
@@ -315,6 +420,41 @@ impl Object {
     /// invokes a method on this object and returns the raw [`Value`].
     pub fn call_raw(&self, method: &str, args: impl IntoArgs) -> Result<Value, Error> {
         object_call_raw(self.as_raw_object(), method, args, self.value.runtime_rc())
+    }
+
+    /// invokes an overloaded method disambiguated by `return_type` and runtime argument types
+    /// (`metacallt_object`), converting the return value to `R`.
+    pub fn call_typed<R: FromValueOwned>(
+        &self,
+        method: &str,
+        return_type: ValueType,
+        args: impl IntoArgs,
+    ) -> Result<R, Error> {
+        let val = object_call_typed_raw(
+            self.as_raw_object(),
+            method,
+            return_type,
+            args,
+            self.value.runtime_rc(),
+        )?;
+        decode_call_return(val)
+    }
+
+    /// invokes an overloaded method disambiguated by `return_type` (`metacallt_object`) and
+    /// returns the raw [`Value`].
+    pub fn call_typed_raw(
+        &self,
+        method: &str,
+        return_type: ValueType,
+        args: impl IntoArgs,
+    ) -> Result<Value, Error> {
+        object_call_typed_raw(
+            self.as_raw_object(),
+            method,
+            return_type,
+            args,
+            self.value.runtime_rc(),
+        )
     }
 }
 
@@ -418,6 +558,24 @@ fn class_call_static_raw(
     wrap_call_return(ret, method, runtime)
 }
 
+fn class_call_static_typed_raw(
+    cls: *mut metacall_class_t,
+    method: &str,
+    return_type: ValueType,
+    args: impl IntoArgs,
+    runtime: Option<Rc<RuntimeInner>>,
+) -> Result<Value, Error> {
+    let ret = with_cstr(method, |c_method| {
+        args.with_raw_args(|raw_args| {
+            let ptr = raw_args_ptr(raw_args);
+            let len = raw_args.len();
+            // SAFETY: `metacallt_class` borrows `raw_args`; `ArgsGuard` destroys them on exit.
+            unsafe { metacallt_class(cls, c_method, return_type.to_raw(), ptr, len) }
+        })
+    })??;
+    wrap_call_return(ret, method, runtime)
+}
+
 fn object_get<R: FromValueOwned>(
     obj: *mut metacall_object_t,
     key: &str,
@@ -459,6 +617,24 @@ fn object_call_raw(
             let len = raw_args.len();
             // SAFETY: `ArgsGuard` destroys post-call `raw_args` after any in-place casts.
             unsafe { metacallv_object(obj, c_method, ptr, len) }
+        })
+    })??;
+    wrap_call_return(ret, method, runtime)
+}
+
+fn object_call_typed_raw(
+    obj: *mut metacall_object_t,
+    method: &str,
+    return_type: ValueType,
+    args: impl IntoArgs,
+    runtime: Option<Rc<RuntimeInner>>,
+) -> Result<Value, Error> {
+    let ret = with_cstr(method, |c_method| {
+        args.with_raw_args(|raw_args| {
+            let ptr = raw_args_ptr(raw_args);
+            let len = raw_args.len();
+            // SAFETY: `metacallt_object` borrows `raw_args`; `ArgsGuard` destroys them on exit.
+            unsafe { metacallt_object(obj, c_method, return_type.to_raw(), ptr, len) }
         })
     })??;
     wrap_call_return(ret, method, runtime)

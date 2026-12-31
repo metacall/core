@@ -2,11 +2,16 @@
 
 use crate::{
     call::{call_handle_raw, call_handle_typed, IntoArgs},
-    error::{CallError, ConversionError, Error, LoadError},
+    error::{CallError, ConversionError, Error, LoadError, RegisterError},
     ffi::{cstr_opt, with_cstr, Allocator},
+    register::{register_in_handle, register_in_handle_raw, RegisterFn},
     runtime::{require_initialized_runtime, RuntimeInner},
-    types::{Class, Function},
-    value::{FromValueOwned, IntoValue, Value},
+    types::{
+        future::{call_handle_async_local, call_handle_async_typed, IntoCallbackReturn},
+        template::lookup_handle_template,
+        Class, Function, LocalFuture, MetaCallFuture, Template,
+    },
+    value::{FromValue, FromValueOwned, IntoValue, Value, ValueRef},
 };
 use metacall_sys::{
     metacall_clear, metacall_execution_path, metacall_handle_class, metacall_handle_export,
@@ -264,6 +269,8 @@ impl Drop for OwnedChildHandle {
 
 pub(crate) struct HandleInner {
     ptr: NonNull<metacall_handle_t>,
+    // owning loader tag when created via `LoadBuilder::scoped`; `None` for configuration handles.
+    tag: Option<Tag>,
     // tracked child handles created by `handle.load(...)`, cleared before `self.ptr`.
     owned_children: RefCell<Vec<OwnedChildHandle>>,
     // destination handles into which `self` was populated via `dest.populate(&self)`.
@@ -350,12 +357,14 @@ impl Debug for Handle {
 impl Handle {
     fn from_raw_with_runtime(
         ptr: *mut metacall_handle_t,
+        tag: Option<Tag>,
         runtime: Option<Rc<RuntimeInner>>,
     ) -> Result<Self, LoadError> {
         NonNull::new(ptr)
             .map(|ptr| Self {
                 inner: Rc::new(HandleInner {
                     ptr,
+                    tag,
                     owned_children: RefCell::new(Vec::new()),
                     populated_targets: RefCell::new(Vec::new()),
                     cleared: Cell::new(false),
@@ -363,6 +372,18 @@ impl Handle {
                 }),
             })
             .ok_or(LoadError::NullHandle)
+    }
+
+    fn verify_register_tag(&self, tag: &Tag) -> Result<(), RegisterError> {
+        if let Some(expected) = &self.inner.tag {
+            if expected.as_str() != tag.as_str() {
+                return Err(RegisterError::LoaderMismatch {
+                    expected: expected.to_string(),
+                    got: tag.to_string(),
+                });
+            }
+        }
+        Ok(())
     }
 
     /// returns the raw `metacall_handle_t` pointer without transferring ownership.
@@ -441,6 +462,18 @@ impl Handle {
         ))
     }
 
+    /// looks up a generic template exported by this handle (`metacall_handle_template`).
+    ///
+    /// the returned [`Template`] keeps this handle's backing loader scope alive until dropped.
+    pub fn template(&self, name: &str) -> Result<Template, Error> {
+        lookup_handle_template(
+            self.inner.ptr.as_ptr(),
+            Rc::clone(&self.inner),
+            name,
+            self.inner._runtime.clone(),
+        )
+    }
+
     /// calls a function in this handle and converts its return value to `R`.
     pub fn call<R: FromValueOwned>(&self, name: &str, args: impl IntoArgs) -> Result<R, Error> {
         call_handle_typed(
@@ -459,6 +492,77 @@ impl Handle {
             args,
             self.inner._runtime.clone(),
         )
+    }
+
+    /// invokes an async function in this handle in one `metacallfv_await_s` call, returning a
+    /// `Send` [`MetaCallFuture`] decoding into `T`.
+    pub fn call_async<T>(&self, name: &str, args: impl IntoArgs) -> Result<MetaCallFuture<T>, Error>
+    where
+        T: for<'a> FromValue<'a> + Send + 'static,
+    {
+        let counter = self
+            .inner
+            ._runtime
+            .as_ref()
+            .map(|rt| rt.live_send_futures());
+        call_handle_async_typed(self.inner.ptr.as_ptr(), name, args, counter)
+    }
+
+    /// invokes an async function in this handle in one `metacallfv_await_s` call, returning a
+    /// `!Send` [`LocalFuture`] supporting any [`FromValueOwned`] return type.
+    pub fn call_async_local<R: FromValueOwned>(
+        &self,
+        name: &str,
+        args: impl IntoArgs,
+    ) -> Result<LocalFuture<R>, Error> {
+        call_handle_async_local(
+            self.inner.ptr.as_ptr(),
+            name,
+            args,
+            self.inner._runtime.clone(),
+        )
+    }
+
+    /// registers a typed Rust closure (`0..=16` args) into this handle's scope via
+    /// `metacall_register_loaderv`.
+    ///
+    /// `tag` must match the loader that owns this handle; passing a mismatched tag fails with
+    /// [`RegisterError::LoaderMismatch`] before touching any loader plugin.
+    ///
+    /// note: MetaCall C does not expose a per-closure destructor, so registered closures remain
+    /// owned by the runtime until `metacall_destroy()` (even after `Handle::clear()`). avoid
+    /// calling this in an unbounded loop.
+    pub fn register<F, Args, Marker>(&self, tag: Tag, name: &str, func: F) -> Result<(), Error>
+    where
+        F: RegisterFn<Args, Marker>,
+        Args: 'static,
+        Marker: 'static,
+    {
+        self.verify_register_tag(&tag)?;
+        let rt = self
+            .inner
+            ._runtime
+            .as_ref()
+            .ok_or(RegisterError::NotInitialized)?;
+        register_in_handle(rt, &tag, self.inner.ptr.as_ptr(), name, func)
+    }
+
+    /// registers a dynamic-arity Rust closure receiving `&[ValueRef<'_>]` into this handle's scope.
+    ///
+    /// registered closures stay owned by the runtime until `metacall_destroy()`.
+    pub fn register_raw<F, R, M>(&self, tag: Tag, name: &str, func: F) -> Result<(), Error>
+    where
+        F: Fn(&[ValueRef<'_>]) -> R + Send + Sync + 'static,
+        R: IntoCallbackReturn<M> + 'static,
+        M: 'static,
+    {
+        self.verify_register_tag(&tag)?;
+        let rt = self
+            .inner
+            ._runtime
+            .as_ref()
+            .ok_or(RegisterError::NotInitialized)?;
+        register_in_handle_raw(rt, &tag, self.inner.ptr.as_ptr(), name, func)
     }
 
     /// starts loading additional scripts, buffers, or packages into this existing handle.
@@ -497,10 +601,11 @@ impl Handle {
 
     /// explicitly clears and unloads this handle, returning any C error instead of ignoring it.
     ///
-    /// if another live handle was populated into `self` or a [`Function`]/[`Class`] extracted from
-    /// `self` is still alive, returns `Err((Some(self), LoadError::HandleInUse))` without clearing
-    /// so the caller retains the live handle. if `metacall_clear` itself returns non-zero after
-    /// freeing the C handle, returns `Err((None, LoadError::HandleClear))`.
+    /// if another live handle was populated into `self` or an extracted
+    /// [`Function`]/[`Class`]/[`Object`]/[`Template`] from `self` is still alive, returns
+    /// `Err((Some(self), LoadError::HandleInUse))` without clearing so the caller retains the live
+    /// handle. if `metacall_clear` itself returns non-zero after freeing the C handle, returns
+    /// `Err((None, LoadError::HandleClear))`.
     pub fn clear(self) -> Result<(), (Option<Self>, LoadError)> {
         let inner = match Rc::try_unwrap(self.inner) {
             Ok(inner) => inner,
@@ -811,7 +916,7 @@ impl LoadBuilder<'_, ScopedScope> {
             .collect();
         let mut raw_handle: *mut metacall_handle_t = ptr::null_mut();
         load_files_raw(&self.tag, paths, &mut raw_handle, data_ptr)?;
-        Handle::from_raw_with_runtime(raw_handle, runtime)
+        Handle::from_raw_with_runtime(raw_handle, Some(self.tag), runtime)
     }
 
     /// loads a script string from memory into a new private [`Handle`].
@@ -820,7 +925,7 @@ impl LoadBuilder<'_, ScopedScope> {
         let (_opt_owner, data_ptr) = Self::resolve_options(self.options)?;
         let mut raw_handle: *mut metacall_handle_t = ptr::null_mut();
         load_memory_raw(&self.tag, source.as_ref(), &mut raw_handle, data_ptr)?;
-        Handle::from_raw_with_runtime(raw_handle, runtime)
+        Handle::from_raw_with_runtime(raw_handle, Some(self.tag), runtime)
     }
 
     /// loads a compiled package into a new private [`Handle`].
@@ -829,7 +934,7 @@ impl LoadBuilder<'_, ScopedScope> {
         let (_opt_owner, data_ptr) = Self::resolve_options(self.options)?;
         let mut raw_handle: *mut metacall_handle_t = ptr::null_mut();
         load_package_raw(&self.tag, path.as_ref(), &mut raw_handle, data_ptr)?;
-        Handle::from_raw_with_runtime(raw_handle, runtime)
+        Handle::from_raw_with_runtime(raw_handle, Some(self.tag), runtime)
     }
 }
 
@@ -940,7 +1045,7 @@ pub(crate) fn load_configuration_scoped_opt(
             path: path.to_path_buf(),
         });
     }
-    Handle::from_raw_with_runtime(raw_handle, runtime)
+    Handle::from_raw_with_runtime(raw_handle, None, runtime)
 }
 
 pub(crate) fn load_configuration_scoped(
