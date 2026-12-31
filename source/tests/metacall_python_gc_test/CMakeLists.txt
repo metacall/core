@@ -154,6 +154,10 @@ add_dependencies(${target}
 
 set_property(TEST ${target}
 	PROPERTY LABELS ${target}
+
+	# This test enables gc.DEBUG_LEAK, so python keeps all the garbage on purpose
+	# and valgrind reports it as leaks, the test itself isnt broken
+	MEMCHECK_IGNORE
 )
 
 include(TestEnvironmentVariables)
