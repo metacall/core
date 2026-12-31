@@ -18,3 +18,15 @@ def test_function_with_args():
     def concat(a, b):
         return a + b
     return concat
+def concat(a, b):
+    return a + b
+def returns_fn_in_array():
+    def inner():
+        return "hi there!"
+    return [inner, inner]
+def type_name(value):
+    return type(value).__name__
+def sum_list(values):
+    return sum(values)
+def sum_dict_values(values):
+    return sum(values.values())

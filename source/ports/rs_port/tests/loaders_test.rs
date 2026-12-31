@@ -1,7 +1,7 @@
 use metacall::{
     initialize, is_initialized,
     load::{self, Tag},
-    metacall_no_arg,
+    metacall,
 };
 use std::{
     env,
@@ -19,7 +19,7 @@ const SCRIPT4: &str = "function greet4() { return 'hi there!' } \nmodule.exports
 const SCRIPT5: &str = "function greet5() { return 'hi there!' } \nmodule.exports = { greet5 };";
 
 fn call_greet(test: &str, num: u32) {
-    let out = metacall_no_arg::<String>(format!("greet{}", num)).unwrap();
+    let out: String = metacall!(format!("greet{}", num)).unwrap();
     assert_eq!(out.as_str(), "hi there!", "Testing {}", test);
 }
 

@@ -1,378 +1,243 @@
 use metacall::{
-    initialize, is_initialized,
+    hlist, initialize, is_initialized,
     load::{self, Tag},
-    MetaCallClass, MetaCallException, MetaCallFunction, MetaCallFuture, MetaCallNull,
-    MetaCallObject, MetaCallPointer, MetaCallThrowable, MetaCallValue,
+    metacall, Buffer, FromValue, IntoValue, MetaCallClass, MetaCallError, MetaCallException,
+    MetaCallFunction, MetaCallFuture, MetaCallObject, MetaCallPointer, MetaCallThrowable, Value,
+    ValueType,
 };
-use std::{any::Any, collections::HashMap, env, fmt::Debug};
+use std::{collections::HashMap, env, fmt::Debug, sync::mpsc, time::Duration};
 
-fn generate_test<T: MetaCallValue + PartialEq + Debug + Clone>(
-    name: impl ToString,
-    expected: T,
-) -> T {
-    let test = if !(Box::new(expected.clone()) as Box<dyn MetaCallValue>).is::<MetaCallNull>() {
-        ::metacall::metacall::<T>(name, [expected.clone()])
-    } else {
-        ::metacall::metacall_no_arg::<T>(name)
-    };
+/// Calls a function that returns its argument and checks that the result is the argument.
+fn round_trip<T: IntoValue + FromValue + PartialEq + Debug + Clone>(name: &str, expected: T) {
+    let result: T = metacall!(name, expected.clone()).unwrap();
 
-    match test {
-        Ok(v) => {
-            if v != expected {
-                invalid_return_value(expected.clone(), v);
-            }
-        }
-        Err(err) => invalid_return_type(expected.clone(), err),
-    };
-
-    expected
-}
-fn generate_test_custom_validation<T: MetaCallValue + Debug>(
-    name: impl ToString,
-    expected_type: impl ToString,
-    expected_value: impl MetaCallValue + Clone,
-    validator: impl FnOnce(T),
-) {
-    let expected_value_boxed = Box::new(expected_value.clone()) as Box<dyn MetaCallValue>;
-    let test = if !expected_value_boxed.is::<MetaCallNull>() {
-        ::metacall::metacall::<T>(name, [expected_value])
-    } else {
-        ::metacall::metacall_no_arg::<T>(name)
-    };
-
-    match test {
-        Ok(v) => validator(v),
-        Err(err) => invalid_return_type(expected_type.to_string(), err),
-    };
-}
-
-fn invalid_return_type(expected: impl Debug, received: impl Debug) {
-    panic!(
-        "Invalid return type! Expected: `{:#?}` but received `{:#?}`.",
-        expected, received
-    );
-}
-fn invalid_return_value(expected: impl Debug, received: impl Debug) {
-    panic!(
-        "Invalid return value! Expected: `{:#?}` but received `{:#?}`.",
-        expected, received
-    );
+    assert_eq!(result, expected, "Testing {}", name);
 }
 
 fn test_bool() {
-    generate_test::<bool>("return_the_argument_py", false);
-    generate_test::<bool>("return_the_argument_py", true);
+    round_trip("return_the_argument_py", false);
+    round_trip("return_the_argument_py", true);
 }
+
 fn test_char() {
-    generate_test::<char>("test_char", 'A');
-    generate_test::<char>("test_char", 'Z');
+    round_trip("test_char", 'A');
+    round_trip("test_char", 'Z');
 }
-fn test_short() {
-    generate_test::<i16>("test_short", 12345_i16);
+
+fn test_numbers() {
+    round_trip("test_short", 12345_i16);
+    round_trip("test_int", 12345_i32);
+    round_trip("test_long", 12345_i64);
+    round_trip("test_float", 1.2345_f32);
+    round_trip("test_double", 1.2345_f64);
 }
-fn test_int() {
-    generate_test::<i32>("test_int", 12345_i32);
-}
-fn test_long() {
-    generate_test::<i64>("test_long", 12345_i64);
-}
-fn test_float() {
-    generate_test::<f32>("test_float", 1.2345_f32);
-}
-fn test_double() {
-    generate_test::<f64>("test_double", 1.2345_f64);
-}
+
 fn test_mixed_numbers() {
-    let result = ::metacall::metacall::<i64>(
-        "test_mixed_numbers",
-        [
-            ::metacall::metacall_box(1 as i16),
-            ::metacall::metacall_box(2 as i32),
-            ::metacall::metacall_box(3 as i64),
-        ],
-    );
+    // Each argument keeps its own type
+    let result: i64 = metacall!("test_mixed_numbers", 1_i16, 2_i32, 3_i64).unwrap();
 
-    assert!(result.is_ok());
-
-    if let Ok(ret) = result {
-        assert_eq!(ret, 6_i64)
-    }
+    assert_eq!(result, 6);
 }
+
 fn test_string() {
-    generate_test::<String>(
-        "return_the_argument_py",
-        generate_test::<String>("return_the_argument_py", String::from("hi there!")),
-    );
+    round_trip("return_the_argument_py", String::from("hi there!"));
+
+    let result: String = metacall!("return_the_argument_py", "hi there!").unwrap();
+
+    assert_eq!(result, "hi there!");
 }
+
 fn test_buffer() {
-    generate_test::<Vec<i8>>(
-        "return_the_argument_py",
-        String::from("hi there!")
-            .as_bytes()
-            .iter()
-            .map(|&b| b as i8)
-            .collect(),
-    );
+    round_trip("return_the_argument_py", Buffer(b"hi there!".to_vec()));
 }
+
 fn test_map() {
-    let mut expected_hashmap = HashMap::new();
-    expected_hashmap.insert(String::from("hi"), String::from("there!"));
-    expected_hashmap.insert(String::from("hello"), String::from("world"));
+    let mut expected = HashMap::new();
+    expected.insert(String::from("hi"), String::from("there!"));
+    expected.insert(String::from("hello"), String::from("world"));
 
-    generate_test_custom_validation::<HashMap<String, String>>(
-        "return_the_argument_py",
-        "map",
-        expected_hashmap.clone(),
-        move |hashmap| {
-            for (expected_key, expected_value) in expected_hashmap.iter() {
-                if let Some(received_value) = hashmap.get(expected_key) {
-                    if received_value != expected_value {
-                        invalid_return_value(expected_value, received_value);
-                    }
-                } else {
-                    invalid_return_value(format!("'{}' for key", expected_key), "Null");
-                }
-            }
-        },
-    );
+    round_trip("return_the_argument_py", expected);
 }
+
 fn test_array() {
-    let expected_array = vec![String::from("hi"), String::from("there!")];
-
-    generate_test_custom_validation::<Vec<String>>(
+    round_trip(
         "return_the_argument_py",
-        "array",
-        expected_array.clone(),
-        |array| {
-            for (index, expected_value) in expected_array.iter().enumerate() {
-                if &array[index] != expected_value {
-                    invalid_return_value(
-                        format!("'{}' as the {}th element", expected_value, index),
-                        &array[index],
-                    );
-                }
-            }
-        },
+        vec![String::from("hi"), String::from("there!")],
     );
 }
+
 fn test_pointer() {
-    let expected_value = String::from("hi there!");
+    // The pointer is passed through without being dereferenced or freed by MetaCall
+    let mut data = String::from("hi there!");
+    let pointer = MetaCallPointer((&mut data as *mut String).cast());
+    let result: MetaCallPointer = metacall!("return_the_argument_py", pointer).unwrap();
 
-    generate_test_custom_validation::<MetaCallPointer>(
-        "return_the_argument_py",
-        "pointer",
-        MetaCallPointer::new(expected_value.clone()),
-        |pointer| {
-            let receieved_value = pointer.get_value::<String>().unwrap();
-
-            if receieved_value != expected_value {
-                invalid_return_value(expected_value, receieved_value)
-            }
-        },
-    );
+    assert_eq!(result, pointer);
+    assert_eq!(unsafe { &*result.0.cast::<String>() }, "hi there!");
 }
-fn test_future() {
-    fn validate(upper_result: Box<dyn MetaCallValue>, upper_data: Option<Box<dyn Any>>) {
-        match upper_data {
-            Some(data) => match data.downcast::<String>() {
-                Ok(ret) => {
-                    if ret.as_str() != "data" {
-                        invalid_return_value("data", ret)
-                    }
-                }
-                Err(original) => {
-                    invalid_return_type("'string' for the data", original);
-                }
-            },
-            None => println!("user_data is None."),
-        }
 
-        match upper_result.downcast::<String>() {
-            Ok(ret) => {
-                if ret.as_str() != "hi there!" {
-                    invalid_return_value("hi there!", ret)
-                }
-            }
-            Err(original) => {
-                invalid_return_type("'funtion' for the result", original);
-            }
-        }
-    }
-
-    generate_test_custom_validation::<MetaCallFuture>(
-        "test_future_resolve",
-        "future",
-        MetaCallNull(),
-        move |future| {
-            fn resolve(
-                result: Box<dyn MetaCallValue>,
-                data: Option<Box<dyn Any>>,
-            ) -> Box<dyn MetaCallValue> {
-                validate(result.clone(), data);
-                result.clone()
-            }
-
-            future.then(resolve).data(String::from("data")).await_fut();
-        },
-    );
-    generate_test_custom_validation::<MetaCallFuture>(
-        "test_future_reject",
-        "future",
-        MetaCallNull(),
-        move |future| {
-            fn reject(
-                result: Box<dyn MetaCallValue>,
-                data: Option<Box<dyn Any>>,
-            ) -> Box<dyn MetaCallValue> {
-                validate(result.clone(), data);
-                result.clone()
-            }
-
-            future.catch(reject).data(String::from("data")).await_fut();
-        },
-    );
-}
-fn test_function() {
-    generate_test_custom_validation::<MetaCallFunction>(
-        "test_function",
-        "function",
-        MetaCallNull(),
-        |upper_function| {
-            generate_test_custom_validation::<MetaCallFunction>(
-                "return_the_argument_py",
-                "function",
-                upper_function,
-                move |function| {
-                    let ret = function.call_no_arg::<String>().unwrap();
-                    if ret.as_str() == "hi there!" {
-                    } else {
-                        invalid_return_value("hi there!", ret);
-                    }
-                },
-            );
-        },
-    );
-}
-fn test_function_with_args() {
-    let function =
-        metacall::metacall_no_arg::<MetaCallFunction>("test_function_with_args").unwrap();
-    let ret = function
-        .call::<String, String>([String::from("hi "), String::from("there!")])
-        .unwrap();
-
-    assert_eq!(ret, "hi there!");
-}
 fn test_null() {
-    metacall::metacall::<MetaCallNull>("return_the_argument_py", [MetaCallNull()]).unwrap();
+    let result: () = metacall!("return_the_argument_py", ()).unwrap();
+    let option: Option<i32> = metacall!("return_the_argument_py", None::<i32>).unwrap();
+
+    assert_eq!(result, ());
+    assert_eq!(option, None);
 }
-fn class_test_inner(class: MetaCallClass) {
-    let attr = class.get_attribute::<String>("hi").unwrap();
-    if attr.as_str() != "there!" {
-        invalid_return_value("there!", attr);
-    }
 
-    class
-        .set_attribute("hi2", String::from("there!2!"))
-        .unwrap();
-    let attr = class.get_attribute::<String>("hi2").unwrap();
-    if attr.as_str() != "there!2!" {
-        invalid_return_value("there!2!", attr);
-    }
+fn test_function_with_args() {
+    let function: MetaCallFunction = metacall!("test_function_with_args").unwrap();
+    let result: String = function.call(hlist!["hi ", "there!"]).unwrap();
 
-    let ret = class.call_method_no_arg::<String>("hi_function").unwrap();
-    if ret != "there!" {
-        invalid_return_value("there!", ret)
-    }
-
-    let new_obj = class.create_object_no_arg("test_class_obj").unwrap();
-    object_test_inner(new_obj);
+    assert_eq!(result, "hi there!");
 }
+
+fn test_function_by_name() {
+    let concat = MetaCallFunction::from_name("concat").unwrap();
+    let result: String = concat.call(["a", "b"]).unwrap();
+
+    assert_eq!(result, "ab");
+    assert!(matches!(
+        MetaCallFunction::from_name("does_not_exist"),
+        Err(MetaCallError::FunctionNotFound(_))
+    ));
+}
+
+fn test_class_inner(class: &MetaCallClass) {
+    assert_eq!(class.get_attribute::<String>("hi").unwrap(), "there!");
+
+    class.set_attribute("hi2", "there!2!").unwrap();
+    assert_eq!(class.get_attribute::<String>("hi2").unwrap(), "there!2!");
+
+    let result: String = class.call_method("hi_function", ()).unwrap();
+    assert_eq!(result, "there!");
+
+    let object = class.create_object("test_class_obj", ()).unwrap();
+    test_object_inner(&object);
+}
+
 fn test_class() {
-    generate_test_custom_validation::<MetaCallClass>(
-        "test_class",
-        "class",
-        MetaCallNull(),
-        |upper_class| {
-            generate_test_custom_validation::<MetaCallClass>(
-                "return_the_argument_py",
-                "class",
-                upper_class,
-                class_test_inner,
-            );
-        },
-    );
+    let class: MetaCallClass = metacall!("test_class").unwrap();
+    test_class_inner(&class);
 
-    class_test_inner(MetaCallClass::from_name("TestClass").unwrap());
-}
-fn object_test_inner(object: MetaCallObject) {
-    object
-        .set_attribute("hi2", String::from("there!2!"))
-        .unwrap();
-    let attr = object.get_attribute::<String>("hi2").unwrap();
-    if attr.as_str() != "there!2!" {
-        invalid_return_value("there!", attr);
-    }
+    // A class passed as argument and returned
+    let class: MetaCallClass = metacall!("return_the_argument_py", class).unwrap();
+    test_class_inner(&class);
 
-    let ret = object.call_method_no_arg::<String>("get_hi").unwrap();
-    if ret.as_str() == "there!" {
-    } else {
-        invalid_return_value("there!", ret);
-    }
+    test_class_inner(&MetaCallClass::from_name("TestClass").unwrap());
+
+    // A class found by name passed as argument
+    let class = MetaCallClass::from_name("TestClass").unwrap();
+    let class: MetaCallClass = metacall!("return_the_argument_py", &class).unwrap();
+    test_class_inner(&class);
 }
+
+fn test_object_inner(object: &MetaCallObject) {
+    object.set_attribute("hi2", "there!2!").unwrap();
+    assert_eq!(object.get_attribute::<String>("hi2").unwrap(), "there!2!");
+
+    let result: String = object.call_method("get_hi", ()).unwrap();
+    assert_eq!(result, "there!");
+}
+
 fn test_object() {
-    generate_test_custom_validation::<MetaCallObject>(
-        "test_object",
-        "object",
-        MetaCallNull(),
-        |upper_object| {
-            generate_test_custom_validation::<MetaCallObject>(
-                "return_the_argument_py",
-                "object",
-                upper_object,
-                object_test_inner,
-            );
-        },
-    );
+    let object: MetaCallObject = metacall!("test_object").unwrap();
+    test_object_inner(&object);
+
+    let object: MetaCallObject = metacall!("return_the_argument_py", object).unwrap();
+    test_object_inner(&object);
 }
+
 fn test_exception() {
-    generate_test_custom_validation::<MetaCallException>(
-        "test_exception",
-        "exception",
-        MetaCallNull(),
-        |upper_exception| {
-            generate_test_custom_validation::<MetaCallException>(
-                "return_the_argument_js",
-                "exception",
-                upper_exception,
-                move |exception| {
-                    let exception_message = exception.get_message();
-                    if exception_message.as_str() != "hi there!" {
-                        invalid_return_value("hi there!", exception_message);
-                    }
-                },
-            );
-        },
+    let exception: MetaCallException = metacall!("test_exception").unwrap();
+    let exception: MetaCallException = metacall!("return_the_argument_js", exception).unwrap();
+
+    assert_eq!(exception.message(), "hi there!");
+}
+
+fn test_throwable() {
+    // A throw is an error unless the throwable is requested
+    let result: Result<(), _> = metacall!("test_throwable");
+
+    match result {
+        Err(MetaCallError::Thrown { message, .. }) => assert_eq!(message, "hi there!"),
+        other => panic!("Expected a thrown error, received {:?}", other),
+    }
+
+    let throwable: MetaCallThrowable = metacall!("test_throwable").unwrap();
+    let exception = throwable.exception().unwrap();
+
+    assert_eq!(exception.message(), "hi there!");
+
+    // The value of the throwable can be borrowed as many times as needed
+    assert_eq!(throwable.value().ty(), ValueType::Exception);
+    assert_eq!(throwable.value().ty(), ValueType::Exception);
+}
+
+fn test_future() {
+    let (sender, receiver) = mpsc::channel();
+    let future: MetaCallFuture = metacall!("test_future_resolve").unwrap();
+    let resolve_sender = sender.clone();
+
+    future
+        .then(move |result| {
+            resolve_sender
+                .send(Ok(result.get::<String>().unwrap()))
+                .unwrap();
+        })
+        .catch(move |error| {
+            sender.send(Err(format!("{:?}", error))).unwrap();
+        })
+        .await_fut()
+        .unwrap();
+
+    assert_eq!(
+        receiver.recv_timeout(Duration::from_secs(30)).unwrap(),
+        Ok(String::from("hi there!"))
+    );
+
+    let (sender, receiver) = mpsc::channel();
+    let future: MetaCallFuture = metacall!("test_future_reject_later").unwrap();
+
+    future
+        .catch(move |error| {
+            sender.send(error.get::<String>().unwrap()).unwrap();
+        })
+        .await_fut()
+        .unwrap();
+
+    assert_eq!(
+        receiver.recv_timeout(Duration::from_secs(30)).unwrap(),
+        "hi there!"
     );
 }
-fn test_throwable() {
-    generate_test_custom_validation::<MetaCallThrowable>(
-        "test_throwable",
-        "throwable",
-        MetaCallNull(),
-        |throwable| {
-            let exception_message = throwable
-                .get_value::<MetaCallException>()
-                .unwrap()
-                .get_message();
-            if exception_message.as_str() != "hi there!" {
-                invalid_return_value("hi there!", exception_message);
-            }
-        },
-    );
+
+fn test_function() {
+    // A NodeJS function passed to Python and returned
+    let function: MetaCallFunction = metacall!("test_function").unwrap();
+    let function: MetaCallFunction = metacall!("return_the_argument_py", function).unwrap();
+    let result: String = function.call(()).unwrap();
+
+    assert_eq!(result, "hi there!");
+}
+
+fn test_errors() {
+    let result: Result<i32, _> = metacall!("return_the_argument_py", "x");
+
+    match result {
+        Err(MetaCallError::TypeMismatch { expected, found }) => {
+            assert_eq!(expected, "i32");
+            assert_eq!(found, ValueType::String);
+        }
+        other => panic!("Expected a type mismatch, received {:?}", other),
+    }
+
+    let result: Result<Value, _> = metacall!("does_not_exist");
+
+    assert!(matches!(result, Err(MetaCallError::FunctionNotFound(_))));
 }
 
 #[test]
-fn metacall() {
+fn calls() {
     let _d = initialize().unwrap();
 
     assert!(is_initialized());
@@ -394,17 +259,15 @@ fn metacall() {
         test_string();
         test_null();
         test_function_with_args();
+        test_function_by_name();
+        test_errors();
     }
-    if load::from_single_file(load::Tag::C, c_test_file, None).is_ok() {
+    if load::from_single_file(Tag::C, c_test_file, None).is_ok() {
         test_char();
-        test_double();
-        test_float();
-        test_int();
-        test_long();
-        test_short();
+        test_numbers();
         test_mixed_numbers();
     }
-    if load::from_single_file(load::Tag::NodeJS, js_test_file, None).is_ok() {
+    if load::from_single_file(Tag::NodeJS, js_test_file, None).is_ok() {
         test_exception();
         test_throwable();
         test_future();
