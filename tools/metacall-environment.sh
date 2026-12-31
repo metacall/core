@@ -1285,13 +1285,8 @@ sub_coverage(){
 		echo 'export GCOV="$PWD/coverage-tools/gcov"' >> "$ROOT_DIR/build/.env"
 		CMAKE_CONFIG_PATH="$ROOT_DIR/build/CMakeConfig.txt"
 		echo "-DCOVERAGE_COMMAND=$ROOT_DIR/build/coverage-tools/gcov" >> "$CMAKE_CONFIG_PATH"
-		echo "-DCOVERAGE_EXTRA_FLAGS=-x" >> "$CMAKE_CONFIG_PATH"
 	elif [ "${OPERATIVE_SYSTEM}" = "MinGW" ]; then
 		pacman -S --needed --noconfirm "${MINGW_PACKAGE_PREFIX}-gcovr"
-
-		mkdir -p "$ROOT_DIR/build"
-		CMAKE_CONFIG_PATH="$ROOT_DIR/build/CMakeConfig.txt"
-		echo "-DCOVERAGE_EXTRA_FLAGS=-x" >> "$CMAKE_CONFIG_PATH"
 	fi
 }
 

@@ -21,9 +21,10 @@ if(NOT OPTION_COVERAGE)
 	return()
 endif()
 
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND
+if(CMAKE_SYSTEM_NAME STREQUAL "Darwin" OR
+	((CMAKE_SYSTEM_NAME STREQUAL "Linux" OR MINGW) AND
 	CMAKE_C_COMPILER_ID STREQUAL "GNU" AND
-	CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+	CMAKE_CXX_COMPILER_ID STREQUAL "GNU"))
 	# Hash source paths to disambiguate headers without producing long file names.
 	set(COVERAGE_EXTRA_FLAGS "-x" CACHE STRING "Extra command line flags to pass to the coverage tool")
 endif()
