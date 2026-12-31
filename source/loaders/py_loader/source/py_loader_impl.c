@@ -3352,7 +3352,6 @@ int py_loader_impl_load_from_module(struct loader_impl_py_type *py_impl, struct 
 		goto error_module_instance;
 	}
 
-	Py_IncRef(module->instance);
 	Py_DecRef(args_tuple);
 
 	return 0;
@@ -3799,6 +3798,7 @@ int py_loader_impl_discover_func(struct loader_impl_type *impl, PyObject *func, 
 		signature_set_return(s, py_loader_impl_discover_type(impl, return_annotation, func_name, NULL));
 
 		Py_DecRef(return_annotation);
+		Py_DecRef(result);
 
 		return 0;
 	}
@@ -3896,6 +3896,7 @@ int py_loader_impl_discover_method(struct loader_impl_type *impl, PyObject *call
 		signature_set_return(s, py_loader_impl_discover_type(impl, return_annotation, m_name, NULL));
 
 		Py_DecRef(return_annotation);
+		Py_DecRef(result);
 
 		return 0;
 	}
@@ -4040,6 +4041,7 @@ int py_loader_impl_discover_constructor(struct loader_impl_type *impl, PyObject 
 	}
 
 	Py_DecRef(parameters);
+	Py_DecRef(result);
 
 	return ret;
 }
