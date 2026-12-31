@@ -1,4 +1,7 @@
 {
+	"search_paths": [
+		"@Python3_LIBRARY_SEARCH_PATH@"
+	],
 	"execution_paths": [
 		"@PY_EXECUTION_PATH@"
 	],
