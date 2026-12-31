@@ -4,7 +4,10 @@ use crate::{
     bindings::{metacall_value_create_ptr, metacall_value_destroy, metacall_value_to_ptr},
     MetaCallNull,
 };
-use std::fmt::{self, Debug, Formatter};
+use std::{
+    fmt::{self, Debug, Formatter},
+    ptr::null_mut,
+};
 
 /// Represents MetaCall pointer. This type cannot be used in other languages. This type is highly
 /// unsafe so be careful!
@@ -18,23 +21,41 @@ unsafe impl Send for MetaCallPointer {}
 unsafe impl Sync for MetaCallPointer {}
 impl Clone for MetaCallPointer {
     fn clone(&self) -> Self {
+        if self.rust_value.is_null() {
+            return Self {
+                leak: true,
+                rust_value: null_mut(),
+                rust_value_leak: true,
+                value: null_mut(),
+            };
+        }
+
+        // clone the inner MetaCallValue so each pointer owns its own allocation and C value.
+        let cloned = unsafe { (&*self.rust_value).clone() };
+        let rust_value = Box::into_raw(Box::new(cloned));
+        let value = unsafe { metacall_value_create_ptr(rust_value.cast()) };
+
         Self {
-            leak: true,
-            rust_value: self.rust_value,
-            rust_value_leak: true,
-            value: self.value,
+            leak: false,
+            rust_value,
+            rust_value_leak: false,
+            value,
         }
     }
 }
 impl Debug for MetaCallPointer {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        let boxed_value = unsafe { Box::from_raw(self.rust_value) };
-        let value = if (*boxed_value).is::<MetaCallNull>() {
+        // borrow in place instead of taking temporary ownership via Box::from_raw
+        let value = if self.rust_value.is_null() {
             None
         } else {
-            Some(format!("{:#?}", boxed_value))
+            let inner: &dyn MetaCallValue = unsafe { &**self.rust_value };
+            if inner.is::<MetaCallNull>() {
+                None
+            } else {
+                Some(format!("{inner:#?}"))
+            }
         };
-        Box::leak(boxed_value);
 
         f.debug_struct("MetaCallPointer")
             .field("value", &value)
@@ -44,25 +65,33 @@ impl Debug for MetaCallPointer {
 
 impl MetaCallPointer {
     fn get_rust_value_ptr(value: *mut metacall_value_t) -> *mut Box<dyn MetaCallValue> {
+        if value.is_null() {
+            return null_mut();
+        }
+
         unsafe { metacall_value_to_ptr(value) as *mut Box<dyn MetaCallValue> }
     }
 
     #[doc(hidden)]
     pub fn new_raw(value: *mut metacall_value_t) -> Result<Self, Box<dyn MetaCallValue>> {
+        let rust_value = Self::get_rust_value_ptr(value);
+
         Ok(Self {
-            leak: false,
-            rust_value: Self::get_rust_value_ptr(value),
-            rust_value_leak: false,
+            leak: value.is_null(),
+            rust_value,
+            rust_value_leak: rust_value.is_null(),
             value,
         })
     }
 
     #[doc(hidden)]
     pub fn new_raw_leak(value: *mut metacall_value_t) -> Result<Self, Box<dyn MetaCallValue>> {
+        let rust_value = Self::get_rust_value_ptr(value);
+
         Ok(Self {
             leak: true,
-            rust_value: Self::get_rust_value_ptr(value),
-            rust_value_leak: false,
+            rust_value,
+            rust_value_leak: rust_value.is_null(),
             value,
         })
     }
@@ -82,6 +111,10 @@ impl MetaCallPointer {
     /// Consumes the MetaCall pointer and returns ownership of the value without type
     /// casting([MetaCallValue](MetaCallValue)).
     pub fn get_value_untyped(mut self) -> Box<dyn MetaCallValue> {
+        if self.rust_value.is_null() {
+            return Box::new(MetaCallNull());
+        }
+
         self.rust_value_leak = true;
 
         unsafe { *Box::from_raw(self.rust_value) }
@@ -105,11 +138,11 @@ impl MetaCallPointer {
 
 impl Drop for MetaCallPointer {
     fn drop(&mut self) {
-        if !self.leak {
+        if !self.leak && !self.value.is_null() {
             unsafe { metacall_value_destroy(self.value) }
         }
 
-        if !self.rust_value_leak {
+        if !self.rust_value_leak && !self.rust_value.is_null() {
             unsafe { drop(Box::from_raw(self.rust_value)) }
         }
     }
@@ -118,10 +151,11 @@ impl Drop for MetaCallPointer {
 #[cfg(test)]
 mod tests {
     use super::MetaCallPointer;
+    use crate::MetaCallNull;
+    use std::ptr::null_mut;
 
     // each clone must own a distinct boxed value, consuming both must not double free.
     #[test]
-    #[ignore = "reproduces #618: clone shares rust_value, enabled by fix PR"]
     fn clone_and_consume_does_not_share_value() {
         let original = MetaCallPointer::new(String::from("hi"));
         let cloned = original.clone();
@@ -131,5 +165,37 @@ mod tests {
 
         assert_eq!(value, "hi");
         assert_eq!(original_value, "hi");
+    }
+
+    // consuming original before clone must leave the clone intact.
+    #[test]
+    fn consume_original_before_clone_keeps_clone_valid() {
+        let original = MetaCallPointer::new(String::from("hi"));
+        let cloned = original.clone();
+
+        assert_eq!(original.get_value::<String>().unwrap(), "hi");
+        assert_eq!(cloned.get_value::<String>().unwrap(), "hi");
+    }
+
+    // dropping both original and clone without consuming must not double free.
+    #[test]
+    fn clone_and_drop_does_not_double_free() {
+        let original = MetaCallPointer::new(String::from("hi"));
+        let cloned = original.clone();
+
+        drop(original);
+        drop(cloned);
+    }
+
+    // null raw pointers must format, clone, consume, and drop without null deref.
+    #[test]
+    fn null_raw_pointer_ops_are_sound() {
+        let ptr = MetaCallPointer::new_raw(null_mut()).unwrap();
+        let cloned = ptr.clone();
+
+        assert!(format!("{ptr:?}").contains("None"));
+        assert!(format!("{cloned:?}").contains("None"));
+        assert!(ptr.get_value_untyped().is::<MetaCallNull>());
+        drop(cloned);
     }
 }

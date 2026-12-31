@@ -4,8 +4,8 @@ use crate::metacall_value_t;
 use super::{MetaCallNull, MetaCallValue};
 use crate::{
     bindings::{
-        metacall_await_future, metacall_value_create_null, metacall_value_destroy,
-        metacall_value_to_future,
+        metacall_await_future, metacall_value_copy, metacall_value_create_null,
+        metacall_value_destroy, metacall_value_to_future,
     },
     cast,
 };
@@ -59,9 +59,8 @@ pub type MetaCallFutureHandler =
 ///     future.then(resolve).catch(reject).await_fut();
 /// }
 /// ```
-#[repr(C)]
 pub struct MetaCallFuture {
-    data: *mut dyn Any,
+    data: Option<Box<dyn Any>>,
     leak: bool,
     reject: Option<MetaCallFutureHandler>,
     resolve: Option<MetaCallFutureHandler>,
@@ -71,24 +70,37 @@ unsafe impl Send for MetaCallFuture {}
 unsafe impl Sync for MetaCallFuture {}
 impl Clone for MetaCallFuture {
     fn clone(&self) -> Self {
+        // user data is a non-Clone Box<dyn Any>, drop it on clone instead of aliasing a raw pointer.
+        // increment the C future refcount via metacall_value_copy so each clone owns its handle.
+        let (value, leak) = if self.value.is_null() {
+            (null_mut(), true)
+        } else {
+            let copied = unsafe { metacall_value_copy(self.value) };
+            if copied.is_null() {
+                (self.value, true)
+            } else {
+                (copied, false)
+            }
+        };
+
         Self {
-            data: self.data,
-            leak: true,
+            data: None,
+            leak,
             reject: self.reject,
             resolve: self.resolve,
-            value: self.value,
+            value,
         }
     }
 }
 impl Debug for MetaCallFuture {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        let boxed_data = unsafe { Box::from_raw(self.data) };
-        let data = if boxed_data.is::<MetaCallNull>() {
-            None
-        } else {
-            Some(format!("{:#?}", boxed_data))
-        };
-        Box::leak(boxed_data);
+        let data = self.data.as_deref().and_then(|boxed| {
+            if boxed.is::<MetaCallNull>() {
+                None
+            } else {
+                Some(format!("{boxed:#?}"))
+            }
+        });
 
         let resolve = if self.resolve.is_none() {
             "None"
@@ -110,25 +122,16 @@ impl Debug for MetaCallFuture {
 }
 
 type MetaCallFutureFFIData = (
-    // Resolve
     Option<MetaCallFutureHandler>,
-    // Reject
     Option<MetaCallFutureHandler>,
-    // User data
-    *mut dyn Any,
+    Option<Box<dyn Any>>,
 );
 
 unsafe extern "C" fn resolver(
     resolve_data: *mut metacall_value_t,
     upper_data: *mut c_void,
 ) -> *mut metacall_value_t {
-    let (resolve, _, data) = *Box::from_raw(upper_data as *mut MetaCallFutureFFIData);
-
-    let user_data = if !data.is_null() {
-        Some(Box::from_raw(data))
-    } else {
-        None
-    };
+    let (resolve, _, user_data) = *Box::from_raw(upper_data as *mut MetaCallFutureFFIData);
 
     let result = (resolve.unwrap())(
         cast::raw_to_metacallobj_untyped_leak(resolve_data),
@@ -145,13 +148,7 @@ unsafe extern "C" fn rejecter(
     reject_data: *mut metacall_value_t,
     upper_data: *mut c_void,
 ) -> *mut metacall_value_t {
-    let (_, reject, data) = *Box::from_raw(upper_data as *mut MetaCallFutureFFIData);
-
-    let user_data = if !data.is_null() {
-        Some(Box::from_raw(data))
-    } else {
-        None
-    };
+    let (_, reject, user_data) = *Box::from_raw(upper_data as *mut MetaCallFutureFFIData);
 
     let result = (reject.unwrap())(
         cast::raw_to_metacallobj_untyped_leak(reject_data),
@@ -169,7 +166,7 @@ impl MetaCallFuture {
     #[doc(hidden)]
     pub fn new_raw(value: *mut metacall_value_t) -> Self {
         Self {
-            data: null_mut::<()>(),
+            data: None,
             leak: false,
             reject: None,
             resolve: None,
@@ -180,7 +177,7 @@ impl MetaCallFuture {
     #[doc(hidden)]
     pub fn new_raw_leak(value: *mut metacall_value_t) -> Self {
         Self {
-            data: null_mut::<()>(),
+            data: None,
             leak: true,
             reject: None,
             resolve: None,
@@ -272,15 +269,27 @@ impl MetaCallFuture {
     /// }
     /// ```
     pub fn data<T: 'static>(mut self, data: T) -> Self {
-        self.data = Box::into_raw(Box::new(data));
+        self.data = Some(Box::new(data));
 
         self
     }
 
     /// Awaits the future.
-    pub fn await_fut(self) {
+    pub fn await_fut(mut self) {
+        if self.value.is_null() {
+            return;
+        }
+
         let resolve_is_some = self.resolve.is_some();
         let reject_is_some = self.reject.is_some();
+        let user_data = self.data.take();
+
+        // skip allocating callback state when neither handler is registered
+        let ffi_data = if resolve_is_some || reject_is_some {
+            Box::into_raw(Box::new((self.resolve, self.reject, user_data))) as *mut c_void
+        } else {
+            null_mut()
+        };
 
         unsafe {
             metacall_value_destroy(metacall_await_future(
@@ -291,7 +300,7 @@ impl MetaCallFuture {
                     None
                 },
                 if reject_is_some { Some(rejecter) } else { None },
-                Box::into_raw(Box::new((self.resolve, self.reject, self.data))) as *mut c_void,
+                ffi_data,
             ))
         };
     }
@@ -308,7 +317,7 @@ impl MetaCallFuture {
 
 impl Drop for MetaCallFuture {
     fn drop(&mut self) {
-        if !self.leak {
+        if !self.leak && !self.value.is_null() {
             unsafe { metacall_value_destroy(self.value) };
         }
     }
@@ -321,11 +330,32 @@ mod tests {
 
     // raw futures start with null data, Debug must not treat it as an owned Box.
     #[test]
-    #[ignore = "reproduces #618: Debug calls Box::from_raw on null, enabled by fix PR"]
     fn debug_null_raw_future_does_not_take_ownership() {
         let future = MetaCallFuture::new_raw(null_mut());
         let output = format!("{future:?}");
 
         assert!(output.contains("MetaCallFuture"));
+    }
+
+    // attaching user data must survive repeated Debug formatting and drop cleanly without await_fut.
+    #[test]
+    fn debug_and_clone_future_with_data_is_sound() {
+        let future = MetaCallFuture::new_raw(null_mut()).data(String::from("ctx"));
+        let cloned = future.clone();
+
+        let first = format!("{future:?}");
+        let second = format!("{future:?}");
+        let cloned_dbg = format!("{cloned:?}");
+
+        assert!(first.contains("Some("));
+        assert_eq!(first, second);
+        assert!(cloned_dbg.contains("data: None"));
+    }
+
+    // awaiting a null raw future must not dereference null.
+    #[test]
+    fn await_null_raw_future_is_noop() {
+        let future = MetaCallFuture::new_raw(null_mut()).data(String::from("ctx"));
+        future.await_fut();
     }
 }
