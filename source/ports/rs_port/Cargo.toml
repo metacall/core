@@ -1,7 +1,8 @@
 [package]
 name = "metacall"
-version = "0.5.12"
+version = "0.6.0"
 edition = "2021"
+rust-version = "1.84"
 description = "Call NodeJS, TypeScript, Python, C#, Ruby... functions from Rust (a Rust Port for MetaCall)."
 readme = "README.md"
 repository = "https://github.com/metacall/core/tree/develop/source/ports/rs_port"
@@ -10,12 +11,12 @@ keywords = ["ffi", "inter-language", "metacall", "polyglot", "polyglot-programmi
 
 [lib]
 crate-type = ["lib"]
-doctest = false
+doctest = true
 name = "metacall"
 path = "src/lib.rs"
 
 [dependencies]
-metacall-inline = { path = "./inline", version = "0.2.0" }
+metacall-inline = { path = "./inline", version = "0.3.0" }
 metacall-sys = { path = "./sys", version = "0.2.0" }
 
 [workspace]

@@ -1,8 +1,9 @@
 [package]
 name = "metacall-inline"
-version = "0.2.0"
-repository = "https://github.com/metacall/core/tree/develop/source/ports/rs_port"
+version = "0.3.0"
 edition = "2021"
+rust-version = "1.84"
+repository = "https://github.com/metacall/core/tree/develop/source/ports/rs_port"
 license = "Apache-2.0"
 description = "Inline macros for metacall crate."
 
@@ -10,5 +11,5 @@ description = "Inline macros for metacall crate."
 proc-macro = true
 
 [dependencies]
-proc-macro2 = { version = "1.0.36", features = ["span-locations"] }
+proc-macro2 = "1.0.36"
 quote = "1.0.14"
