@@ -24,10 +24,13 @@
 #include <metacall/metacall_loaders.h>
 #include <metacall/metacall_value.h>
 
+#include <atomic>
 #include <condition_variable>
 #include <iostream>
 #include <mutex>
 #include <thread>
+
+std::atomic<int> success_callbacks{};
 
 class metacall_python_async_test : public testing::Test
 {
@@ -60,7 +63,10 @@ TEST_F(metacall_python_async_test, DefaultConstructor)
 			"async def my_async_fail_fn(n):\n"
 			"\tprint('inside my sleep fail async', threading.current_thread().ident, ':', n)\n"
 			"\tsys.stdout.flush()\n"
-			"\traise Exception(15)\n";
+			"\traise Exception(15)\n"
+
+			"async def my_async_typed_fn(n: int) -> bool:\n"
+			"\treturn n == 1\n";
 
 		EXPECT_EQ((int)0, (int)metacall_load_from_memory("py", buffer, sizeof(buffer), NULL));
 
@@ -156,9 +162,49 @@ TEST_F(metacall_python_async_test, DefaultConstructor)
 			metacall_value_destroy(future);
 		}
 
+		/* Test type annotations, they describe the awaited result, not the future returned by the call */
+		{
+			auto resolve = [](metacall_value_t *result, void *) -> metacall_value_t * {
+				EXPECT_EQ((enum metacall_value_id)METACALL_BOOL, (enum metacall_value_id)metacall_value_id(result));
+
+				EXPECT_EQ((boolean)1, (boolean)metacall_value_to_bool(result));
+
+				++success_callbacks;
+
+				return NULL;
+			};
+
+			auto reject = [](metacall_value_t *, void *) -> metacall_value_t * {
+				ADD_FAILURE() << "The annotated function must not be rejected";
+
+				return NULL;
+			};
+
+			/* The type of the argument (int) differs from the type of the annotation (long) */
+			metacall_value_t *typed_args[] = {
+				metacall_value_create_int(1)
+			};
+
+			metacall_value_t *future = metacall_await("my_async_typed_fn", typed_args, resolve, reject, NULL);
+
+			EXPECT_EQ((enum metacall_value_id)METACALL_FUTURE, (enum metacall_value_id)metacall_value_id(future));
+
+			metacall_value_destroy(future);
+
+			metacall_value_destroy(typed_args[0]);
+		}
+
 		metacall_value_destroy(args[0]);
 	}
 #endif /* OPTION_BUILD_LOADERS_PY */
 
 	metacall_destroy();
+
+/* Python */
+#if defined(OPTION_BUILD_LOADERS_PY)
+	{
+		/* The annotated function must be resolved, destroy waits for the pending tasks */
+		EXPECT_EQ((int)1, (int)success_callbacks);
+	}
+#endif /* OPTION_BUILD_LOADERS_PY */
 }
