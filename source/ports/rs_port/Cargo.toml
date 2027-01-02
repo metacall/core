@@ -1,29 +1,26 @@
 [package]
-authors = ["Mahdi Sharifi <devraymondsh@gmail.com>", "Vicente Eduardo Ferrer Garcia <vic798@gmail.com>", "Swarnim Arun <swarnimarun11@gmail.com>"]
-description = "Call NodeJS, TypeScript, Python, C#, Ruby... functions from Rust (a Rust Port for MetaCall)."
-edition = "2021"
-keywords = ["ffi", "polyglot", "metacall", "inter-language", "polyglot-programming"]
-license = "Apache-2.0"
 name = "metacall"
+version = "0.6.0"
+edition = "2021"
+rust-version = "1.84"
+description = "Call NodeJS, TypeScript, Python, C#, Ruby... functions from Rust (a Rust Port for MetaCall)."
 readme = "README.md"
 repository = "https://github.com/metacall/core/tree/develop/source/ports/rs_port"
-version = "0.5.11"
+license = "Apache-2.0"
+keywords = ["ffi", "inter-language", "metacall", "polyglot", "polyglot-programming"]
 
 [lib]
 crate-type = ["lib"]
-doctest = false
+doctest = true
 name = "metacall"
 path = "src/lib.rs"
 
 [dependencies]
-metacall-inline = { version = "0.2.0", path = "./inline" }
-
-[build-dependencies]
-metacall-sys = { version = "0.1.6", path = "./sys" }
-bindgen = "0.72.1"
+metacall-inline = { path = "./inline", version = "0.3.0" }
+metacall-sys = { path = "./sys", version = "0.2.0" }
 
 [workspace]
 members = [
-    "inline",
-    "sys",
+  "inline",
+  "sys",
 ]

@@ -1,14 +1,24 @@
 [package]
 name = "metacall-sys"
-version = "0.1.6"
-repository = "https://github.com/metacall/core/tree/develop/source/ports/rs_port/sys"
-keywords = ["ffi", "bindings", "metacall"]
+version = "0.2.0"
 edition = "2021"
+rust-version = "1.84"
+description = "Raw C FFI bindings and native library discovery for MetaCall."
+repository = "https://github.com/metacall/core/tree/develop/source/ports/rs_port/sys"
 license = "Apache-2.0"
-description = "Crate for finding metacall library in the system."
+keywords = ["ffi", "bindings", "metacall"]
+links = "metacall"
 
 [lib]
 crate-type = ["lib"]
 doctest = false
 name = "metacall_sys"
 path = "src/lib.rs"
+
+[features]
+default = []
+# regenerate bindings from <metacall/*.h> via bindgen instead of using the checked-in core::ffi bindings
+bindgen = ["dep:bindgen"]
+
+[build-dependencies]
+bindgen = { version = "0.72.1", optional = true }

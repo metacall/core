@@ -1,6 +1,6 @@
 use compiler::api::PrimitiveMetacallProtocolTypes;
 use compiler::{TemplateArgument, TemplateInstantiation};
-use metacall::MetaCallValue;
+use metacall::{ValueRef, ValueView};
 use std::os::raw::c_void;
 
 /// Templates to instantiate at load time, the load data has the format:
@@ -11,123 +11,113 @@ use std::os::raw::c_void;
 /// (i.e: a long for usize or an int with the code point for char):
 /// { "templates": [ { "Buffer": [ 4 ] } ] }
 pub fn instantiations_from_data(data: *mut c_void) -> Result<Vec<TemplateInstantiation>, String> {
-    if data.is_null() {
-        return Ok(Vec::new());
-    }
-
-    // The data is owned by the caller, so it is converted without destroying it
-    let data = <Box<dyn MetaCallValue>>::from_metacall_raw_leak(data.cast())
-        .map_err(|_| "Rust loader received invalid load data.".to_owned())?;
-    let data = data
-        .as_map()
-        .ok_or("Rust loader load data must be a map.")?;
-
-    let Some(templates) = data.get("templates") else {
+    // SAFETY: load `data` is borrowed from the caller for the duration of load_from_*.
+    let Some(data) = (unsafe { ValueRef::from_raw(data.cast()) }) else {
         return Ok(Vec::new());
     };
 
-    templates
-        .as_array()
-        .ok_or("Rust loader load data 'templates' must be an array.")?
+    let ValueView::Map(map) = data.view() else {
+        return Err("Rust loader load data must be a map.".to_owned());
+    };
+
+    let Some(templates) = map.get("templates") else {
+        return Ok(Vec::new());
+    };
+
+    let ValueView::Array(items) = templates.view() else {
+        return Err("Rust loader load data 'templates' must be an array.".to_owned());
+    };
+
+    items
         .iter()
         .enumerate()
-        .map(|(index, template)| instantiation_from_value(index, &**template))
+        .map(|(index, template)| instantiation_from_value(index, template))
         .collect()
 }
 
 fn instantiation_from_value(
     index: usize,
-    value: &(dyn MetaCallValue + 'static),
+    value: ValueRef<'_>,
 ) -> Result<TemplateInstantiation, String> {
-    let map = value
-        .as_map()
-        .ok_or_else(|| format!("Template at index {} must be a map.", index))?;
-    let mut entries = map.iter();
+    let ValueView::Map(map) = value.view() else {
+        return Err(format!("Template at index {index} must be a map."));
+    };
+    let mut entries = map.try_iter();
 
-    let (Some((template, types)), None) = (entries.next(), entries.next()) else {
+    let (Some(first), None) = (entries.next(), entries.next()) else {
         return Err(format!(
-            "Template at index {} must have exactly one name.",
-            index
+            "Template at index {index} must have exactly one name."
         ));
     };
 
+    let (key, types) =
+        first.map_err(|_| format!("Template at index {index} has a malformed map entry."))?;
+    let template = key
+        .as_str()
+        .ok_or_else(|| format!("Template at index {index} name must be a string."))?;
+
     Ok(TemplateInstantiation {
-        template: template.clone(),
-        types: arguments_from_value(template, &**types)?,
+        template: template.to_owned(),
+        types: arguments_from_value(template, types)?,
     })
 }
 
 fn arguments_from_value(
     template: &str,
-    value: &(dyn MetaCallValue + 'static),
+    value: ValueRef<'_>,
 ) -> Result<Vec<TemplateArgument>, String> {
-    value
-        .as_array()
-        .ok_or_else(|| format!("Template '{}' types must be an array.", template))?
-        .iter()
-        .map(|ty| argument_from_value(template, &**ty))
+    let ValueView::Array(args) = value.view() else {
+        return Err(format!("Template '{template}' types must be an array."));
+    };
+
+    args.iter()
+        .map(|ty| argument_from_value(template, ty))
         .collect()
 }
 
 /// An argument is a type (i.e: "i64"), a nested template (i.e: { "Inner": [ "i64", "i64" ] }) or a
 /// constant with the MetaCall type of its value (i.e: 4)
-fn argument_from_value(
-    template: &str,
-    value: &(dyn MetaCallValue + 'static),
-) -> Result<TemplateArgument, String> {
-    if let Some(ty) = value.as_str() {
-        return Ok(TemplateArgument::Type(ty.to_owned()));
-    }
-
-    if let Some(map) = value.as_map() {
-        let mut entries = map.iter();
-
-        let (Some((name, args)), None) = (entries.next(), entries.next()) else {
-            return Err(format!(
-                "Template '{}' has a nested template argument without exactly one name.",
-                template
-            ));
-        };
-
-        return Ok(TemplateArgument::Template {
-            name: name.clone(),
-            args: arguments_from_value(name, &**args)?,
-        });
-    }
-
-    let constant = |id: PrimitiveMetacallProtocolTypes, value: i64| {
+fn argument_from_value(template: &str, value: ValueRef<'_>) -> Result<TemplateArgument, String> {
+    let constant = |id: PrimitiveMetacallProtocolTypes, val: i64| {
         Ok(TemplateArgument::Const {
             id: id.into(),
-            value,
+            value: val,
         })
     };
 
-    if let Some(value) = value.downcast_ref::<bool>() {
-        return constant(PrimitiveMetacallProtocolTypes::Bool, i64::from(*value));
+    match value.view() {
+        ValueView::String(ty) => {
+            let ty = ty
+                .as_str()
+                .map_err(|_| format!("Template '{template}' type name is not valid UTF-8."))?;
+            Ok(TemplateArgument::Type(ty.to_owned()))
+        }
+        ValueView::Map(map) => {
+            let mut entries = map.try_iter();
+            let (Some(first), None) = (entries.next(), entries.next()) else {
+                return Err(format!(
+                    "Template '{template}' has a nested template argument without exactly one name."
+                ));
+            };
+            let (key, args) = first.map_err(|_| {
+                format!("Template '{template}' has a malformed nested template entry.")
+            })?;
+            let name = key.as_str().ok_or_else(|| {
+                format!("Template '{template}' nested template name must be a string.")
+            })?;
+            Ok(TemplateArgument::Template {
+                name: name.to_owned(),
+                args: arguments_from_value(name, args)?,
+            })
+        }
+        ValueView::Bool(b) => constant(PrimitiveMetacallProtocolTypes::Bool, i64::from(b)),
+        // `ValueView::Char` preserves the signed byte representation of MetaCall's `char`.
+        ValueView::Char(c) => constant(PrimitiveMetacallProtocolTypes::Char, i64::from(c)),
+        ValueView::Short(s) => constant(PrimitiveMetacallProtocolTypes::Short, i64::from(s)),
+        ValueView::Int(i) => constant(PrimitiveMetacallProtocolTypes::Int, i64::from(i)),
+        ValueView::Long(l) => constant(PrimitiveMetacallProtocolTypes::Long, l),
+        _ => Err(format!(
+            "Template '{template}' has an argument that is not a type, a template or a constant."
+        )),
     }
-
-    // The char of the port is the byte of the MetaCall char, which is signed
-    if let Some(value) = value.downcast_ref::<char>() {
-        return constant(
-            PrimitiveMetacallProtocolTypes::Char,
-            i64::from(*value as u8 as i8),
-        );
-    }
-
-    if let Some(value) = value.downcast_ref::<i16>() {
-        return constant(PrimitiveMetacallProtocolTypes::Short, i64::from(*value));
-    }
-
-    if let Some(value) = value.downcast_ref::<i32>() {
-        return constant(PrimitiveMetacallProtocolTypes::Int, i64::from(*value));
-    }
-
-    if let Some(value) = value.downcast_ref::<i64>() {
-        return constant(PrimitiveMetacallProtocolTypes::Long, *value);
-    }
-
-    Err(format!(
-        "Template '{}' has an argument that is not a type, a template or a constant.",
-        template
-    ))
 }

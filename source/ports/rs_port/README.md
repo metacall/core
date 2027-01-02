@@ -17,21 +17,20 @@ curl -sL https://raw.githubusercontent.com/metacall/install/master/install.sh | 
 
 # Linking
 
-If your project uses MetaCall in a folder that is not in the system path, we encourage to use [`metacall-sys`](https://crates.io/crates/metacall-sys) crate as a [`build-dependecy`](https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html#build-dependencies). By this way you will be able to locate and link MetaCall directly in your build system. For example:
+`metacall` depends on [`metacall-sys`](https://crates.io/crates/metacall-sys) (`links = "metacall"`), which links `libmetacall` automatically using checked-in portable `core::ffi` bindings. no manual `build.rs` and no `libclang` install are required.
 
-`Cargo.toml`:
-```toml
-[build-dependencies]
-metacall-sys = "0.1.2"
-```
+for custom installation layouts, set any of:
 
-`build.rs`:
-```rust
-fn main() {
-    // Find MetaCall library
-    metacall_sys::build();
-}
-```
+- `METACALL_INSTALL_PATH` (prefix directory searched recursively)
+- `METACALL_LIB_DIR` (exact library directory)
+- `METACALL_LIB_NAME` (explicit library name, e.g. `metacall` or `metacalld`; defaults to matching Cargo's profile)
+- `METACALL_INCLUDE_DIR` (exact include root containing `metacall/*.h`, only needed with `--features metacall-sys/bindgen`)
+
+enable `metacall-sys`'s optional `bindgen` feature if you build against custom or patched `<metacall/*.h>` headers (`libclang` required). by default, `metacall-sys` compiles checked-in bindings to avoid requiring `libclang` on user machines, while CI validates `--all-features` against the C headers, unit tests check `metacall_value_id` discriminants against `libmetacall` at runtime, and `MetaCall::init` checks `metacall_version_hex()` against `MIN_CORE_VERSION` (`0.9.0`).
+
+when linking against a non-standard directory (`METACALL_LIB_DIR` or `METACALL_INSTALL_PATH` outside the system linker search path), set `LD_LIBRARY_PATH` (Linux), `DYLD_LIBRARY_PATH` (macOS), or `PATH` (Windows) before running binaries or `cargo test`.
+
+direct `metacall-sys` dependents also receive `DEP_METACALL_{LIB_DIR,RUNTIME_DIR,LIB_NAME}` (and `DEP_METACALL_{INCLUDE_DIR,INCLUDE_DIRS}` with `bindgen`) in their build scripts.
 
 # Example
 
@@ -44,18 +43,21 @@ export function sum(a: number, b: number): number {
 
 `main.rs`
 ``` rust
-use metacall::{initialize, metacall, load};
+use metacall::{metacall, Error, MetaCall, Tag};
 
-fn main() {
-    // Initialize MetaCall at the top
-    let _metacall = initialize().unwrap();
-     
-    // Load the file
-    load::from_single_file(load::Tag::TypeScript, "sum.ts").unwrap();
+fn main() -> Result<(), Error> {
+    let mc = MetaCall::init()?;
 
-    // Call the sum function
-    let sum = metacall::<f64>("sum", [1.0, 2.0]).unwrap();
+    mc.load(Tag::TypeScript).file("sum.ts")?;
 
+    // explicit runtime call with zero-alloc tuple args
+    let sum: f64 = mc.call("sum", (1.0, 2.0))?;
     assert_eq!(sum, 3.0);
+
+    // or ambient variadic macro
+    let same = metacall!("sum", 1.0, 2.0 => f64)?;
+    assert_eq!(same, 3.0);
+
+    Ok(())
 }
 ```
